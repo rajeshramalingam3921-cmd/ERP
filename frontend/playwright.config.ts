@@ -1,0 +1,15 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// End-to-end tests run against an already-running stack (API + web). See README "End-to-end tests".
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 60_000,
+  fullyParallel: false,
+  retries: 0,
+  reporter: [["list"]],
+  use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000", trace: "off", screenshot: "only-on-failure" },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1360, height: 900 } }, grepInvert: /@mobile/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, grep: /@mobile/, dependencies: ["desktop"] },
+  ],
+});

@@ -1,0 +1,159 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, newIdempotencyKey } from "@/lib/api";
+import { useCompany } from "@/lib/company";
+import { money, parseAmount, sumPaise, todayIso } from "@/lib/format";
+import { useAction } from "@/lib/hooks";
+import { ACCOUNT_TYPES, type Journal } from "@/lib/types";
+import { Alert, Button, Field } from "./ui";
+
+type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string };
+let rowKey = 0;
+const blank = (): Row => ({ key: ++rowKey, accountId: "", debit: "", credit: "", description: "", costCentreId: "" });
+
+export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved: (j: Journal) => void }) {
+  const c = useCompany();
+  const defaultBranch = c.branches.find((b) => b.isHeadOffice && b.isActive) ?? c.branches.find((b) => b.isActive);
+  const [branchId, setBranchId] = useState(existing?.branchId ?? defaultBranch?.id ?? "");
+  const [journalDate, setDate] = useState(existing?.journalDate ?? todayIso());
+  const [type, setType] = useState<"Manual" | "Opening">(existing?.type === "Opening" ? "Opening" : "Manual");
+  const [narration, setNarration] = useState(existing?.narration ?? "");
+  const [reference, setReference] = useState(existing?.reference ?? "");
+  const [rows, setRows] = useState<Row[]>(existing
+    ? existing.lines.map((l) => ({ key: ++rowKey, accountId: l.accountId, debit: l.debit ? String(l.debit) : "", credit: l.credit ? String(l.credit) : "", description: l.description ?? "", costCentreId: l.costCentreId ?? "" }))
+    : [blank(), blank()]);
+  const { busy, error, setError, run } = useAction();
+  // One key per form instance: double clicks and retries cannot create duplicate journals.
+  const idemKey = useRef(newIdempotencyKey());
+
+  const ledgerAccounts = useMemo(() => c.accounts.filter((a) => !a.isGroup && (a.isActive || rows.some((r) => r.accountId === a.id))), [c.accounts, rows]);
+  const parsed = rows.map((r) => ({ dr: parseAmount(r.debit), cr: parseAmount(r.credit) }));
+  const invalidAmount = parsed.some((p) => p.dr === null || p.cr === null);
+  const totalDr = sumPaise(parsed.map((p) => p.dr ?? 0));
+  const totalCr = sumPaise(parsed.map((p) => p.cr ?? 0));
+  const diff = sumPaise([totalDr, -totalCr]);
+  const used = rows.filter((r, i) => r.accountId || (parsed[i].dr ?? 0) || (parsed[i].cr ?? 0));
+
+  const update = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  const validate = (): string | null => {
+    if (!branchId) return "Choose a branch.";
+    if (!narration.trim()) return "Narration is required.";
+    if (invalidAmount) return "Amounts must be positive numbers with at most 2 decimal places.";
+    if (used.length < 2) return "Enter at least two lines.";
+    for (const [i, r] of rows.entries()) {
+      const dr = parsed[i].dr ?? 0, cr = parsed[i].cr ?? 0;
+      if (!r.accountId && !dr && !cr) continue;
+      if (!r.accountId) return `Line ${i + 1}: choose an account.`;
+      if ((dr > 0) === (cr > 0)) return `Line ${i + 1}: enter either a debit or a credit.`;
+    }
+    if (diff !== 0) return `Debits and credits differ by ${money(Math.abs(diff))}.`;
+    return null;
+  };
+
+  const save = () => {
+    const v = validate();
+    if (v) { setError(v); return; }
+    void run(async () => {
+      const body = {
+        branchId, journalDate, type, narration, reference: reference || null,
+        lines: rows.map((r, i) => ({ r, p: parsed[i] })).filter(({ r, p }) => r.accountId || p.dr || p.cr)
+          .map(({ r, p }) => ({ accountId: r.accountId, debit: p.dr ?? 0, credit: p.cr ?? 0, description: r.description || null, costCentreId: r.costCentreId || null })),
+      };
+      const j = existing
+        ? await api<Journal>(`${c.base}/journals/${existing.id}`, { method: "PUT", body })
+        : await api<Journal>(`${c.base}/journals`, { method: "POST", body, headers: { "Idempotency-Key": idemKey.current } });
+      onSaved(j);
+    });
+  };
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveRef.current(); } };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  return (
+    <div className="stack">
+      <Alert>{error}</Alert>
+      <div className="card"><div className="card-body">
+        <div className="form-grid">
+          <Field label="Date"><input type="date" value={journalDate} onChange={(e) => setDate(e.target.value)} required /></Field>
+          <Field label="Branch">
+            <select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              {c.branches.filter((b) => b.isActive).map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Type">
+            <select value={type} onChange={(e) => setType(e.target.value as "Manual" | "Opening")}>
+              <option value="Manual">Journal voucher</option><option value="Opening">Opening balance</option>
+            </select>
+          </Field>
+          <Field label="Reference" hint="Optional: bill no., cheque no., etc."><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} /></Field>
+          <Field label="Narration" wide><textarea value={narration} onChange={(e) => setNarration(e.target.value)} maxLength={1000} placeholder="What is this entry for?" /></Field>
+        </div>
+      </div></div>
+
+      <div className="card">
+        <div className="table-wrap">
+          <table className="lines-table">
+            <thead><tr><th style={{ width: 36 }}>#</th><th style={{ minWidth: 240 }}>Account</th><th style={{ minWidth: 180 }}>Line note</th>
+              {c.costCentres.length > 0 && <th>Cost centre</th>}<th className="num" style={{ width: 150 }}>Debit</th><th className="num" style={{ width: 150 }}>Credit</th><th style={{ width: 40 }} /></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.key}>
+                  <td className="muted">{i + 1}</td>
+                  <td>
+                    <select aria-label={`Line ${i + 1} account`} value={r.accountId} onChange={(e) => update(r.key, { accountId: e.target.value })}>
+                      <option value="">Select account…</option>
+                      {ACCOUNT_TYPES.map((t) => (
+                        <optgroup key={t} label={t}>
+                          {ledgerAccounts.filter((a) => a.type === t).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}{a.isActive ? "" : " (inactive)"}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </td>
+                  <td><input aria-label={`Line ${i + 1} note`} value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={500} /></td>
+                  {c.costCentres.length > 0 && (
+                    <td><select aria-label={`Line ${i + 1} cost centre`} value={r.costCentreId} onChange={(e) => update(r.key, { costCentreId: e.target.value })}>
+                      <option value="">—</option>{c.costCentres.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
+                    </select></td>
+                  )}
+                  <td className="amount"><input aria-label={`Line ${i + 1} debit`} inputMode="decimal" value={r.debit} aria-invalid={parsed[i].dr === null}
+                    onChange={(e) => update(r.key, { debit: e.target.value, ...(e.target.value ? { credit: "" } : {}) })} /></td>
+                  <td className="amount"><input aria-label={`Line ${i + 1} credit`} inputMode="decimal" value={r.credit} aria-invalid={parsed[i].cr === null}
+                    onChange={(e) => update(r.key, { credit: e.target.value, ...(e.target.value ? { debit: "" } : {}) })} /></td>
+                  <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 2} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="row wrap gap" style={{ padding: "10px 16px" }}>
+          <Button variant="ghost" onClick={() => setRows([...rows, blank()])}>+ Add line</Button>
+          {diff !== 0 && !invalidAmount && (
+            <Button variant="ghost" onClick={() => {
+              const amt = Math.abs(diff).toFixed(2);
+              // Fill the last line that has no amount yet (typically: account chosen, amount pending).
+              const target = [...rows].reverse().find((r) => !r.debit.trim() && !r.credit.trim()) ?? null;
+              const patch = diff > 0 ? { credit: amt, debit: "" } : { debit: amt, credit: "" };
+              if (target) update(target.key, patch); else setRows([...rows, { ...blank(), ...patch }]);
+            }}>Balance the entry</Button>
+          )}
+          <div className="spacer" />
+          <div className="totals" style={{ padding: 0 }}>
+            <span>Debit <strong className="num">{money(totalDr)}</strong></span>
+            <span>Credit <strong className="num">{money(totalCr)}</strong></span>
+            <span className={diff === 0 ? "pos" : "neg"}>{diff === 0 ? "✓ Balanced" : `Difference ${money(Math.abs(diff))}`}</span>
+          </div>
+        </div>
+      </div>
+      <div className="row gap-sm">
+        <Button variant="primary" busy={busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
+        <span className="muted small">Ctrl+S to save. Saved journals stay as drafts until submitted or posted.</span>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,121 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { CompanyContext, type CompanyCtx } from "@/lib/company";
+import type { Account, Branch, Company, CostCentre } from "@/lib/types";
+import { Alert, Loading } from "@/components/ui";
+
+type NavItem = { href: string; label: string; icon: string; perm?: string };
+const NAV: { section: string; items: NavItem[] }[] = [
+  { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧", perm: "reports.view" }] },
+  { section: "Accounting", items: [
+    { href: "journals", label: "Journals", icon: "≡", perm: "journal.view" },
+    { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },
+  ] },
+  { section: "Reports", items: [
+    { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
+    { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
+    { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
+    { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
+  ] },
+  { section: "Administration", items: [
+    { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view" },
+    { href: "users", label: "Users & roles", icon: "👥", perm: "users.view" },
+    { href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" },
+  ] },
+];
+
+export default function CompanyLayout({ children }: { children: React.ReactNode }) {
+  const { companyId } = useParams<{ companyId: string }>();
+  const { me, ready, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [ctx, setCtx] = useState<CompanyCtx | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<string>("system");
+
+  const membership = me?.companies.find((c) => c.id === companyId);
+  const base = `/api/v1/companies/${companyId}`;
+
+  const load = useCallback(async () => {
+    if (!membership) return;
+    try {
+      const has = (p: string) => membership.permissions.includes(p);
+      const [company, branches, accounts, costCentres] = await Promise.all([
+        api<Company>(base),
+        api<Branch[]>(`${base}/branches`),
+        has("accounts.view") ? api<Account[]>(`${base}/accounts`) : Promise.resolve([] as Account[]),
+        has("accounts.view") ? api<CostCentre[]>(`${base}/cost-centres`) : Promise.resolve([] as CostCentre[]),
+      ]);
+      setCtx({ id: companyId, company, membership, branches, accounts, costCentres, has, base, path: `/c/${companyId}`, reloadMasters: load });
+    } catch (e) { setError(e instanceof Error ? e.message : "Failed to load company."); }
+  }, [base, companyId, membership]);
+
+  useEffect(() => { if (ready && !me) router.replace("/login"); }, [ready, me, router]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => { setTheme(localStorage.getItem("rajex-theme") ?? "system"); }, []);
+
+  const changeTheme = (t: string) => {
+    setTheme(t);
+    if (t === "system") { localStorage.removeItem("rajex-theme"); delete document.documentElement.dataset.theme; }
+    else { localStorage.setItem("rajex-theme", t); document.documentElement.dataset.theme = t; }
+  };
+
+  if (!ready || !me) return <Loading />;
+  if (!membership) return <main className="content"><Alert>You do not have access to this company. <Link href="/companies">Choose another company</Link>.</Alert></main>;
+  if (error) return <main className="content"><Alert>{error}</Alert></main>;
+  if (!ctx) return <Loading label="Loading company…" />;
+
+  const current = pathname.replace(`/c/${companyId}/`, "");
+  return (
+    <CompanyContext.Provider value={ctx}>
+      <div className="shell">
+        {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
+        <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
+          <div className="brand"><span className="brand-mark">R</span>RAJEX ERP</div>
+          <nav className="nav">
+            {NAV.map((s) => {
+              const items = s.items.filter((i) => !i.perm || ctx.has(i.perm));
+              if (!items.length) return null;
+              return (
+                <div key={s.section}>
+                  <div className="nav-section">{s.section}</div>
+                  {items.map((i) => (
+                    <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={current === i.href || current.startsWith(i.href + "/") ? "active" : ""}
+                      aria-current={current === i.href ? "page" : undefined}>
+                      <span aria-hidden style={{ width: 18, textAlign: "center" }}>{i.icon}</span>{i.label}
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
+        </aside>
+        <div className="main">
+          <header className="topbar">
+            <button className="icon-btn menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu">☰</button>
+            <div className="company-switch">
+              <label className="sr-only" htmlFor="company-select">Company</label>
+              <select id="company-select" value={companyId} onChange={(e) => router.push(`/c/${e.target.value}/dashboard`)}>
+                {me.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="spacer" />
+            <label className="sr-only" htmlFor="theme-select">Theme</label>
+            <select id="theme-select" className="hide-sm" style={{ width: "auto" }} value={theme} onChange={(e) => changeTheme(e.target.value)}>
+              <option value="system">System theme</option><option value="light">Light</option><option value="dark">Dark</option>
+            </select>
+            <span className="muted hide-sm">{me.user.fullName}</span>
+            <button className="btn btn-ghost" onClick={() => void logout()}>Sign out</button>
+          </header>
+          <main className="content" id="main">{children}</main>
+        </div>
+      </div>
+    </CompanyContext.Provider>
+  );
+}

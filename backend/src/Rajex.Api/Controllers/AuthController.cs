@@ -25,7 +25,7 @@ public class AuthController(AuthService auth, RajexDbContext db, PermissionServi
     }
 
     /// <summary>Web clients use the httpOnly cookie; mobile clients send the token in the body.</summary>
-    [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting("auth")]
+    [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting("refresh")]
     public async Task<AuthResponse> Refresh(RefreshRequest? req, CancellationToken ct)
     {
         var fromBody = !string.IsNullOrEmpty(req?.RefreshToken);

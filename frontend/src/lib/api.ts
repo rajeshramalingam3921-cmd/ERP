@@ -1,0 +1,84 @@
+// API client. The access token lives only in memory (never localStorage); the refresh token is an
+// httpOnly cookie the browser sends to /api/v1/auth only. On a 401 the client refreshes once and retries.
+
+export type Problem = { title?: string; status?: number; code?: string; errors?: Record<string, string[]>; correlationId?: string };
+
+export class ApiError extends Error {
+  constructor(public status: number, public problem: Problem) {
+    super(ApiError.describe(problem, status));
+  }
+  static describe(p: Problem, status: number): string {
+    if (p.errors) {
+      const first = Object.entries(p.errors).flatMap(([k, v]) => v.map((m) => (k && !m.includes(k) ? `${k}: ${m}` : m)));
+      if (first.length) return first.slice(0, 3).join(" ");
+    }
+    if (status === 429) return "Too many requests. Please wait a moment and try again.";
+    return p.title ?? `Request failed (${status}).`;
+  }
+}
+
+let accessToken: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+let onSessionLost: (() => void) | null = null;
+
+export function setAccessToken(t: string | null) { accessToken = t; }
+export function setSessionLostHandler(fn: () => void) { onSessionLost = fn; }
+
+export async function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const r = await fetch("/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", credentials: "same-origin" });
+      if (!r.ok) { accessToken = null; return false; }
+      accessToken = (await r.json()).accessToken;
+      return true;
+    } catch { return false; } finally { setTimeout(() => (refreshing = null), 0); }
+  })();
+  return refreshing;
+}
+
+type Opts = { method?: string; body?: unknown; headers?: Record<string, string>; raw?: boolean };
+
+export async function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
+  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  if (opts.body !== undefined) headers["content-type"] = "application/json";
+  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+  const res = await fetch(path, {
+    method: opts.method ?? "GET", headers, credentials: "same-origin",
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+  });
+  if (res.status === 401 && retry && !path.startsWith("/api/v1/auth/login")) {
+    if (await refreshSession()) return api<T>(path, opts, false);
+    onSessionLost?.();
+  }
+  if (!res.ok) {
+    let p: Problem = {};
+    try { p = await res.json(); } catch { /* non-JSON */ }
+    throw new ApiError(res.status, p);
+  }
+  if (opts.raw) return res as unknown as T;
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+/** Downloads a file (e.g. CSV export) using the authenticated client. */
+export async function download(path: string, fallbackName: string) {
+  const res = await api<Response>(path, { raw: true });
+  const blob = await res.blob();
+  const cd = res.headers.get("content-disposition") ?? "";
+  const name = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(cd)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = decodeURIComponent(name); a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function qs(params: Record<string, string | number | boolean | null | undefined>) {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") s.set(k, String(v));
+  const str = s.toString();
+  return str ? `?${str}` : "";
+}
+
+export function newIdempotencyKey() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+}

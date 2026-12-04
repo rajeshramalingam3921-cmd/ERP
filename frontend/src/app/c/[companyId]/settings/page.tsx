@@ -1,0 +1,205 @@
+"use client";
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useCompany } from "@/lib/company";
+import { date } from "@/lib/format";
+import { useAction, useApi } from "@/lib/hooks";
+import type { Branch, Company, CostCentre, Department, FinancialYear, Period } from "@/lib/types";
+import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+
+type Tab = "company" | "branches" | "departments" | "cost-centres" | "years";
+
+export default function SettingsPage() {
+  const [tab, setTab] = useState<Tab>("company");
+  return (
+    <>
+      <PageHeader title="Company setup" />
+      <Tabs value={tab} onChange={setTab} tabs={[
+        { id: "company", label: "Company" }, { id: "branches", label: "Branches" }, { id: "departments", label: "Departments" },
+        { id: "cost-centres", label: "Cost centres" }, { id: "years", label: "Financial years & periods" },
+      ]} />
+      {tab === "company" && <CompanyTab />}
+      {tab === "branches" && <BranchesTab />}
+      {tab === "departments" && <SimpleTab<Department> kind="departments" perm="company.manage" title="Departments" />}
+      {tab === "cost-centres" && <SimpleTab<CostCentre> kind="cost-centres" perm="accounts.manage" title="Cost centres and profit centres" profit />}
+      {tab === "years" && <YearsTab />}
+    </>
+  );
+}
+
+function CompanyTab() {
+  const c = useCompany();
+  const { reload } = useAuth();
+  const [f, setF] = useState({ name: c.company.name, legalName: c.company.legalName ?? "", gstin: c.company.gstin ?? "", pan: c.company.pan ?? "",
+    stateCode: c.company.stateCode ?? "", address: c.company.address ?? "", requireJournalApproval: c.company.requireJournalApproval });
+  const act = useAction();
+  const [saved, setSaved] = useState(false);
+  const can = c.has("company.manage");
+  const save = () => act.run(async () => {
+    await api<Company>(c.base, { method: "PUT", body: { ...f, legalName: f.legalName || null, gstin: f.gstin || null, pan: f.pan || null, stateCode: f.stateCode || null, address: f.address || null } });
+    await Promise.all([c.reloadMasters(), reload()]);
+    setSaved(true);
+  });
+  return (
+    <div className="card"><div className="card-body stack">
+      <Alert>{act.error}</Alert>
+      <Alert kind="success">{saved && "Company settings saved."}</Alert>
+      <fieldset disabled={!can} style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="form-grid">
+          <Field label="Code" hint="Cannot be changed"><input value={c.company.code} disabled /></Field>
+          <Field label="Display name"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label="Legal name"><input value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} /></Field>
+          <Field label="GSTIN"><input value={f.gstin} maxLength={15} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></Field>
+          <Field label="PAN"><input value={f.pan} maxLength={10} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} /></Field>
+          <Field label="GST state code"><input value={f.stateCode} maxLength={2} onChange={(e) => setF({ ...f, stateCode: e.target.value })} /></Field>
+          <Field label="Base currency"><input value={c.company.baseCurrency} disabled /></Field>
+          <Field label="Address" wide><textarea value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+          <label className="check field wide"><input type="checkbox" checked={f.requireJournalApproval} onChange={(e) => setF({ ...f, requireJournalApproval: e.target.checked })} /> Require maker-checker approval for journals</label>
+        </div>
+      </fieldset>
+      {can && <div><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save settings</Button></div>}
+    </div></div>
+  );
+}
+
+function BranchesTab() {
+  const c = useCompany();
+  const [edit, setEdit] = useState<{ id: string | null; code: string; name: string; gstin: string; stateCode: string; address: string; isActive: boolean } | null>(null);
+  const act = useAction();
+  const can = c.has("company.manage");
+  const save = () => edit && act.run(async () => {
+    const body = { code: edit.code, name: edit.name, gstin: edit.gstin || null, stateCode: edit.stateCode || null, address: edit.address || null, isActive: edit.isActive };
+    await api<Branch>(edit.id ? `${c.base}/branches/${edit.id}` : `${c.base}/branches`, { method: edit.id ? "PUT" : "POST", body });
+    await c.reloadMasters(); setEdit(null);
+  });
+  return (
+    <div className="card">
+      <div className="card-head"><h2>Branches and locations</h2>{can && <Button variant="primary" onClick={() => { act.setError(null); setEdit({ id: null, code: "", name: "", gstin: "", stateCode: "", address: "", isActive: true }); }}>New branch</Button>}</div>
+      <div className="table-wrap"><table>
+        <thead><tr><th>Code</th><th>Name</th><th>GSTIN</th><th>State</th><th>Status</th><th /></tr></thead>
+        <tbody>{c.branches.map((b) => (
+          <tr key={b.id}><td className="mono">{b.code}</td><td>{b.name} {b.isHeadOffice && <Badge tone="info">Head office</Badge>}</td><td className="mono">{b.gstin}</td><td>{b.stateCode}</td>
+            <td>{b.isActive ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+            <td className="num">{can && <Button variant="ghost" onClick={() => { act.setError(null); setEdit({ id: b.id, code: b.code, name: b.name, gstin: b.gstin ?? "", stateCode: b.stateCode ?? "", address: b.address ?? "", isActive: b.isActive }); }}>Edit</Button>}</td></tr>
+        ))}</tbody>
+      </table></div>
+      <p className="muted small card-body">Each branch has its own document numbering, e.g. JV/HO/2026-27/000001.</p>
+      <Modal title={edit?.id ? "Edit branch" : "New branch"} open={!!edit} onClose={() => setEdit(null)}
+        footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" busy={act.busy} disabled={!edit?.code || !edit?.name} onClick={() => void save()}>Save</Button></>}>
+        {edit && <><Alert>{act.error}</Alert><div className="form-grid">
+          <Field label="Code" hint="Up to 10 characters; used in document numbers"><input value={edit.code} maxLength={10} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
+          <Field label="Name"><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          <Field label="GSTIN"><input value={edit.gstin} maxLength={15} onChange={(e) => setEdit({ ...edit, gstin: e.target.value.toUpperCase() })} /></Field>
+          <Field label="GST state code"><input value={edit.stateCode} maxLength={2} onChange={(e) => setEdit({ ...edit, stateCode: e.target.value })} /></Field>
+          <Field label="Address" wide><textarea value={edit.address} onChange={(e) => setEdit({ ...edit, address: e.target.value })} /></Field>
+          <label className="check"><input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active</label>
+        </div></>}
+      </Modal>
+    </div>
+  );
+}
+
+function SimpleTab<T extends { id: string; code: string; name: string; isActive: boolean; isProfitCentre?: boolean }>({ kind, perm, title, profit }: { kind: string; perm: string; title: string; profit?: boolean }) {
+  const c = useCompany();
+  const { data, error, loading, reload } = useApi<T[]>(`${c.base}/${kind}`);
+  const [edit, setEdit] = useState<{ id: string | null; code: string; name: string; isActive: boolean; isProfitCentre: boolean } | null>(null);
+  const act = useAction();
+  const can = c.has(perm);
+  const save = () => edit && act.run(async () => {
+    await api(edit.id ? `${c.base}/${kind}/${edit.id}` : `${c.base}/${kind}`, { method: edit.id ? "PUT" : "POST", body: { code: edit.code, name: edit.name, isActive: edit.isActive, isProfitCentre: edit.isProfitCentre } });
+    await reload(); if (profit) await c.reloadMasters(); setEdit(null);
+  });
+  return (
+    <div className="card">
+      <div className="card-head"><h2>{title}</h2>{can && <Button variant="primary" onClick={() => { act.setError(null); setEdit({ id: null, code: "", name: "", isActive: true, isProfitCentre: false }); }}>Add</Button>}</div>
+      <Alert>{error}</Alert>
+      {loading && !data ? <Loading /> : (
+        <table>
+          <thead><tr><th>Code</th><th>Name</th>{profit && <th>Kind</th>}<th>Status</th><th /></tr></thead>
+          <tbody>
+            {data?.length === 0 && <tr><td colSpan={5} className="muted">None yet.</td></tr>}
+            {data?.map((x) => (
+              <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}</td>{profit && <td>{x.isProfitCentre ? "Profit centre" : "Cost centre"}</td>}
+                <td>{x.isActive ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+                <td className="num">{can && <Button variant="ghost" onClick={() => { act.setError(null); setEdit({ id: x.id, code: x.code, name: x.name, isActive: x.isActive, isProfitCentre: !!x.isProfitCentre }); }}>Edit</Button>}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Modal title={edit?.id ? "Edit" : "Add"} open={!!edit} onClose={() => setEdit(null)}
+        footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" busy={act.busy} disabled={!edit?.code || !edit?.name} onClick={() => void save()}>Save</Button></>}>
+        {edit && <><Alert>{act.error}</Alert><div className="form-grid">
+          <Field label="Code"><input value={edit.code} maxLength={20} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
+          <Field label="Name"><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          {profit && <label className="check"><input type="checkbox" checked={edit.isProfitCentre} onChange={(e) => setEdit({ ...edit, isProfitCentre: e.target.checked })} /> Profit centre</label>}
+          <label className="check"><input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active</label>
+        </div></>}
+      </Modal>
+    </div>
+  );
+}
+
+function YearsTab() {
+  const c = useCompany();
+  const { data, error, loading, reload } = useApi<FinancialYear[]>(`${c.base}/financial-years`);
+  const [create, setCreate] = useState<{ startDate: string; endDate: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "close" | "reopen" | "closeYear"; period?: Period; year?: FinancialYear } | null>(null);
+  const act = useAction();
+
+  const nextYear = () => {
+    const last = data?.[0];
+    if (!last) return { startDate: "", endDate: "" };
+    const s = new Date(`${last.endDate}T00:00:00`); s.setDate(s.getDate() + 1);
+    const e = new Date(s); e.setFullYear(e.getFullYear() + 1); e.setDate(e.getDate() - 1);
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { startDate: iso(s), endDate: iso(e) };
+  };
+  const doConfirm = () => confirm && act.run(async () => {
+    if (confirm.kind === "closeYear") await api(`${c.base}/financial-years/${confirm.year!.id}/close`, { method: "POST", body: {} });
+    else await api(`${c.base}/periods/${confirm.period!.id}/${confirm.kind}`, { method: "POST", body: {} });
+    await reload(); setConfirm(null);
+  });
+
+  return (
+    <div className="stack">
+      <Alert>{error}</Alert>
+      {c.has("fy.manage") && <div><Button variant="primary" onClick={() => { act.setError(null); setCreate(nextYear()); }}>New financial year</Button></div>}
+      {loading && !data ? <Loading /> : data?.map((fy) => (
+        <div className="card" key={fy.id}>
+          <div className="card-head">
+            <h2>FY {fy.code} <span className="muted small">({date(fy.startDate)} – {date(fy.endDate)})</span></h2>
+            <div className="row gap-sm">{fy.status === "Open" ? <Badge tone="good">Open</Badge> : <Badge tone="bad">Closed</Badge>}
+              {fy.status === "Open" && c.has("period.close") && c.has("fy.manage") && <Button variant="ghost" onClick={() => { act.setError(null); setConfirm({ kind: "closeYear", year: fy }); }}>Close year</Button>}</div>
+          </div>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Period</th><th>From</th><th>To</th><th>Status</th><th /></tr></thead>
+            <tbody>{fy.periods.map((p) => (
+              <tr key={p.id}><td>{p.name}</td><td>{date(p.startDate)}</td><td>{date(p.endDate)}</td>
+                <td>{p.status === "Open" ? <Badge tone="good">Open</Badge> : <Badge tone="neutral">🔒 Closed</Badge>}</td>
+                <td className="num">{c.has("period.close") && fy.status === "Open" && (p.status === "Open"
+                  ? <Button variant="ghost" onClick={() => { act.setError(null); setConfirm({ kind: "close", period: p }); }}>Close</Button>
+                  : <Button variant="ghost" onClick={() => { act.setError(null); setConfirm({ kind: "reopen", period: p }); }}>Reopen</Button>)}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      ))}
+      <Modal title="New financial year" open={!!create} onClose={() => setCreate(null)}
+        footer={<><Button onClick={() => setCreate(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void act.run(async () => {
+          await api(`${c.base}/financial-years`, { method: "POST", body: create }); await reload(); setCreate(null);
+        })}>Create</Button></>}>
+        {create && <><Alert>{act.error}</Alert><div className="form-grid">
+          <Field label="Start date"><input type="date" value={create.startDate} onChange={(e) => setCreate({ ...create, startDate: e.target.value })} /></Field>
+          <Field label="End date"><input type="date" value={create.endDate} onChange={(e) => setCreate({ ...create, endDate: e.target.value })} /></Field>
+        </div><p className="muted small">Monthly accounting periods are created automatically.</p></>}
+      </Modal>
+      <Modal title={confirm?.kind === "closeYear" ? "Close financial year" : confirm?.kind === "close" ? "Close period" : "Reopen period"} open={!!confirm} onClose={() => setConfirm(null)}
+        footer={<><Button onClick={() => setConfirm(null)}>Cancel</Button><Button variant={confirm?.kind === "reopen" ? "primary" : "danger"} busy={act.busy} onClick={() => void doConfirm()}>Confirm</Button></>}>
+        <Alert>{act.error}</Alert>
+        {confirm?.kind === "close" && <p>No journals can be posted into <strong>{confirm.period?.name}</strong> after it is closed. It can be reopened by an authorised user while the year is open.</p>}
+        {confirm?.kind === "reopen" && <p>Reopening <strong>{confirm.period?.name}</strong> allows postings into it again. This is recorded in the audit log.</p>}
+        {confirm?.kind === "closeYear" && <p>Closing FY <strong>{confirm.year?.code}</strong> is permanent through the application. All periods must already be closed.</p>}
+      </Modal>
+    </div>
+  );
+}
