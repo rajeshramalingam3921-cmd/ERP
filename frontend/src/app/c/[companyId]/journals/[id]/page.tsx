@@ -79,7 +79,7 @@ export default function JournalDetail() {
               <tr key={l.id}>
                 <td className="muted">{l.lineNo}</td>
                 <td><Link href={`${c.path}/reports/ledger?account=${l.accountId}`}><span className="mono">{l.accountCode}</span> {l.accountName}</Link></td>
-                <td className="muted">{l.description}</td>
+                <td className="muted">{l.partyName && <div><span className="badge">Supplier</span> {l.partyName}</div>}{l.description}</td>
                 <td className="num">{moneyOrBlank(l.debit)}</td><td className="num">{moneyOrBlank(l.credit)}</td>
               </tr>
             ))}</tbody>

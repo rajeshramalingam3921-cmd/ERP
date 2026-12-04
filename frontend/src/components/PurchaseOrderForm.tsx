@@ -1,0 +1,109 @@
+"use client";
+import { useRef, useState } from "react";
+import { api, newIdempotencyKey } from "@/lib/api";
+import { useCompany } from "@/lib/company";
+import { lineAmount, money, parseDecimal, todayIso } from "@/lib/format";
+import { useAction } from "@/lib/hooks";
+import type { PurchaseOrder, Requisition } from "@/lib/types";
+import { Alert, Button, Field } from "./ui";
+import { AccountSelect, BranchSelect, defaultBranchId, purchaseAccounts, SupplierSelect, useSuppliers } from "./purchasing";
+
+export const GST_RATES = [0, 0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28, 40];
+
+type Row = { key: number; requisitionLineId: string | null; description: string; accountId: string; quantity: string; uom: string; rate: string; gstRate: string };
+let k = 0;
+const blank = (): Row => ({ key: ++k, requisitionLineId: null, description: "", accountId: "", quantity: "", uom: "NOS", rate: "", gstRate: "18" });
+
+/** Mirrors the server: intra-state splits GST into CGST+SGST rounded separately. */
+export function gstPreview(taxable: number, rate: number, inter: boolean) {
+  if (inter) return lineAmount(taxable, rate / 100);
+  return 2 * lineAmount(taxable, rate / 200);
+}
+
+export function PurchaseOrderForm({ existing, requisition, onSaved }: { existing?: PurchaseOrder; requisition?: Requisition; onSaved: (p: PurchaseOrder) => void }) {
+  const c = useCompany();
+  const { suppliers } = useSuppliers();
+  const [branchId, setBranchId] = useState(existing?.branchId ?? requisition?.branchId ?? defaultBranchId(c.branches));
+  const [supplierId, setSupplierId] = useState(existing?.supplierId ?? "");
+  const [orderDate, setOrderDate] = useState(existing?.orderDate ?? todayIso());
+  const [expectedDate, setExpected] = useState(existing?.expectedDate ?? requisition?.requiredBy ?? "");
+  const [terms, setTerms] = useState(existing?.terms ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? (requisition ? `From requisition ${requisition.number}` : ""));
+  const [rows, setRows] = useState<Row[]>(() => {
+    if (existing) return existing.lines.map((l) => ({ key: ++k, requisitionLineId: l.requisitionLineId, description: l.description, accountId: l.accountId, quantity: String(l.quantity), uom: l.uom, rate: String(l.rate), gstRate: String(l.gstRate) }));
+    if (requisition) return requisition.lines.filter((l) => l.quantity > l.orderedQuantity).map((l) => ({
+      key: ++k, requisitionLineId: l.id, description: l.description, accountId: l.accountId ?? "", quantity: String(Number((l.quantity - l.orderedQuantity).toFixed(3))),
+      uom: l.uom, rate: l.estimatedRate ? String(l.estimatedRate) : "", gstRate: "18" }));
+    return [blank()];
+  });
+  const act = useAction();
+  const key = useRef(newIdempotencyKey());
+  const accounts = purchaseAccounts(c.accounts);
+  const upd = (key: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
+
+  const supplier = suppliers.find((s) => s.id === supplierId);
+  const ourState = c.branches.find((b) => b.id === branchId)?.stateCode || c.company.stateCode;
+  const inter = !!supplier?.stateCode && !!ourState && supplier.stateCode !== ourState;
+  const parsed = rows.map((r) => ({ q: parseDecimal(r.quantity, 3), rate: parseDecimal(r.rate, 4), gst: Number(r.gstRate) }));
+  const amounts = parsed.map((p) => (p.q && p.rate !== null ? lineAmount(p.q, p.rate) : 0));
+  const taxable = amounts.reduce((a, b) => a + b, 0);
+  const tax = amounts.reduce((a, v, i) => a + gstPreview(v, parsed[i].gst, inter), 0);
+
+  const save = () => {
+    if (!supplierId) return act.setError("Choose a supplier.");
+    for (const [i, r] of rows.entries()) {
+      if (!r.description.trim()) return act.setError(`Line ${i + 1}: description is required.`);
+      if (!r.accountId) return act.setError(`Line ${i + 1}: choose the account to debit on receipt.`);
+      if (!parsed[i].q) return act.setError(`Line ${i + 1}: quantity must be positive (max 3 decimals).`);
+      if (parsed[i].rate === null) return act.setError(`Line ${i + 1}: rate is required (max 4 decimals).`);
+    }
+    void act.run(async () => {
+      const body = { branchId, supplierId, orderDate, expectedDate: expectedDate || null, terms: terms || null, notes: notes || null,
+        lines: rows.map((r, i) => ({ requisitionLineId: r.requisitionLineId, description: r.description.trim(), accountId: r.accountId, quantity: parsed[i].q, uom: r.uom || "NOS", rate: parsed[i].rate, gstRate: parsed[i].gst })) };
+      onSaved(existing
+        ? await api<PurchaseOrder>(`${c.base}/purchase-orders/${existing.id}`, { method: "PUT", body })
+        : await api<PurchaseOrder>(`${c.base}/purchase-orders`, { method: "POST", body, headers: { "Idempotency-Key": key.current } }));
+    });
+  };
+
+  return (
+    <div className="stack">
+      <Alert>{act.error}</Alert>
+      <div className="card"><div className="card-body"><div className="form-grid">
+        <SupplierSelect value={supplierId} onChange={setSupplierId} suppliers={suppliers} />
+        <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing || !!requisition} />
+        <Field label="Order date"><input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} /></Field>
+        <Field label="Expected delivery"><input type="date" value={expectedDate} min={orderDate} onChange={(e) => setExpected(e.target.value)} /></Field>
+        <Field label="Terms" wide><textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={2000} placeholder="Delivery, payment and warranty terms" /></Field>
+        <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
+      </div>
+        {supplier && <p className="muted small">GST: {inter ? "inter-state supply (IGST)" : "intra-state supply (CGST + SGST)"}{!supplier.stateCode && " — supplier has no state code; treated as intra-state"}.</p>}
+      </div></div>
+      <div className="card"><div className="table-wrap"><table className="lines-table">
+        <thead><tr><th>#</th><th style={{ minWidth: 200 }}>Description</th><th style={{ minWidth: 200 }}>Debit account</th><th className="num">Qty</th><th>UoM</th><th className="num">Rate</th><th>GST %</th><th className="num">Taxable</th><th /></tr></thead>
+        <tbody>{rows.map((r, i) => (
+          <tr key={r.key}>
+            <td className="muted">{i + 1}</td>
+            <td><input aria-label={`Line ${i + 1} description`} value={r.description} onChange={(e) => upd(r.key, { description: e.target.value })} maxLength={500} /></td>
+            <td><AccountSelect ariaLabel={`Line ${i + 1} account`} value={r.accountId} onChange={(v) => upd(r.key, { accountId: v })} accounts={accounts} /></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && !parsed[i].q} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
+            <td style={{ width: 80 }}><input aria-label={`Line ${i + 1} unit`} value={r.uom} onChange={(e) => upd(r.key, { uom: e.target.value.toUpperCase() })} maxLength={20} /></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} rate`} inputMode="decimal" value={r.rate} aria-invalid={r.rate !== "" && parsed[i].rate === null} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
+            <td style={{ width: 90 }}><select aria-label={`Line ${i + 1} GST rate`} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
+            <td className="num">{amounts[i] ? money(amounts[i]) : ""}</td>
+            <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
+          </tr>
+        ))}</tbody>
+        <tfoot>
+          <tr><td colSpan={7}>Taxable value</td><td className="num">{money(taxable)}</td><td /></tr>
+          <tr><td colSpan={7}>GST (estimate)</td><td className="num">{money(tax)}</td><td /></tr>
+          <tr><td colSpan={7}>Order total</td><td className="num"><strong>{money(taxable + tax)}</strong></td><td /></tr>
+        </tfoot>
+      </table></div>
+        {!requisition && <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank()])}>+ Add line</Button></div>}
+      </div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
+        <span className="muted small">Totals are calculated by the server when saved.</span></div>
+    </div>
+  );
+}

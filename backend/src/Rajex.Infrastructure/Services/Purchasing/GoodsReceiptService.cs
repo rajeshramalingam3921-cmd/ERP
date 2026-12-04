@@ -13,7 +13,7 @@ public record GoodsReceiptInput(Guid PurchaseOrderId, DateOnly ReceiptDate, [Max
     [Required, MinLength(1), MaxLength(200)] List<GoodsReceiptLineInput> Lines);
 
 public record GoodsReceiptLineView(Guid Id, int LineNo, Guid PurchaseOrderLineId, string Description, string Uom, decimal Quantity, decimal Rate, decimal Amount,
-    decimal InvoicedQuantity, decimal InvoicedAmount);
+    decimal InvoicedQuantity, decimal InvoicedAmount, decimal GstRate);
 public record GoodsReceiptView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, Guid PurchaseOrderId, string? PurchaseOrderNumber,
     DateOnly ReceiptDate, string? SupplierDeliveryNote, ReceiptStatus Status, decimal TotalAmount, Guid? JournalId, string? Notes, Guid? CreatedBy,
     DateTimeOffset CreatedAt, IReadOnlyList<GoodsReceiptLineView> Lines);
@@ -191,6 +191,6 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
         return list.Select(g => new GoodsReceiptView(g.Id, g.Number, g.BranchId, g.SupplierId, names.GetValueOrDefault(g.SupplierId, ""), g.PurchaseOrderId,
             pos.GetValueOrDefault(g.PurchaseOrderId), g.ReceiptDate, g.SupplierDeliveryNote, g.Status, g.TotalAmount, g.JournalId, g.Notes, g.CreatedBy, g.CreatedAt,
             g.Lines.OrderBy(l => l.LineNo).Select(l => new GoodsReceiptLineView(l.Id, l.LineNo, l.PurchaseOrderLineId, pls[l.PurchaseOrderLineId].Description,
-                pls[l.PurchaseOrderLineId].Uom, l.Quantity, l.Rate, l.Amount, l.InvoicedQuantity, l.InvoicedAmount)).ToList())).ToList();
+                pls[l.PurchaseOrderLineId].Uom, l.Quantity, l.Rate, l.Amount, l.InvoicedQuantity, l.InvoicedAmount, pls[l.PurchaseOrderLineId].GstRate)).ToList())).ToList();
     }
 }

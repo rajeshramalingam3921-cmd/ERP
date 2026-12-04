@@ -31,7 +31,27 @@ export function fyRange(startMonth: number, iso = todayIso()): { from: string; t
 
 export const STATUS_LABEL: Record<string, string> = {
   Draft: "Draft", PendingApproval: "Pending approval", Posted: "Posted", Reversed: "Reversed", Cancelled: "Cancelled",
+  Approved: "Approved", Rejected: "Rejected", Closed: "Closed",
 };
+
+export const MATCH_LABEL: Record<string, string> = { NotApplicable: "No PO", Matched: "Matched", Exception: "Exception" };
+export const MODE_LABEL: Record<string, string> = { BankTransfer: "Bank transfer", Cheque: "Cheque", Upi: "UPI", Cash: "Cash", Other: "Other" };
+
+/** Parses a quantity (up to 3 decimals) or rate (up to 4 decimals); null when invalid. */
+export function parseDecimal(s: string, decimals: number): number | null {
+  const t = s.replace(/,/g, "").trim();
+  if (t === "") return null;
+  if (!new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`).test(t)) return null;
+  return Number(t);
+}
+
+/** qty × rate rounded half away from zero to paise, matching the server. */
+export const lineAmount = (qty: number, rate: number) => {
+  const v = qty * rate;
+  return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
+};
+
+export const qtyFmt = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 3 });
 
 /** Parses a user-typed amount. Rejects more than 2 decimals rather than silently rounding. */
 export function parseAmount(s: string): number | null {

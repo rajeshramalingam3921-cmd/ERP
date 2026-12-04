@@ -32,15 +32,21 @@ function CompanyTab() {
   const c = useCompany();
   const { reload } = useAuth();
   const [f, setF] = useState({ name: c.company.name, legalName: c.company.legalName ?? "", gstin: c.company.gstin ?? "", pan: c.company.pan ?? "",
-    stateCode: c.company.stateCode ?? "", address: c.company.address ?? "", requireJournalApproval: c.company.requireJournalApproval });
+    stateCode: c.company.stateCode ?? "", address: c.company.address ?? "", requireJournalApproval: c.company.requireJournalApproval,
+    requirePurchaseApproval: c.company.requirePurchaseApproval, requirePaymentApproval: c.company.requirePaymentApproval,
+    purchasePriceTolerancePercent: String(c.company.purchasePriceTolerancePercent ?? 0) });
   const act = useAction();
   const [saved, setSaved] = useState(false);
   const can = c.has("company.manage");
-  const save = () => act.run(async () => {
-    await api<Company>(c.base, { method: "PUT", body: { ...f, legalName: f.legalName || null, gstin: f.gstin || null, pan: f.pan || null, stateCode: f.stateCode || null, address: f.address || null } });
+  const save = () => {
+    const tol = Number(f.purchasePriceTolerancePercent);
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(f.purchasePriceTolerancePercent.trim()) || tol > 100) { act.setError("Price tolerance must be 0–100 with at most 2 decimals."); return; }
+    return act.run(async () => {
+    await api<Company>(c.base, { method: "PUT", body: { ...f, purchasePriceTolerancePercent: tol, legalName: f.legalName || null, gstin: f.gstin || null, pan: f.pan || null, stateCode: f.stateCode || null, address: f.address || null } });
     await Promise.all([c.reloadMasters(), reload()]);
     setSaved(true);
   });
+  };
   return (
     <div className="card"><div className="card-body stack">
       <Alert>{act.error}</Alert>
@@ -56,6 +62,11 @@ function CompanyTab() {
           <Field label="Base currency"><input value={c.company.baseCurrency} disabled /></Field>
           <Field label="Address" wide><textarea value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
           <label className="check field wide"><input type="checkbox" checked={f.requireJournalApproval} onChange={(e) => setF({ ...f, requireJournalApproval: e.target.checked })} /> Require maker-checker approval for journals</label>
+          <label className="check field wide"><input type="checkbox" checked={f.requirePurchaseApproval} onChange={(e) => setF({ ...f, requirePurchaseApproval: e.target.checked })} /> Require approval for purchase requisitions and orders</label>
+          <label className="check field wide"><input type="checkbox" checked={f.requirePaymentApproval} onChange={(e) => setF({ ...f, requirePaymentApproval: e.target.checked })} /> Require approval for supplier payments</label>
+          <Field label="Invoice price tolerance (%)" hint="Invoice rates within this % of the PO rate match automatically; others need approval.">
+            <input inputMode="decimal" value={f.purchasePriceTolerancePercent} onChange={(e) => setF({ ...f, purchasePriceTolerancePercent: e.target.value })} />
+          </Field>
         </div>
       </fieldset>
       {can && <div><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save settings</Button></div>}

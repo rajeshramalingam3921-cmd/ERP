@@ -166,10 +166,10 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 
 /* ---------- Badges, alerts ---------- */
 .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
-.badge-posted, .tone-good { background: var(--good-soft); color: var(--good); }
+.badge-posted, .badge-approved, .tone-good { background: var(--good-soft); color: var(--good); }
 .badge-pendingapproval, .tone-warn { background: var(--warn-soft); color: var(--warn); }
-.badge-reversed, .badge-cancelled, .tone-bad { background: var(--bad-soft); color: var(--bad); }
-.badge-draft, .tone-neutral { background: var(--surface-2); color: var(--text-2); }
+.badge-reversed, .badge-cancelled, .badge-rejected, .tone-bad { background: var(--bad-soft); color: var(--bad); }
+.badge-draft, .badge-closed, .tone-neutral { background: var(--surface-2); color: var(--text-2); }
 .tone-info { background: var(--info-soft); color: var(--info); }
 .alert { display: flex; gap: 10px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid; margin-bottom: 14px; }
 .alert-error { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 35%, transparent); color: var(--bad); }

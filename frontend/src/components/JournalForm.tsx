@@ -6,10 +6,11 @@ import { money, parseAmount, sumPaise, todayIso } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import { ACCOUNT_TYPES, type Journal } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
+import { useSuppliers } from "./purchasing";
 
-type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string };
+type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string; partyId: string };
 let rowKey = 0;
-const blank = (): Row => ({ key: ++rowKey, accountId: "", debit: "", credit: "", description: "", costCentreId: "" });
+const blank = (): Row => ({ key: ++rowKey, accountId: "", debit: "", credit: "", description: "", costCentreId: "", partyId: "" });
 
 export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved: (j: Journal) => void }) {
   const c = useCompany();
@@ -20,9 +21,11 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
   const [narration, setNarration] = useState(existing?.narration ?? "");
   const [reference, setReference] = useState(existing?.reference ?? "");
   const [rows, setRows] = useState<Row[]>(existing
-    ? existing.lines.map((l) => ({ key: ++rowKey, accountId: l.accountId, debit: l.debit ? String(l.debit) : "", credit: l.credit ? String(l.credit) : "", description: l.description ?? "", costCentreId: l.costCentreId ?? "" }))
+    ? existing.lines.map((l) => ({ key: ++rowKey, accountId: l.accountId, debit: l.debit ? String(l.debit) : "", credit: l.credit ? String(l.credit) : "", description: l.description ?? "", costCentreId: l.costCentreId ?? "", partyId: l.partyId ?? "" }))
     : [blank(), blank()]);
   const { busy, error, setError, run } = useAction();
+  const { suppliers } = useSuppliers(true);
+  const isPayable = (accountId: string) => c.accounts.find((a) => a.id === accountId)?.subtype === "Payable";
   // One key per form instance: double clicks and retries cannot create duplicate journals.
   const idemKey = useRef(newIdempotencyKey());
 
@@ -46,6 +49,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
       if (!r.accountId && !dr && !cr) continue;
       if (!r.accountId) return `Line ${i + 1}: choose an account.`;
       if ((dr > 0) === (cr > 0)) return `Line ${i + 1}: enter either a debit or a credit.`;
+      if (isPayable(r.accountId) && !r.partyId) return `Line ${i + 1}: choose the supplier for this payables line.`;
     }
     if (diff !== 0) return `Debits and credits differ by ${money(Math.abs(diff))}.`;
     return null;
@@ -58,7 +62,8 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
       const body = {
         branchId, journalDate, type, narration, reference: reference || null,
         lines: rows.map((r, i) => ({ r, p: parsed[i] })).filter(({ r, p }) => r.accountId || p.dr || p.cr)
-          .map(({ r, p }) => ({ accountId: r.accountId, debit: p.dr ?? 0, credit: p.cr ?? 0, description: r.description || null, costCentreId: r.costCentreId || null })),
+          .map(({ r, p }) => ({ accountId: r.accountId, debit: p.dr ?? 0, credit: p.cr ?? 0, description: r.description || null, costCentreId: r.costCentreId || null,
+            ...(isPayable(r.accountId) && r.partyId ? { partyType: "Supplier", partyId: r.partyId } : {}) })),
       };
       const j = existing
         ? await api<Journal>(`${c.base}/journals/${existing.id}`, { method: "PUT", body })
@@ -99,7 +104,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
       <div className="card">
         <div className="table-wrap">
           <table className="lines-table">
-            <thead><tr><th style={{ width: 36 }}>#</th><th style={{ minWidth: 240 }}>Account</th><th style={{ minWidth: 180 }}>Line note</th>
+            <thead><tr><th style={{ width: 36 }}>#</th><th style={{ minWidth: 240 }}>Account</th><th style={{ minWidth: 180 }}>Party / line note</th>
               {c.costCentres.length > 0 && <th>Cost centre</th>}<th className="num" style={{ width: 150 }}>Debit</th><th className="num" style={{ width: 150 }}>Credit</th><th style={{ width: 40 }} /></tr></thead>
             <tbody>
               {rows.map((r, i) => (
@@ -115,7 +120,15 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
                       ))}
                     </select>
                   </td>
-                  <td><input aria-label={`Line ${i + 1} note`} value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={500} /></td>
+                  <td>
+                    {isPayable(r.accountId) && (
+                      <select aria-label={`Line ${i + 1} supplier`} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
+                        <option value="">Supplier (required)…</option>
+                        {suppliers.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
+                      </select>
+                    )}
+                    <input aria-label={`Line ${i + 1} note`} value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={500} />
+                  </td>
                   {c.costCentres.length > 0 && (
                     <td><select aria-label={`Line ${i + 1} cost centre`} value={r.costCentreId} onChange={(e) => update(r.key, { costCentreId: e.target.value })}>
                       <option value="">—</option>{c.costCentres.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}

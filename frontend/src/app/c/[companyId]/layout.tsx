@@ -15,11 +15,23 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "journals", label: "Journals", icon: "≡", perm: "journal.view" },
     { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },
   ] },
+  { section: "Purchasing", items: [
+    { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },
+    { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view" },
+    { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view" },
+    { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view" },
+    { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view" },
+    { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view" },
+  ] },
   { section: "Reports", items: [
     { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
     { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
     { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
     { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
+    { href: "reports/supplier-aging", label: "Payables aging", icon: "⧗", perm: "purchase.view" },
+    { href: "reports/supplier-ledger", label: "Supplier ledger", icon: "▤", perm: "purchase.view" },
+    { href: "reports/grni", label: "Received not invoiced", icon: "⇄", perm: "purchase.view" },
+    { href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" },
   ] },
   { section: "Administration", items: [
     { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view" },
