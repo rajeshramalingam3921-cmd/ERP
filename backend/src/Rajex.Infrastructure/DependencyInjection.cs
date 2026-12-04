@@ -3,6 +3,7 @@ using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Security;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Purchasing;
+using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure;
 
@@ -29,6 +30,15 @@ public static class DependencyInjection
         services.AddScoped<SupplierInvoiceService>();
         services.AddScoped<SupplierPaymentService>();
         services.AddScoped<PurchaseReportService>();
+        services.AddScoped<SalesSupport>();
+        services.AddScoped<CustomerService>();
+        services.AddScoped<QuotationService>();
+        services.AddScoped<SalesOrderService>();
+        services.AddScoped<DeliveryService>();
+        services.AddScoped<SalesInvoiceService>();
+        services.AddScoped<CustomerReceiptService>();
+        services.AddScoped<CustomerNoteService>();
+        services.AddScoped<SalesReportService>();
         return services;
     }
 }

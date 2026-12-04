@@ -132,7 +132,7 @@ public class Api(HttpClient http)
     public Task<ApiResult> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url);
 }
 
-public record Line(string Account, decimal Debit, decimal Credit, Guid? Supplier = null);
+public record Line(string Account, decimal Debit, decimal Credit, Guid? Supplier = null, Guid? Customer = null);
 
 public class CompanyCtx(ApiFixture fx, Api admin, Guid id)
 {
@@ -167,7 +167,7 @@ public class CompanyCtx(ApiFixture fx, Api admin, Guid id)
     {
         branchId = HeadOffice, journalDate = date, narration = "Test entry", type = "Manual",
         lines = lines.Select(l => new { accountId = Accounts[l.Account], debit = l.Debit, credit = l.Credit,
-            partyType = l.Supplier is null ? null : "Supplier", partyId = l.Supplier }),
+            partyType = l.Supplier is not null ? "Supplier" : l.Customer is not null ? "Customer" : null, partyId = l.Supplier ?? l.Customer }),
     };
 
     public Task<ApiResult> CreateAsync(Api api, string date, Line[] lines, string? key = null) =>
@@ -178,6 +178,15 @@ public class CompanyCtx(ApiFixture fx, Api admin, Guid id)
     {
         code ??= "S" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var r = await Admin.PostAsync($"{Base}/suppliers", new { code, name = $"Supplier {code}", stateCode, paymentTermsDays = terms });
+        r.EnsureStatus(HttpStatusCode.Created);
+        return r.Body!["id"]!.GetValue<Guid>();
+    }
+
+    /// <summary>Creates a customer (default: same GST state as the company, i.e. intra-state).</summary>
+    public async Task<Guid> CustomerAsync(string? stateCode = "33", int terms = 30, decimal? creditLimit = null, string? code = null)
+    {
+        code ??= "C" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var r = await Admin.PostAsync($"{Base}/customers", new { code, name = $"Customer {code}", stateCode, paymentTermsDays = terms, creditLimit });
         r.EnsureStatus(HttpStatusCode.Created);
         return r.Body!["id"]!.GetValue<Guid>();
     }

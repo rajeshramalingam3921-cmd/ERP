@@ -354,6 +354,8 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             // Control accounts carry a sub-ledger: every payable line must name its supplier so the sub-ledger reconciles.
             if (acc.Subtype == AccountSubtype.Payable && lines[i].PartyType != PartyType.Supplier)
                 throw new BusinessRuleException("journal.party_required", $"Line {i + 1}: {acc.Code} {acc.Name} is a payables control account; select the supplier.");
+            if (acc.Subtype == AccountSubtype.Receivable && lines[i].PartyType != PartyType.Customer)
+                throw new BusinessRuleException("journal.party_required", $"Line {i + 1}: {acc.Code} {acc.Name} is a receivables control account; select the customer.");
         }
 
         var supplierIds = lines.Where(l => l.PartyType == PartyType.Supplier).Select(l => l.PartyId!.Value).Distinct().ToList();
@@ -362,8 +364,12 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             var found = await db.Suppliers.CountAsync(s => supplierIds.Contains(s.Id) && s.CompanyId == companyId, ct);
             if (found != supplierIds.Count) throw new BusinessRuleException("journal.party", "A supplier on this journal was not found.");
         }
-        if (lines.Any(l => l.PartyType == PartyType.Customer))
-            throw new BusinessRuleException("journal.party", "Customer sub-ledgers are not available yet.");
+        var customerIds = lines.Where(l => l.PartyType == PartyType.Customer).Select(l => l.PartyId!.Value).Distinct().ToList();
+        if (customerIds.Count > 0)
+        {
+            var found = await db.Customers.CountAsync(c => customerIds.Contains(c.Id) && c.CompanyId == companyId, ct);
+            if (found != customerIds.Count) throw new BusinessRuleException("journal.party", "A customer on this journal was not found.");
+        }
 
         var ccIds = lines.Where(l => l.CostCentreId is not null).Select(l => l.CostCentreId!.Value).Distinct().ToList();
         if (ccIds.Count > 0)

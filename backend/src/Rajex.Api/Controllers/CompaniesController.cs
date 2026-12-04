@@ -32,7 +32,7 @@ public class CompaniesController(CompanyService companies, RajexDbContext db) : 
     [HttpPut("{companyId:guid}"), CompanyAccess]
     public Task<Company> Update(Guid companyId, UpdateCompanyBody b, CancellationToken ct) =>
         companies.UpdateAsync(HttpContext.GetActor(), new UpdateCompanyRequest(b.Name, b.LegalName, b.Gstin, b.Pan, b.StateCode, b.Address, b.RequireJournalApproval,
-            b.RequirePurchaseApproval, b.RequirePaymentApproval, b.PurchasePriceTolerancePercent), ct);
+            b.RequirePurchaseApproval, b.RequirePaymentApproval, b.PurchasePriceTolerancePercent, b.RequireSalesOrderApproval), ct);
 
     [HttpGet("~/api/v1/permissions"), AllowAnonymous]
     public IEnumerable<object> PermissionCatalog() => Permissions.All.Select(p => new { code = p.Key, description = p.Value });

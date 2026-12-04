@@ -28,6 +28,14 @@ public static class Permissions
     public const string PurchaseInvoice = "purchase.invoice";
     public const string PaymentsCreate = "payments.create";
     public const string PaymentsApprove = "payments.approve";
+    public const string CustomersView = "customers.view";
+    public const string CustomersManage = "customers.manage";
+    public const string SalesView = "sales.view";
+    public const string SalesCreate = "sales.create";
+    public const string SalesApprove = "sales.approve";
+    public const string SalesDeliver = "sales.deliver";
+    public const string SalesInvoice = "sales.invoice";
+    public const string ReceiptsCreate = "receipts.create";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -56,6 +64,14 @@ public static class Permissions
         [PurchaseInvoice] = "Enter, post and cancel supplier invoices",
         [PaymentsCreate] = "Create supplier payments",
         [PaymentsApprove] = "Approve and post supplier payments",
+        [CustomersView] = "View customers, salespersons and customer ledgers",
+        [CustomersManage] = "Create and edit customers, credit limits and salespersons",
+        [SalesView] = "View quotations, sales orders, deliveries, invoices, receipts and notes",
+        [SalesCreate] = "Create and submit quotations and sales orders",
+        [SalesApprove] = "Approve sales orders, credit-limit overrides and credit notes; cancel posted sales documents",
+        [SalesDeliver] = "Create, dispatch and confirm deliveries",
+        [SalesInvoice] = "Create and post sales invoices, credit notes and debit notes",
+        [ReceiptsCreate] = "Record and post customer receipts",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -63,11 +79,14 @@ public static class Permissions
     {
         ["Administrator"] = All.Keys.ToArray(),
         ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView,
-            SuppliersView, SuppliersManage, PurchaseView, PurchaseInvoice, PaymentsCreate],
+            SuppliersView, SuppliersManage, PurchaseView, PurchaseInvoice, PaymentsCreate,
+            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
-            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView],
+            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView],
         ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate],
         ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive],
+        ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate],
+        ["Dispatcher"] = [CompanyView, CustomersView, SalesView, SalesDeliver],
     };
 }

@@ -30,8 +30,8 @@ public class PermissionService(RajexDbContext db)
             ? null
             : grants.Select(g => g.BranchId!.Value).Distinct().ToList();
 
-        // A role's approval limit applies to every approval it grants (journals, purchase orders/invoices, payments).
-        string[] approvals = [Permissions.JournalApprove, Permissions.PurchaseApprove, Permissions.PaymentsApprove];
+        // A role's approval limit applies to every approval it grants (journals, purchasing, payments, sales).
+        string[] approvals = [Permissions.JournalApprove, Permissions.PurchaseApprove, Permissions.PaymentsApprove, Permissions.SalesApprove];
         var approverRoles = perms.Where(p => approvals.Contains(p.Permission)).Select(p => p.RoleId).ToHashSet();
         var limits = grants.Where(g => approverRoles.Contains(g.RoleId)).Select(g => g.ApprovalLimit).ToList();
         var unlimited = limits.Any(l => l is null);

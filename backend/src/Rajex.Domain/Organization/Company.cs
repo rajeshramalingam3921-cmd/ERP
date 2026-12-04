@@ -23,6 +23,8 @@ public class Company : Entity
     public bool RequirePaymentApproval { get; set; } = true;
     /// <summary>Allowed difference (%) between invoice rate and PO rate before the match becomes an exception.</summary>
     public decimal PurchasePriceTolerancePercent { get; set; }
+    /// <summary>Sales orders need a different user's approval (orders over a customer's credit limit always do).</summary>
+    public bool RequireSalesOrderApproval { get; set; }
     public bool IsActive { get; set; } = true;
 }
 
