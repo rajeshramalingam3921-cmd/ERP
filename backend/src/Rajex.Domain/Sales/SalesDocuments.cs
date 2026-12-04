@@ -151,6 +151,18 @@ public class SalesInvoice : PricedDocument
     /// <summary>Buyer's GSTIN and GST treatment as they stood when the invoice was made (for GST returns).</summary>
     public string? BuyerGstin { get; set; }
     public Rajex.Domain.Tax.CustomerGstTreatment BuyerGstTreatment { get; set; } = Rajex.Domain.Tax.CustomerGstTreatment.Unregistered;
+    /// <summary>E-invoice registration (IRN) as returned by the authorised provider; never generated locally.</summary>
+    public Rajex.Domain.Tax.EInvoiceStatus EInvoiceStatus { get; set; }
+    public string? Irn { get; set; }
+    public string? IrnAckNumber { get; set; }
+    public DateTimeOffset? IrnAckDate { get; set; }
+    public string? SignedQrCode { get; set; }
+    public DateTimeOffset? IrnCancelledAt { get; set; }
+    /// <summary>E-way bill as returned by the authorised provider.</summary>
+    public Rajex.Domain.Tax.EwayBillStatus EwayBillStatus { get; set; }
+    public string? EwayBillNumber { get; set; }
+    public DateTimeOffset? EwayBillDate { get; set; }
+    public DateTimeOffset? EwayBillValidUntil { get; set; }
     public Guid? JournalId { get; set; }
     public List<SalesInvoiceLine> Lines { get; set; } = [];
 }

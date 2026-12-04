@@ -95,3 +95,25 @@ public class TdsChallanLine
     public Guid TdsSectionId { get; set; }
     public decimal Amount { get; set; }
 }
+
+public enum EInvoiceStatus { None, Active, Cancelled }
+public enum EwayBillStatus { None, Active, Cancelled }
+public enum GstPortalOperation { GenerateIrn, CancelIrn, GenerateEwayBill, CancelEwayBill }
+/// <summary>Rejected: the portal/provider refused the request (data problem). Failed: it could not be reached or answered with an error.</summary>
+public enum GstPortalOutcome { Succeeded, Rejected, Failed, NotConfigured }
+public enum TransportMode { Road, Rail, Air, Ship }
+
+/// <summary>Every call (or refused attempt) to the e-invoice / e-way bill provider, kept for audit. Holds no credentials.</summary>
+public class GstPortalRequest : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid SalesInvoiceId { get; set; }
+    public GstPortalOperation Operation { get; set; }
+    public GstPortalOutcome Outcome { get; set; }
+    public string Provider { get; set; } = "";
+    /// <summary>IRN or e-way bill number returned or acted on.</summary>
+    public string? Reference { get; set; }
+    public string? ErrorCode { get; set; }
+    public string? Message { get; set; }
+    public int DurationMs { get; set; }
+}

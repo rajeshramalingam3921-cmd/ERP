@@ -61,6 +61,8 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
     private static (int, string, string) Map(Exception ex) => ex switch
     {
         BusinessRuleException b => (422, b.Code, b.Message),
+        Rajex.Infrastructure.Services.Tax.GstPortalException g => (g.Code == Rajex.Infrastructure.Services.Tax.UnconfiguredGstPortalProvider.NotConfiguredCode ? 503
+            : g.Rejected ? 422 : 502, g.Code, g.Message),
         NotFoundException n => (404, "not_found", n.Message),
         UnauthorizedAccessException u => (401, "unauthorized", u.Message),
         ForbiddenException f => (403, "forbidden", f.Message),

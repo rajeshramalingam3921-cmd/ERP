@@ -80,6 +80,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<TdsSectionRate> TdsSectionRates => Set<TdsSectionRate>();
     public DbSet<TdsChallan> TdsChallans => Set<TdsChallan>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
+    public DbSet<GstPortalRequest> GstPortalRequests => Set<GstPortalRequest>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -571,6 +572,13 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
         {
             e.Property(x => x.BuyerGstin).HasMaxLength(15);
             e.Property(x => x.BuyerGstTreatment).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.EInvoiceStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.EwayBillStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Irn).HasMaxLength(64);
+            e.Property(x => x.IrnAckNumber).HasMaxLength(30);
+            e.Property(x => x.SignedQrCode).HasMaxLength(8000);
+            e.Property(x => x.EwayBillNumber).HasMaxLength(20);
+            e.HasIndex(x => new { x.CompanyId, x.Irn }).IsUnique().HasFilter("irn IS NOT NULL");
             Priced(e);
             e.HasIndex(x => new { x.CompanyId, x.CustomerId, x.Status });
             e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
@@ -690,6 +698,18 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_tds_challans", "amount > 0 AND extract(day from period_month) = 1"));
+        });
+        m.Entity<GstPortalRequest>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.SalesInvoiceId, x.CreatedAt });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Operation).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Provider).HasMaxLength(50);
+            e.Property(x => x.Reference).HasMaxLength(64);
+            e.Property(x => x.ErrorCode).HasMaxLength(50);
+            e.Property(x => x.Message).HasMaxLength(1000);
         });
         m.Entity<TdsChallanLine>(e =>
         {

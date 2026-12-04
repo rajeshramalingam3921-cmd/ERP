@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Security;
@@ -50,6 +51,9 @@ public static class DependencyInjection
         services.AddScoped<Services.Tax.TaxConfigService>();
         services.AddScoped<Services.Tax.TdsService>();
         services.AddScoped<Services.Tax.TaxReportService>();
+        services.AddScoped<Services.Tax.EInvoiceService>();
+        // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
+        services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
         return services;
     }
 }

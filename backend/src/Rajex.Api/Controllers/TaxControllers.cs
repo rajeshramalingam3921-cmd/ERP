@@ -53,3 +53,17 @@ public class TdsChallansController(TdsService svc) : PurchasingControllerBase
     [HttpPost("{id:guid}/reject")] public Task<TdsChallanView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<TdsChallanView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
 }
+
+/// <summary>E-invoice (IRN) and e-way bill for a sales invoice through the configured provider. Without one, calls are refused (503).</summary>
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/sales-invoices/{id:guid}")]
+public class EInvoiceController(EInvoiceService svc) : PurchasingControllerBase
+{
+    [HttpGet("einvoice")] public Task<EInvoiceState> State(Guid companyId, Guid id, CancellationToken ct) => svc.StateAsync(Actor, id, ct);
+    [HttpGet("einvoice/readiness")] public Task<EInvoiceReadiness> Readiness(Guid companyId, Guid id, CancellationToken ct) => svc.ReadinessAsync(Actor, id, ct);
+    [HttpGet("einvoice/log")] public Task<List<GstPortalLogView>> Log(Guid companyId, Guid id, CancellationToken ct) => svc.LogAsync(Actor, id, ct);
+    [HttpPost("einvoice/generate")] public Task<EInvoiceState> Generate(Guid companyId, Guid id, CancellationToken ct) => svc.GenerateIrnAsync(Actor, id, ct);
+    [HttpPost("einvoice/cancel")] public Task<EInvoiceState> Cancel(Guid companyId, Guid id, PortalCancelInput b, CancellationToken ct) => svc.CancelIrnAsync(Actor, id, b, ct);
+    [HttpPost("eway-bill/generate")] public Task<EInvoiceState> GenerateEwb(Guid companyId, Guid id, EwayBillInput b, CancellationToken ct) => svc.GenerateEwayBillAsync(Actor, id, b, ct);
+    [HttpPost("eway-bill/cancel")] public Task<EInvoiceState> CancelEwb(Guid companyId, Guid id, PortalCancelInput b, CancellationToken ct) => svc.CancelEwayBillAsync(Actor, id, b, ct);
+}

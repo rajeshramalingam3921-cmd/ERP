@@ -4434,6 +4434,31 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.Property<string>("EInvoiceStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("e_invoice_status");
+
+                    b.Property<DateTimeOffset?>("EwayBillDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eway_bill_date");
+
+                    b.Property<string>("EwayBillNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("eway_bill_number");
+
+                    b.Property<string>("EwayBillStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("eway_bill_status");
+
+                    b.Property<DateTimeOffset?>("EwayBillValidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eway_bill_valid_until");
+
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -4447,6 +4472,24 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("InvoiceDate")
                         .HasColumnType("date")
                         .HasColumnName("invoice_date");
+
+                    b.Property<string>("Irn")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("irn");
+
+                    b.Property<DateTimeOffset?>("IrnAckDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("irn_ack_date");
+
+                    b.Property<string>("IrnAckNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("irn_ack_number");
+
+                    b.Property<DateTimeOffset?>("IrnCancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("irn_cancelled_at");
 
                     b.Property<bool>("IsInterState")
                         .HasColumnType("boolean")
@@ -4489,6 +4532,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("shipping_address");
+
+                    b.Property<string>("SignedQrCode")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("signed_qr_code");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4549,6 +4597,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ix_sales_invoices_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Irn")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sales_invoices_company_id_irn")
+                        .HasFilter("irn IS NOT NULL");
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()
@@ -5336,6 +5389,86 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_salespersons_company_id_code");
 
                     b.ToTable("salespersons", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Tax.GstPortalRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("operation");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid>("SalesInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_invoice_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gst_portal_requests");
+
+                    b.HasIndex("SalesInvoiceId")
+                        .HasDatabaseName("ix_gst_portal_requests_sales_invoice_id");
+
+                    b.HasIndex("CompanyId", "SalesInvoiceId", "CreatedAt")
+                        .HasDatabaseName("ix_gst_portal_requests_company_id_sales_invoice_id_created_at");
+
+                    b.ToTable("gst_portal_requests", (string)null);
                 });
 
             modelBuilder.Entity("Rajex.Domain.Tax.GstRateSlab", b =>
@@ -6944,6 +7077,23 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_salespersons_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Tax.GstPortalRequest", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gst_portal_requests_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Sales.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gst_portal_requests_sales_invoices_sales_invoice_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Tax.GstRateSlab", b =>

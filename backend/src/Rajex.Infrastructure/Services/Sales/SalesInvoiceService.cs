@@ -187,6 +187,10 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
         {
             actor.Require(Permissions.SalesApprove);
             if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("sales_invoice.reason_required", "A reason is required to cancel a posted invoice.");
+            if (inv.EInvoiceStatus == Rajex.Domain.Tax.EInvoiceStatus.Active)
+                throw new BusinessRuleException("sales_invoice.irn_active", $"Invoice {inv.Number} has an active IRN; cancel the IRN (or issue a credit note) first.");
+            if (inv.EwayBillStatus == Rajex.Domain.Tax.EwayBillStatus.Active)
+                throw new BusinessRuleException("sales_invoice.ewb_active", $"Invoice {inv.Number} has an active e-way bill; cancel it first.");
             if (await db.ReceiptAllocations.AnyAsync(a => a.SalesInvoiceId == inv.Id && db.CustomerReceipts.Any(r => r.Id == a.ReceiptId && r.Status != CustomerReceiptStatus.Cancelled), ct))
                 throw new BusinessRuleException("sales_invoice.received", "Receipts are allocated to this invoice; cancel those receipts first.");
             if (await db.CustomerNotes.AnyAsync(n => n.SalesInvoiceId == inv.Id && n.Status != NoteStatus.Cancelled, ct))
