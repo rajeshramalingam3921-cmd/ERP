@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      RAJEX_TEST_PG: Host=localhost;Username=postgres;Password=ci-only-password;Database=postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - run: dotnet build backend/Rajex.sln -warnaserror
+      - run: dotnet test backend/Rajex.sln --no-build --logger "trx;LogFileName=results.trx"
+      - name: Check for vulnerable NuGet packages
+        working-directory: backend
+        run: dotnet list package --vulnerable --include-transitive | tee vuln.txt && ! grep -q "has the following vulnerable packages" vuln.txt
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: rajex_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      E2E_ADMIN_EMAIL: e2e-admin@ci.test
+      E2E_ADMIN_PASSWORD: E2e-Admin-Pass-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Start API
+        run: |
+          dotnet publish backend/src/Rajex.Api -c Release -o api-out
+          cd api-out && nohup dotnet Rajex.Api.dll > ../api.log 2>&1 &
+        env:
+          ASPNETCORE_URLS: http://localhost:5080
+          ConnectionStrings__Default: Host=localhost;Database=rajex_e2e;Username=postgres;Password=ci-only-password
+          Jwt__SigningKey: ci-only-signing-key-0123456789abcdefghijklmnop
+          Database__MigrateOnStartup: "true"
+          Bootstrap__AdminEmail: e2e-admin@ci.test
+          Bootstrap__AdminPassword: E2e-Admin-Pass-1
+      - name: Build and start web
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          nohup npx next start -p 3000 > ../web.log 2>&1 &
+          npx playwright install --with-deps chromium
+          for i in $(seq 1 60); do curl -sf http://localhost:5080/health && curl -sf -o /dev/null http://localhost:3000/login && break; sleep 2; done
+        env: { RAJEX_API_URL: "http://localhost:5080" }
+      - name: Run end-to-end tests
+        working-directory: frontend
+        run: npm run e2e
+      - if: failure()
+        run: tail -100 api.log web.log

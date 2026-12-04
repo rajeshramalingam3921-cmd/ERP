@@ -1,0 +1,109 @@
+# RAJEX ERP
+
+Integrated business management for Indian small, medium and large businesses.
+
+> **Status: Phase 1 (Foundation) complete — not yet production-ready.**
+> Organisation setup, users/roles, chart of accounts, double-entry general ledger and financial
+> reports work end to end. Purchase, sales, inventory, GST/TDS, payroll, fixed assets and the
+> mobile app are **not built yet**. See [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what
+> was tested, and what remains.
+
+| Layer | Technology |
+|---|---|
+| Web | Next.js 15, React 19, TypeScript (`frontend/`) |
+| API | ASP.NET Core 8 Web API, C# (`backend/`) |
+| Database | PostgreSQL 16, EF Core 8 migrations |
+| Auth | JWT access tokens (15 min) + rotating, revocable refresh tokens; RBAC per company/branch |
+| Docs | OpenAPI/Swagger at `/swagger` (when enabled) |
+| Mobile | Flutter — planned (Phase 8) |
+
+## Repository layout
+
+```
+backend/
+  src/Rajex.Domain/          entities, permission catalogue, pure accounting rules
+  src/Rajex.Infrastructure/  EF Core DbContext, migrations, business services
+  src/Rajex.Api/             controllers, auth, middleware, Program.cs
+  tests/Rajex.Tests/         unit + PostgreSQL integration tests
+frontend/                    Next.js web app + Playwright e2e tests (frontend/e2e)
+scripts/                     backup.sh, restore.sh, verify-restore.sh
+docs/                        ARCHITECTURE.md, STATUS.md
+docker-compose.yml           PostgreSQL + API + web
+```
+
+## Running locally
+
+### Prerequisites
+- .NET SDK 8.0, Node.js 22, PostgreSQL 16 (or Docker)
+- Optional: `dotnet tool install --global dotnet-ef --version 8.0.11` for creating migrations
+
+### Option A — Docker Compose
+```bash
+cp .env.example .env        # then edit every value; generate JWT_SIGNING_KEY with: openssl rand -base64 48
+docker compose up --build
+# open http://localhost:3000 and sign in with BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD
+```
+After the first start, remove `BOOTSTRAP_ADMIN_PASSWORD` from `.env` (the admin is only created when the database has no users).
+
+### Option B — run the processes directly
+```bash
+# 1. API (Development applies migrations on startup and enables Swagger at http://localhost:5080/swagger)
+cd backend
+export ConnectionStrings__Default="Host=localhost;Database=rajex_dev;Username=<user>;Password=<password>"
+export Bootstrap__AdminEmail="admin@example.com" Bootstrap__AdminPassword="<strong password>"
+dotnet run --project src/Rajex.Api
+
+# 2. Web (proxies /api to the API)
+cd frontend
+npm install
+RAJEX_API_URL=http://localhost:5080 npm run dev    # http://localhost:3000
+```
+Outside Development the API **refuses to start** without `Jwt__SigningKey` (≥ 32 bytes).
+
+## Tests
+
+```bash
+# Backend: unit tests always run; integration tests need a PostgreSQL server login.
+# Each run creates a uniquely named throwaway database and drops it afterwards — it never touches existing databases.
+cd backend
+RAJEX_TEST_PG="Host=localhost;Username=postgres;Password=<password>;Database=postgres" dotnet test
+
+# Frontend static checks and build
+cd frontend && npm run lint && npm run typecheck && npm run build
+
+# End-to-end (needs a running API + web on an empty test database, see .github/workflows/ci.yml)
+E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... E2E_COMPANY_CODE=E2E1 npm run e2e
+```
+CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnerability audits.
+
+## Configuration
+
+| Setting (env var) | Purpose |
+|---|---|
+| `ConnectionStrings__Default` | PostgreSQL connection string (required) |
+| `Jwt__SigningKey` | HMAC key for access tokens, ≥ 32 bytes (required outside Development) |
+| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose) |
+| `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | Create the first system administrator on an empty database |
+| `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
+| `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |
+| `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |
+
+Secrets are only ever read from the environment / secret store. Nothing secret is committed.
+
+## Database migrations
+```bash
+cd backend
+RAJEX_DB="<connection string>" dotnet ef migrations add <Name> -p src/Rajex.Infrastructure -s src/Rajex.Infrastructure -o Persistence/Migrations
+RAJEX_DB="<connection string>" dotnet ef database update -p src/Rajex.Infrastructure -s src/Rajex.Infrastructure
+```
+For production, generate a reviewed SQL script (`dotnet ef migrations script --idempotent`) and apply it in a
+maintenance window after taking a backup — do not rely on `MigrateOnStartup`.
+
+## Backup and restore
+```bash
+export PGHOST=... PGUSER=... PGPASSWORD=...
+scripts/backup.sh rajex ./backups                       # pg_dump custom format + SHA-256
+scripts/restore.sh ./backups/rajex_<ts>.dump rajex_restored   # only ever into a NEW database
+scripts/verify-restore.sh rajex_restored                # ledger balance + integrity trigger checks
+```
+`restore.sh` refuses to overwrite an existing database. Schedule backups and **regularly test restores**.
