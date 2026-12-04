@@ -174,12 +174,22 @@ public class CompanyCtx(ApiFixture fx, Api admin, Guid id)
         api.PostAsync($"{Base}/journals", JournalBody(date, lines), key is null ? null : new Dictionary<string, string> { ["Idempotency-Key"] = key });
 
     /// <summary>Creates a supplier (default: same GST state as the company, i.e. intra-state).</summary>
-    public async Task<Guid> SupplierAsync(string? stateCode = "33", int terms = 30, string? code = null)
+    /// <summary>Registered for GST (a unique GSTIN in that state) unless <paramref name="registered"/> is false.</summary>
+    public async Task<Guid> SupplierAsync(string? stateCode = "33", int terms = 30, string? code = null, bool registered = true)
     {
         code ??= "S" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-        var r = await Admin.PostAsync($"{Base}/suppliers", new { code, name = $"Supplier {code}", stateCode, paymentTermsDays = terms });
+        var gstin = registered && stateCode is not null ? Gstin(stateCode) : null;
+        var r = await Admin.PostAsync($"{Base}/suppliers", new { code, name = $"Supplier {code}", stateCode, paymentTermsDays = terms, gstin });
         r.EnsureStatus(HttpStatusCode.Created);
         return r.Body!["id"]!.GetValue<Guid>();
+    }
+
+    /// <summary>A well-formed, unique test GSTIN for a state (format only; not a real registration).</summary>
+    public static string Gstin(string stateCode)
+    {
+        var rnd = Random.Shared;
+        string Letters(int n) => new(Enumerable.Range(0, n).Select(_ => (char)('A' + rnd.Next(26))).ToArray());
+        return $"{stateCode}{Letters(5)}{rnd.Next(10000):D4}{Letters(1)}1Z{rnd.Next(10)}";
     }
 
     /// <summary>Creates a customer (default: same GST state as the company, i.e. intra-state).</summary>

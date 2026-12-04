@@ -129,6 +129,7 @@ public class QuotationService(RajexDbContext db, SalesSupport support, AuditWrit
         q.Terms = SalesSupport.Clean(input.Terms, 2000); q.Notes = SalesSupport.Clean(input.Notes, 1000);
         var lines = await support.BuildLinesAsync(actor.CompanyId, input.Lines, inter, _ => new SalesQuotationLine { QuotationId = q.Id }, ct);
         q.Lines.AddRange(lines);
+        await support.CheckTaxAsync(actor.CompanyId, customer, input.QuoteDate, lines, taxInvoice: false, ct);
         SalesSupport.Totals(q, lines);
         if (q.TotalAmount <= 0) throw new BusinessRuleException("quotation.zero", "The quotation total must be greater than zero.");
     }

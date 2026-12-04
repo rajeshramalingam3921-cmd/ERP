@@ -7,6 +7,7 @@ using Rajex.Domain.Inventory;
 using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
+using Rajex.Domain.Tax;
 
 namespace Rajex.Infrastructure.Persistence;
 
@@ -74,6 +75,11 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<StockAdjustmentLine> StockAdjustmentLines => Set<StockAdjustmentLine>();
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+    public DbSet<GstRateSlab> GstRateSlabs => Set<GstRateSlab>();
+    public DbSet<TdsSection> TdsSections => Set<TdsSection>();
+    public DbSet<TdsSectionRate> TdsSectionRates => Set<TdsSectionRate>();
+    public DbSet<TdsChallan> TdsChallans => Set<TdsChallan>();
+    public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -94,10 +100,15 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Address).HasMaxLength(1000);
             e.Property(x => x.PurchasePriceTolerancePercent).HasPrecision(5, 2);
             e.Property(x => x.InventoryValuationMethod).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.B2clThreshold).HasPrecision(18, 2);
+            e.Property(x => x.LutNumber).HasMaxLength(50);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_companies_fy_month", "financial_year_start_month BETWEEN 1 AND 12");
                 t.HasCheckConstraint("ck_companies_tolerance", "purchase_price_tolerance_percent BETWEEN 0 AND 100");
+                t.HasCheckConstraint("ck_companies_hsn_digits", "min_hsn_digits IN (0, 4, 6, 8)");
+                t.HasCheckConstraint("ck_companies_b2cl", "b2cl_threshold IS NULL OR b2cl_threshold > 0");
+                t.HasCheckConstraint("ck_companies_lut", "lut_number IS NULL OR (lut_valid_from IS NOT NULL AND lut_valid_to IS NOT NULL AND lut_valid_to >= lut_valid_from)");
             });
         });
 
@@ -249,6 +260,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
         ConfigurePurchasing(m);
         ConfigureSales(m);
         ConfigureInventory(m);
+        ConfigureTax(m);
 
         m.Entity<AuditLog>(e =>
         {
@@ -267,6 +279,9 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     {
         m.Entity<Supplier>(e =>
         {
+            e.Property(x => x.GstTreatment).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.DeducteeType).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<TdsSection>().WithMany().HasForeignKey(x => x.TdsSectionId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
             e.HasIndex(x => new { x.CompanyId, x.Name });
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
@@ -427,6 +442,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
 
         m.Entity<Customer>(e =>
         {
+            e.Property(x => x.GstTreatment).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
             e.HasIndex(x => new { x.CompanyId, x.Name });
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
@@ -609,6 +625,63 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Rate).HasPrecision(18, 4);
             e.Property(x => x.GstRate).HasPrecision(5, 2);
             e.ToTable(t => t.HasCheckConstraint("ck_customer_note_lines", "quantity > 0 AND rate >= 0 AND gst_rate BETWEEN 0 AND 100"));
+        });
+    }
+
+    private static void ConfigureTax(ModelBuilder m)
+    {
+        m.Entity<GstRateSlab>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Rate, x.EffectiveFrom }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Rate).HasPrecision(5, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_gst_rate_slabs", "rate BETWEEN 0 AND 100 AND (effective_to IS NULL OR effective_to >= effective_from)"));
+        });
+        m.Entity<TdsSection>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Rates).WithOne().HasForeignKey(x => x.TdsSectionId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.ThresholdMode).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Version).IsRowVersion();
+        });
+        m.Entity<TdsSectionRate>(e =>
+        {
+            e.HasIndex(x => new { x.TdsSectionId, x.EffectiveFrom }).IsUnique();
+            e.Property(x => x.RateIndividual).HasPrecision(6, 3);
+            e.Property(x => x.RateOther).HasPrecision(6, 3);
+            e.Property(x => x.RateNoPan).HasPrecision(6, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_tds_section_rates",
+                "rate_individual BETWEEN 0 AND 100 AND rate_other BETWEEN 0 AND 100 AND rate_no_pan BETWEEN 0 AND 100 " +
+                "AND (single_threshold IS NULL OR single_threshold >= 0) AND (aggregate_threshold IS NULL OR aggregate_threshold >= 0) " +
+                "AND (effective_to IS NULL OR effective_to >= effective_from)"));
+        });
+        m.Entity<TdsChallan>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique().HasFilter("number IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.ChallanId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Number).HasMaxLength(40);
+            e.Property(x => x.BsrCode).HasMaxLength(7);
+            e.Property(x => x.ChallanSerial).HasMaxLength(5);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_tds_challans", "amount > 0 AND extract(day from period_month) = 1"));
+        });
+        m.Entity<TdsChallanLine>(e =>
+        {
+            e.HasIndex(x => new { x.ChallanId, x.LineNo }).IsUnique();
+            e.HasOne<TdsSection>().WithMany().HasForeignKey(x => x.TdsSectionId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_tds_challan_lines", "amount > 0"));
         });
     }
 

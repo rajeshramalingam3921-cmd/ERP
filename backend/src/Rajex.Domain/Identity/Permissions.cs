@@ -41,6 +41,9 @@ public static class Permissions
     public const string InventoryAdjust = "inventory.adjust";
     public const string InventoryApprove = "inventory.approve";
     public const string InventoryTransfer = "inventory.transfer";
+    public const string TaxView = "tax.view";
+    public const string TaxManage = "tax.manage";
+    public const string TdsDeposit = "tds.deposit";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -82,6 +85,9 @@ public static class Permissions
         [InventoryAdjust] = "Create stock adjustments, opening stock and physical counts",
         [InventoryApprove] = "Approve stock adjustments and cancel posted adjustments and transfers",
         [InventoryTransfer] = "Transfer stock between warehouses",
+        [TaxView] = "View tax configuration, GST and TDS registers and reports",
+        [TaxManage] = "Configure GST rate slabs, TDS sections and tax settings",
+        [TdsDeposit] = "Record TDS challans (deposits of tax deducted)",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -90,10 +96,10 @@ public static class Permissions
         ["Administrator"] = All.Keys.ToArray(),
         ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView,
             SuppliersView, SuppliersManage, PurchaseView, PurchaseInvoice, PaymentsCreate,
-            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView],
+            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
-            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView],
+            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView],
         ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate, InventoryView],
         ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer],
         ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],

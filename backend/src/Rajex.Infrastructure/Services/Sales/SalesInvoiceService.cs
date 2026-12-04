@@ -358,6 +358,7 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
             }
             inv.Lines.Add(line);
         }
+        await support.CheckTaxAsync(actor.CompanyId, customer, input.InvoiceDate, inv.Lines, taxInvoice: true, ct);
         SalesSupport.Totals(inv, inv.Lines);
         if (inv.TotalAmount <= 0) throw new BusinessRuleException("sales_invoice.zero", "The invoice total must be greater than zero.");
         await CheckLinkedAsync(actor, inv, lockRows: false, apply: false, ct); // early feedback; re-checked under lock at posting

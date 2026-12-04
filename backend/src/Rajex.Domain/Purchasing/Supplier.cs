@@ -18,6 +18,10 @@ public class Supplier : Entity, ICompanyOwned
     public int PaymentTermsDays { get; set; } = 30;
     /// <summary>Payables control account for this supplier (defaults to the company's trade payables ledger).</summary>
     public Guid PayableAccountId { get; set; }
+    public Rajex.Domain.Tax.SupplierGstTreatment GstTreatment { get; set; }
+    public Rajex.Domain.Tax.DeducteeType DeducteeType { get; set; } = Rajex.Domain.Tax.DeducteeType.Other;
+    /// <summary>Default TDS section for this supplier's bills; null = no TDS by default.</summary>
+    public Guid? TdsSectionId { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

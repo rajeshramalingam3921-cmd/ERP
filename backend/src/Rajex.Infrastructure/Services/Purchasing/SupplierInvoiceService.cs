@@ -23,7 +23,7 @@ public record SupplierInvoiceView(Guid Id, string? Number, Guid BranchId, Guid S
 
 public record InvoiceFilter(SupplierInvoiceStatus? Status, Guid? SupplierId, MatchStatus? Match, bool? OpenOnly, string? Search);
 
-public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support, JournalService journals, AuditWriter audit)
+public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support, JournalService journals, AuditWriter audit, Tax.TaxPolicy tax)
 {
     public const string DocType = "PURCHASE_INVOICE";
     public const string Prefix = "PI";
@@ -374,6 +374,8 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
                 Description = description, Quantity = l.Quantity, Rate = l.Rate, TaxableAmount = taxable, GstRate = l.GstRate, Cgst = gst.Cgst, Sgst = gst.Sgst, Igst = gst.Igst,
             });
         }
+        await tax.CheckPurchaseAsync(await support.CompanyAsync(actor.CompanyId, ct), supplier, input.InvoiceDate,
+            inv.Lines.Select(x => new Tax.TaxLine(x.LineNo, x.GstRate, null)), ct);
         inv.TaxableAmount = inv.Lines.Sum(l => l.TaxableAmount);
         inv.Cgst = inv.Lines.Sum(l => l.Cgst); inv.Sgst = inv.Lines.Sum(l => l.Sgst); inv.Igst = inv.Lines.Sum(l => l.Igst);
         inv.TotalAmount = inv.TaxableAmount + inv.Cgst + inv.Sgst + inv.Igst;

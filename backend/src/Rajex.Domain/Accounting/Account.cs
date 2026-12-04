@@ -17,6 +17,10 @@ public enum AccountSubtype
     CostOfGoodsSold,
     /// <summary>Stock count differences, write-offs and other inventory adjustments.</summary>
     InventoryAdjustment,
+    /// <summary>Tax deducted at source from suppliers, payable to the government.</summary>
+    TdsPayable,
+    /// <summary>Tax deducted at source by customers, claimable against our income tax.</summary>
+    TdsReceivable,
 }
 
 public class Account : Entity, ICompanyOwned

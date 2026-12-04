@@ -19,7 +19,7 @@ public record PurchaseOrderView(Guid Id, string? Number, Guid BranchId, Guid Sup
     PurchaseOrderStatus Status, bool IsInterState, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount, string? Terms, string? Notes,
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines);
 
-public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit)
+public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit, Tax.TaxPolicy tax)
 {
     public const string DocType = "PURCHASE_ORDER";
     public const string Prefix = "PO";
@@ -254,7 +254,7 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         po.Terms = PurchasingSupport.Clean(input.Terms, 2000); po.Notes = PurchasingSupport.Clean(input.Notes, 1000);
         po.IsInterState = await support.IsInterStateAsync(actor.CompanyId, branch, supplier, ct);
         var n = 0;
-        decimal taxable = 0, tax = 0;
+        decimal taxable = 0, taxTotal = 0;
         foreach (var l in input.Lines)
         {
             n++;
@@ -272,9 +272,11 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
                 Quantity = l.Quantity, Uom = item?.UnitCode ?? PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS", Rate = l.Rate, GstRate = l.GstRate,
                 TaxableAmount = amount, TaxAmount = gst.Total,
             });
-            taxable += amount; tax += gst.Total;
+            taxable += amount; taxTotal += gst.Total;
         }
-        po.TaxableAmount = taxable; po.TaxAmount = tax; po.TotalAmount = taxable + tax;
+        await tax.CheckPurchaseAsync(await support.CompanyAsync(actor.CompanyId, ct), supplier, input.OrderDate,
+            po.Lines.Select(x => new Tax.TaxLine(x.LineNo, x.GstRate, null)), ct);
+        po.TaxableAmount = taxable; po.TaxAmount = taxTotal; po.TotalAmount = taxable + taxTotal;
     }
 
     private async Task<List<PurchaseOrderView>> ViewsAsync(IReadOnlyList<PurchaseOrder> list, CancellationToken ct)

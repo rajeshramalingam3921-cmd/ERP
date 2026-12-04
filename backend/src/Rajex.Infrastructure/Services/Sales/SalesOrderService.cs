@@ -206,6 +206,7 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
         o.CustomerPoNumber = SalesSupport.Clean(input.CustomerPoNumber, 50); o.Terms = SalesSupport.Clean(input.Terms, 2000); o.Notes = SalesSupport.Clean(input.Notes, 1000);
         var lines = await support.BuildLinesAsync(actor.CompanyId, input.Lines, inter, i => new SalesOrderLine { SalesOrderId = o.Id, QuotationLineId = i.SourceLineId }, ct);
         o.Lines.AddRange(lines);
+        await support.CheckTaxAsync(actor.CompanyId, customer, input.OrderDate, lines, taxInvoice: false, ct);
         SalesSupport.Totals(o, lines);
         if (o.TotalAmount <= 0) throw new BusinessRuleException("sales_order.zero", "The order total must be greater than zero.");
     }

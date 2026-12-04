@@ -21,8 +21,15 @@ public record SalesLineView(Guid Id, int LineNo, string Description, string? Hsn
     Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null, Guid? ItemId = null);
 
 /// <summary>Shared lookups, pricing and guards used by the sales services.</summary>
-public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, InventorySupport inventory)
+public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, InventorySupport inventory, Tax.TaxPolicy tax)
 {
+    /// <summary>GST checks from the company's tax configuration (rate slabs, LUT zero-rating, HSN on tax invoices).</summary>
+    public async Task CheckTaxAsync(Guid companyId, Customer customer, DateOnly date, IEnumerable<PricedLine> lines, bool taxInvoice, CancellationToken ct)
+    {
+        var company = await CompanyAsync(companyId, ct);
+        await tax.CheckSalesAsync(company, customer, date, lines.Select(l => new Tax.TaxLine(l.LineNo, l.GstRate, l.HsnCode)), taxInvoice, ct);
+    }
+
     public RajexDbContext Db => db;
 
     public Task<Company> CompanyAsync(Guid companyId, CancellationToken ct) => purchasing.CompanyAsync(companyId, ct);
@@ -58,11 +65,13 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
     /// <summary>Place of supply defaults to the customer's state; inter-state when it differs from the supplying branch (or company) state.</summary>
     public async Task<(string? PlaceOfSupply, bool InterState)> SupplyAsync(Guid companyId, Branch branch, Customer customer, string? placeOfSupply, CancellationToken ct)
     {
-        var pos = Clean(placeOfSupply, 2) ?? customer.StateCode;
+        // Overseas buyers: place of supply is outside India (96) whatever is entered.
+        var pos = customer.GstTreatment == Rajex.Domain.Tax.CustomerGstTreatment.Overseas ? Rajex.Domain.Tax.TaxRules.ForeignStateCode : Clean(placeOfSupply, 2) ?? customer.StateCode;
         if (pos is not null && (pos.Length != 2 || !pos.All(char.IsDigit))) throw new BusinessRuleException("sales.place_of_supply", "Place of supply must be a two-digit state code.");
+        Rajex.Domain.Tax.TaxRules.ValidateStateCode(pos, "Place of supply");
         var ours = branch.StateCode;
         if (string.IsNullOrEmpty(ours)) ours = await db.Companies.Where(c => c.Id == companyId).Select(c => c.StateCode).FirstAsync(ct);
-        return (pos, PurchaseRules.IsInterState(pos, ours));
+        return (pos, Rajex.Domain.Tax.TaxRules.IsInterStateSale(customer.GstTreatment, pos, ours));
     }
 
     /// <summary>Sales lines credit an active income ledger.</summary>

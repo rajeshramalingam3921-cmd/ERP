@@ -29,6 +29,18 @@ public class Company : Entity
     public Rajex.Domain.Inventory.ValuationMethod InventoryValuationMethod { get; set; }
     /// <summary>Stock adjustments (opening, write-offs, counts) need a different user's approval before posting.</summary>
     public bool RequireStockAdjustmentApproval { get; set; } = true;
+    /// <summary>When on, GST rates on documents must be one of the company's rate slabs valid on the document date.</summary>
+    public bool EnforceGstRates { get; set; }
+    /// <summary>Minimum HSN/SAC digits required on tax invoices (0 = optional; otherwise 4, 6 or 8).</summary>
+    public int MinHsnDigits { get; set; }
+    /// <summary>Invoice value above which an inter-state sale to an unregistered buyer is reported as B2C-large (configurable, not assumed).</summary>
+    public decimal? B2clThreshold { get; set; }
+    /// <summary>Letter of undertaking for zero-rated supplies to SEZ/overseas buyers without paying IGST.</summary>
+    public string? LutNumber { get; set; }
+    public DateOnly? LutValidFrom { get; set; }
+    public DateOnly? LutValidTo { get; set; }
+    /// <summary>Round TDS to whole rupees (otherwise to paise).</summary>
+    public bool TdsRoundToRupee { get; set; } = true;
     public bool IsActive { get; set; } = true;
 }
 
