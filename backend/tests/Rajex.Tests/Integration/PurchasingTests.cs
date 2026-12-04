@@ -331,6 +331,59 @@ public class PurchasingTests(ApiFixture fx)
     }
 
     [PgFact]
+    public async Task Concurrent_invoicing_and_payment_cannot_double_count()
+    {
+        var p = await SetupAsync();
+        var co = p.Co;
+        var supplier = await co.SupplierAsync("33");
+        var po = await ApprovedPoAsync(p, supplier, ("5200", 5m, 200m, 0m));
+        var grn = await PostedGrnAsync(p, po, "2026-05-10", (0, 5m));
+
+        // Two draft bills for the full receipt are posted at the same time: only one may consume the GRN quantity.
+        var a = await InvoiceAsync(p, supplier, "RACE-A", GrnLine(grn, 0, 5m, 200m, 0m));
+        var b = await InvoiceAsync(p, supplier, "RACE-B", GrnLine(grn, 0, 5m, 200m, 0m));
+        a.EnsureStatus(HttpStatusCode.Created);
+        b.EnsureStatus(HttpStatusCode.Created);
+        var drafts = new[] { Id(a.Body!), Id(b.Body!) };
+        var race = await Task.WhenAll(drafts.Select(d => p.Accountant.PostAsync($"{co.Base}/supplier-invoices/{d}/post")));
+        Assert.Single(race, r => r.Status == HttpStatusCode.OK);
+        Assert.Single(race, r => r.Code == "match.over_invoiced");
+        Assert.Equal(0m, await BalanceAsync(co, "2160"));
+        Assert.Equal(-1000m, await BalanceAsync(co, "2110"));
+        Assert.Equal(5m, D((await p.Store.GetAsync($"{co.Base}/goods-receipts/{Id(grn)}")).Body!["lines"]![0]!, "invoicedQuantity"));
+        var invId = drafts[Array.FindIndex(race, r => r.Status == HttpStatusCode.OK)];
+
+        // The same bill number submitted twice at once: one is accepted, the other is a duplicate.
+        var dup = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            InvoiceAsync(p, supplier, "SAME-1", new { accountId = co.Accounts["5800"], description = "x", quantity = 1m, rate = 10m, gstRate = 0m })));
+        Assert.Single(dup, r => r.Status == HttpStatusCode.Created);
+        Assert.Single(dup, r => r.Status == HttpStatusCode.Conflict && r.Code == "supplier_invoice.duplicate");
+
+        // Two payments for the full invoice approved concurrently: only one settles it.
+        async Task<Guid> SubmittedPaymentAsync()
+        {
+            var r = await p.Accountant.PostAsync($"{co.Base}/supplier-payments", new
+            {
+                branchId = co.HeadOffice, supplierId = supplier, paymentDate = "2026-06-01", paidFromAccountId = co.Accounts["1121"], amount = 1000m, mode = "BankTransfer",
+                allocations = new[] { new { supplierInvoiceId = invId, amount = 1000m } },
+            });
+            r.EnsureStatus(HttpStatusCode.Created);
+            (await p.Accountant.PostAsync($"{co.Base}/supplier-payments/{Id(r.Body!)}/submit")).EnsureOk();
+            return Id(r.Body!);
+        }
+        var pay1 = await SubmittedPaymentAsync();
+        var pay2 = await SubmittedPaymentAsync();
+        var approvals = await Task.WhenAll(
+            p.Approver.PostAsync($"{co.Base}/supplier-payments/{pay1}/approve"),
+            p.Approver.PostAsync($"{co.Base}/supplier-payments/{pay2}/approve"));
+        Assert.Single(approvals, r => r.Status == HttpStatusCode.OK);
+        Assert.Single(approvals, r => r.Code == "payment.over_allocation");
+        Assert.Equal(0m, D((await p.Accountant.GetAsync($"{co.Base}/supplier-invoices/{invId}")).Body!, "outstanding"));
+        Assert.Equal(0m, await BalanceAsync(co, "2110")); // the SAME-1 bill is still a draft
+        Assert.Equal(-1000m, await BalanceAsync(co, "1121"));
+    }
+
+    [PgFact]
     public async Task Database_refuses_to_alter_posted_purchase_documents()
     {
         var p = await SetupAsync();

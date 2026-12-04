@@ -2,11 +2,12 @@
 
 Integrated business management for Indian small, medium and large businesses.
 
-> **Status: Phase 1 (Foundation) complete — not yet production-ready.**
-> Organisation setup, users/roles, chart of accounts, double-entry general ledger and financial
-> reports work end to end. Purchase, sales, inventory, GST/TDS, payroll, fixed assets and the
-> mobile app are **not built yet**. See [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what
-> was tested, and what remains.
+> **Status: Phase 2 (Purchase & Accounts Payable) complete — not yet production-ready.**
+> Organisation setup, users/roles, chart of accounts, double-entry general ledger, financial reports, and
+> procure-to-pay (suppliers, requisitions, purchase orders, goods receipts, supplier invoices with three-way
+> matching, supplier payments, payables reports) work end to end. Sales, inventory, GST returns/TDS, payroll,
+> fixed assets and the mobile app are **not built yet**. See [docs/STATUS.md](docs/STATUS.md) for exactly what
+> exists, what was tested, and what remains.
 
 | Layer | Technology |
 |---|---|

@@ -45,7 +45,39 @@ enforced a second time by PostgreSQL triggers.
   totals and fall in an open period of an open year; reject changes to lines of non-draft journals; make
   `audit_logs` append-only (no UPDATE/DELETE/TRUNCATE).
 
+## Purchasing (Phase 2)
+- **Documents:** supplier → purchase requisition → purchase order → goods receipt (GRN) → supplier invoice →
+  supplier payment. Each document has its own lifecycle (`Draft → PendingApproval → Approved/Posted →
+  Closed/Cancelled`), a gap-free number from the branch sequence (`PR/`, `PO/`, `GRN/`, `PI/`, `PV/`) and
+  `Idempotency-Key` support on create. Company settings decide whether requisitions/POs and payments need a
+  second approver; role approval limits apply to `purchase.approve` and `payments.approve` as well.
+- **Accounting:** posting a document creates a system journal in the same transaction (`SourceType` = the
+  document type), so the ledger and documents cannot diverge. System journals can only be undone by
+  cancelling their source document, which posts a linked reversal.
+
+  | Event | Entry |
+  |---|---|
+  | GRN posted | Dr PO-line account / Cr 2160 Goods received not invoiced (at PO rate) |
+  | Invoice posted | Dr 2160 (GRN value cleared) ± 5210 price variance, Dr direct expense lines, Dr input CGST/SGST/IGST / Cr supplier payable |
+  | Payment posted | Dr supplier payable / Cr bank or cash (unallocated part remains a supplier advance) |
+
+- **Sub-ledger:** journal lines carry `party_type`/`party_id`. Any line on a Payable-subtype account must name a
+  supplier of the same company, so the supplier ledger and aging always reconcile to the control account
+  (the aging report shows that reconciliation).
+- **Three-way match:** an invoice line references a posted GRN line. Hard rules (reject): GRN not posted,
+  different supplier/branch, quantity above received-not-invoiced. Soft rules (route to approval by another
+  user): rate outside the company tolerance %, GST rate or intra/inter-state treatment differing from the PO.
+- **Duplicate bills:** supplier invoice numbers are normalised and unique per supplier among non-cancelled
+  invoices (filtered unique index + friendly pre-check).
+- **Concurrency:** posting/cancelling locks rows with `SELECT … FOR UPDATE` in a fixed order (invoice → GRNs →
+  POs; GRN → PO), so concurrent receipts, bills or payments cannot consume the same quantity or outstanding
+  twice.
+- **Database triggers** (migration `PurchasingIntegrityGuards`) reject direct changes to approved/posted
+  purchase documents, their lines and payment allocations, except the controlled status/quantity updates the
+  services perform.
+
 ## Reports
+Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) are computed the same way.
 All reports are computed on demand from posted ledger lines (`Posted` + `Reversed` journals); nothing is
 cached, so they reconcile with the ledger by construction. The balance sheet shows unclosed profit as
 "prior years" and "current year" lines. A formal year-end transfer to retained earnings is not yet
