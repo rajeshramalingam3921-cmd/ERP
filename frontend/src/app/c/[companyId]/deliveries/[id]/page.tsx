@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, qtyFmt, todayIso } from "@/lib/format";
+import { date, dateTime, money, qtyFmt, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Delivery, SalesOrder } from "@/lib/types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
-import { docAction, ReasonModal } from "@/components/purchasing";
+import { docAction, JournalLink, ReasonModal } from "@/components/purchasing";
+import { DocumentMovements } from "@/components/inventory";
 import { DeliveryForm } from "@/components/DeliveryForm";
 
 export default function DeliveryDetail() {
@@ -33,6 +34,8 @@ export default function DeliveryDetail() {
   </>;
   const shipped = d.status === "Dispatched" || d.status === "Delivered";
   const canDeliver = c.has("sales.deliver");
+  const batched = d.lines.some((l) => l.batchNo);
+  const costed = c.has("inventory.view") && d.status !== "Draft" && d.lines.some((l) => l.itemId);
   return (
     <>
       <PageHeader title={d.number ?? "Delivery"}
@@ -57,9 +60,9 @@ export default function DeliveryDetail() {
       <Alert>{act.error}</Alert>
       <div className="grid grid-3">
         <div className="card"><div className="table-wrap"><table>
-          <thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th className="num">Quantity</th><th className="num">Invoiced</th></tr></thead>
+          <thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th className="num">Quantity</th><th className="num">Invoiced</th>{batched && <th>Batch</th>}{costed && <th className="num no-print">Cost</th>}</tr></thead>
           <tbody>{d.lines.map((l) => <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="mono">{l.hsnCode}</td>
-            <td className="num">{qtyFmt(l.quantity)} {l.uom}</td><td className="num">{qtyFmt(l.invoicedQuantity)}</td></tr>)}</tbody>
+            <td className="num">{qtyFmt(l.quantity)} {l.uom}</td><td className="num">{qtyFmt(l.invoicedQuantity)}</td>{batched && <td className="mono">{l.batchNo}</td>}{costed && <td className="num no-print">{money(l.costValue)}</td>}</tr>)}</tbody>
         </table></div>
           {d.notes && <div className="card-body"><strong>Notes:</strong> {d.notes}</div>}
           <div className="card-body print-only"><p>Received the above goods in good condition.</p><p style={{ marginTop: 40 }}>Receiver&apos;s signature &amp; seal</p></div>
@@ -68,6 +71,8 @@ export default function DeliveryDetail() {
           <h2>Dispatch</h2>
           <dl className="meta-list">
             <dt>Sales order</dt><dd><Link href={`${c.path}/sales-orders/${d.salesOrderId}`}>{d.salesOrderNumber}</Link></dd>
+            {d.warehouseCode && <><dt>Warehouse</dt><dd className="mono">{d.warehouseCode}</dd></>}
+            {d.journalId && <><dt>Cost of goods sold</dt><dd><JournalLink id={d.journalId} /></dd></>}
             <dt>Ship to</dt><dd style={{ whiteSpace: "pre-line" }}>{d.shippingAddress ?? "—"}</dd>
             <dt>Transporter</dt><dd>{d.transporter ?? "—"}</dd>
             <dt>Vehicle</dt><dd>{d.vehicleNumber ?? "—"}</dd>
@@ -78,6 +83,7 @@ export default function DeliveryDetail() {
           </dl>
         </div></div>
       </div>
+      <div className="no-print"><DocumentMovements sourceType="Delivery" sourceId={d.id} refreshKey={d.status} /></div>
       <Modal title="Confirm delivery" open={dialog === "confirm"} onClose={() => setDialog(null)}
         footer={<><Button onClick={() => setDialog(null)}>Back</Button><Button variant="primary" busy={act.busy} onClick={() => void call("confirm", { deliveredOn, receivedBy: receivedBy || null }, "Delivery confirmed.")}>Confirm</Button></>}>
         <div className="form-grid">

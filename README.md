@@ -2,14 +2,15 @@
 
 Integrated business management for Indian small, medium and large businesses.
 
-> **Status: Phase 3 (Sales & Accounts Receivable) complete — not yet production-ready.**
+> **Status: Phase 4 (Inventory) complete — not yet production-ready.**
 > Organisation setup, users/roles, chart of accounts, double-entry general ledger, financial reports,
 > procure-to-pay (suppliers, requisitions, purchase orders, goods receipts, supplier invoices with three-way
-> matching, supplier payments, payables reports) and order-to-cash (customers with credit limits, quotations,
+> matching, supplier payments, payables reports), order-to-cash (customers with credit limits, quotations,
 > sales orders, delivery challans, GST tax invoices, customer receipts, credit/debit notes, receivables and
-> sales reports) work end to end. Inventory, GST returns/TDS, e-invoicing, payroll, fixed assets and the mobile
-> app are **not built yet**. See [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what was tested, and
-> what remains.
+> sales reports) and inventory (items, warehouses, batches/expiry, opening stock, adjustments, physical counts,
+> transfers, weighted-average or FIFO valuation with cost-of-goods-sold accounting, stock reports) work end to
+> end. GST returns/TDS, e-invoicing, payroll, fixed assets and the mobile app are **not built yet**. See
+> [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what was tested, and what remains.
 
 | Layer | Technology |
 |---|---|
@@ -85,7 +86,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 |---|---|
 | `ConnectionStrings__Default` | PostgreSQL connection string (required) |
 | `Jwt__SigningKey` | HMAC key for access tokens, ≥ 32 bytes (required outside Development) |
-| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 3's `SalesModule` and `SalesIntegrityGuards`) to an existing database before starting a newer API — they only add tables, columns, triggers and permissions |
+| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold and add account 5110 Inventory Adjustments to existing companies |
 | `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | Create the first system administrator on an empty database |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |

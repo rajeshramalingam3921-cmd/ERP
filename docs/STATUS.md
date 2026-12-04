@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-04 — end of Phase 3 (Sales & Accounts Receivable)._
+_Last updated: 2026-12-04 — end of Phase 4 (Inventory)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -56,7 +56,7 @@ was adopted as specified.
 | Pricing | Per line: quantity × rate, **line discount %** (rounded to paise), taxable value, GST rate per line split into CGST+SGST (intra-state) or IGST (inter-state) by comparing the place of supply with the branch (or company) state; HSN/SAC per line; all amounts `numeric` |
 | Quotations | Draft → sent → accepted (on conversion) / lost (with reason) / cancelled; validity date with expiry check; one live order per quotation |
 | Sales orders | Standalone or from a sent quotation (same customer and branch); customer PO number; **credit check** on submit (customer row locked; exposure = receivable balance + open approved orders) — over the limit goes to approval with a credit-hold note; company switch to require approval for every order; maker-checker with role approval limits; reject; cancel, or **short-close** once anything was delivered or invoiced |
-| Delivery challans | Against an approved order, **partial deliveries**; draft → dispatched (reserves the order quantity under a row lock; over-delivery refused) → delivered (date and receiver recorded); transporter, vehicle, tracking/LR number; cancelling a dispatched challan needs approval permission and a reason and is blocked once invoiced; printable challan. No stock or ledger entry yet (inventory is Phase 4) |
+| Delivery challans | Against an approved order, **partial deliveries**; draft → dispatched (reserves the order quantity under a row lock; over-delivery refused) → delivered (date and receiver recorded); transporter, vehicle, tracking/LR number; cancelling a dispatched challan needs approval permission and a reason and is blocked once invoiced; printable challan. Since Phase 4, dispatch also issues stock and posts cost of goods sold (see below) |
 | Sales invoices | Lines from dispatched challan lines, from undelivered order quantity (advance/service billing), or direct lines against an income ledger; **partial invoicing**; linked lines always take price, discount, GST and account from the order (server-enforced); credit check at posting; number assigned at posting; journal **Dr customer receivable (party) / Cr income (net of discount) / Cr output CGST/SGST/IGST**; amount in words (Indian numbering); cancellation needs approval permission + reason, is blocked by receipts or notes, posts a reversal and releases invoiced quantities |
 | Tax invoice print | GST tax-invoice layout (supplier and customer GSTIN, place of supply, HSN/SAC, discount, CGST/SGST/IGST per line, HSN summary, amount in words, signatory block) printed to PDF from the browser |
 | Customer receipts | Bank/cash deposit account, modes (bank transfer, cheque, UPI, cash, other), allocation to posted invoices (cannot exceed outstanding), unapplied balance kept as an advance; **Dr bank / Cr receivable (party)**; cancelling a posted receipt needs approval permission + reason and posts a reversal |
@@ -70,7 +70,7 @@ was adopted as specified.
 
 ### Deferred from the Phase 3 module list (not built — no placeholders exist)
 - **Configurable pricing** beyond line discounts — price lists, customer/quantity-based prices and schemes need an item master (Phase 4)
-- **Stock movement** on deliveries and sales returns (Phase 4 inventory); a sales-return credit note currently adjusts only the ledger
+- ~~Stock movement on deliveries and sales returns~~ — delivered in Phase 4
 - **Refunds** of customer advances or overpaid invoices (payment out to a customer)
 - **Server-generated PDF** and emailing invoices; PDF is produced by browser print
 - **e-Invoice (IRN/QR) and e-way bill** — Phase 5, only through an authorised provider with real credentials
@@ -78,7 +78,64 @@ was adopted as specified.
 - Email/notification of pending sales approvals (shown on screens only)
 - Existing companies: the new **Sales** and **Dispatcher** template roles are created only for companies created after this migration, and existing non-Administrator template roles (Accountant, Approver, Viewer) were **not** back-filled with the new sales permissions — an administrator must add them under Users & roles
 
-## 5. Verification actually performed (this session, end of Phase 3)
+## 5. Phase 4 — Inventory: delivered
+
+| Area | Delivered |
+|---|---|
+| Item master | SKU code (unique), optional barcode (unique), name, description, category, unit, type **Stock** or **Service**, HSN/SAC, GST rate, sales and purchase rates, reorder level and quantity, batch and expiry tracking, inventory / cost-of-goods-sold / income / expense ledgers (stock items default to the company's Inventory and COGS ledgers). Once an item has stock movements its type, unit, batch tracking and inventory ledger are frozen (service and database trigger) |
+| Units and categories | Units of measurement with a whole-number / fractional (≤ 3 decimals) rule enforced on every stock quantity; item categories. New companies get NOS, BOX, KG, LTR, MTR |
+| Warehouses | Multiple warehouses per branch (code, name, address, active flag); new companies get a `MAIN` warehouse at head office; branch-scoped users see only their branches' warehouses |
+| Stock engine | One service makes every stock change. Per operation it locks the affected item/warehouse balances in a fixed order (no deadlocks; concurrent issues cannot oversell — tested), appends an immutable movement row with its **source document** (type, id, number, line), and updates balances, batches and FIFO layers. Cancellations append opposite movements; nothing is edited or deleted |
+| Valuation | Company setting: **weighted average** or **FIFO**, locked once any stock has moved. Weighted average: issues take the proportional value and a full issue takes exactly the remaining value. FIFO: oldest layers first, with layer consumptions recorded so reversals restore the exact layers. All quantities `numeric(18,3)`, values `numeric(18,2)`, unit costs `numeric(18,4)` |
+| Negative stock | **Never allowed.** No configuration exists to permit it (the spec allows one only when an authorised setting explicitly permits it; none was built). Every issue that would go below zero — overall or in a batch — is refused |
+| Batches and expiry | Batch number (and expiry date when tracked) required on receipts of tracked items; issues name a batch or are picked **first-expiry-first-out**; expired batches are never picked for deliveries |
+| Opening stock and adjustments | Stock adjustments of four kinds: **opening stock** (Dr Inventory / Cr Opening Balance 3300), **receipt** and **issue** without a purchase/sale (offset ledger chosen, default Inventory Adjustments 5110), and **physical count** (counted quantity; the difference from book stock at posting is adjusted against 5110). Draft → submit → (company setting, default on) approval by a **different user** with `inventory.approve` and role approval limits → posted. Posted adjustments are reversed (stock and journal), never deleted |
+| Stock transfers | Between any two warehouses (also across branches), draft → posted → reversed; stock moves at its current cost, so no journal. Reversal is refused if the transferred stock has already been consumed |
+| Purchase integration | PO lines may name an item: stock items always debit their inventory ledger and use the item's unit; non-item purchase lines may no longer debit an Inventory ledger. Posting a GRN puts stock away into the chosen warehouse at the PO rate (journal unchanged: Dr item inventory ledger / Cr GRNI); cancelling it reverses the stock, and is refused if the stock has since been issued |
+| Sales integration | Quotation and order lines may name an item (description, HSN, unit, rate, GST and income ledger default from it). Dispatching a challan issues stock from its warehouse and posts **Dr COGS / Cr Inventory** at the issue cost; cancelling a dispatched challan reverses both. Stock items can only be invoiced from delivered quantities. A **sales-return credit note** returns the goods into a warehouse at their original dispatch cost (batch-wise) and adds Dr Inventory / Cr COGS to its journal |
+| Reservations | Approved sales-order quantity not yet delivered is reported as **reserved**; available = on hand − reserved. (Reservations are informational: they do not block a different order's dispatch — see limitations) |
+| Accounting safeguards | Manual and opening journals cannot post to Inventory ledgers (only stock documents can); every stock journal carries its source document; idempotency keys on adjustment and transfer creates; retries of submit/approve/post return the existing result instead of posting twice |
+| Reports | **Stock summary & valuation** (as of a date, by warehouse/category, with a reconciliation of stock value to each inventory ledger), **movement ledger** per item with opening/closing and running balance and links to source documents, **warehouse-wise availability** (on hand by warehouse, reserved, available, on order, below-reorder flag and suggested quantity), **slow-moving / non-moving** stock over a chosen window, **batch expiry** |
+| Integrity | 15 PostgreSQL triggers (migration `InventoryIntegrityGuards`): stock movements and layer consumptions are append-only; posted/cancelled adjustments and transfers and their lines are immutable; stock fields on posted GRNs, dispatched challans and posted notes cannot be changed by direct SQL; item stock fields and the company valuation method are frozen after movements. Check constraints on quantities, values and statuses |
+| Permissions | 5 new (`inventory.view`, `items.manage`, `inventory.adjust`, `inventory.approve`, `inventory.transfer`) — 38 in total; the **Storekeeper** template role now manages items, adjustments and transfers, and `inventory.view` (plus `inventory.approve` for Approver) is added to the other templates for new companies; existing Administrator roles back-filled by the migration |
+| Web UI | Items & warehouses (items, units, categories, warehouses), stock adjustments, stock transfers and the five reports; item pickers on PO, quotation and sales-order lines; warehouse, batch and expiry on goods receipts; warehouse and batch on delivery challans; return warehouse on sales-return credit notes; stock movements shown on every source document; valuation method and adjustment-approval switch in Company setup |
+
+### Deferred from the Phase 4 module list (not built — no placeholders exist)
+- **Serial-number tracking** (per-unit serials); batch and expiry tracking are built
+- **Purchase returns** (debit note to a supplier with stock going out) — the Phase 2 AP module has no supplier debit note yet; to be built together
+- **Hard stock reservations** (allocating stock to an order so other orders cannot dispatch it); reserved quantities are reported only
+- **Configurable negative stock** — deliberately not offered; negative stock is always refused
+- **Unit-of-measure conversions** (buy in boxes, stock in pieces), **in-transit** (two-step) transfers, items on purchase requisitions, landed cost, and re-valuation of stock for purchase price variance (variance still goes to 5210)
+- Dashboard low-stock tile, CSV export of inventory reports (print/PDF only), barcode scanning hardware integration
+
+## 6. Verification actually performed (this session, end of Phase 4)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **113 passed, 0 failed** (unit + integration; 12 new) |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
+| Playwright e2e against production-mode API + built web | **9 passed** (4 accounting incl. mobile, 2 purchasing, 2 sales, 1 inventory) |
+| Migrations applied (8 migrations) | Pass — fresh databases in every test run; the two inventory migrations applied to the existing dev and e2e databases without data loss |
+| NuGet vulnerable-package scan (incl. transitive) | None |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| Docker images / Compose stack | **Not re-run in Phases 2–4** (last verified in Phase 1) |
+| GitHub Actions workflow | **Not executed** — no run has been registered on GitHub |
+
+Phase 4 integration tests cover: purchase-to-sale under weighted average (GRN → dispatch with COGS → sales
+return at dispatch cost) with stock value reconciled to the inventory ledger after every step; FIFO layer
+consumption, cancellation restoring layers, and a physical count posting the difference; maker-checker on
+adjustments, permissions, database guards, idempotent creation and the item-field lock after movements;
+concurrent issues of the same stock (one succeeds, no negative balance); batches with FEFO picking, transfers,
+expired-batch exclusion, availability and slow-moving reports; GRN cancellation reversing stock and direct-SQL
+edits of movements being rejected. Unit tests cover weighted-average and FIFO issue values and rounding,
+balance coherence, FEFO ordering and unit-fraction rules. The e2e spec drives item and warehouse setup,
+opening stock, a transfer, the valuation reconciliation, a stock sale through order and challan dispatch,
+the movement ledger, a physical count, the negative-stock refusal, availability by warehouse and the
+valuation-method lock. **Not covered by an automated test:** role approval limits on `inventory.approve` (same
+mechanism as journals/purchasing), cross-branch transfers, and the batch-expiry report page beyond rendering logic.
+
+### Phase 3 verification (recorded at the end of Phase 3)
 
 | Check | Result |
 |---|---|
@@ -89,8 +146,6 @@ was adopted as specified.
 | Migrations applied (6 migrations) | Pass — fresh databases in every test run; the two sales migrations applied to the existing dev and e2e databases without data loss |
 | NuGet vulnerable-package scan (incl. transitive) | None |
 | `npm audit --omit=dev` | 0 vulnerabilities |
-| Docker images / Compose stack | **Not re-run in Phases 2–3** (last verified in Phase 1) |
-| GitHub Actions workflow | **Not executed** — no run has been registered on GitHub |
 
 Phase 3 integration tests cover: the full quotation → order → partial delivery → partial invoicing → receipt
 cycle with journal balances, invoice outstanding and report reconciliation (aging = receivable control balance,
@@ -145,14 +200,26 @@ isolation, RBAC, maker-checker, approval limits, idempotent creation under concu
 gap-free numbering, closed-period rejection, reversals, direct-SQL tampering being rejected by the database,
 audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconciliation.
 
-## 6. Known limitations and decisions to revisit
+## 7. Known limitations and decisions to revisit
 - **Year-end closing entries** are not generated. The balance sheet shows unclosed prior-year profit
   separately, which keeps it balanced; a formal transfer to Retained Earnings should come with Phase 5/7.
 - **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
 - **Bank reconciliation, contra vouchers and the cash-flow statement** are not built yet. The AP and AR
   sub-ledgers, supplier payments, customer receipts and credit/debit notes were delivered in Phases 2–3.
-- **Purchase price variance** goes to a single account (5210). Once inventory exists (Phase 4), variances on
-  stocked items should adjust inventory value where stock is still on hand.
+- **Purchase price variance** goes to a single account (5210), including on stock items: stock stays valued
+  at the PO rate. Re-valuing stock still on hand by the variance is a later refinement.
+- **Inventory and branches:** a cross-branch stock transfer moves value between warehouses but posts no journal,
+  so branch-wise balance sheets do not split inventory by branch. Company-level totals are correct.
+- **Inventory reconciliation** on the stock summary is shown only to users who see all branches and only on the
+  unfiltered report (ledger balances are company-wide).
+- **Reservations** are reported, not enforced: two approved orders can both dispatch until stock runs out (the
+  negative-stock guard still stops any oversell).
+- **Delivery cost visibility:** delivery and credit-note API responses include line cost values to any user with
+  sales access; the web UI shows cost only to users with `inventory.view`. Hide it server-side if cost is sensitive.
+- **Existing companies after the inventory migration:** they get the 5110 Inventory Adjustments account and the
+  new permissions on Administrator roles, but **no units or `MAIN` warehouse** (those are seeded only for new
+  companies), and their other roles are not back-filled with inventory permissions — set these up under Items &
+  warehouses and Users & roles.
 - **Purchase and sales reports** are computed on demand and unpaginated; large companies will need paging/filters.
 - **Receivables party rule on old drafts:** manual journals still in draft from before Phase 3 that debit or credit
   the receivables account without a customer are now refused at submit/post until a customer is chosen on
@@ -170,8 +237,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **Password reset by email** is not implemented (needs an email provider); administrators can re-add users.
 - **Multi-factor authentication** is not implemented.
 
-## 7. Remaining phases (not started)
-4. Inventory — items, warehouses, stock movements, valuation (weighted average/FIFO), stock accounting
+## 8. Remaining phases (not started)
 5. GST & TDS — effective-dated tax configuration, registers, reconciliation; e-invoice/e-way bill via an
    authorised provider (requires real credentials; submissions must not be simulated)
 6. HR/Payroll and fixed assets
@@ -181,10 +247,10 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
-## 8. Production readiness checklist (open items)
+## 9. Production readiness checklist (open items)
 - [ ] Managed PostgreSQL with automated backups and a scheduled restore drill
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
 - [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)
 - [ ] CI run green on GitHub; staging environment; release process
-- [ ] Phases 4–8 complete and verified; GST/TDS rules verified against current official requirements
+- [ ] Phases 5–8 complete and verified; GST/TDS rules verified against current official requirements

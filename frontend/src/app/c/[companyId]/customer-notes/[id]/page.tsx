@@ -9,6 +9,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Customer, CustomerNote, SalesInvoice } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
+import { DocumentMovements } from "@/components/inventory";
 import { CustomerNoteForm } from "@/components/CustomerNoteForm";
 import { TaxDocument } from "@/components/TaxDocument";
 
@@ -71,12 +72,14 @@ export default function CustomerNoteDetail() {
           <h2>Details</h2>
           <dl className="meta-list">
             <dt>Reason</dt><dd>{NOTE_REASON_LABEL[n.reason]}</dd>
+            {n.warehouseCode && <><dt>Returned to</dt><dd className="mono">{n.warehouseCode}</dd></>}
             <dt>Created</dt><dd className="small">{dateTime(n.createdAt)}</dd>
             {n.approvedAt && <><dt>Approved</dt><dd className="small">{dateTime(n.approvedAt)}</dd></>}
           </dl>
           <p><JournalLink id={n.journalId} /></p>
         </div></div>
       </div>
+      {n.kind === "CreditNote" && n.reason === "SalesReturn" && <div className="no-print"><DocumentMovements sourceType="CustomerNote" sourceId={n.id} refreshKey={n.status} /></div>}
       <ReasonModal title={`Reject ${label.toLowerCase()}`} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={n.noteDate} what="note"
         onConfirm={(body) => void call("cancel", body, () => "Note cancelled.")} />

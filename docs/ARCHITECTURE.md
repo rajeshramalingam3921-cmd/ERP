@@ -103,7 +103,8 @@ enforced a second time by PostgreSQL triggers.
   | Debit note posted | Dr customer receivable / Cr income + Cr output GST |
   | Any cancellation of a posted document | Linked reversal of its journal |
 
-  Deliveries post nothing yet; stock and cost of goods sold arrive with inventory (Phase 4).
+  Since Phase 4, dispatching a challan also posts Dr COGS / Cr Inventory, and a sales-return credit note adds
+  Dr Inventory / Cr COGS at the original dispatch cost (see Inventory below).
 - **Sub-ledger:** any journal line on a Receivable-subtype account must name a customer of the same company,
   so customer ledgers and the aging reconcile to the control account.
 - **Outstanding** = invoice total + posted debit notes − posted credit notes − posted receipt allocations.
@@ -116,9 +117,45 @@ enforced a second time by PostgreSQL triggers.
   controlled updates the services perform.
 - **Tax invoice output:** the web app renders a GST tax-invoice layout and relies on browser print-to-PDF.
 
+## Inventory (Phase 4)
+- **Masters:** units (whole/fractional), item categories, items (Stock or Service; SKU, barcode, HSN, GST, rates,
+  batch/expiry tracking, reorder level/quantity, inventory/COGS/income/expense ledgers) and warehouses (each
+  belongs to a branch; branch scope applies).
+- **Stock state:** `stock_movements` is the append-only ledger of every change (signed quantity and value, unit
+  cost, batch/expiry, source document type/id/line/number, reversal link, running balance). `stock_balances`
+  (per item and warehouse), `stock_batches` and FIFO `stock_layers` (+ `stock_layer_consumptions`) are derived
+  state updated in the same transaction.
+- **Stock engine** (`StockEngine`, one instance per transaction): `LockAsync` inserts any missing balance rows
+  (`INSERT … ON CONFLICT DO NOTHING`) and then takes `SELECT … FOR UPDATE` locks in sorted (item, warehouse)
+  order, so concurrent operations serialise without deadlocks. `ReceiveAsync` and `IssueAsync` move stock;
+  `ReverseAsync` appends opposite movements (unique `reversal_of_id`) and refuses to reverse an inward movement
+  whose stock was already consumed. Negative stock is always refused.
+- **Valuation** (company setting, frozen after the first movement): weighted average (issue value proportional,
+  full issue takes the remaining value) or FIFO (oldest layer first; consumptions recorded for exact reversal).
+- **Accounting:**
+
+  | Event | Journal | Stock |
+  |---|---|---|
+  | GRN posted | Dr item inventory ledger / Cr GRNI (unchanged from Phase 2) | In at PO rate |
+  | Challan dispatched | Dr COGS / Cr Inventory (own journal on the delivery) | Out at issue cost |
+  | Sales-return credit note posted | Extra lines Dr Inventory / Cr COGS | Back in at original dispatch cost, batch-wise |
+  | Opening stock | Dr Inventory / Cr Opening Balance (3300) | In |
+  | Physical count | ± difference against Inventory Adjustments (5110) | ± difference |
+  | Stock receipt / issue | Against the chosen ledger (default 5110) | In / out |
+  | Stock transfer | None (value stays in inventory) | Between warehouses |
+  | Cancellation | Linked journal reversal | Opposite movements |
+
+  Manual and opening journals cannot touch Inventory-subtype ledgers, so the inventory ledgers reconcile with
+  stock value (checked on the stock summary report).
+- **Database triggers** (migration `InventoryIntegrityGuards`, 15 triggers) keep movements and consumptions
+  append-only, freeze posted adjustments/transfers and the stock fields of posted GRNs, challans and notes, and
+  freeze item stock settings and the valuation method once stock has moved.
+
 ## Reports
 Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) and sales reports (receivables
-aging, customer ledger, sales register, pending orders) are computed the same way.
+aging, customer ledger, sales register, pending orders) are computed the same way. Inventory reports (stock
+summary/valuation, movement ledger, availability, slow-moving, batch expiry) are computed on demand from
+stock movements and balances.
 All reports are computed on demand from posted ledger lines (`Posted` + `Reversed` journals); nothing is
 cached, so they reconcile with the ledger by construction. The balance sheet shows unclosed profit as
 "prior years" and "current year" lines. A formal year-end transfer to retained earnings is not yet

@@ -32,6 +32,16 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view" },
     { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view" },
   ] },
+  { section: "Inventory", items: [
+    { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view" },
+    { href: "stock-adjustments", label: "Stock adjustments", icon: "±", perm: "inventory.view" },
+    { href: "stock-transfers", label: "Stock transfers", icon: "⇄", perm: "inventory.view" },
+    { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
+    { href: "inventory/movements", label: "Movement ledger", icon: "▤", perm: "inventory.view" },
+    { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view" },
+    { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view" },
+    { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view" },
+  ] },
   { section: "Reports", items: [
     { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
     { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },

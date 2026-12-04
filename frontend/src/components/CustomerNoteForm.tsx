@@ -7,6 +7,7 @@ import { useAction } from "@/lib/hooks";
 import { NOTE_REASONS, type CustomerNote, type SalesInvoice } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { gstPreview } from "./PurchaseOrderForm";
+import { defaultWarehouseId, useItems, useWarehouses, WarehouseSelect } from "./inventory";
 
 /** Net (after-discount) unit rate of an invoice line, to 4 decimals. */
 const netRate = (taxable: number, qty: number) => Number((taxable / qty).toFixed(4));
@@ -23,6 +24,10 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
     const e = existing?.lines.find((x) => x.salesInvoiceLineId === l.id);
     return [l.id, e ? { qty: String(e.quantity), rate: String(e.rate) } : { qty: "", rate: String(netRate(l.taxableAmount, l.quantity)) }];
   })));
+  const [warehouseId, setWarehouseId] = useState(existing?.warehouseId ?? "");
+  const { items } = useItems(true);
+  const { warehouses } = useWarehouses();
+  const wh = warehouseId || defaultWarehouseId(warehouses, invoice.branchId);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
   const parsed = invoice.lines.map((l) => {
@@ -34,6 +39,8 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
   });
   const taxable = sumPaise(parsed.map((p) => p.taxable));
   const tax = sumPaise(parsed.map((p) => p.tax));
+  const isReturn = kind === "CreditNote" && reason === "SalesReturn";
+  const returnsStock = isReturn && parsed.some((p) => (p.q ?? 0) > 0 && items.find((i) => i.id === p.l.itemId)?.type === "Stock");
   const reasons = NOTE_REASONS.filter((r) => kind === "CreditNote" || r !== "SalesReturn");
 
   const save = () => {
@@ -45,8 +52,9 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
     }
     const lines = parsed.filter((p) => (p.q ?? 0) > 0).map((p) => ({ salesInvoiceLineId: p.l.id, quantity: p.q, rate: p.rate, description: null }));
     if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
+    if (returnsStock && !wh) return act.setError("Choose the warehouse the returned goods go back into.");
     void act.run(async () => {
-      const body = { kind, salesInvoiceId: invoice.id, noteDate, reason, reasonText: reasonText || null, notes: notes || null, lines };
+      const body = { kind, salesInvoiceId: invoice.id, noteDate, reason, reasonText: reasonText || null, notes: notes || null, lines, warehouseId: returnsStock ? wh : null };
       const n = existing
         ? await api<CustomerNote>(`${c.base}/customer-notes/${existing.id}`, { method: "PUT", body })
         : await api<CustomerNote>(`${c.base}/customer-notes`, { method: "POST", body, headers: { "Idempotency-Key": key.current } });
@@ -66,12 +74,13 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
         </Field>
         <Field label="Note date"><input type="date" value={noteDate} min={invoice.invoiceDate} onChange={(e) => setNoteDate(e.target.value)} /></Field>
         <Field label="Reason"><select aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)}>{reasons.map((r) => <option key={r} value={r}>{NOTE_REASON_LABEL[r]}</option>)}</select></Field>
+        {returnsStock && <WarehouseSelect value={wh} onChange={setWarehouseId} warehouses={warehouses} branchId={invoice.branchId} label="Return to warehouse" />}
         <Field label="Reason details"><input value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={500} /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
         <p className="muted small">
           {kind === "CreditNote" ? "Credit notes need approval by another user with sales approval rights. The total cannot exceed the invoice's outstanding balance." : "Debit notes post immediately."}
-          {reason === "SalesReturn" && " Sales returns are not yet reflected in stock (inventory arrives in Phase 4)."}
+          {isReturn && " Returned stock items go back into the warehouse at their original dispatch cost when the note is posted, reversing the cost of goods sold."}
         </p>
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">

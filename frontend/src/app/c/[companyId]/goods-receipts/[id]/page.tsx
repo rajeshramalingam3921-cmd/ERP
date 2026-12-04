@@ -8,6 +8,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { GoodsReceipt } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink } from "@/components/purchasing";
+import { DocumentMovements } from "@/components/inventory";
 
 export default function GoodsReceiptDetail() {
   const { id } = useParams<{ id: string }>();
@@ -23,6 +24,7 @@ export default function GoodsReceiptDetail() {
   });
   const posted = g.status === "Posted";
   const invoiced = g.lines.some((l) => l.invoicedQuantity > 0);
+  const batched = g.lines.some((l) => l.batchNo);
   return (
     <>
       <PageHeader title={g.number ?? "Goods receipt"} subtitle={<><StatusBadge status={g.status} /> &nbsp;{g.supplierName} · {date(g.receiptDate)}</>}
@@ -38,20 +40,22 @@ export default function GoodsReceiptDetail() {
       <div className="card">
         <div className="card-body row wrap gap">
           <span>PO <Link className="mono" href={`${c.path}/purchase-orders/${g.purchaseOrderId}`}>{g.purchaseOrderNumber}</Link></span>
+          {g.warehouseCode && <span>Warehouse <strong className="mono">{g.warehouseCode}</strong></span>}
           {g.supplierDeliveryNote && <span>Delivery note <strong>{g.supplierDeliveryNote}</strong></span>}
           <JournalLink id={g.journalId} />
         </div>
         <div className="table-wrap"><table>
-          <thead><tr><th>#</th><th>Description</th><th className="num">Qty</th><th>UoM</th><th className="num">PO rate</th><th className="num">Value</th><th className="num">Invoiced qty</th></tr></thead>
+          <thead><tr><th>#</th><th>Description</th><th className="num">Qty</th><th>UoM</th><th className="num">PO rate</th><th className="num">Value</th><th className="num">Invoiced qty</th>{batched && <><th>Batch</th><th>Expiry</th></>}</tr></thead>
           <tbody>{g.lines.map((l) => (
             <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="num">{qtyFmt(l.quantity)}</td><td>{l.uom}</td>
-              <td className="num">{money(l.rate)}</td><td className="num">{money(l.amount)}</td><td className="num">{qtyFmt(l.invoicedQuantity)}</td></tr>
+              <td className="num">{money(l.rate)}</td><td className="num">{money(l.amount)}</td><td className="num">{qtyFmt(l.invoicedQuantity)}</td>{batched && <><td className="mono">{l.batchNo}</td><td>{date(l.expiryDate)}</td></>}</tr>
           ))}</tbody>
-          <tfoot><tr><td colSpan={5}>Total</td><td className="num">{money(g.totalAmount)}</td><td /></tr></tfoot>
+          <tfoot><tr><td colSpan={5}>Total</td><td className="num">{money(g.totalAmount)}</td><td />{batched && <><td /><td /></>}</tr></tfoot>
         </table></div>
         {g.notes && <div className="card-body"><strong>Notes:</strong> {g.notes}</div>}
         <div className="card-body muted small">Created {dateTime(g.createdAt)}</div>
       </div>
+      <DocumentMovements sourceType="GoodsReceipt" sourceId={g.id} refreshKey={g.status} />
       <CancelModal open={cancel} onClose={() => setCancel(false)} busy={act.busy} posted={posted} minDate={g.receiptDate} what="receipt"
         onConfirm={(body) => void call("cancel", body, "Receipt cancelled.")} />
     </>

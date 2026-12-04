@@ -69,3 +69,8 @@ export const sumPaise = (xs: number[]) => xs.reduce((a, x) => a + Math.round(x *
 
 /** Rupee amount with the sign before the symbol: −₹35,000.50. */
 export const rupees = (n: number) => (n < 0 ? `−₹${inr.format(-n)}` : `₹${inr.format(n)}`);
+
+export const SOURCE_LABEL: Record<string, string> = {
+  GoodsReceipt: "Goods receipt", Delivery: "Delivery", CustomerNote: "Sales return", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer",
+};
+export const ADJUSTMENT_KIND_LABEL: Record<string, string> = { Opening: "Opening stock", Receipt: "Stock receipt", Issue: "Stock issue", Count: "Physical count" };

@@ -34,7 +34,8 @@ function CompanyTab() {
   const [f, setF] = useState({ name: c.company.name, legalName: c.company.legalName ?? "", gstin: c.company.gstin ?? "", pan: c.company.pan ?? "",
     stateCode: c.company.stateCode ?? "", address: c.company.address ?? "", requireJournalApproval: c.company.requireJournalApproval,
     requirePurchaseApproval: c.company.requirePurchaseApproval, requirePaymentApproval: c.company.requirePaymentApproval, requireSalesOrderApproval: c.company.requireSalesOrderApproval,
-    purchasePriceTolerancePercent: String(c.company.purchasePriceTolerancePercent ?? 0) });
+    purchasePriceTolerancePercent: String(c.company.purchasePriceTolerancePercent ?? 0),
+    inventoryValuationMethod: c.company.inventoryValuationMethod, requireStockAdjustmentApproval: c.company.requireStockAdjustmentApproval });
   const act = useAction();
   const [saved, setSaved] = useState(false);
   const can = c.has("company.manage");
@@ -68,6 +69,12 @@ function CompanyTab() {
           <Field label="Invoice price tolerance (%)" hint="Invoice rates within this % of the PO rate match automatically; others need approval.">
             <input inputMode="decimal" value={f.purchasePriceTolerancePercent} onChange={(e) => setF({ ...f, purchasePriceTolerancePercent: e.target.value })} />
           </Field>
+          <Field label="Inventory valuation" hint="Fixed once any stock has moved, so that past costs stay consistent.">
+            <select value={f.inventoryValuationMethod} onChange={(e) => setF({ ...f, inventoryValuationMethod: e.target.value as typeof f.inventoryValuationMethod })}>
+              <option value="WeightedAverage">Weighted average cost</option><option value="Fifo">FIFO (first in, first out)</option>
+            </select>
+          </Field>
+          <label className="check field wide"><input type="checkbox" checked={f.requireStockAdjustmentApproval} onChange={(e) => setF({ ...f, requireStockAdjustmentApproval: e.target.checked })} /> Require a second person to approve stock adjustments (opening stock, counts, write-offs)</label>
         </div>
       </fieldset>
       {can && <div><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save settings</Button></div>}

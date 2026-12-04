@@ -27,7 +27,7 @@ export function SupplierSelect({ value, onChange, suppliers, label = "Supplier",
 }
 
 const NOT_FOR_PURCHASE = new Set(["Cash", "Bank", "Receivable", "Payable", "TaxInput", "TaxOutput", "RetainedEarnings", "OpeningBalance",
-  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance"]);
+  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance", "Inventory"]);
 
 /** Expense and asset ledgers a purchase line may debit (mirrors the server rule). */
 export function purchaseAccounts(accounts: Account[]) {

@@ -6,6 +6,7 @@ export type Company = {
   id: string; code: string; name: string; legalName?: string | null; gstin?: string | null; pan?: string | null;
   stateCode?: string | null; address?: string | null; baseCurrency: string; financialYearStartMonth: number;
   requireJournalApproval: boolean; requirePurchaseApproval: boolean; requirePaymentApproval: boolean; requireSalesOrderApproval: boolean; purchasePriceTolerancePercent: number; isActive: boolean;
+  inventoryValuationMethod: "WeightedAverage" | "Fifo"; requireStockAdjustmentApproval: boolean;
 };
 export type Branch = { id: string; code: string; name: string; gstin?: string | null; stateCode?: string | null; address?: string | null; isHeadOffice: boolean; isActive: boolean };
 export type Department = { id: string; code: string; name: string; isActive: boolean };
@@ -16,7 +17,7 @@ export type FinancialYear = { id: string; code: string; startDate: string; endDa
 export const ACCOUNT_TYPES = ["Asset", "Liability", "Equity", "Income", "Expense"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export const ACCOUNT_SUBTYPES = ["None", "Cash", "Bank", "Receivable", "Payable", "Inventory", "TaxInput", "TaxOutput", "RetainedEarnings", "OpeningBalance",
-  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance"] as const;
+  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance", "CostOfGoodsSold", "InventoryAdjustment"] as const;
 export type Account = {
   id: string; code: string; name: string; type: AccountType; subtype: string; parentId: string | null;
   isGroup: boolean; isSystem: boolean; isActive: boolean; description?: string | null;
@@ -71,7 +72,7 @@ export type Requisition = DocAudit & {
 };
 
 export type PurchaseOrderLine = {
-  id: string; lineNo: number; requisitionLineId: string | null; description: string; accountId: string; quantity: number; uom: string; rate: number; gstRate: number;
+  id: string; lineNo: number; itemId: string | null; requisitionLineId: string | null; description: string; accountId: string; quantity: number; uom: string; rate: number; gstRate: number;
   taxableAmount: number; taxAmount: number; receivedQuantity: number; invoicedQuantity: number;
 };
 export type PurchaseOrder = DocAudit & {
@@ -80,10 +81,10 @@ export type PurchaseOrder = DocAudit & {
   terms: string | null; notes: string | null; lines: PurchaseOrderLine[];
 };
 
-export type GoodsReceiptLine = { id: string; lineNo: number; purchaseOrderLineId: string; description: string; uom: string; quantity: number; rate: number; amount: number; invoicedQuantity: number; invoicedAmount: number; gstRate: number };
+export type GoodsReceiptLine = { id: string; lineNo: number; itemId: string | null; batchNo: string | null; expiryDate: string | null; purchaseOrderLineId: string; description: string; uom: string; quantity: number; rate: number; amount: number; invoicedQuantity: number; invoicedAmount: number; gstRate: number };
 export type GoodsReceipt = {
   id: string; number: string | null; branchId: string; supplierId: string; supplierName: string; purchaseOrderId: string; purchaseOrderNumber: string | null;
-  receiptDate: string; supplierDeliveryNote: string | null; status: "Draft" | "Posted" | "Cancelled"; totalAmount: number; journalId: string | null; notes: string | null;
+  receiptDate: string; warehouseId: string | null; warehouseCode: string | null; supplierDeliveryNote: string | null; status: "Draft" | "Posted" | "Cancelled"; totalAmount: number; journalId: string | null; notes: string | null;
   createdBy: string | null; createdAt: string; lines: GoodsReceiptLine[];
 };
 
@@ -127,7 +128,7 @@ export type Salesperson = { id: string; code: string; name: string; email: strin
 export type SalesLine = {
   id: string; lineNo: number; description: string; hsnCode: string | null; accountId: string; quantity: number; uom: string; rate: number;
   discountPercent: number; discountAmount: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number; total: number;
-  sourceLineId: string | null; deliveryLineId: string | null; deliveredQuantity: number | null; invoicedQuantity: number | null;
+  itemId: string | null; sourceLineId: string | null; deliveryLineId: string | null; deliveredQuantity: number | null; invoicedQuantity: number | null;
 };
 type PricedDoc = {
   id: string; number: string | null; branchId: string; customerId: string; customerName: string; salespersonId: string | null; placeOfSupply: string | null;
@@ -143,10 +144,10 @@ export type SalesOrder = PricedDoc & {
   status: "Draft" | "PendingApproval" | "Approved" | "Closed" | "Cancelled"; terms: string | null; creditHoldNote: string | null; rejectionReason: string | null;
   approvedBy: string | null; approvedAt: string | null; fullyDelivered: boolean; fullyInvoiced: boolean;
 };
-export type DeliveryLine = { id: string; lineNo: number; salesOrderLineId: string; description: string; hsnCode: string | null; uom: string; quantity: number; invoicedQuantity: number; rate: number; discountPercent: number; gstRate: number };
+export type DeliveryLine = { id: string; lineNo: number; salesOrderLineId: string; itemId: string | null; batchNo: string | null; costValue: number; description: string; hsnCode: string | null; uom: string; quantity: number; invoicedQuantity: number; rate: number; discountPercent: number; gstRate: number };
 export type Delivery = {
   id: string; number: string | null; branchId: string; customerId: string; customerName: string; salesOrderId: string; salesOrderNumber: string | null;
-  deliveryDate: string; status: "Draft" | "Dispatched" | "Delivered" | "Cancelled"; shippingAddress: string | null; transporter: string | null;
+  deliveryDate: string; warehouseId: string | null; warehouseCode: string | null; journalId: string | null; status: "Draft" | "Dispatched" | "Delivered" | "Cancelled"; shippingAddress: string | null; transporter: string | null;
   vehicleNumber: string | null; trackingNumber: string | null; dispatchedAt: string | null; deliveredOn: string | null; receivedBy: string | null;
   notes: string | null; createdBy: string | null; createdAt: string; fullyInvoiced: boolean; lines: DeliveryLine[];
 };
@@ -162,10 +163,10 @@ export type CustomerReceipt = {
   notes: string | null; createdBy: string | null; createdAt: string; allocations: ReceiptAllocation[];
 };
 export const NOTE_REASONS = ["SalesReturn", "PriceAdjustment", "Discount", "Deficiency", "Other"] as const;
-export type CustomerNoteLine = { id: string; lineNo: number; salesInvoiceLineId: string; accountId: string; description: string; quantity: number; rate: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number };
+export type CustomerNoteLine = { id: string; lineNo: number; salesInvoiceLineId: string; itemId: string | null; costValue: number; accountId: string; description: string; quantity: number; rate: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number };
 export type CustomerNote = {
   id: string; number: string | null; kind: "CreditNote" | "DebitNote"; branchId: string; customerId: string; customerName: string; salesInvoiceId: string;
-  invoiceNumber: string | null; noteDate: string; reason: (typeof NOTE_REASONS)[number]; reasonText: string | null; status: "Draft" | "PendingApproval" | "Posted" | "Cancelled";
+  invoiceNumber: string | null; noteDate: string; warehouseId: string | null; warehouseCode: string | null; reason: (typeof NOTE_REASONS)[number]; reasonText: string | null; status: "Draft" | "PendingApproval" | "Posted" | "Cancelled";
   isInterState: boolean; taxableAmount: number; cgst: number; sgst: number; igst: number; totalAmount: number; amountInWords: string; journalId: string | null;
   notes: string | null; rejectionReason: string | null; createdBy: string | null; createdAt: string; approvedBy: string | null; approvedAt: string | null; lines: CustomerNoteLine[];
 };
@@ -178,3 +179,43 @@ export type SalesRegisterGroup = { key: string | null; name: string; documents: 
 export type SalesRegister = { from: string; to: string; groupBy: string; rows: SalesRegisterRow[]; groups: SalesRegisterGroup[]; totalTaxable: number; totalCgst: number; totalSgst: number; totalIgst: number; totalAmount: number };
 export type PendingOrderRow = { salesOrderId: string; orderNumber: string | null; orderDate: string; expectedDeliveryDate: string | null; status: string; customerName: string; lineNo: number; description: string; uom: string; orderedQuantity: number; deliveredQuantity: number; invoicedQuantity: number; pendingDelivery: number; deliveredNotInvoiced: number; pendingDeliveryValue: number; pendingInvoiceValue: number };
 export type PendingOrders = { rows: PendingOrderRow[]; totalPendingDeliveryValue: number; totalPendingInvoiceValue: number };
+
+// ---------------------------------------------------------------- inventory
+export type Unit = { id: string; code: string; name: string; allowsFraction: boolean; isActive: boolean };
+export type ItemCategory = { id: string; code: string; name: string; isActive: boolean };
+export type Warehouse = { id: string; branchId: string; branchCode: string; code: string; name: string; address: string | null; isActive: boolean };
+export type Item = {
+  id: string; code: string; barcode: string | null; name: string; description: string | null; categoryId: string | null; categoryName: string | null;
+  unitId: string; unitCode: string; allowsFraction: boolean; type: "Stock" | "Service"; hsnCode: string | null; gstRate: number; salesRate: number | null;
+  purchaseRate: number | null; trackBatch: boolean; trackExpiry: boolean; reorderLevel: number; reorderQuantity: number; inventoryAccountId: string | null;
+  cogsAccountId: string | null; incomeAccountId: string | null; expenseAccountId: string | null; isActive: boolean; onHand: number; stockValue: number; hasMovements: boolean;
+};
+export const ADJUSTMENT_KINDS = ["Opening", "Receipt", "Issue", "Count"] as const;
+export type StockAdjustmentLine = { id: string; lineNo: number; itemId: string; itemCode: string; itemName: string; unit: string; quantity: number; unitCost: number | null;
+  batchNo: string | null; expiryDate: string | null; bookQuantity: number | null; postedQuantity: number; postedValue: number };
+export type StockAdjustment = {
+  id: string; number: string | null; kind: (typeof ADJUSTMENT_KINDS)[number]; branchId: string; warehouseId: string; warehouseCode: string; adjustmentDate: string;
+  status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; offsetAccountId: string | null; reason: string; notes: string | null; totalValue: number;
+  journalId: string | null; rejectionReason: string | null; createdBy: string | null; createdAt: string; submittedBy: string | null; approvedBy: string | null;
+  approvedAt: string | null; lines: StockAdjustmentLine[];
+};
+export type StockTransferLine = { id: string; lineNo: number; itemId: string; itemCode: string; itemName: string; unit: string; quantity: number; batchNo: string | null; postedValue: number };
+export type StockTransfer = {
+  id: string; number: string | null; branchId: string; fromWarehouseId: string; fromWarehouseCode: string; toWarehouseId: string; toWarehouseCode: string;
+  transferDate: string; status: "Draft" | "Posted" | "Cancelled"; notes: string | null; totalValue: number; createdBy: string | null; createdAt: string;
+  postedBy: string | null; postedAt: string | null; lines: StockTransferLine[];
+};
+export type StockSummaryRow = { itemId: string; itemCode: string; itemName: string; category: string | null; unit: string; warehouseId: string; warehouseCode: string; quantity: number; value: number; averageCost: number };
+export type InventoryReconciliationRow = { accountId: string; accountCode: string; accountName: string; stockValue: number; ledgerBalance: number; difference: number };
+export type StockSummary = { asOf: string; rows: StockSummaryRow[]; totalQuantity: number; totalValue: number; reconciliation: InventoryReconciliationRow[] | null; reconciled: boolean };
+export type MovementRow = { id: string; sequence: number; date: string; warehouseId: string; warehouseCode: string; sourceType: string; sourceId: string; sourceNumber: string | null;
+  batchNo: string | null; inQuantity: number; outQuantity: number; unitCost: number; value: number; balanceQuantity: number; balanceValue: number; isReversal: boolean };
+export type MovementLedger = { itemId: string; itemCode: string; itemName: string; unit: string; warehouseId: string | null; from: string; to: string; openingQuantity: number;
+  openingValue: number; rows: MovementRow[]; inQuantity: number; outQuantity: number; closingQuantity: number; closingValue: number };
+export type AvailabilityRow = { itemId: string; itemCode: string; itemName: string; unit: string; onHand: number; reserved: number; available: number; onOrder: number;
+  reorderLevel: number; reorderQuantity: number; belowReorder: boolean; warehouses: { warehouseId: string; warehouseCode: string; quantity: number }[] };
+export type SlowMovingRow = { itemId: string; itemCode: string; itemName: string; unit: string; onHand: number; value: number; lastIssueDate: string | null;
+  daysSinceLastIssue: number | null; issuedInWindow: number; class: "NonMoving" | "SlowMoving" | "Moving" };
+export type SlowMovingReport = { asOf: string; days: number; rows: SlowMovingRow[]; nonMovingValue: number; slowMovingValue: number };
+export type BatchExpiryRow = { itemId: string; itemCode: string; itemName: string; unit: string; warehouseId: string; warehouseCode: string; batchNo: string; expiryDate: string;
+  quantity: number; daysToExpiry: number; expired: boolean };
