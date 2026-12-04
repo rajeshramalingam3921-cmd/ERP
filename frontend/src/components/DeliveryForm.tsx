@@ -1,0 +1,75 @@
+"use client";
+import { useRef, useState } from "react";
+import { api, newIdempotencyKey } from "@/lib/api";
+import { useCompany } from "@/lib/company";
+import { parseDecimal, qtyFmt, todayIso } from "@/lib/format";
+import { useAction } from "@/lib/hooks";
+import type { Delivery, SalesOrder } from "@/lib/types";
+import { Alert, Button, Field } from "./ui";
+
+const round3 = (n: number) => Number(n.toFixed(3));
+
+/** Delivery challan draft for an approved sales order; quantities default to what is still undelivered. */
+export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { order: SalesOrder; existing?: Delivery; shippingDefault?: string | null; onSaved: (id: string) => void }) {
+  const c = useCompany();
+  const [deliveryDate, setDate] = useState(existing?.deliveryDate ?? todayIso());
+  const [shipping, setShipping] = useState(existing?.shippingAddress ?? shippingDefault ?? "");
+  const [transporter, setTransporter] = useState(existing?.transporter ?? "");
+  const [vehicle, setVehicle] = useState(existing?.vehicleNumber ?? "");
+  const [tracking, setTracking] = useState(existing?.trackingNumber ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? "");
+  const remaining = (lineId: string) => {
+    const l = order.lines.find((x) => x.id === lineId)!;
+    return round3(l.quantity - (l.deliveredQuantity ?? 0));
+  };
+  const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(order.lines.map((l) => {
+    const e = existing?.lines.find((x) => x.salesOrderLineId === l.id);
+    const r = remaining(l.id);
+    return [l.id, e ? String(e.quantity) : r > 0 ? String(r) : ""];
+  })));
+  const act = useAction();
+  const key = useRef(newIdempotencyKey());
+  const parsed = order.lines.map((l) => ({ l, q: qty[l.id]?.trim() ? parseDecimal(qty[l.id], 3) : 0 }));
+
+  const save = () => {
+    for (const { l, q } of parsed) {
+      if (q === null) return act.setError(`Line ${l.lineNo}: quantity must be a number with at most 3 decimals.`);
+      if (q > remaining(l.id)) return act.setError(`Line ${l.lineNo}: only ${qtyFmt(remaining(l.id))} ${l.uom} remain to be delivered.`);
+    }
+    const lines = parsed.filter((x) => (x.q ?? 0) > 0).map((x) => ({ salesOrderLineId: x.l.id, quantity: x.q }));
+    if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
+    void act.run(async () => {
+      const body = { salesOrderId: order.id, deliveryDate, shippingAddress: shipping || null, transporter: transporter || null, vehicleNumber: vehicle || null,
+        trackingNumber: tracking || null, notes: notes || null, lines };
+      const d = existing
+        ? await api<Delivery>(`${c.base}/deliveries/${existing.id}`, { method: "PUT", body })
+        : await api<Delivery>(`${c.base}/deliveries`, { method: "POST", body, headers: { "Idempotency-Key": key.current } });
+      onSaved(d.id);
+    });
+  };
+
+  return (
+    <div className="stack">
+      <Alert>{act.error}</Alert>
+      <div className="card"><div className="card-body"><div className="form-grid">
+        <Field label="Delivery date"><input type="date" value={deliveryDate} min={order.orderDate} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Transporter"><input value={transporter} onChange={(e) => setTransporter(e.target.value)} maxLength={100} /></Field>
+        <Field label="Vehicle number"><input value={vehicle} onChange={(e) => setVehicle(e.target.value.toUpperCase())} maxLength={20} /></Field>
+        <Field label="Tracking / LR number"><input value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={50} /></Field>
+        <Field label="Ship to" wide><textarea value={shipping} onChange={(e) => setShipping(e.target.value)} maxLength={1000} /></Field>
+        <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
+      </div></div></div>
+      <div className="card"><div className="table-wrap"><table className="lines-table">
+        <thead><tr><th>#</th><th>Description</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Remaining</th><th className="num" style={{ width: 140 }}>Deliver now</th></tr></thead>
+        <tbody>{parsed.map(({ l, q }) => (
+          <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="num">{qtyFmt(l.quantity)} {l.uom}</td>
+            <td className="num">{qtyFmt(l.deliveredQuantity ?? 0)}</td><td className="num">{qtyFmt(remaining(l.id))}</td>
+            <td className="amount"><input aria-label={`Deliver line ${l.lineNo}`} inputMode="decimal" value={qty[l.id] ?? ""} aria-invalid={q === null || (q ?? 0) > remaining(l.id)}
+              onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} disabled={remaining(l.id) <= 0} /></td></tr>
+        ))}</tbody>
+      </table></div></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft challan"}</Button>
+        <span className="muted small">Quantities are reserved against the order when the challan is dispatched.</span></div>
+    </div>
+  );
+}

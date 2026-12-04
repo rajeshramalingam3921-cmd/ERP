@@ -166,9 +166,9 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 
 /* ---------- Badges, alerts ---------- */
 .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
-.badge-posted, .badge-approved, .tone-good { background: var(--good-soft); color: var(--good); }
-.badge-pendingapproval, .tone-warn { background: var(--warn-soft); color: var(--warn); }
-.badge-reversed, .badge-cancelled, .badge-rejected, .tone-bad { background: var(--bad-soft); color: var(--bad); }
+.badge-posted, .badge-approved, .badge-accepted, .badge-delivered, .tone-good { background: var(--good-soft); color: var(--good); }
+.badge-pendingapproval, .badge-sent, .badge-dispatched, .tone-warn { background: var(--warn-soft); color: var(--warn); }
+.badge-reversed, .badge-cancelled, .badge-rejected, .badge-lost, .tone-bad { background: var(--bad-soft); color: var(--bad); }
 .badge-draft, .badge-closed, .tone-neutral { background: var(--surface-2); color: var(--text-2); }
 .tone-info { background: var(--info-soft); color: var(--info); }
 .alert { display: flex; gap: 10px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid; margin-bottom: 14px; }
@@ -225,4 +225,22 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
   .print-only { display: block; }
   th { position: static; }
   body { font-size: 11px; }
+}
+
+/* ---------- Tax invoice / note document (screen + print) ---------- */
+.invoice-doc { padding: 20px; }
+.invoice-doc .doc-head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; border-bottom: 2px solid var(--text); padding-bottom: 10px; margin-bottom: 12px; }
+.invoice-doc .doc-head h2 { margin: 0 0 4px; }
+.invoice-doc .doc-title { text-align: right; }
+.invoice-doc .doc-title h3 { margin: 0; letter-spacing: .06em; text-transform: uppercase; }
+.invoice-doc .parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 12px; }
+.invoice-doc .parties h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; color: var(--text-2); }
+.invoice-doc .parties p { margin: 0; white-space: pre-line; }
+.invoice-doc .words { margin: 10px 0; font-weight: 600; }
+.invoice-doc .sign { display: flex; justify-content: flex-end; margin-top: 36px; text-align: center; }
+@media print {
+  body:has(.invoice-doc) .page-header, body:has(.invoice-doc) .alert { display: none !important; }
+  body:has(.invoice-doc) .grid { display: block; }
+  .invoice-doc { padding: 0; }
+  .invoice-doc table { font-size: 10.5px; }
 }

@@ -32,7 +32,10 @@ export function fyRange(startMonth: number, iso = todayIso()): { from: string; t
 export const STATUS_LABEL: Record<string, string> = {
   Draft: "Draft", PendingApproval: "Pending approval", Posted: "Posted", Reversed: "Reversed", Cancelled: "Cancelled",
   Approved: "Approved", Rejected: "Rejected", Closed: "Closed",
+  Sent: "Sent", Accepted: "Accepted", Lost: "Lost", Dispatched: "Dispatched", Delivered: "Delivered",
 };
+
+export const NOTE_REASON_LABEL: Record<string, string> = { SalesReturn: "Sales return", PriceAdjustment: "Price adjustment", Discount: "Discount", Deficiency: "Deficiency", Other: "Other" };
 
 export const MATCH_LABEL: Record<string, string> = { NotApplicable: "No PO", Matched: "Matched", Exception: "Exception" };
 export const MODE_LABEL: Record<string, string> = { BankTransfer: "Bank transfer", Cheque: "Cheque", Upi: "UPI", Cash: "Cash", Other: "Other" };

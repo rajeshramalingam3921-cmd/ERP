@@ -23,6 +23,15 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view" },
     { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view" },
   ] },
+  { section: "Sales", items: [
+    { href: "customers", label: "Customers", icon: "☺", perm: "customers.view" },
+    { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view" },
+    { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view" },
+    { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view" },
+    { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view" },
+    { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view" },
+    { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view" },
+  ] },
   { section: "Reports", items: [
     { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
     { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
@@ -32,6 +41,10 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "reports/supplier-ledger", label: "Supplier ledger", icon: "▤", perm: "purchase.view" },
     { href: "reports/grni", label: "Received not invoiced", icon: "⇄", perm: "purchase.view" },
     { href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" },
+    { href: "reports/customer-aging", label: "Receivables aging", icon: "⧗", perm: "sales.view" },
+    { href: "reports/customer-ledger", label: "Customer ledger", icon: "▤", perm: "sales.view" },
+    { href: "reports/sales-register", label: "Sales register", icon: "☰", perm: "sales.view" },
+    { href: "reports/pending-orders", label: "Pending orders", icon: "⧖", perm: "sales.view" },
   ] },
   { section: "Administration", items: [
     { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view" },

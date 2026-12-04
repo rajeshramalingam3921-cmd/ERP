@@ -64,8 +64,8 @@ export default function DashboardPage() {
           <div className="grid grid-4">
             <Tile label="Cash in hand" value={data.cashBalance} sub={`As of ${date(to)}`} href={ledger("1110")} />
             <Tile label="Bank balances" value={data.bankBalance} sub={`As of ${date(to)}`} />
-            <Tile label="Receivables" value={data.receivables} sub="Trade debtors" href={ledger("1130")} />
-            <Tile label="Payables" value={data.payables} sub="Trade creditors" href={ledger("2110")} />
+            <Tile label="Receivables" value={data.receivables} sub="Trade debtors" href={c.has("sales.view") ? `${c.path}/reports/customer-aging` : ledger("1130")} />
+            <Tile label="Payables" value={data.payables} sub="Trade creditors" href={c.has("purchase.view") ? `${c.path}/reports/supplier-aging` : ledger("2110")} />
           </div>
           <div className="grid grid-3">
             <div className="card">

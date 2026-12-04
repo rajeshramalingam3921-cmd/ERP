@@ -33,7 +33,7 @@ function CompanyTab() {
   const { reload } = useAuth();
   const [f, setF] = useState({ name: c.company.name, legalName: c.company.legalName ?? "", gstin: c.company.gstin ?? "", pan: c.company.pan ?? "",
     stateCode: c.company.stateCode ?? "", address: c.company.address ?? "", requireJournalApproval: c.company.requireJournalApproval,
-    requirePurchaseApproval: c.company.requirePurchaseApproval, requirePaymentApproval: c.company.requirePaymentApproval,
+    requirePurchaseApproval: c.company.requirePurchaseApproval, requirePaymentApproval: c.company.requirePaymentApproval, requireSalesOrderApproval: c.company.requireSalesOrderApproval,
     purchasePriceTolerancePercent: String(c.company.purchasePriceTolerancePercent ?? 0) });
   const act = useAction();
   const [saved, setSaved] = useState(false);
@@ -64,6 +64,7 @@ function CompanyTab() {
           <label className="check field wide"><input type="checkbox" checked={f.requireJournalApproval} onChange={(e) => setF({ ...f, requireJournalApproval: e.target.checked })} /> Require maker-checker approval for journals</label>
           <label className="check field wide"><input type="checkbox" checked={f.requirePurchaseApproval} onChange={(e) => setF({ ...f, requirePurchaseApproval: e.target.checked })} /> Require approval for purchase requisitions and orders</label>
           <label className="check field wide"><input type="checkbox" checked={f.requirePaymentApproval} onChange={(e) => setF({ ...f, requirePaymentApproval: e.target.checked })} /> Require approval for supplier payments</label>
+          <label className="check field wide"><input type="checkbox" checked={f.requireSalesOrderApproval} onChange={(e) => setF({ ...f, requireSalesOrderApproval: e.target.checked })} /> Require approval for every sales order (orders over a customer&apos;s credit limit always need approval)</label>
           <Field label="Invoice price tolerance (%)" hint="Invoice rates within this % of the PO rate match automatically; others need approval.">
             <input inputMode="decimal" value={f.purchasePriceTolerancePercent} onChange={(e) => setF({ ...f, purchasePriceTolerancePercent: e.target.value })} />
           </Field>

@@ -7,6 +7,7 @@ import { useAction } from "@/lib/hooks";
 import { ACCOUNT_TYPES, type Journal } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { useSuppliers } from "./purchasing";
+import { useCustomers } from "./sales";
 
 type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string; partyId: string };
 let rowKey = 0;
@@ -25,7 +26,10 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
     : [blank(), blank()]);
   const { busy, error, setError, run } = useAction();
   const { suppliers } = useSuppliers(true);
-  const isPayable = (accountId: string) => c.accounts.find((a) => a.id === accountId)?.subtype === "Payable";
+  const { customers } = useCustomers(true);
+  const subtypeOf = (accountId: string) => c.accounts.find((a) => a.id === accountId)?.subtype;
+  const isPayable = (accountId: string) => subtypeOf(accountId) === "Payable";
+  const isReceivable = (accountId: string) => subtypeOf(accountId) === "Receivable";
   // One key per form instance: double clicks and retries cannot create duplicate journals.
   const idemKey = useRef(newIdempotencyKey());
 
@@ -50,6 +54,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
       if (!r.accountId) return `Line ${i + 1}: choose an account.`;
       if ((dr > 0) === (cr > 0)) return `Line ${i + 1}: enter either a debit or a credit.`;
       if (isPayable(r.accountId) && !r.partyId) return `Line ${i + 1}: choose the supplier for this payables line.`;
+      if (isReceivable(r.accountId) && !r.partyId) return `Line ${i + 1}: choose the customer for this receivables line.`;
     }
     if (diff !== 0) return `Debits and credits differ by ${money(Math.abs(diff))}.`;
     return null;
@@ -63,7 +68,8 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
         branchId, journalDate, type, narration, reference: reference || null,
         lines: rows.map((r, i) => ({ r, p: parsed[i] })).filter(({ r, p }) => r.accountId || p.dr || p.cr)
           .map(({ r, p }) => ({ accountId: r.accountId, debit: p.dr ?? 0, credit: p.cr ?? 0, description: r.description || null, costCentreId: r.costCentreId || null,
-            ...(isPayable(r.accountId) && r.partyId ? { partyType: "Supplier", partyId: r.partyId } : {}) })),
+            ...(isPayable(r.accountId) && r.partyId ? { partyType: "Supplier", partyId: r.partyId } : {}),
+            ...(isReceivable(r.accountId) && r.partyId ? { partyType: "Customer", partyId: r.partyId } : {}) })),
       };
       const j = existing
         ? await api<Journal>(`${c.base}/journals/${existing.id}`, { method: "PUT", body })
@@ -111,7 +117,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
                 <tr key={r.key}>
                   <td className="muted">{i + 1}</td>
                   <td>
-                    <select aria-label={`Line ${i + 1} account`} value={r.accountId} onChange={(e) => update(r.key, { accountId: e.target.value })}>
+                    <select aria-label={`Line ${i + 1} account`} value={r.accountId} onChange={(e) => update(r.key, { accountId: e.target.value, partyId: subtypeOf(e.target.value) === subtypeOf(r.accountId) ? r.partyId : "" })}>
                       <option value="">Select account…</option>
                       {ACCOUNT_TYPES.map((t) => (
                         <optgroup key={t} label={t}>
@@ -125,6 +131,12 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
                       <select aria-label={`Line ${i + 1} supplier`} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
                         <option value="">Supplier (required)…</option>
                         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
+                      </select>
+                    )}
+                    {isReceivable(r.accountId) && (
+                      <select aria-label={`Line ${i + 1} customer`} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
+                        <option value="">Customer (required)…</option>
+                        {customers.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
                       </select>
                     )}
                     <input aria-label={`Line ${i + 1} note`} value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={500} />
