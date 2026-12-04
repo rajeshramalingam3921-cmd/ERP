@@ -1,0 +1,176 @@
+using Rajex.Domain.Common;
+
+namespace Rajex.Domain.Purchasing;
+
+public enum RequisitionStatus { Draft, PendingApproval, Approved, Rejected, Closed, Cancelled }
+public enum PurchaseOrderStatus { Draft, PendingApproval, Approved, Closed, Cancelled }
+public enum ReceiptStatus { Draft, Posted, Cancelled }
+public enum SupplierInvoiceStatus { Draft, PendingApproval, Posted, Cancelled }
+public enum MatchStatus { NotApplicable, Matched, Exception }
+public enum PaymentStatus { Draft, PendingApproval, Posted, Cancelled }
+public enum PaymentMode { BankTransfer, Cheque, Upi, Cash, Other }
+
+public abstract class PurchaseDocument : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    /// <summary>Assigned from the branch sequence when the document leaves draft.</summary>
+    public string? Number { get; set; }
+    public string? Notes { get; set; }
+    public Guid? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? RejectionReason { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public uint Version { get; set; }
+}
+
+public class PurchaseRequisition : PurchaseDocument
+{
+    public DateOnly RequisitionDate { get; set; }
+    public DateOnly? RequiredBy { get; set; }
+    public RequisitionStatus Status { get; set; }
+    public List<PurchaseRequisitionLine> Lines { get; set; } = [];
+}
+
+public class PurchaseRequisitionLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid RequisitionId { get; set; }
+    public int LineNo { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public string Uom { get; set; } = "NOS";
+    public decimal EstimatedRate { get; set; }
+    public Guid? AccountId { get; set; }
+    /// <summary>Quantity already placed on approved purchase orders.</summary>
+    public decimal OrderedQuantity { get; set; }
+}
+
+public class PurchaseOrder : PurchaseDocument
+{
+    public Guid SupplierId { get; set; }
+    public DateOnly OrderDate { get; set; }
+    public DateOnly? ExpectedDate { get; set; }
+    public PurchaseOrderStatus Status { get; set; }
+    public bool IsInterState { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public string? Terms { get; set; }
+    public List<PurchaseOrderLine> Lines { get; set; } = [];
+}
+
+public class PurchaseOrderLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PurchaseOrderId { get; set; }
+    public int LineNo { get; set; }
+    public Guid? RequisitionLineId { get; set; }
+    public string Description { get; set; } = "";
+    /// <summary>Ledger debited on receipt (expense, or inventory once the inventory module exists).</summary>
+    public Guid AccountId { get; set; }
+    public decimal Quantity { get; set; }
+    public string Uom { get; set; } = "NOS";
+    public decimal Rate { get; set; }
+    public decimal GstRate { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal ReceivedQuantity { get; set; }
+    public decimal InvoicedQuantity { get; set; }
+}
+
+public class GoodsReceipt : PurchaseDocument
+{
+    public Guid SupplierId { get; set; }
+    public Guid PurchaseOrderId { get; set; }
+    public DateOnly ReceiptDate { get; set; }
+    public string? SupplierDeliveryNote { get; set; }
+    public ReceiptStatus Status { get; set; }
+    public decimal TotalAmount { get; set; }
+    public Guid? JournalId { get; set; }
+    public List<GoodsReceiptLine> Lines { get; set; } = [];
+}
+
+public class GoodsReceiptLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid GoodsReceiptId { get; set; }
+    public Guid PurchaseOrderLineId { get; set; }
+    public int LineNo { get; set; }
+    public decimal Quantity { get; set; }
+    /// <summary>PO rate at receipt; GRNI is accrued at this rate.</summary>
+    public decimal Rate { get; set; }
+    public decimal Amount { get; set; }
+    public decimal InvoicedQuantity { get; set; }
+    /// <summary>Part of Amount already cleared from GRNI by posted invoices (keeps GRNI exact under partial invoicing).</summary>
+    public decimal InvoicedAmount { get; set; }
+}
+
+public class SupplierInvoice : PurchaseDocument
+{
+    public Guid SupplierId { get; set; }
+    public string SupplierInvoiceNumber { get; set; } = "";
+    /// <summary>Upper-case alphanumerics without leading zeros; unique per supplier to stop duplicate bills.</summary>
+    public string NormalizedNumber { get; set; } = "";
+    public DateOnly InvoiceDate { get; set; }
+    public DateOnly PostingDate { get; set; }
+    public DateOnly DueDate { get; set; }
+    public SupplierInvoiceStatus Status { get; set; }
+    public MatchStatus MatchStatus { get; set; }
+    public string? MatchNotes { get; set; }
+    public bool IsInterState { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal Cgst { get; set; }
+    public decimal Sgst { get; set; }
+    public decimal Igst { get; set; }
+    public decimal TotalAmount { get; set; }
+    public Guid? JournalId { get; set; }
+    public List<SupplierInvoiceLine> Lines { get; set; } = [];
+}
+
+public class SupplierInvoiceLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid SupplierInvoiceId { get; set; }
+    public int LineNo { get; set; }
+    /// <summary>Set for PO-based lines (three-way match); null for direct expense lines.</summary>
+    public Guid? GoodsReceiptLineId { get; set; }
+    public Guid? PurchaseOrderLineId { get; set; }
+    public Guid AccountId { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal? PoRate { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal GstRate { get; set; }
+    public decimal Cgst { get; set; }
+    public decimal Sgst { get; set; }
+    public decimal Igst { get; set; }
+    /// <summary>GRNI amount cleared by this line when posted (recorded so cancellation restores it exactly).</summary>
+    public decimal ClearedAmount { get; set; }
+}
+
+public class SupplierPayment : PurchaseDocument
+{
+    public Guid SupplierId { get; set; }
+    public DateOnly PaymentDate { get; set; }
+    /// <summary>Bank or cash ledger the money leaves from.</summary>
+    public Guid PaidFromAccountId { get; set; }
+    public decimal Amount { get; set; }
+    public PaymentMode Mode { get; set; }
+    public string? Reference { get; set; }
+    public PaymentStatus Status { get; set; }
+    public Guid? JournalId { get; set; }
+    public List<PaymentAllocation> Allocations { get; set; } = [];
+}
+
+/// <summary>Part of a payment settled against one invoice. Only allocations of posted payments count.</summary>
+public class PaymentAllocation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PaymentId { get; set; }
+    public Guid SupplierInvoiceId { get; set; }
+    public decimal Amount { get; set; }
+}

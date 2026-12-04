@@ -1,0 +1,178 @@
+using Microsoft.EntityFrameworkCore;
+using Rajex.Domain.Accounting;
+using Rajex.Domain.Common;
+using Rajex.Domain.Identity;
+using Rajex.Domain.Purchasing;
+using Rajex.Infrastructure.Persistence;
+
+namespace Rajex.Infrastructure.Services.Purchasing;
+
+public record SupplierAgingRow(Guid SupplierId, string Code, string Name, decimal NotDue, decimal Days1To30, decimal Days31To60, decimal Days61To90,
+    decimal Over90, decimal OpenInvoices, decimal LedgerBalance, decimal Unallocated);
+public record SupplierAging(DateOnly AsOf, IReadOnlyList<SupplierAgingRow> Rows, decimal TotalNotDue, decimal TotalDays1To30, decimal TotalDays31To60,
+    decimal TotalDays61To90, decimal TotalOver90, decimal TotalOpenInvoices, decimal TotalLedgerBalance, decimal TotalUnallocated,
+    decimal ControlAccountBalance, bool IsReconciled);
+
+public record SupplierLedgerEntry(Guid JournalId, string? Number, DateOnly Date, string Narration, string? Description, string SourceType, Guid? SourceId,
+    decimal Debit, decimal Credit, decimal Balance);
+public record SupplierLedger(Guid SupplierId, string Code, string Name, DateOnly From, DateOnly To, decimal OpeningBalance,
+    IReadOnlyList<SupplierLedgerEntry> Entries, decimal TotalDebit, decimal TotalCredit, decimal ClosingBalance);
+
+public record PoVarianceRow(Guid PurchaseOrderId, string? PoNumber, DateOnly OrderDate, PurchaseOrderStatus Status, string SupplierName, int LineNo,
+    string Description, string Uom, decimal OrderedQuantity, decimal ReceivedQuantity, decimal InvoicedQuantity, decimal PoRate,
+    decimal ReceivedValue, decimal InvoicedValue, decimal ClearedValue, decimal PriceVariance, decimal PendingReceipt, decimal PendingInvoice);
+public record PoVariance(DateOnly From, DateOnly To, IReadOnlyList<PoVarianceRow> Rows, decimal TotalPriceVariance);
+
+public record GrniRow(Guid GoodsReceiptId, string? GrnNumber, DateOnly ReceiptDate, string SupplierName, string? PoNumber, int LineNo, string Description,
+    decimal UninvoicedQuantity, decimal UninvoicedAmount, int AgeDays);
+public record GrniReport(DateOnly AsOf, IReadOnlyList<GrniRow> Rows, decimal TotalUninvoiced, decimal LedgerBalance, decimal Difference);
+
+/// <summary>Payables and purchasing reports. Ledger figures come from posted journal lines, so they reconcile to the GL.</summary>
+public class PurchaseReportService(RajexDbContext db)
+{
+    private IQueryable<LedgerRow> LedgerRows(Actor actor)
+    {
+        var journals = db.Journals.Where(j => j.CompanyId == actor.CompanyId && Journal.LedgerStatuses.Contains(j.Status));
+        if (actor.BranchScope is { } scope) journals = journals.Where(j => scope.Contains(j.BranchId));
+        return from l in db.JournalLines
+               join j in journals on l.JournalId equals j.Id
+               join a in db.Accounts on l.AccountId equals a.Id
+               select new LedgerRow
+               {
+                   JournalId = j.Id, Number = j.Number, Date = j.JournalDate, Narration = j.Narration, Description = l.Description, SourceType = j.SourceType,
+                   SourceId = j.SourceId, LineNo = l.LineNo, CreatedAt = j.CreatedAt, AccountSubtype = a.Subtype, PartyType = l.PartyType, PartyId = l.PartyId,
+                   Debit = l.Debit, Credit = l.Credit,
+               };
+    }
+
+    private sealed class LedgerRow
+    {
+        public Guid JournalId { get; set; }
+        public string? Number { get; set; }
+        public DateOnly Date { get; set; }
+        public string Narration { get; set; } = "";
+        public string? Description { get; set; }
+        public string SourceType { get; set; } = "";
+        public Guid? SourceId { get; set; }
+        public int LineNo { get; set; }
+        public DateTimeOffset CreatedAt { get; set; }
+        public AccountSubtype AccountSubtype { get; set; }
+        public PartyType? PartyType { get; set; }
+        public Guid? PartyId { get; set; }
+        public decimal Debit { get; set; }
+        public decimal Credit { get; set; }
+    }
+
+    public async Task<SupplierAging> SupplierAgingAsync(Actor actor, DateOnly asOf, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseView);
+        var payables = LedgerRows(actor).Where(r => r.AccountSubtype == AccountSubtype.Payable && r.Date <= asOf);
+        var control = await payables.SumAsync(r => r.Credit - r.Debit, ct);
+        var bySupplier = await payables.Where(r => r.PartyType == PartyType.Supplier)
+            .GroupBy(r => r.PartyId!.Value).Select(g => new { Id = g.Key, Balance = g.Sum(r => r.Credit - r.Debit) }).ToDictionaryAsync(x => x.Id, x => x.Balance, ct);
+
+        var invQ = db.SupplierInvoices.AsNoTracking().Where(i => i.CompanyId == actor.CompanyId && i.Status == SupplierInvoiceStatus.Posted && i.PostingDate <= asOf);
+        if (actor.BranchScope is { } scope) invQ = invQ.Where(i => scope.Contains(i.BranchId));
+        var invoices = await invQ.Select(i => new
+        {
+            i.SupplierId, i.DueDate, i.TotalAmount,
+            Paid = db.PaymentAllocations.Where(a => a.SupplierInvoiceId == i.Id &&
+                db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status == PaymentStatus.Posted && p.PaymentDate <= asOf)).Sum(a => (decimal?)a.Amount) ?? 0m,
+        }).ToListAsync(ct);
+
+        var supplierIds = bySupplier.Keys.Union(invoices.Select(i => i.SupplierId)).ToList();
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+        var rows = new List<SupplierAgingRow>();
+        foreach (var id in supplierIds)
+        {
+            decimal nd = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0;
+            foreach (var i in invoices.Where(i => i.SupplierId == id))
+            {
+                var open = i.TotalAmount - i.Paid;
+                if (open <= 0) continue;
+                var overdue = asOf.DayNumber - i.DueDate.DayNumber;
+                if (overdue <= 0) nd += open; else if (overdue <= 30) b1 += open; else if (overdue <= 60) b2 += open; else if (overdue <= 90) b3 += open; else b4 += open;
+            }
+            var openTotal = nd + b1 + b2 + b3 + b4;
+            var ledger = bySupplier.GetValueOrDefault(id);
+            if (openTotal == 0 && ledger == 0) continue;
+            var s = suppliers[id];
+            rows.Add(new SupplierAgingRow(id, s.Code, s.Name, nd, b1, b2, b3, b4, openTotal, ledger, ledger - openTotal));
+        }
+        rows = rows.OrderBy(r => r.Name).ToList();
+        var totalLedger = rows.Sum(r => r.LedgerBalance);
+        return new SupplierAging(asOf, rows, rows.Sum(r => r.NotDue), rows.Sum(r => r.Days1To30), rows.Sum(r => r.Days31To60), rows.Sum(r => r.Days61To90),
+            rows.Sum(r => r.Over90), rows.Sum(r => r.OpenInvoices), totalLedger, rows.Sum(r => r.Unallocated), control, control == totalLedger);
+    }
+
+    /// <summary>Supplier statement: balances are credit-positive (amount owed to the supplier).</summary>
+    public async Task<SupplierLedger> SupplierLedgerAsync(Actor actor, Guid supplierId, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseView);
+        if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
+        var s = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == supplierId && x.CompanyId == actor.CompanyId, ct)
+            ?? throw new NotFoundException("Supplier not found.");
+        var rows = LedgerRows(actor).Where(r => r.PartyType == PartyType.Supplier && r.PartyId == supplierId && r.AccountSubtype == AccountSubtype.Payable);
+        var opening = await rows.Where(r => r.Date < from).SumAsync(r => r.Credit - r.Debit, ct);
+        var lines = await rows.Where(r => r.Date >= from && r.Date <= to).OrderBy(r => r.Date).ThenBy(r => r.CreatedAt).ThenBy(r => r.LineNo).ToListAsync(ct);
+        var bal = opening;
+        var entries = lines.Select(r =>
+        {
+            bal += r.Credit - r.Debit;
+            return new SupplierLedgerEntry(r.JournalId, r.Number, r.Date, r.Narration, r.Description, r.SourceType, r.SourceId, r.Debit, r.Credit, bal);
+        }).ToList();
+        return new SupplierLedger(s.Id, s.Code, s.Name, from, to, opening, entries, lines.Sum(l => l.Debit), lines.Sum(l => l.Credit), bal);
+    }
+
+    /// <summary>Ordered vs received vs invoiced per PO line, with price variance (invoiced value minus GRNI cleared at PO rate).</summary>
+    public async Task<PoVariance> PoVarianceAsync(Actor actor, DateOnly from, DateOnly to, Guid? supplierId, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseView);
+        if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
+        var poQ = db.PurchaseOrders.AsNoTracking().Where(p => p.CompanyId == actor.CompanyId && p.OrderDate >= from && p.OrderDate <= to &&
+            (p.Status == PurchaseOrderStatus.Approved || p.Status == PurchaseOrderStatus.Closed));
+        if (actor.BranchScope is { } scope) poQ = poQ.Where(p => scope.Contains(p.BranchId));
+        if (supplierId is { } sid) poQ = poQ.Where(p => p.SupplierId == sid);
+        var data = await (from p in poQ
+                          join l in db.PurchaseOrderLines on p.Id equals l.PurchaseOrderId
+                          join s in db.Suppliers on p.SupplierId equals s.Id
+                          select new
+                          {
+                              p.Id, p.Number, p.OrderDate, p.Status, Supplier = s.Name, l.LineNo, l.Description, l.Uom, l.Quantity, l.ReceivedQuantity,
+                              l.InvoicedQuantity, l.Rate,
+                              Received = db.GoodsReceiptLines.Where(g => g.PurchaseOrderLineId == l.Id &&
+                                  db.GoodsReceipts.Any(r => r.Id == g.GoodsReceiptId && r.Status == ReceiptStatus.Posted)).Sum(g => (decimal?)g.Amount) ?? 0m,
+                              Invoiced = db.SupplierInvoiceLines.Where(i => i.PurchaseOrderLineId == l.Id &&
+                                  db.SupplierInvoices.Any(v => v.Id == i.SupplierInvoiceId && v.Status == SupplierInvoiceStatus.Posted)).Sum(i => (decimal?)i.TaxableAmount) ?? 0m,
+                              Cleared = db.SupplierInvoiceLines.Where(i => i.PurchaseOrderLineId == l.Id &&
+                                  db.SupplierInvoices.Any(v => v.Id == i.SupplierInvoiceId && v.Status == SupplierInvoiceStatus.Posted)).Sum(i => (decimal?)i.ClearedAmount) ?? 0m,
+                          }).ToListAsync(ct);
+        var rows = data.OrderBy(d => d.OrderDate).ThenBy(d => d.Number).ThenBy(d => d.LineNo)
+            .Select(d => new PoVarianceRow(d.Id, d.Number, d.OrderDate, d.Status, d.Supplier, d.LineNo, d.Description, d.Uom, d.Quantity, d.ReceivedQuantity,
+                d.InvoicedQuantity, d.Rate, d.Received, d.Invoiced, d.Cleared, d.Invoiced - d.Cleared,
+                d.Status == PurchaseOrderStatus.Closed ? 0 : d.Quantity - d.ReceivedQuantity, d.ReceivedQuantity - d.InvoicedQuantity)).ToList();
+        return new PoVariance(from, to, rows, rows.Sum(r => r.PriceVariance));
+    }
+
+    /// <summary>Goods received but not yet invoiced, reconciled to the GRNI clearing ledger.</summary>
+    public async Task<GrniReport> GrniAsync(Actor actor, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseView);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var gQ = db.GoodsReceipts.AsNoTracking().Where(g => g.CompanyId == actor.CompanyId && g.Status == ReceiptStatus.Posted);
+        if (actor.BranchScope is { } scope) gQ = gQ.Where(g => scope.Contains(g.BranchId));
+        var data = await (from g in gQ
+                          join l in db.GoodsReceiptLines on g.Id equals l.GoodsReceiptId
+                          join pl in db.PurchaseOrderLines on l.PurchaseOrderLineId equals pl.Id
+                          join p in db.PurchaseOrders on g.PurchaseOrderId equals p.Id
+                          join s in db.Suppliers on g.SupplierId equals s.Id
+                          where l.Amount - l.InvoicedAmount != 0
+                          select new { g.Id, g.Number, g.ReceiptDate, Supplier = s.Name, Po = p.Number, l.LineNo, pl.Description,
+                              Qty = l.Quantity - l.InvoicedQuantity, Amount = l.Amount - l.InvoicedAmount }).ToListAsync(ct);
+        var rows = data.OrderBy(d => d.ReceiptDate).ThenBy(d => d.Number).ThenBy(d => d.LineNo)
+            .Select(d => new GrniRow(d.Id, d.Number, d.ReceiptDate, d.Supplier, d.Po, d.LineNo, d.Description, d.Qty, d.Amount, today.DayNumber - d.ReceiptDate.DayNumber)).ToList();
+        var ledger = await LedgerRows(actor).Where(r => r.AccountSubtype == AccountSubtype.GrniClearing).SumAsync(r => r.Credit - r.Debit, ct);
+        var total = rows.Sum(r => r.UninvoicedAmount);
+        return new GrniReport(today, rows, total, ledger, ledger - total);
+    }
+}

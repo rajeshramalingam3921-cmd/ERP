@@ -53,4 +53,7 @@ public class JournalLine
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }
     public string? Description { get; set; }
+    /// <summary>Sub-ledger party (supplier/customer). Required on payables lines so sub-ledgers reconcile to control accounts.</summary>
+    public Purchasing.PartyType? PartyType { get; set; }
+    public Guid? PartyId { get; set; }
 }

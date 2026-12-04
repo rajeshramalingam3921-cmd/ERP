@@ -132,7 +132,7 @@ public class Api(HttpClient http)
     public Task<ApiResult> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url);
 }
 
-public record Line(string Account, decimal Debit, decimal Credit);
+public record Line(string Account, decimal Debit, decimal Credit, Guid? Supplier = null);
 
 public class CompanyCtx(ApiFixture fx, Api admin, Guid id)
 {
@@ -166,11 +166,21 @@ public class CompanyCtx(ApiFixture fx, Api admin, Guid id)
     public object JournalBody(string date, params Line[] lines) => new
     {
         branchId = HeadOffice, journalDate = date, narration = "Test entry", type = "Manual",
-        lines = lines.Select(l => new { accountId = Accounts[l.Account], debit = l.Debit, credit = l.Credit }),
+        lines = lines.Select(l => new { accountId = Accounts[l.Account], debit = l.Debit, credit = l.Credit,
+            partyType = l.Supplier is null ? null : "Supplier", partyId = l.Supplier }),
     };
 
     public Task<ApiResult> CreateAsync(Api api, string date, Line[] lines, string? key = null) =>
         api.PostAsync($"{Base}/journals", JournalBody(date, lines), key is null ? null : new Dictionary<string, string> { ["Idempotency-Key"] = key });
+
+    /// <summary>Creates a supplier (default: same GST state as the company, i.e. intra-state).</summary>
+    public async Task<Guid> SupplierAsync(string? stateCode = "33", int terms = 30, string? code = null)
+    {
+        code ??= "S" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var r = await Admin.PostAsync($"{Base}/suppliers", new { code, name = $"Supplier {code}", stateCode, paymentTermsDays = terms });
+        r.EnsureStatus(HttpStatusCode.Created);
+        return r.Body!["id"]!.GetValue<Guid>();
+    }
 
     /// <summary>Creates and posts a journal through the full maker-checker flow when required.</summary>
     public async Task<JsonNode> PostJournalAsync(string date, params Line[] lines)

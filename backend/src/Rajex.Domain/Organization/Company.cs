@@ -17,6 +17,12 @@ public class Company : Entity
     public int FinancialYearStartMonth { get; set; } = 4;
     /// <summary>When true, manual journals need a different user's approval before posting (maker-checker).</summary>
     public bool RequireJournalApproval { get; set; } = true;
+    /// <summary>Requisitions and purchase orders need a different user's approval.</summary>
+    public bool RequirePurchaseApproval { get; set; } = true;
+    /// <summary>Supplier payments need a different user's approval before posting.</summary>
+    public bool RequirePaymentApproval { get; set; } = true;
+    /// <summary>Allowed difference (%) between invoice rate and PO rate before the match becomes an exception.</summary>
+    public decimal PurchasePriceTolerancePercent { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

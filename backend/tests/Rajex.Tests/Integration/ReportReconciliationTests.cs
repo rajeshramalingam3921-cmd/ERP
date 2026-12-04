@@ -7,14 +7,15 @@ public class ReportReconciliationTests(ApiFixture fx)
     public async Task Reports_reconcile_with_the_ledger()
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
+        var supplier = await co.SupplierAsync();
         // Opening capital, credit sale, purchase, expenses, receipt, payment — some with GST ledgers.
         await co.PostJournalAsync("2026-04-01", new("1121", 500000, 0), new("3100", 0, 500000));
         await co.PostJournalAsync("2026-05-10", new("1130", 118000, 0), new("4100", 0, 100000), new("2121", 0, 9000), new("2122", 0, 9000));
-        await co.PostJournalAsync("2026-05-12", new("1140", 60000, 0), new("1161", 5400, 0), new("1162", 5400, 0), new("2110", 0, 70800));
+        await co.PostJournalAsync("2026-05-12", new("1140", 60000, 0), new("1161", 5400, 0), new("1162", 5400, 0), new("2110", 0, 70800, supplier));
         await co.PostJournalAsync("2026-06-01", new("5400", 25000, 0), new("1121", 0, 25000));
         await co.PostJournalAsync("2026-06-05", new("5300", 40000, 0), new("1110", 0, 1000), new("1121", 0, 39000));
         await co.PostJournalAsync("2026-06-20", new("1121", 118000, 0), new("1130", 0, 118000));
-        await co.PostJournalAsync("2026-07-02", new("2110", 30000, 0), new("1121", 0, 30000));
+        await co.PostJournalAsync("2026-07-02", new("2110", 30000, 0, supplier), new("1121", 0, 30000));
         var wrong = await co.PostJournalAsync("2026-07-03", new("5800", 1234.56m, 0), new("1121", 0, 1234.56m));
         (await co.Admin.PostAsync($"{co.Base}/journals/{wrong["id"]}/reverse", new { reversalDate = "2026-07-04", reason = "duplicate" })).EnsureOk();
         // A draft must not appear in any report.
@@ -72,6 +73,7 @@ public class ReportReconciliationTests(ApiFixture fx)
     public async Task Csv_export_is_escaped()
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
+        var supplier = await co.SupplierAsync();
         await co.PostJournalAsync("2026-06-01", new("1110", 10, 0), new("3100", 0, 10));
         var r = await co.Admin.GetAsync($"{co.Base}/reports/trial-balance?from=2026-04-01&to=2027-03-31&format=csv");
         Assert.Equal("text/csv", r.Raw.Content.Headers.ContentType!.MediaType);

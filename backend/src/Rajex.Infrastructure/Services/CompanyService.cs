@@ -11,7 +11,8 @@ public record CreateCompanyRequest(string Code, string Name, string? LegalName, 
     string? Address, int FinancialYearStartMonth, DateOnly? FirstFinancialYearStart, bool RequireJournalApproval,
     string HeadOfficeCode = "HO", string HeadOfficeName = "Head Office");
 
-public record UpdateCompanyRequest(string Name, string? LegalName, string? Gstin, string? Pan, string? StateCode, string? Address, bool RequireJournalApproval);
+public record UpdateCompanyRequest(string Name, string? LegalName, string? Gstin, string? Pan, string? StateCode, string? Address, bool RequireJournalApproval,
+    bool? RequirePurchaseApproval = null, bool? RequirePaymentApproval = null, decimal? PurchasePriceTolerancePercent = null);
 
 public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearService years)
 {
@@ -84,10 +85,15 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
     {
         actor.Require(Permissions.CompanyManage);
         var c = await db.Companies.FirstAsync(x => x.Id == actor.CompanyId, ct);
-        var before = new { c.Name, c.Gstin, c.RequireJournalApproval };
+        var before = new { c.Name, c.Gstin, c.RequireJournalApproval, c.RequirePurchaseApproval, c.RequirePaymentApproval, c.PurchasePriceTolerancePercent };
+        if (req.PurchasePriceTolerancePercent is { } tol && (tol < 0 || tol > 100 || decimal.Round(tol, 2) != tol))
+            throw new BusinessRuleException("company.tolerance", "Price tolerance must be between 0 and 100 with at most 2 decimals.");
         c.Name = req.Name.Trim(); c.LegalName = req.LegalName; c.Gstin = req.Gstin?.ToUpperInvariant(); c.Pan = req.Pan?.ToUpperInvariant();
         c.StateCode = req.StateCode; c.Address = req.Address; c.RequireJournalApproval = req.RequireJournalApproval;
-        audit.Add(c.Id, "company.updated", nameof(Company), c.Id, new { before, after = new { c.Name, c.Gstin, c.RequireJournalApproval } });
+        if (req.RequirePurchaseApproval is { } rpa) c.RequirePurchaseApproval = rpa;
+        if (req.RequirePaymentApproval is { } rpy) c.RequirePaymentApproval = rpy;
+        if (req.PurchasePriceTolerancePercent is { } t) c.PurchasePriceTolerancePercent = t;
+        audit.Add(c.Id, "company.updated", nameof(Company), c.Id, new { before, after = new { c.Name, c.Gstin, c.RequireJournalApproval, c.RequirePurchaseApproval, c.RequirePaymentApproval, c.PurchasePriceTolerancePercent } });
         await db.SaveChangesAsync(ct);
         return c;
     }

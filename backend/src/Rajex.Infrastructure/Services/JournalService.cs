@@ -4,6 +4,7 @@ using Rajex.Domain.Accounting;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Organization;
+using Rajex.Domain.Purchasing;
 using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Infrastructure.Services;
@@ -17,6 +18,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
 {
     public const string DocumentType = "JOURNAL";
     public const string Prefix = "JV";
+    public const string ManualSource = "ManualJournal";
 
     // ------------------------------------------------------------------ queries
 
@@ -197,6 +199,45 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("journal.reason_required", "A reversal reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var original = await LockAsync(actor, id, ct);
+        if (original.SourceType != ManualSource)
+            throw new BusinessRuleException("journal.system_source",
+                $"This journal was posted by a {original.SourceType} document; cancel that document instead so both stay consistent.");
+        var rev = await ReverseCoreAsync(actor, original, reversalDate, reason, ct);
+        await tx.CommitAsync(ct);
+        return rev;
+    }
+
+    /// <summary>
+    /// Reverses a journal posted by a source document (GRN, supplier invoice, payment). The caller owns the transaction
+    /// and has already checked the caller's permission on the source document.
+    /// </summary>
+    internal async Task<Journal> ReverseSystemJournalAsync(Actor actor, Guid journalId, DateOnly reversalDate, string reason, CancellationToken ct)
+    {
+        var original = await LockAsync(actor, journalId, ct);
+        return await ReverseCoreAsync(actor, original, reversalDate, reason, ct);
+    }
+
+    /// <summary>
+    /// Creates and posts a journal on behalf of a source document. The caller owns the transaction, has authorised the
+    /// action and built balanced lines; the same validation as manual posting (accounts, parties, open period) still runs.
+    /// </summary>
+    internal async Task<Journal> PostSystemJournalAsync(Actor actor, Guid branchId, DateOnly date, string narration, string? reference,
+        string sourceType, Guid sourceId, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
+    {
+        var j = new Journal
+        {
+            CompanyId = actor.CompanyId, Status = JournalStatus.Draft, Type = JournalType.System,
+            SourceType = sourceType, SourceId = sourceId,
+        };
+        Apply(j, new JournalInput(branchId, date, narration.Truncate(1000), reference?.Truncate(100), JournalType.System, lines));
+        db.Journals.Add(j);
+        await db.SaveChangesAsync(ct);
+        await PostInternalAsync(actor, j, ct);
+        return j;
+    }
+
+    private async Task<Journal> ReverseCoreAsync(Actor actor, Journal original, DateOnly reversalDate, string reason, CancellationToken ct)
+    {
         if (original.Status == JournalStatus.Reversed && original.ReversedById is { } existingId)
             return await db.Journals.Include(x => x.Lines).FirstAsync(x => x.Id == existingId, ct); // repeated request
         if (original.Status != JournalStatus.Posted)
@@ -221,14 +262,14 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         original.ReversedById = rev.Id;
         audit.Add(actor.CompanyId, "journal.reversed", nameof(Journal), original.Id, new { reversal = rev.Id, rev.Number, reason });
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return rev;
     }
 
     private async Task PostInternalAsync(Actor actor, Journal j, CancellationToken ct)
     {
         // Re-validate everything at posting time: accounts may have been deactivated since the draft was saved.
-        var lines = j.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId)).ToList();
+        var lines = j.Lines.OrderBy(l => l.LineNo)
+            .Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId)).ToList();
         JournalRules.ValidateLines(lines);
         await ValidateReferencesAsync(actor.CompanyId, j.BranchId, lines, ct);
         var (period, fy) = await ResolveOpenPeriodAsync(actor.CompanyId, j.JournalDate, lockForPosting: true, ct);
@@ -308,7 +349,21 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
                 throw new BusinessRuleException("journal.account", $"Line {i + 1}: account not found.");
             if (acc.IsGroup) throw new BusinessRuleException("journal.group_account", $"Line {i + 1}: {acc.Code} {acc.Name} is a group; post to a ledger account.");
             if (!acc.IsActive) throw new BusinessRuleException("journal.inactive_account", $"Line {i + 1}: account {acc.Code} is inactive.");
+            if ((lines[i].PartyType is null) != (lines[i].PartyId is null))
+                throw new BusinessRuleException("journal.party", $"Line {i + 1}: party type and party must be given together.");
+            // Control accounts carry a sub-ledger: every payable line must name its supplier so the sub-ledger reconciles.
+            if (acc.Subtype == AccountSubtype.Payable && lines[i].PartyType != PartyType.Supplier)
+                throw new BusinessRuleException("journal.party_required", $"Line {i + 1}: {acc.Code} {acc.Name} is a payables control account; select the supplier.");
         }
+
+        var supplierIds = lines.Where(l => l.PartyType == PartyType.Supplier).Select(l => l.PartyId!.Value).Distinct().ToList();
+        if (supplierIds.Count > 0)
+        {
+            var found = await db.Suppliers.CountAsync(s => supplierIds.Contains(s.Id) && s.CompanyId == companyId, ct);
+            if (found != supplierIds.Count) throw new BusinessRuleException("journal.party", "A supplier on this journal was not found.");
+        }
+        if (lines.Any(l => l.PartyType == PartyType.Customer))
+            throw new BusinessRuleException("journal.party", "Customer sub-ledgers are not available yet.");
 
         var ccIds = lines.Where(l => l.CostCentreId is not null).Select(l => l.CostCentreId!.Value).Distinct().ToList();
         if (ccIds.Count > 0)
@@ -335,7 +390,8 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             j.Lines.Add(new JournalLine
             {
                 JournalId = j.Id, CompanyId = j.CompanyId, LineNo = ++n, AccountId = l.AccountId, CostCentreId = l.CostCentreId,
-                Debit = l.Debit, Credit = l.Credit, Description = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim(),
+                Debit = l.Debit, Credit = l.Credit, Description = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim().Truncate(500),
+                PartyType = l.PartyId is null ? null : l.PartyType, PartyId = l.PartyType is null ? null : l.PartyId,
             });
         var (dr, cr) = JournalRules.Totals(lines);
         j.TotalDebit = dr;

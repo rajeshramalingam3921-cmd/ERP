@@ -4,6 +4,7 @@ using Rajex.Domain.Audit;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Organization;
+using Rajex.Domain.Purchasing;
 
 namespace Rajex.Infrastructure.Persistence;
 
@@ -33,6 +34,17 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<Journal> Journals => Set<Journal>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+    public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+    public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
+    public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+    public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -51,7 +63,12 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.StateCode).HasMaxLength(2);
             e.Property(x => x.BaseCurrency).HasMaxLength(3);
             e.Property(x => x.Address).HasMaxLength(1000);
-            e.ToTable(t => t.HasCheckConstraint("ck_companies_fy_month", "financial_year_start_month BETWEEN 1 AND 12"));
+            e.Property(x => x.PurchasePriceTolerancePercent).HasPrecision(5, 2);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_companies_fy_month", "financial_year_start_month BETWEEN 1 AND 12");
+                t.HasCheckConstraint("ck_companies_tolerance", "purchase_price_tolerance_percent BETWEEN 0 AND 100");
+            });
         });
 
         m.Entity<Branch>(e =>
@@ -193,9 +210,13 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasOne<CostCentre>().WithMany().HasForeignKey(x => x.CostCentreId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.PartyType).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => new { x.CompanyId, x.PartyType, x.PartyId });
             e.ToTable(t => t.HasCheckConstraint("ck_journal_lines_one_side",
                 "debit >= 0 AND credit >= 0 AND ((debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0))"));
         });
+
+        ConfigurePurchasing(m);
 
         m.Entity<AuditLog>(e =>
         {
@@ -207,6 +228,154 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Data).HasColumnType("jsonb");
             e.Property(x => x.CorrelationId).HasMaxLength(100);
             e.Property(x => x.IpAddress).HasMaxLength(64);
+        });
+    }
+
+    private static void ConfigurePurchasing(ModelBuilder m)
+    {
+        m.Entity<Supplier>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Name });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Gstin).HasMaxLength(15);
+            e.Property(x => x.Pan).HasMaxLength(10);
+            e.Property(x => x.StateCode).HasMaxLength(2);
+            e.Property(x => x.Address).HasMaxLength(1000);
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.ToTable(t => t.HasCheckConstraint("ck_suppliers_terms", "payment_terms_days BETWEEN 0 AND 365"));
+        });
+
+        void Doc<T>(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<T> e) where T : PurchaseDocument
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+        }
+
+        m.Entity<PurchaseRequisition>(e =>
+        {
+            Doc(e);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.RequisitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<PurchaseRequisitionLine>(e =>
+        {
+            e.HasIndex(x => new { x.RequisitionId, x.LineNo }).IsUnique();
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Uom).HasMaxLength(20);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.OrderedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.EstimatedRate).HasPrecision(18, 4);
+            e.ToTable(t => t.HasCheckConstraint("ck_pr_lines_qty", "quantity > 0 AND ordered_quantity >= 0"));
+        });
+
+        m.Entity<PurchaseOrder>(e =>
+        {
+            Doc(e);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.Status });
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Terms).HasMaxLength(2000);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<PurchaseOrderLine>(e =>
+        {
+            e.HasIndex(x => new { x.PurchaseOrderId, x.LineNo }).IsUnique();
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseRequisitionLine>().WithMany().HasForeignKey(x => x.RequisitionLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Uom).HasMaxLength(20);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.ReceivedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.InvoicedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Rate).HasPrecision(18, 4);
+            e.Property(x => x.GstRate).HasPrecision(5, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_po_lines_qty",
+                "quantity > 0 AND received_quantity >= 0 AND received_quantity <= quantity AND invoiced_quantity >= 0 AND invoiced_quantity <= received_quantity AND rate >= 0 AND gst_rate BETWEEN 0 AND 100"));
+        });
+
+        m.Entity<GoodsReceipt>(e =>
+        {
+            Doc(e);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.SupplierDeliveryNote).HasMaxLength(100);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.GoodsReceiptId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<GoodsReceiptLine>(e =>
+        {
+            e.HasIndex(x => new { x.GoodsReceiptId, x.LineNo }).IsUnique();
+            e.HasIndex(x => x.PurchaseOrderLineId);
+            e.HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(x => x.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.InvoicedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Rate).HasPrecision(18, 4);
+            e.ToTable(t => t.HasCheckConstraint("ck_grn_lines_qty",
+                "quantity > 0 AND invoiced_quantity >= 0 AND invoiced_quantity <= quantity AND invoiced_amount >= 0 AND invoiced_amount <= amount"));
+        });
+
+        m.Entity<SupplierInvoice>(e =>
+        {
+            Doc(e);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.NormalizedNumber }).IsUnique().HasFilter("status <> 'Cancelled'");
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.Status });
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.MatchStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.MatchNotes).HasMaxLength(2000);
+            e.Property(x => x.SupplierInvoiceNumber).HasMaxLength(50);
+            e.Property(x => x.NormalizedNumber).HasMaxLength(50);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SupplierInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_supplier_invoices_total", "total_amount = taxable_amount + cgst + sgst + igst AND total_amount >= 0"));
+        });
+        m.Entity<SupplierInvoiceLine>(e =>
+        {
+            e.HasIndex(x => new { x.SupplierInvoiceId, x.LineNo }).IsUnique();
+            e.HasIndex(x => x.GoodsReceiptLineId);
+            e.HasOne<GoodsReceiptLine>().WithMany().HasForeignKey(x => x.GoodsReceiptLineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(x => x.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.Rate).HasPrecision(18, 4);
+            e.Property(x => x.PoRate).HasPrecision(18, 4);
+            e.Property(x => x.GstRate).HasPrecision(5, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_si_lines", "quantity > 0 AND rate >= 0 AND gst_rate BETWEEN 0 AND 100"));
+        });
+
+        m.Entity<SupplierPayment>(e =>
+        {
+            Doc(e);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.Status });
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reference).HasMaxLength(100);
+            e.HasMany(x => x.Allocations).WithOne().HasForeignKey(a => a.PaymentId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_supplier_payments_amount", "amount > 0"));
+        });
+        m.Entity<PaymentAllocation>(e =>
+        {
+            e.HasIndex(x => new { x.PaymentId, x.SupplierInvoiceId }).IsUnique();
+            e.HasIndex(x => x.SupplierInvoiceId);
+            e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_payment_allocations_amount", "amount > 0"));
         });
     }
 

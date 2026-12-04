@@ -19,6 +19,15 @@ public static class Permissions
     public const string JournalReverse = "journal.reverse";
     public const string ReportsView = "reports.view";
     public const string AuditView = "audit.view";
+    public const string SuppliersView = "suppliers.view";
+    public const string SuppliersManage = "suppliers.manage";
+    public const string PurchaseView = "purchase.view";
+    public const string PurchaseCreate = "purchase.create";
+    public const string PurchaseApprove = "purchase.approve";
+    public const string PurchaseReceive = "purchase.receive";
+    public const string PurchaseInvoice = "purchase.invoice";
+    public const string PaymentsCreate = "payments.create";
+    public const string PaymentsApprove = "payments.approve";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -38,14 +47,27 @@ public static class Permissions
         [JournalReverse] = "Reverse posted journals",
         [ReportsView] = "View financial reports and dashboard",
         [AuditView] = "View audit logs",
+        [SuppliersView] = "View suppliers and supplier ledgers",
+        [SuppliersManage] = "Create and edit suppliers",
+        [PurchaseView] = "View requisitions, purchase orders, receipts, invoices and payments",
+        [PurchaseCreate] = "Create and submit requisitions and purchase orders",
+        [PurchaseApprove] = "Approve requisitions, purchase orders and invoice match exceptions",
+        [PurchaseReceive] = "Post and cancel goods receipts (GRN)",
+        [PurchaseInvoice] = "Enter, post and cancel supplier invoices",
+        [PaymentsCreate] = "Create supplier payments",
+        [PaymentsApprove] = "Approve and post supplier payments",
     };
 
     /// <summary>Template roles created with every company.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> TemplateRoles = new Dictionary<string, string[]>
     {
         ["Administrator"] = All.Keys.ToArray(),
-        ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView],
-        ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView],
+        ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView,
+            SuppliersView, SuppliersManage, PurchaseView, PurchaseInvoice, PaymentsCreate],
+        ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
+            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView],
+        ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate],
+        ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive],
     };
 }

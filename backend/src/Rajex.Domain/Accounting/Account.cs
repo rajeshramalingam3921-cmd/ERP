@@ -5,7 +5,15 @@ namespace Rajex.Domain.Accounting;
 public enum AccountType { Asset, Liability, Equity, Income, Expense }
 
 /// <summary>Functional sub-classification used by reports and later modules (receivables, bank reconciliation, …).</summary>
-public enum AccountSubtype { None, Cash, Bank, Receivable, Payable, Inventory, TaxInput, TaxOutput, RetainedEarnings, OpeningBalance }
+public enum AccountSubtype
+{
+    None, Cash, Bank, Receivable, Payable, Inventory, TaxInput, TaxOutput, RetainedEarnings, OpeningBalance,
+    InputCgst, InputSgst, InputIgst, OutputCgst, OutputSgst, OutputIgst,
+    /// <summary>Goods received not invoiced: accrued at receipt, cleared by the supplier invoice.</summary>
+    GrniClearing,
+    /// <summary>Difference between invoice price and purchase-order price.</summary>
+    PurchasePriceVariance,
+}
 
 public class Account : Entity, ICompanyOwned
 {
