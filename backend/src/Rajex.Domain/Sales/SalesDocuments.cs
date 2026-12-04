@@ -43,6 +43,8 @@ public abstract class PricedLine
     public decimal Quantity { get; set; }
     public string Uom { get; set; } = "NOS";
     public decimal Rate { get; set; }
+    /// <summary>The rate includes GST; taxable value and tax are worked back from it (see SalesRules.Price).</summary>
+    public bool PriceIncludesTax { get; set; }
     public decimal DiscountPercent { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxableAmount { get; set; }
@@ -215,6 +217,8 @@ public class CustomerNoteLine
     public string Description { get; set; } = "";
     public decimal Quantity { get; set; }
     public decimal Rate { get; set; }
+    /// <summary>Copied from the invoice line: the note's rate includes GST like the invoice's did.</summary>
+    public bool PriceIncludesTax { get; set; }
     public decimal TaxableAmount { get; set; }
     public decimal GstRate { get; set; }
     public decimal Cgst { get; set; }

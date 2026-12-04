@@ -3896,6 +3896,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("note_id");
 
+                    b.Property<bool>("PriceIncludesTax")
+                        .HasColumnType("boolean")
+                        .HasColumnName("price_includes_tax");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
@@ -4602,6 +4606,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("line_no");
 
+                    b.Property<bool>("PriceIncludesTax")
+                        .HasColumnType("boolean")
+                        .HasColumnName("price_includes_tax");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
@@ -4911,6 +4919,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("line_no");
 
+                    b.Property<bool>("PriceIncludesTax")
+                        .HasColumnType("boolean")
+                        .HasColumnName("price_includes_tax");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
@@ -5193,6 +5205,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<int>("LineNo")
                         .HasColumnType("integer")
                         .HasColumnName("line_no");
+
+                    b.Property<bool>("PriceIncludesTax")
+                        .HasColumnType("boolean")
+                        .HasColumnName("price_includes_tax");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)

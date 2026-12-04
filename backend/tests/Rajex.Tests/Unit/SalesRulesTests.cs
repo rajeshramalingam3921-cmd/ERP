@@ -53,4 +53,55 @@ public class SalesRulesTests
     [InlineData("1505000019.07", "Rupees One Hundred Fifty Crore Fifty Lakh Nineteen and Seven Paise Only")]
     public void Amounts_in_words_use_indian_numbering(string amount, string words) =>
         Assert.Equal(words, SalesRules.AmountInWords(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture)));
+
+    [Fact]
+    public void Tax_inclusive_price_is_split_back_exactly()
+    {
+        var a = SalesRules.Price(1, 1180, 0, 18, interState: false, priceIncludesTax: true);
+        Assert.Equal(1000m, a.Taxable);
+        Assert.Equal(90m, a.Gst.Cgst);
+        Assert.Equal(90m, a.Gst.Sgst);
+        Assert.Equal(1180m, a.Total);
+
+        // 100 incl. 18%: tax 15.25 → CGST = SGST = 7.63, so the taxable value takes the odd paisa (84.74) and the total stays 100.
+        var b = SalesRules.Price(1, 100, 0, 18, interState: false, priceIncludesTax: true);
+        Assert.Equal(7.63m, b.Gst.Cgst);
+        Assert.Equal(b.Gst.Cgst, b.Gst.Sgst);
+        Assert.Equal(84.74m, b.Taxable);
+        Assert.Equal(100m, b.Total);
+        var c = SalesRules.Price(1, 100, 0, 18, interState: true, priceIncludesTax: true);
+        Assert.Equal(84.75m, c.Taxable);
+        Assert.Equal(15.25m, c.Gst.Igst);
+    }
+
+    [Fact]
+    public void Tax_inclusive_discount_is_reported_tax_exclusive()
+    {
+        // 2 × 590 = 1,180 incl.; 10% off = 118 → net 1,062 = 900 + 162 GST; discount shown ex-tax as 100 on a gross of 1,000.
+        var a = SalesRules.Price(2, 590, 10, 18, interState: false, priceIncludesTax: true);
+        Assert.Equal(900m, a.Taxable);
+        Assert.Equal(162m, a.Gst.Total);
+        Assert.Equal(100m, a.Discount);
+        Assert.Equal(1000m, a.Gross);
+        Assert.Equal(1062m, a.Total);
+    }
+
+    [Theory]
+    [InlineData(3, 33.335, 2.5, 18)]
+    [InlineData(7, 99.99, 0, 5)]
+    [InlineData(1.5, 1234.567, 12.5, 28)]
+    [InlineData(10, 0.07, 0, 12)]
+    [InlineData(1, 500, 0, 0)]
+    public void Tax_inclusive_total_always_equals_the_net_inclusive_amount(decimal qty, decimal rate, decimal disc, decimal gst)
+    {
+        foreach (var inter in new[] { false, true })
+        {
+            var a = SalesRules.Price(qty, rate, disc, gst, inter, priceIncludesTax: true);
+            var gross = decimal.Round(qty * rate, 2, MidpointRounding.AwayFromZero);
+            var net = gross - decimal.Round(gross * disc / 100m, 2, MidpointRounding.AwayFromZero);
+            Assert.Equal(net, a.Total);
+            Assert.Equal(a.Gst.Cgst, a.Gst.Sgst);
+            Assert.True(Math.Abs(a.Gst.Total - a.Taxable * gst / 100m) <= 0.02m, $"tax {a.Gst.Total} vs {a.Taxable} × {gst}%");
+        }
+    }
 }

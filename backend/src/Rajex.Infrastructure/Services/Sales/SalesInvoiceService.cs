@@ -15,7 +15,8 @@ namespace Rajex.Infrastructure.Services.Sales;
 /// Linked lines take price, discount, GST and account from the order; only the quantity is entered.
 /// </summary>
 public record SalesInvoiceLineInput(Guid? DeliveryLineId, Guid? SalesOrderLineId, Guid? AccountId, [MaxLength(500)] string? Description,
-    [MaxLength(10)] string? HsnCode, decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null);
+    [MaxLength(10)] string? HsnCode, decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null,
+    bool PriceIncludesTax = false);
 public record SalesInvoiceInput(Guid BranchId, Guid CustomerId, Guid? SalespersonId, [MaxLength(2)] string? PlaceOfSupply, DateOnly InvoiceDate,
     DateOnly? DueDate, [MaxLength(50)] string? CustomerPoNumber, [MaxLength(1000)] string? BillingAddress, [MaxLength(1000)] string? ShippingAddress,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SalesInvoiceLineInput> Lines);
@@ -342,7 +343,7 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
                     throw new BusinessRuleException("sales_invoice.stock_item", $"Line {n}: {items[si].Item.Code} is a stock item; dispatch it on a delivery challan and bill the challan line.");
                 line.SalesOrderLineId = sid; line.AccountId = sl.AccountId; line.Uom = sl.Uom; line.HsnCode = sl.HsnCode; line.ItemId = sl.ItemId;
                 line.Description = SalesSupport.Clean(l.Description, 500) ?? sl.Description;
-                SalesSupport.Price(line, n, l.Quantity, sl.Rate, sl.DiscountPercent, sl.GstRate, inter);
+                SalesSupport.Price(line, n, l.Quantity, sl.Rate, sl.DiscountPercent, sl.GstRate, inter, sl.PriceIncludesTax); // priced as ordered
             }
             else
             {
@@ -354,7 +355,7 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
                 line.AccountId = DirectAccount(l)!.Value; line.Uom = item?.UnitCode ?? SalesSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS";
                 line.HsnCode = SalesSupport.Clean(l.HsnCode, 10) ?? item?.Item.HsnCode;
                 line.Description = SalesSupport.Clean(l.Description, 500) ?? item?.Item.Name ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
-                SalesSupport.Price(line, n, l.Quantity, l.Rate, l.DiscountPercent, l.GstRate, inter);
+                SalesSupport.Price(line, n, l.Quantity, l.Rate, l.DiscountPercent, l.GstRate, inter, l.PriceIncludesTax);
             }
             inv.Lines.Add(line);
         }

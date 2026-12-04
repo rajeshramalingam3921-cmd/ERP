@@ -16,7 +16,7 @@ public record CustomerNoteInput(NoteKind Kind, Guid SalesInvoiceId, DateOnly Not
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<CustomerNoteLineInput> Lines, Guid? WarehouseId = null);
 
 public record CustomerNoteLineView(Guid Id, int LineNo, Guid SalesInvoiceLineId, Guid AccountId, string Description, decimal Quantity, decimal Rate,
-    decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, Guid? ItemId, decimal CostValue);
+    decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, Guid? ItemId, decimal CostValue, bool PriceIncludesTax = false);
 public record CustomerNoteView(Guid Id, string? Number, NoteKind Kind, Guid BranchId, Guid CustomerId, string CustomerName, Guid SalesInvoiceId,
     string? InvoiceNumber, DateOnly NoteDate, NoteReason Reason, string? ReasonText, NoteStatus Status, bool IsInterState, decimal TaxableAmount,
     decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string AmountInWords, Guid? JournalId, string? Notes, string? RejectionReason,
@@ -282,12 +282,14 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             if (!invLines.TryGetValue(l.SalesInvoiceLineId, out var il)) throw new BusinessRuleException("note.invoice_line", $"Line {no}: not a line of invoice {inv.Number}.");
             PurchaseRules.ValidateQuantity(l.Quantity, no);
             PurchaseRules.ValidateRate(l.Rate, no);
-            var taxable = PurchaseRules.LineAmount(l.Quantity, l.Rate);
-            var gst = PurchaseRules.Gst(taxable, il.GstRate, inv.IsInterState);
+            // Same pricing basis as the invoice line, so crediting the full line at its rate reverses exactly what was billed.
+            var a = SalesRules.Price(l.Quantity, l.Rate, 0, il.GstRate, inv.IsInterState, il.PriceIncludesTax);
+            var taxable = a.Taxable;
+            var gst = a.Gst;
             n.Lines.Add(new CustomerNoteLine
             {
                 NoteId = n.Id, LineNo = no, SalesInvoiceLineId = il.Id, ItemId = il.ItemId, AccountId = il.AccountId, Description = SalesSupport.Clean(l.Description, 500) ?? il.Description,
-                Quantity = l.Quantity, Rate = l.Rate, TaxableAmount = taxable, GstRate = il.GstRate, Cgst = gst.Cgst, Sgst = gst.Sgst, Igst = gst.Igst,
+                Quantity = l.Quantity, Rate = l.Rate, PriceIncludesTax = il.PriceIncludesTax, TaxableAmount = taxable, GstRate = il.GstRate, Cgst = gst.Cgst, Sgst = gst.Sgst, Igst = gst.Igst,
             });
         }
         n.TaxableAmount = n.Lines.Sum(l => l.TaxableAmount);
@@ -377,6 +379,6 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             n.TotalAmount, SalesRules.AmountInWords(n.TotalAmount), n.JournalId, n.Notes, n.RejectionReason, n.CreatedBy, n.CreatedAt, n.ApprovedBy, n.ApprovedAt,
             n.WarehouseId, n.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new CustomerNoteLineView(l.Id, l.LineNo, l.SalesInvoiceLineId, l.AccountId, l.Description, l.Quantity, l.Rate,
-                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, l.CostValue)).ToList())).ToList();
+                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, l.CostValue, l.PriceIncludesTax)).ToList())).ToList();
     }
 }

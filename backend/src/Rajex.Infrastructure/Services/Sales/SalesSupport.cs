@@ -13,12 +13,13 @@ namespace Rajex.Infrastructure.Services.Sales;
 
 /// <summary>A priced line as entered (quotation/order). SourceLineId: the quotation line an order line comes from.</summary>
 public record SalesLineInput(Guid? SourceLineId, Guid? AccountId, [MaxLength(500)] string? Description, [MaxLength(10)] string? HsnCode,
-    decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null);
+    decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null, bool PriceIncludesTax = false);
 
 /// <summary>Line view shared by quotations, orders and invoices. Progress fields are null where they do not apply.</summary>
 public record SalesLineView(Guid Id, int LineNo, string Description, string? HsnCode, Guid AccountId, decimal Quantity, string Uom, decimal Rate,
     decimal DiscountPercent, decimal DiscountAmount, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal Total,
-    Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null, Guid? ItemId = null);
+    Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null, Guid? ItemId = null,
+    bool PriceIncludesTax = false);
 
 /// <summary>Shared lookups, pricing and guards used by the sales services.</summary>
 public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, InventorySupport inventory, Tax.TaxPolicy tax)
@@ -89,16 +90,16 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
     }
 
     /// <summary>Validates and prices one line in place.</summary>
-    public static void Price(PricedLine l, int n, decimal qty, decimal rate, decimal discountPercent, decimal gstRate, bool interState)
+    public static void Price(PricedLine l, int n, decimal qty, decimal rate, decimal discountPercent, decimal gstRate, bool interState, bool priceIncludesTax = false)
     {
         PurchaseRules.ValidateQuantity(qty, n);
         PurchaseRules.ValidateRate(rate, n);
         if (!PurchaseRules.StandardGstRates.Contains(gstRate) && (gstRate < 0 || gstRate > 100 || decimal.Round(gstRate, 2) != gstRate))
             throw new BusinessRuleException("gst.rate", $"Line {n}: GST rate must be between 0 and 100.");
         LineAmounts a;
-        try { a = SalesRules.Price(qty, rate, discountPercent, gstRate, interState); }
+        try { a = SalesRules.Price(qty, rate, discountPercent, gstRate, interState, priceIncludesTax); }
         catch (BusinessRuleException e) { throw new BusinessRuleException(e.Code, $"Line {n}: {e.Message}"); }
-        l.LineNo = n; l.Quantity = qty; l.Rate = rate; l.DiscountPercent = discountPercent; l.GstRate = gstRate;
+        l.LineNo = n; l.Quantity = qty; l.Rate = rate; l.DiscountPercent = discountPercent; l.GstRate = gstRate; l.PriceIncludesTax = priceIncludesTax;
         l.DiscountAmount = a.Discount; l.TaxableAmount = a.Taxable; l.Cgst = a.Gst.Cgst; l.Sgst = a.Gst.Sgst; l.Igst = a.Gst.Igst;
     }
 
@@ -133,7 +134,7 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
             l.HsnCode = Clean(i.HsnCode, 10) ?? item?.Item.HsnCode;
             l.Uom = item?.UnitCode ?? Clean(i.Uom, 20)?.ToUpperInvariant() ?? "NOS";
             if (item is not null) Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(i.Quantity, item.AllowsFraction, n);
-            Price(l, n, i.Quantity, i.Rate, i.DiscountPercent, i.GstRate, interState);
+            Price(l, n, i.Quantity, i.Rate, i.DiscountPercent, i.GstRate, interState, i.PriceIncludesTax);
             result.Add(l);
         }
         return result;
@@ -198,7 +199,7 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
 
     public static SalesLineView View(PricedLine l, Guid? source = null, Guid? delivery = null, decimal? delivered = null, decimal? invoiced = null) =>
         new(l.Id, l.LineNo, l.Description, l.HsnCode, l.AccountId, l.Quantity, l.Uom, l.Rate, l.DiscountPercent, l.DiscountAmount, l.TaxableAmount,
-            l.GstRate, l.Cgst, l.Sgst, l.Igst, l.TaxableAmount + l.Cgst + l.Sgst + l.Igst, source, delivery, delivered, invoiced, l.ItemId);
+            l.GstRate, l.Cgst, l.Sgst, l.Igst, l.TaxableAmount + l.Cgst + l.Sgst + l.Igst, source, delivery, delivered, invoiced, l.ItemId, l.PriceIncludesTax);
 
     public Task<Dictionary<Guid, ItemRef>> ItemsAsync(Guid companyId, IEnumerable<Guid?> ids, bool requireActive, CancellationToken ct) =>
         inventory.ItemsAsync(companyId, ids, requireActive, ct);

@@ -11,15 +11,32 @@ public record LineAmounts(decimal Gross, decimal Discount, decimal Taxable, GstS
 /// <summary>Pure sales calculations: line pricing with discount, credit exposure and Indian amount-in-words.</summary>
 public static class SalesRules
 {
-    /// <summary>Gross = qty × rate; discount = gross × % (rounded); taxable = gross − discount; GST per component on taxable.</summary>
-    public static LineAmounts Price(decimal qty, decimal rate, decimal discountPercent, decimal gstRate, bool interState)
+    /// <summary>
+    /// Tax-exclusive: gross = qty × rate; discount = gross × % (rounded); taxable = gross − discount; GST per component on taxable.
+    /// Tax-inclusive (<paramref name="priceIncludesTax"/>): the rate includes GST. The net inclusive amount (gross − discount) is kept
+    /// exactly: tax = net − net × 100 / (100 + rate), split into equal CGST and SGST halves (or IGST), and taxable = net − tax, so
+    /// any odd paisa sits in the taxable value. Gross and discount are returned tax-exclusive so totals mean the same in both modes.
+    /// </summary>
+    public static LineAmounts Price(decimal qty, decimal rate, decimal discountPercent, decimal gstRate, bool interState, bool priceIncludesTax = false)
     {
         if (discountPercent < 0 || discountPercent > 100 || decimal.Round(discountPercent, 2) != discountPercent)
             throw new BusinessRuleException("sales.discount", "Discount must be between 0 and 100% with at most 2 decimals.");
         var gross = PurchaseRules.LineAmount(qty, rate);
         var discount = PurchaseRules.Money(gross * discountPercent / 100m);
-        var taxable = gross - discount;
-        return new LineAmounts(gross, discount, taxable, PurchaseRules.Gst(taxable, gstRate, interState));
+        if (!priceIncludesTax)
+        {
+            var taxable = gross - discount;
+            return new LineAmounts(gross, discount, taxable, PurchaseRules.Gst(taxable, gstRate, interState));
+        }
+        if (gstRate < 0 || gstRate > 100) throw new BusinessRuleException("gst.rate", "GST rate must be between 0 and 100.");
+        var net = gross - discount;
+        var tax = net - PurchaseRules.Money(net * 100m / (100m + gstRate));
+        GstSplit gst;
+        if (interState) gst = new GstSplit(0, 0, tax);
+        else { var half = PurchaseRules.Money(tax / 2m); gst = new GstSplit(half, half, 0); }
+        var taxableIncl = net - gst.Total;
+        var discountExcl = PurchaseRules.Money(discount * 100m / (100m + gstRate));
+        return new LineAmounts(taxableIncl + discountExcl, discountExcl, taxableIncl, gst);
     }
 
     /// <summary>True when the exposure after this document would exceed a (non-null) credit limit.</summary>
