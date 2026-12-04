@@ -163,6 +163,10 @@ public class CustomerReceipt : SalesDocument
     /// <summary>Bank or cash ledger the money is deposited to.</summary>
     public Guid DepositAccountId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>TDS the customer deducted and will deposit for us (Dr TDS receivable); settles invoices with the cash.</summary>
+    public decimal TdsAmount { get; set; }
+    /// <summary>The customer's TDS section as stated by them (informational; claimed against Form 26AS).</summary>
+    public string? TdsSection { get; set; }
     public PaymentMode Mode { get; set; }
     public string? Reference { get; set; }
     public CustomerReceiptStatus Status { get; set; }

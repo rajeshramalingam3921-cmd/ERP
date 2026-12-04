@@ -192,7 +192,7 @@ public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support
                 throw new BusinessRuleException("payment.invoice", "An allocated invoice was not found.");
             if (inv.SupplierId != p.SupplierId) throw new BusinessRuleException("payment.invoice", $"Invoice {inv.Number} belongs to another supplier.");
             if (inv.Status != SupplierInvoiceStatus.Posted) throw new BusinessRuleException("payment.invoice", $"Invoice {inv.Number} is {inv.Status}; only posted invoices can be paid.");
-            var outstanding = inv.TotalAmount - paid.GetValueOrDefault(inv.Id);
+            var outstanding = inv.PayableAmount - paid.GetValueOrDefault(inv.Id);
             if (a.Amount > outstanding)
                 throw new BusinessRuleException("payment.over_allocation", $"Invoice {inv.Number}: allocation {a.Amount:0.00} exceeds the outstanding {outstanding:0.00}.");
         }

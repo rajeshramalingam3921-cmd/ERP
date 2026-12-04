@@ -132,8 +132,19 @@ public class SupplierInvoice : PurchaseDocument
     public decimal Sgst { get; set; }
     public decimal Igst { get; set; }
     public decimal TotalAmount { get; set; }
+    /// <summary>TDS section applied (supplier default unless overridden); null when no TDS applies.</summary>
+    public Guid? TdsSectionId { get; set; }
+    /// <summary>Set when TDS was deliberately not deducted although the supplier has a section; records why.</summary>
+    public string? TdsWaiverReason { get; set; }
+    /// <summary>Rate, base and amount fixed at posting (the year's aggregate is read under a supplier lock).</summary>
+    public decimal TdsRate { get; set; }
+    public decimal TdsBase { get; set; }
+    public decimal TdsAmount { get; set; }
+    public string? TdsNote { get; set; }
     public Guid? JournalId { get; set; }
     public List<SupplierInvoiceLine> Lines { get; set; } = [];
+    /// <summary>What the supplier is owed after TDS.</summary>
+    public decimal PayableAmount => TotalAmount - TdsAmount;
 }
 
 public class SupplierInvoiceLine

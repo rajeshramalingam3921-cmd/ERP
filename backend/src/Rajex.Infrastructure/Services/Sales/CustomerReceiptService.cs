@@ -12,12 +12,13 @@ namespace Rajex.Infrastructure.Services.Sales;
 
 public record ReceiptAllocationInput(Guid SalesInvoiceId, decimal Amount);
 public record CustomerReceiptInput(Guid BranchId, Guid CustomerId, DateOnly ReceiptDate, Guid DepositAccountId, decimal Amount, PaymentMode Mode,
-    [MaxLength(100)] string? Reference, [MaxLength(1000)] string? Notes, [MaxLength(200)] List<ReceiptAllocationInput>? Allocations);
+    [MaxLength(100)] string? Reference, [MaxLength(1000)] string? Notes, [MaxLength(200)] List<ReceiptAllocationInput>? Allocations,
+    decimal TdsAmount = 0, [MaxLength(20)] string? TdsSection = null);
 
 public record ReceiptAllocationView(Guid Id, Guid SalesInvoiceId, string? InvoiceNumber, decimal Amount);
 public record CustomerReceiptView(Guid Id, string? Number, Guid BranchId, Guid CustomerId, string CustomerName, DateOnly ReceiptDate, Guid DepositAccountId,
     decimal Amount, decimal AllocatedAmount, PaymentMode Mode, string? Reference, CustomerReceiptStatus Status, Guid? JournalId, string? Notes,
-    Guid? CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<ReceiptAllocationView> Allocations);
+    Guid? CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<ReceiptAllocationView> Allocations, decimal TdsAmount = 0, string? TdsSection = null);
 
 /// <summary>Money received from customers. Unallocated amounts remain on the customer's account as an advance.</summary>
 public class CustomerReceiptService(RajexDbContext db, SalesSupport support, JournalService journals, SalesInvoiceService invoices, AuditWriter audit)
@@ -96,14 +97,15 @@ public class CustomerReceiptService(RajexDbContext db, SalesSupport support, Jou
         var customer = await support.CustomerAsync(actor.CompanyId, r.CustomerId, requireActive: false, ct);
         await ValidateDepositAsync(actor.CompanyId, r.DepositAccountId, ct);
         await CheckAllocationsAsync(r, lockInvoices: true, ct);
-        var lines = new List<JournalLineInput>
-        {
-            new(r.DepositAccountId, r.Amount, 0, $"Received from {customer.Name}"),
-            new(customer.ReceivableAccountId, 0, r.Amount, $"Receipt {r.Mode}{(r.Reference is null ? "" : " " + r.Reference)}", null, PartyType.Customer, customer.Id),
-        };
+        // Dr bank (cash received) + Dr TDS receivable (deducted by the customer) / Cr customer for the gross amount settled.
+        var lines = new List<JournalLineInput> { new(r.DepositAccountId, r.Amount, 0, $"Received from {customer.Name}") };
+        if (r.TdsAmount > 0)
+            lines.Add(new(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.TdsReceivable, ct), r.TdsAmount, 0,
+                $"TDS deducted by {customer.Name}{(r.TdsSection is null ? "" : " u/s " + r.TdsSection)}", null, PartyType.Customer, customer.Id));
+        lines.Add(new(customer.ReceivableAccountId, 0, r.Amount + r.TdsAmount, $"Receipt {r.Mode}{(r.Reference is null ? "" : " " + r.Reference)}", null, PartyType.Customer, customer.Id));
         var j = await journals.PostSystemJournalAsync(actor, r.BranchId, r.ReceiptDate, $"Receipt from {customer.Name}", r.Number, Source, r.Id, lines, ct);
         r.JournalId = j.Id; r.Status = CustomerReceiptStatus.Posted; r.SubmittedBy = actor.UserId; r.SubmittedAt = DateTimeOffset.UtcNow;
-        audit.Add(actor.CompanyId, "customer_receipt.posted", nameof(CustomerReceipt), r.Id, new { r.Number, r.Amount, journal = j.Number });
+        audit.Add(actor.CompanyId, "customer_receipt.posted", nameof(CustomerReceipt), r.Id, new { r.Number, r.Amount, r.TdsAmount, journal = j.Number });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await ViewsAsync([r], ct))[0];
@@ -174,10 +176,13 @@ public class CustomerReceiptService(RajexDbContext db, SalesSupport support, Jou
         if (allocations.GroupBy(a => a.SalesInvoiceId).Any(g => g.Count() > 1)) throw new BusinessRuleException("receipt.allocation", "An invoice is allocated twice.");
         foreach (var a in allocations)
             if (a.Amount <= 0 || decimal.Round(a.Amount, 2) != a.Amount) throw new BusinessRuleException("receipt.allocation", "Allocation amounts must be positive with at most 2 decimals.");
-        if (allocations.Sum(a => a.Amount) > input.Amount) throw new BusinessRuleException("receipt.over_allocated", "Allocations exceed the receipt amount.");
+        if (input.TdsAmount < 0 || decimal.Round(input.TdsAmount, 2) != input.TdsAmount || input.TdsAmount > JournalRules.MaxLineAmount)
+            throw new BusinessRuleException("receipt.tds", "TDS must be zero or positive with at most 2 decimals.");
+        if (allocations.Sum(a => a.Amount) > input.Amount + input.TdsAmount)
+            throw new BusinessRuleException("receipt.over_allocated", "Allocations exceed the amount received plus TDS deducted.");
 
         r.BranchId = input.BranchId; r.CustomerId = customer.Id; r.ReceiptDate = input.ReceiptDate; r.DepositAccountId = input.DepositAccountId;
-        r.Amount = input.Amount; r.Mode = input.Mode; r.Reference = SalesSupport.Clean(input.Reference, 100); r.Notes = SalesSupport.Clean(input.Notes, 1000);
+        r.Amount = input.Amount; r.TdsAmount = input.TdsAmount; r.TdsSection = input.TdsAmount > 0 ? SalesSupport.Clean(input.TdsSection, 20)?.ToUpperInvariant() : null; r.Mode = input.Mode; r.Reference = SalesSupport.Clean(input.Reference, 100); r.Notes = SalesSupport.Clean(input.Notes, 1000);
         foreach (var a in allocations) r.Allocations.Add(new ReceiptAllocation { ReceiptId = r.Id, SalesInvoiceId = a.SalesInvoiceId, Amount = a.Amount });
         await CheckAllocationsAsync(r, lockInvoices: false, ct);
     }
@@ -197,6 +202,6 @@ public class CustomerReceiptService(RajexDbContext db, SalesSupport support, Jou
         var invs = await db.SalesInvoices.AsNoTracking().Where(i => invIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Number, ct);
         return list.Select(r => new CustomerReceiptView(r.Id, r.Number, r.BranchId, r.CustomerId, names.GetValueOrDefault(r.CustomerId, ""), r.ReceiptDate,
             r.DepositAccountId, r.Amount, r.Allocations.Sum(a => a.Amount), r.Mode, r.Reference, r.Status, r.JournalId, r.Notes, r.CreatedBy, r.CreatedAt,
-            r.Allocations.Select(a => new ReceiptAllocationView(a.Id, a.SalesInvoiceId, invs.GetValueOrDefault(a.SalesInvoiceId), a.Amount)).ToList())).ToList();
+            r.Allocations.Select(a => new ReceiptAllocationView(a.Id, a.SalesInvoiceId, invs.GetValueOrDefault(a.SalesInvoiceId), a.Amount)).ToList(), r.TdsAmount, r.TdsSection)).ToList();
     }
 }

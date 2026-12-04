@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
+using Rajex.Api.Contracts;
+using Rajex.Domain.Tax;
+using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Tax;
 
 namespace Rajex.Api.Controllers;
@@ -23,4 +26,30 @@ public class TaxConfigController(TaxConfigService svc) : PurchasingControllerBas
     [HttpPost("tds-sections")] public async Task<ActionResult<TdsSectionView>> CreateTdsSection(Guid companyId, TdsSectionInput b, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await svc.SaveTdsSectionAsync(Actor, null, b, ct));
     [HttpPut("tds-sections/{id:guid}")] public Task<TdsSectionView> UpdateTdsSection(Guid companyId, Guid id, TdsSectionInput b, CancellationToken ct) => svc.SaveTdsSectionAsync(Actor, id, b, ct);
+}
+
+/// <summary>TDS deposits recorded from bank challans (maker-checker when payment approval is required).</summary>
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/tds-challans")]
+public class TdsChallansController(TdsService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<TdsChallanView>> List(Guid companyId, [FromQuery] TdsChallanStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken ct = default) => svc.ListAsync(Actor, status, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("pending/{month}")] public Task<List<TdsPendingRow>> Pending(Guid companyId, DateOnly month, CancellationToken ct) => svc.PendingAsync(Actor, month, ct);
+    [HttpGet("{id:guid}")] public Task<TdsChallanView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<TdsChallanView>> Create(Guid companyId, TdsChallanInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<TdsChallanView> Update(Guid companyId, Guid id, TdsChallanInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<TdsChallanView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<TdsChallanView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<TdsChallanView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<TdsChallanView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
 }

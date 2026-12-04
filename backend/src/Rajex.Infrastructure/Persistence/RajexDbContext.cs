@@ -390,7 +390,17 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.SupplierInvoiceNumber).HasMaxLength(50);
             e.Property(x => x.NormalizedNumber).HasMaxLength(50);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SupplierInvoiceId).OnDelete(DeleteBehavior.Cascade);
-            e.ToTable(t => t.HasCheckConstraint("ck_supplier_invoices_total", "total_amount = taxable_amount + cgst + sgst + igst AND total_amount >= 0"));
+            e.Ignore(x => x.PayableAmount);
+            e.HasOne<Rajex.Domain.Tax.TdsSection>().WithMany().HasForeignKey(x => x.TdsSectionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.CompanyId, x.TdsSectionId, x.PostingDate });
+            e.Property(x => x.TdsRate).HasPrecision(6, 3);
+            e.Property(x => x.TdsWaiverReason).HasMaxLength(500);
+            e.Property(x => x.TdsNote).HasMaxLength(300);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_supplier_invoices_total", "total_amount = taxable_amount + cgst + sgst + igst AND total_amount >= 0");
+                t.HasCheckConstraint("ck_supplier_invoices_tds", "tds_amount >= 0 AND tds_base >= 0 AND tds_amount <= total_amount AND (tds_amount = 0 OR tds_section_id IS NOT NULL)");
+            });
         });
         m.Entity<SupplierInvoiceLine>(e =>
         {
@@ -589,7 +599,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Reference).HasMaxLength(100);
             e.HasMany(x => x.Allocations).WithOne().HasForeignKey(a => a.ReceiptId).OnDelete(DeleteBehavior.Cascade);
-            e.ToTable(t => t.HasCheckConstraint("ck_customer_receipts_amount", "amount > 0"));
+            e.Property(x => x.TdsSection).HasMaxLength(20);
+            e.ToTable(t => t.HasCheckConstraint("ck_customer_receipts_amount", "amount > 0 AND tds_amount >= 0"));
         });
         m.Entity<ReceiptAllocation>(e =>
         {

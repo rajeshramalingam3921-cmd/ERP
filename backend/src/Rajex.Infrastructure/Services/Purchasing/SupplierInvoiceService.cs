@@ -11,7 +11,8 @@ namespace Rajex.Infrastructure.Services.Purchasing;
 /// <summary>Either GoodsReceiptLineId (three-way matched) or AccountId (direct expense) is given.</summary>
 public record SupplierInvoiceLineInput(Guid? GoodsReceiptLineId, Guid? AccountId, [MaxLength(500)] string? Description, decimal Quantity, decimal Rate, decimal GstRate);
 public record SupplierInvoiceInput(Guid BranchId, Guid SupplierId, [Required, MaxLength(50)] string SupplierInvoiceNumber, DateOnly InvoiceDate,
-    DateOnly PostingDate, DateOnly? DueDate, [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SupplierInvoiceLineInput> Lines);
+    DateOnly PostingDate, DateOnly? DueDate, [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SupplierInvoiceLineInput> Lines,
+    Guid? TdsSectionId = null, bool? DeductTds = null, [MaxLength(500)] string? TdsWaiverReason = null);
 
 public record SupplierInvoiceLineView(Guid Id, int LineNo, Guid? GoodsReceiptLineId, Guid? PurchaseOrderLineId, Guid AccountId, string Description,
     decimal Quantity, decimal Rate, decimal? PoRate, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal ClearedAmount);
@@ -19,11 +20,12 @@ public record SupplierInvoiceView(Guid Id, string? Number, Guid BranchId, Guid S
     DateOnly InvoiceDate, DateOnly PostingDate, DateOnly DueDate, SupplierInvoiceStatus Status, MatchStatus MatchStatus, string? MatchNotes,
     bool IsInterState, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, decimal PaidAmount, decimal Outstanding,
     Guid? JournalId, string? Notes, string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
-    IReadOnlyList<SupplierInvoiceLineView> Lines);
+    IReadOnlyList<SupplierInvoiceLineView> Lines, Guid? TdsSectionId = null, string? TdsSectionCode = null, decimal TdsRate = 0, decimal TdsBase = 0,
+    decimal TdsAmount = 0, string? TdsNote = null, string? TdsWaiverReason = null, decimal PayableAmount = 0);
 
 public record InvoiceFilter(SupplierInvoiceStatus? Status, Guid? SupplierId, MatchStatus? Match, bool? OpenOnly, string? Search);
 
-public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support, JournalService journals, AuditWriter audit, Tax.TaxPolicy tax)
+public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support, JournalService journals, AuditWriter audit, Tax.TaxPolicy tax, Tax.TdsService tds)
 {
     public const string DocType = "PURCHASE_INVOICE";
     public const string Prefix = "PI";
@@ -39,7 +41,7 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         if (f.SupplierId is { } sid) q = q.Where(i => i.SupplierId == sid);
         if (f.Match is { } m) q = q.Where(i => i.MatchStatus == m);
         if (f.OpenOnly == true)
-            q = q.Where(i => i.Status == SupplierInvoiceStatus.Posted && i.TotalAmount >
+            q = q.Where(i => i.Status == SupplierInvoiceStatus.Posted && i.TotalAmount - i.TdsAmount >
                 (db.PaymentAllocations.Where(a => a.SupplierInvoiceId == i.Id && db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status == PaymentStatus.Posted))
                     .Sum(a => (decimal?)a.Amount) ?? 0m));
         if (!string.IsNullOrWhiteSpace(f.Search))
@@ -275,6 +277,7 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
     private async Task PostCoreAsync(Actor actor, SupplierInvoice inv, CancellationToken ct)
     {
         var supplier = await support.SupplierAsync(actor.CompanyId, inv.SupplierId, requireActive: true, ct);
+        var tdsPayable = await ApplyTdsAsync(actor, inv, supplier, lockSupplier: true, ct);
         var (grnLines, poLines) = await LoadMatchedAsync(inv, lockRows: false, ct); // rows already locked by EvaluateMatchAsync
         var lines = new List<JournalLineInput>();
         decimal variance = 0;
@@ -309,13 +312,15 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         if (inv.Cgst > 0) lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.InputCgst, ct), inv.Cgst, 0, "Input CGST"));
         if (inv.Sgst > 0) lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.InputSgst, ct), inv.Sgst, 0, "Input SGST"));
         if (inv.Igst > 0) lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.InputIgst, ct), inv.Igst, 0, "Input IGST"));
-        lines.Add(new JournalLineInput(supplier.PayableAccountId, 0, inv.TotalAmount, $"Bill {inv.SupplierInvoiceNumber}", null, PartyType.Supplier, supplier.Id));
+        lines.Add(new JournalLineInput(supplier.PayableAccountId, 0, inv.PayableAmount, $"Bill {inv.SupplierInvoiceNumber}", null, PartyType.Supplier, supplier.Id));
+        if (inv.TdsAmount > 0)
+            lines.Add(new JournalLineInput(tdsPayable!.Value, 0, inv.TdsAmount, $"TDS on bill {inv.SupplierInvoiceNumber} ({inv.TdsNote})", null, PartyType.Supplier, supplier.Id));
 
         var j = await journals.PostSystemJournalAsync(actor, inv.BranchId, inv.PostingDate,
             $"Supplier invoice {inv.SupplierInvoiceNumber} from {supplier.Name}", inv.Number, Source, inv.Id, lines, ct);
         inv.JournalId = j.Id;
         inv.Status = SupplierInvoiceStatus.Posted;
-        audit.Add(actor.CompanyId, "supplier_invoice.posted", nameof(SupplierInvoice), inv.Id, new { inv.Number, inv.TotalAmount, journal = j.Number, inv.MatchStatus });
+        audit.Add(actor.CompanyId, "supplier_invoice.posted", nameof(SupplierInvoice), inv.Id, new { inv.Number, inv.TotalAmount, inv.TdsAmount, journal = j.Number, inv.MatchStatus });
     }
 
     private async Task ApplyAsync(Actor actor, SupplierInvoice inv, SupplierInvoiceInput input, CancellationToken ct)
@@ -380,7 +385,40 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         inv.Cgst = inv.Lines.Sum(l => l.Cgst); inv.Sgst = inv.Lines.Sum(l => l.Sgst); inv.Igst = inv.Lines.Sum(l => l.Igst);
         inv.TotalAmount = inv.TaxableAmount + inv.Cgst + inv.Sgst + inv.Igst;
         if (inv.TotalAmount <= 0) throw new BusinessRuleException("supplier_invoice.zero", "The invoice total must be greater than zero.");
+
+        // TDS: the supplier's section unless overridden; skipping it for a supplier with a section needs a reason and an approver's rights.
+        inv.TdsWaiverReason = null;
+        if (input.DeductTds == false)
+        {
+            inv.TdsSectionId = null;
+            if (supplier.TdsSectionId is not null)
+            {
+                if (!actor.Has(Permissions.PurchaseApprove) && !actor.Has(Permissions.TaxManage))
+                    throw new ForbiddenException("Only an approver or tax manager can record a bill without the supplier's TDS.");
+                inv.TdsWaiverReason = PurchasingSupport.Clean(input.TdsWaiverReason, 500)
+                    ?? throw new BusinessRuleException("tds.waiver_reason", "Give the reason TDS is not deducted (for example a lower-deduction certificate).");
+            }
+        }
+        else inv.TdsSectionId = input.TdsSectionId ?? supplier.TdsSectionId;
+        if (input.DeductTds == true && inv.TdsSectionId is null) throw new BusinessRuleException("tds.section", "Choose the TDS section to deduct under.");
+        await ApplyTdsAsync(actor, inv, supplier, lockSupplier: false, ct); // preview; recomputed when posted
         await EvaluateMatchAsync(actor, inv, lockRows: false, ct); // early feedback; re-checked under lock at posting
+    }
+
+    /// <summary>
+    /// Computes TDS on the taxable value (GST excluded). At posting the supplier row is locked so bills of the same supplier are
+    /// counted towards the year's threshold one at a time. Returns the TDS payable ledger when TDS applies.
+    /// </summary>
+    private async Task<Guid?> ApplyTdsAsync(Actor actor, SupplierInvoice inv, Supplier supplier, bool lockSupplier, CancellationToken ct)
+    {
+        inv.TdsRate = 0; inv.TdsBase = 0; inv.TdsAmount = 0; inv.TdsNote = null;
+        if (inv.TdsSectionId is not { } sid) return null;
+        if (lockSupplier) await support.LockAsync("suppliers", supplier.Id, ct);
+        var company = await support.CompanyAsync(actor.CompanyId, ct);
+        var r = await tds.ComputeAsync(actor.CompanyId, supplier, sid, inv.PostingDate, inv.TaxableAmount, inv.Id, company.TdsRoundToRupee, ct);
+        inv.TdsRate = r.Computation.Rate; inv.TdsBase = r.Computation.Base; inv.TdsAmount = Math.Min(r.Computation.Amount, inv.TotalAmount);
+        inv.TdsNote = $"{r.Section.Code}: {r.Computation.Reason}".Truncate(300);
+        return inv.TdsAmount > 0 ? await tds.PayableAccountAsync(actor.CompanyId, r.Section, ct) : null;
     }
 
     private static ConflictException Duplicate(string number, string? existing = null) =>
@@ -406,14 +444,17 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         var sids = list.Select(x => x.SupplierId).Distinct().ToList();
         var names = await db.Suppliers.AsNoTracking().Where(s => sids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         var paid = await PaidAmountsAsync(list.Select(i => i.Id).ToList(), ct);
+        var secIds = list.Where(i => i.TdsSectionId is not null).Select(i => i.TdsSectionId!.Value).Distinct().ToList();
+        var codes = await db.TdsSections.AsNoTracking().Where(s => secIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, ct);
         return list.Select(i =>
         {
             var p = paid.GetValueOrDefault(i.Id);
             return new SupplierInvoiceView(i.Id, i.Number, i.BranchId, i.SupplierId, names.GetValueOrDefault(i.SupplierId, ""), i.SupplierInvoiceNumber, i.InvoiceDate,
                 i.PostingDate, i.DueDate, i.Status, i.MatchStatus, i.MatchNotes, i.IsInterState, i.TaxableAmount, i.Cgst, i.Sgst, i.Igst, i.TotalAmount, p,
-                i.Status == SupplierInvoiceStatus.Posted ? i.TotalAmount - p : 0, i.JournalId, i.Notes, i.RejectionReason, i.CreatedBy, i.CreatedAt, i.ApprovedBy, i.ApprovedAt,
+                i.Status == SupplierInvoiceStatus.Posted ? i.PayableAmount - p : 0, i.JournalId, i.Notes, i.RejectionReason, i.CreatedBy, i.CreatedAt, i.ApprovedBy, i.ApprovedAt,
                 i.Lines.OrderBy(l => l.LineNo).Select(l => new SupplierInvoiceLineView(l.Id, l.LineNo, l.GoodsReceiptLineId, l.PurchaseOrderLineId, l.AccountId, l.Description,
-                    l.Quantity, l.Rate, l.PoRate, l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ClearedAmount)).ToList());
+                    l.Quantity, l.Rate, l.PoRate, l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ClearedAmount)).ToList(),
+                i.TdsSectionId, i.TdsSectionId is { } ts ? codes.GetValueOrDefault(ts) : null, i.TdsRate, i.TdsBase, i.TdsAmount, i.TdsNote, i.TdsWaiverReason, i.PayableAmount);
         }).ToList();
     }
 }

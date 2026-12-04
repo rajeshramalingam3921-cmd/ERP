@@ -3206,6 +3206,35 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxable_amount");
 
+                    b.Property<decimal>("TdsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tds_amount");
+
+                    b.Property<decimal>("TdsBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tds_base");
+
+                    b.Property<string>("TdsNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("tds_note");
+
+                    b.Property<decimal>("TdsRate")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("tds_rate");
+
+                    b.Property<Guid?>("TdsSectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tds_section_id");
+
+                    b.Property<string>("TdsWaiverReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("tds_waiver_reason");
+
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -3237,6 +3266,9 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_supplier_invoices_supplier_id");
 
+                    b.HasIndex("TdsSectionId")
+                        .HasDatabaseName("ix_supplier_invoices_tds_section_id");
+
                     b.HasIndex("CompanyId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ix_supplier_invoices_company_id_idempotency_key");
@@ -3253,8 +3285,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "SupplierId", "Status")
                         .HasDatabaseName("ix_supplier_invoices_company_id_supplier_id_status");
 
+                    b.HasIndex("CompanyId", "TdsSectionId", "PostingDate")
+                        .HasDatabaseName("ix_supplier_invoices_company_id_tds_section_id_posting_date");
+
                     b.ToTable("supplier_invoices", null, t =>
                         {
+                            t.HasCheckConstraint("ck_supplier_invoices_tds", "tds_amount >= 0 AND tds_base >= 0 AND tds_amount <= total_amount AND (tds_amount = 0 OR tds_section_id IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_supplier_invoices_total", "total_amount = taxable_amount + cgst + sgst + igst AND total_amount >= 0");
                         });
                 });
@@ -4002,6 +4039,16 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("submitted_by");
 
+                    b.Property<decimal>("TdsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tds_amount");
+
+                    b.Property<string>("TdsSection")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tds_section");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -4044,7 +4091,7 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
                     b.ToTable("customer_receipts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_customer_receipts_amount", "amount > 0");
+                            t.HasCheckConstraint("ck_customer_receipts_amount", "amount > 0 AND tds_amount >= 0");
                         });
                 });
 
@@ -6384,6 +6431,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_supplier_invoices_suppliers_supplier_id");
+
+                    b.HasOne("Rajex.Domain.Tax.TdsSection", null)
+                        .WithMany()
+                        .HasForeignKey("TdsSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_invoices_tds_sections_tds_section_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierInvoiceLine", b =>

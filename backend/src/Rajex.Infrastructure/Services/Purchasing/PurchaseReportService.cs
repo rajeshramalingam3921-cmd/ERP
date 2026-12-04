@@ -75,7 +75,7 @@ public class PurchaseReportService(RajexDbContext db)
         if (actor.BranchScope is { } scope) invQ = invQ.Where(i => scope.Contains(i.BranchId));
         var invoices = await invQ.Select(i => new
         {
-            i.SupplierId, i.DueDate, i.TotalAmount,
+            i.SupplierId, i.DueDate, Payable = i.TotalAmount - i.TdsAmount,
             Paid = db.PaymentAllocations.Where(a => a.SupplierInvoiceId == i.Id &&
                 db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status == PaymentStatus.Posted && p.PaymentDate <= asOf)).Sum(a => (decimal?)a.Amount) ?? 0m,
         }).ToListAsync(ct);
@@ -88,7 +88,7 @@ public class PurchaseReportService(RajexDbContext db)
             decimal nd = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0;
             foreach (var i in invoices.Where(i => i.SupplierId == id))
             {
-                var open = i.TotalAmount - i.Paid;
+                var open = i.Payable - i.Paid;
                 if (open <= 0) continue;
                 var overdue = asOf.DayNumber - i.DueDate.DayNumber;
                 if (overdue <= 0) nd += open; else if (overdue <= 30) b1 += open; else if (overdue <= 60) b2 += open; else if (overdue <= 90) b3 += open; else b4 += open;

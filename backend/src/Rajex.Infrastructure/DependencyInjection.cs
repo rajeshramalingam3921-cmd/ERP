@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<InventoryReportService>();
         services.AddScoped<Services.Tax.TaxPolicy>();
         services.AddScoped<Services.Tax.TaxConfigService>();
+        services.AddScoped<Services.Tax.TdsService>();
         return services;
     }
 }

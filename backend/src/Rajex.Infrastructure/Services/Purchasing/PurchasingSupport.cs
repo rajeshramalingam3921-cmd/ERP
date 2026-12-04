@@ -97,6 +97,9 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
         "goods_receipts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM goods_receipts WHERE id = {id} FOR UPDATE", ct),
         "supplier_invoices" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM supplier_invoices WHERE id = {id} FOR UPDATE", ct),
         "supplier_payments" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM supplier_payments WHERE id = {id} FOR UPDATE", ct),
+        "suppliers" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM suppliers WHERE id = {id} FOR UPDATE", ct),
+        "tds_sections" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM tds_sections WHERE id = {id} FOR UPDATE", ct),
+        "tds_challans" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM tds_challans WHERE id = {id} FOR UPDATE", ct),
         _ => throw new ArgumentOutOfRangeException(nameof(table)),
     };
 
