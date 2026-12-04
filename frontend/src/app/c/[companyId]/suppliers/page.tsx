@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { useAction, useApi } from "@/lib/hooks";
-import type { Paged, Supplier } from "@/lib/types";
+import { SUPPLIER_GST_TREATMENTS, type Paged, type Supplier } from "@/lib/types";
+import { DEDUCTEE_LABEL, SUPPLIER_TREATMENT_LABEL, useTdsSections } from "@/components/tax";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Pagination } from "@/components/ui";
 
-type Form = { code: string; name: string; legalName: string; gstin: string; pan: string; stateCode: string; address: string; email: string; phone: string; paymentTermsDays: string; payableAccountId: string; isActive: boolean };
-const empty: Form = { code: "", name: "", legalName: "", gstin: "", pan: "", stateCode: "", address: "", email: "", phone: "", paymentTermsDays: "30", payableAccountId: "", isActive: true };
+type Form = { code: string; name: string; legalName: string; gstin: string; pan: string; stateCode: string; address: string; email: string; phone: string; paymentTermsDays: string; payableAccountId: string; isActive: boolean; gstTreatment: string; deducteeType: string; tdsSectionId: string };
+const empty: Form = { code: "", name: "", legalName: "", gstin: "", pan: "", stateCode: "", address: "", email: "", phone: "", paymentTermsDays: "30", payableAccountId: "", isActive: true, gstTreatment: "", deducteeType: "Other", tdsSectionId: "" };
 
 export default function SuppliersPage() {
   const c = useCompany();
@@ -25,12 +26,14 @@ export default function SuppliersPage() {
   const { data, error, loading, reload } = useApi<Paged<Supplier>>(`${c.base}/suppliers${qs({ search: debounced, active, page, pageSize: 25 })}`);
   const payables = c.accounts.filter((a) => a.subtype === "Payable" && !a.isGroup && a.isActive);
   const canManage = c.has("suppliers.manage");
+  const { sections } = useTdsSections();
 
   const open = (s: Supplier | "new") => {
     setEditing(s); act.setError(null);
     setF(s === "new" ? empty : {
       code: s.code, name: s.name, legalName: s.legalName ?? "", gstin: s.gstin ?? "", pan: s.pan ?? "", stateCode: s.stateCode ?? "", address: s.address ?? "",
       email: s.email ?? "", phone: s.phone ?? "", paymentTermsDays: String(s.paymentTermsDays), payableAccountId: s.payableAccountId, isActive: s.isActive,
+      gstTreatment: s.gstTreatment, deducteeType: s.deducteeType, tdsSectionId: s.tdsSectionId ?? "",
     });
   };
 
@@ -43,6 +46,7 @@ export default function SuppliersPage() {
         code: f.code.trim(), name: f.name.trim(), legalName: f.legalName || null, gstin: f.gstin.trim().toUpperCase() || null, pan: f.pan.trim().toUpperCase() || null,
         stateCode: f.stateCode.trim() || null, address: f.address || null, email: f.email || null, phone: f.phone || null, paymentTermsDays: terms,
         payableAccountId: f.payableAccountId || null, isActive: f.isActive,
+        gstTreatment: f.gstTreatment || null, deducteeType: f.deducteeType, tdsSectionId: f.tdsSectionId || null,
       };
       if (editing === "new") await api(`${c.base}/suppliers`, { method: "POST", body });
       else if (editing) await api(`${c.base}/suppliers/${editing.id}`, { method: "PUT", body });
@@ -70,7 +74,7 @@ export default function SuppliersPage() {
                 <tr key={s.id}>
                   <td className="mono">{s.code}</td>
                   <td>{s.name}{s.legalName && <div className="muted small">{s.legalName}</div>}</td>
-                  <td className="mono">{s.gstin ?? <span className="muted">Unregistered</span>}</td>
+                  <td className="mono">{s.gstin ?? <span className="muted">{SUPPLIER_TREATMENT_LABEL[s.gstTreatment] ?? s.gstTreatment}</span>}</td>
                   <td>{s.stateCode}</td>
                   <td className="num">{s.paymentTermsDays} days</td>
                   <td>{s.isActive ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
@@ -94,6 +98,12 @@ export default function SuppliersPage() {
           <Field label="Name"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={200} /></Field>
           <Field label="Legal name"><input value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} maxLength={200} /></Field>
           <Field label="GSTIN" hint="Sets state code and PAN automatically."><input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={15} /></Field>
+          <Field label="GST treatment" hint="Blank: registered if a GSTIN is entered, otherwise unregistered.">
+            <select aria-label="GST treatment" value={f.gstTreatment} onChange={(e) => setF({ ...f, gstTreatment: e.target.value })}>
+              <option value="">From GSTIN</option>
+              {SUPPLIER_GST_TREATMENTS.map((t) => <option key={t} value={t}>{SUPPLIER_TREATMENT_LABEL[t]}</option>)}
+            </select>
+          </Field>
           <Field label="PAN"><input value={f.pan} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} maxLength={10} /></Field>
           <Field label="GST state code" hint="Two digits, e.g. 33. Decides CGST+SGST vs IGST."><input value={f.stateCode} onChange={(e) => setF({ ...f, stateCode: e.target.value })} maxLength={2} inputMode="numeric" /></Field>
           <Field label="Payment terms (days)"><input value={f.paymentTermsDays} onChange={(e) => setF({ ...f, paymentTermsDays: e.target.value })} inputMode="numeric" /></Field>
@@ -101,6 +111,17 @@ export default function SuppliersPage() {
             <select value={f.payableAccountId} onChange={(e) => setF({ ...f, payableAccountId: e.target.value })}>
               <option value="">Default ({payables[0]?.code ?? "—"})</option>
               {payables.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Deductee type" hint="Chooses which TDS rate of a section applies.">
+            <select aria-label="Deductee type" value={f.deducteeType} onChange={(e) => setF({ ...f, deducteeType: e.target.value })}>
+              {Object.entries(DEDUCTEE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Default TDS section" hint="Proposed on this supplier's bills; can be changed per bill.">
+            <select aria-label="Default TDS section" value={f.tdsSectionId} onChange={(e) => setF({ ...f, tdsSectionId: e.target.value })}>
+              <option value="">No TDS</option>
+              {sections.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.name}</option>)}
             </select>
           </Field>
           <Field label="Email"><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={254} /></Field>

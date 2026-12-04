@@ -2,14 +2,19 @@
 
 Integrated business management for Indian small, medium and large businesses.
 
-> **Status: Phase 4 (Inventory) complete — not yet production-ready.**
+> **Status: Phase 5 (Tax and compliance) complete — not yet production-ready.**
 > Organisation setup, users/roles, chart of accounts, double-entry general ledger, financial reports,
 > procure-to-pay (suppliers, requisitions, purchase orders, goods receipts, supplier invoices with three-way
 > matching, supplier payments, payables reports), order-to-cash (customers with credit limits, quotations,
 > sales orders, delivery challans, GST tax invoices, customer receipts, credit/debit notes, receivables and
 > sales reports) and inventory (items, warehouses, batches/expiry, opening stock, adjustments, physical counts,
-> transfers, weighted-average or FIFO valuation with cost-of-goods-sold accounting, stock reports) work end to
-> end. GST returns/TDS, e-invoicing, payroll, fixed assets and the mobile app are **not built yet**. See
+> transfers, weighted-average or FIFO valuation with cost-of-goods-sold accounting, stock reports) and tax
+> (effective-dated GST rate slabs and TDS sections entered by the company, CGST/SGST/IGST with place of supply,
+> tax-inclusive pricing, TDS deduction and challan deposits, customer TDS, GST/HSN/TDS registers with ledger
+> reconciliation and CSV export) work end to end. **E-invoice and e-way bill have an integration interface only:
+> no GST service provider is connected, so every request is refused and logged — nothing is simulated.** No
+> statutory rates are pre-loaded; verify the tax setup against current law. Payroll, fixed assets and the mobile
+> app are **not built yet**. See
 > [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what was tested, and what remains.
 
 | Layer | Technology |
@@ -86,7 +91,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 |---|---|
 | `ConnectionStrings__Default` | PostgreSQL connection string (required) |
 | `Jwt__SigningKey` | HMAC key for access tokens, ≥ 32 bytes (required outside Development) |
-| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold and add account 5110 Inventory Adjustments to existing companies |
+| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`, Phase 5's `TaxConfiguration` … `EInvoiceIntegration`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold, add account 5110 Inventory Adjustments, mark accounts 1170/2130 as TDS receivable/payable and back-fill GST treatment and document GSTIN snapshots for existing companies |
 | `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | Create the first system administrator on an empty database |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |

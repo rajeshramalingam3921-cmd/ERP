@@ -8,7 +8,7 @@ import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre } from "@/lib/types";
 import { Alert, Loading } from "@/components/ui";
 
-type NavItem = { href: string; label: string; icon: string; perm?: string };
+type NavItem = { href: string; label: string; icon: string; perm?: string | string[] };
 const NAV: { section: string; items: NavItem[] }[] = [
   { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧", perm: "reports.view" }] },
   { section: "Accounting", items: [
@@ -41,6 +41,11 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view" },
     { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view" },
     { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view" },
+  ] },
+  { section: "Tax", items: [
+    { href: "tax", label: "Tax setup", icon: "%", perm: "tax.view" },
+    { href: "tds-challans", label: "TDS challans", icon: "⇱", perm: ["tax.view", "tds.deposit"] },
+    { href: "reports/tax", label: "GST & TDS reports", icon: "☰", perm: "tax.view" },
   ] },
   { section: "Reports", items: [
     { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
@@ -115,7 +120,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
           <div className="brand"><span className="brand-mark">R</span>RAJEX ERP</div>
           <nav className="nav">
             {NAV.map((s) => {
-              const items = s.items.filter((i) => !i.perm || ctx.has(i.perm));
+              const items = s.items.filter((i) => !i.perm || (Array.isArray(i.perm) ? i.perm.some(ctx.has) : ctx.has(i.perm)));
               if (!items.length) return null;
               return (
                 <div key={s.section}>

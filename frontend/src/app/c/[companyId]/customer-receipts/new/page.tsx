@@ -24,6 +24,8 @@ function NewReceipt() {
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [amount, setAmount] = useState("");
+  const [tdsAmount, setTdsAmount] = useState("");
+  const [tdsSection, setTdsSection] = useState("");
   const preselect = sp.get("invoice");
   const [alloc, setAlloc] = useState<Record<string, string>>({});
   const { data: invoices, loading } = useApi<Paged<SalesInvoice>>(customerId ? `${c.base}/sales-invoices${qs({ customerId, openOnly: true, pageSize: 200 })}` : null);
@@ -34,18 +36,22 @@ function NewReceipt() {
   const allocOf = (inv: SalesInvoice) => alloc[inv.id] ?? (inv.id === preselect ? String(inv.outstanding) : "");
   const allocParsed = open.map((i) => ({ i, v: parseAmount(allocOf(i)) }));
   const allocated = sumPaise(allocParsed.map((x) => x.v ?? 0));
-  const amt = amount === "" ? allocated : parseAmount(amount);
+  const tdsAmt = parseAmount(tdsAmount);
+  const amt = amount === "" ? sumPaise([allocated, -(tdsAmt ?? 0)]) : parseAmount(amount);
 
   const save = (post: boolean) => {
     if (!customerId) return act.setError("Choose a customer.");
     if (!depositTo) return act.setError("Choose the bank or cash account.");
     if (!amt || amt <= 0) return act.setError("Enter a positive amount (max 2 decimals).");
+    if (tdsAmt === null) return act.setError("TDS deducted must be an amount with at most 2 decimals.");
+    if (tdsAmt > 0 && !tdsSection.trim()) return act.setError("Enter the section the customer deducted TDS under.");
     for (const { i, v } of allocParsed) {
       if (v === null) return act.setError(`${i.number}: invalid allocation.`);
       if (v > i.outstanding) return act.setError(`${i.number}: allocation exceeds the outstanding ${money(i.outstanding)}.`);
     }
-    if (allocated > amt) return act.setError("Allocations exceed the amount received.");
+    if (allocated > sumPaise([amt, tdsAmt])) return act.setError("Allocations exceed the amount received plus TDS deducted.");
     const body = { branchId, customerId, receiptDate, depositAccountId: depositTo, amount: amt, mode, reference: reference || null, notes: notes || null,
+      tdsAmount: tdsAmt, tdsSection: tdsAmt > 0 ? tdsSection.trim() : null,
       allocations: allocParsed.filter((x) => (x.v ?? 0) > 0).map((x) => ({ salesInvoiceId: x.i.id, amount: x.v })) };
     void act.run(async () => {
       let r = await api<CustomerReceipt>(`${c.base}/customer-receipts`, { method: "POST", body, headers: { "Idempotency-Key": key.current } });
@@ -67,7 +73,9 @@ function NewReceipt() {
         </Field>
         <Field label="Mode"><select value={mode} onChange={(e) => setMode(e.target.value)}>{PAYMENT_MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}</select></Field>
         <Field label="Reference" hint="UTR, cheque number…"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} /></Field>
-        <Field label="Amount received" hint="Leave blank to receive exactly the allocated total."><input inputMode="decimal" value={amount} placeholder={allocated ? money(allocated) : ""} aria-invalid={amount !== "" && parseAmount(amount) === null} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label="Amount received" hint="Leave blank to receive the allocated total less TDS."><input inputMode="decimal" value={amount} placeholder={allocated ? money(allocated) : ""} aria-invalid={amount !== "" && parseAmount(amount) === null} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label="TDS deducted by customer" hint="Settles the invoice along with the cash; booked to TDS receivable."><input inputMode="decimal" value={tdsAmount} aria-invalid={parseAmount(tdsAmount) === null} onChange={(e) => setTdsAmount(e.target.value)} /></Field>
+        {(tdsAmt ?? 0) > 0 && <Field label="TDS section" hint="As shown on the customer's certificate."><input value={tdsSection} onChange={(e) => setTdsSection(e.target.value.toUpperCase())} maxLength={20} /></Field>}
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div></div></div>
       {customerId && <div className="card">

@@ -151,6 +151,37 @@ enforced a second time by PostgreSQL triggers.
   append-only, freeze posted adjustments/transfers and the stock fields of posted GRNs, challans and notes, and
   freeze item stock settings and the valuation method once stock has moved.
 
+## Tax and compliance (Phase 5)
+- **Configuration, not constants.** `TaxConfigService` keeps company tax settings, GST rate slabs and TDS sections
+  with effective-dated rate periods; nothing statutory is seeded. `TaxPolicy` applies them to documents (allowed
+  rates on the document date, LUT zero-rating, HSN length, registered-supplier rule); `TaxRules` (domain) holds the
+  pure rules (GSTIN/state checks, inter-state decision, threshold arithmetic). Every change is audited.
+- **GST on documents:** place of supply → IGST or CGST+SGST per line (rounded per component); tax-inclusive sales
+  lines back the tax out of the inclusive amount (`SalesRules.Price`). Buyer/supplier GSTIN and treatment are
+  snapshotted on posted invoices and bills.
+- **TDS:** `TdsService.ComputeAsync` works out the deduction from the section's rate period on the posting date, the
+  deductee type/PAN and the threshold rule, using the supplier's posted bills in the financial year; posting
+  recomputes it under a supplier row lock. Bills credit the supplier with the net amount and TDS payable with the
+  deduction. Challans (Dr TDS payable / Cr bank) take a company-level advisory lock and may not exceed deducted-less-
+  deposited (pending approvals included). Customer receipts can carry TDS the customer deducted (Dr TDS receivable).
+
+  | Event | Journal |
+  |---|---|
+  | Supplier bill with TDS | Dr expense/GRNI + input GST; Cr supplier (total − TDS); Cr TDS payable (party-tagged) |
+  | TDS challan posted | Dr TDS payable / Cr bank |
+  | Receipt with customer TDS | Dr bank (amount) + Dr TDS receivable; Cr customer (amount + TDS) |
+
+- **Registers** (`TaxReportService`) are built from posted documents; a cancelled document contributes a negative row
+  on its reversal journal's date, so each register reconciles with the GST/TDS ledgers for any period
+  (GST reconciliation and TDS reports compare them explicitly). CSV export shares `CsvExport` with the other reports.
+- **E-invoice / e-way bill:** `EInvoiceService` validates readiness, builds a neutral `EInvoiceDocument` and calls an
+  `IGstPortalProvider` inside the invoice's row lock. Results (IRN, acknowledgement, signed QR, EWB number) are stored
+  only when the provider returns them; on failure the transaction rolls back and only a `gst_portal_requests` log row
+  is saved. The registered provider is `UnconfiguredGstPortalProvider`, which refuses every call
+  (`gst_portal.not_configured`, HTTP 503). A real adapter is registered in DI in its place once an authorised provider
+  is chosen; it maps the neutral document to the official schema and enforces schema limits. Credentials must come from
+  configuration/secret storage, never source control.
+
 ## Reports
 Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) and sales reports (receivables
 aging, customer ledger, sales register, pending orders) are computed the same way. Inventory reports (stock

@@ -17,7 +17,7 @@ export type FinancialYear = { id: string; code: string; startDate: string; endDa
 export const ACCOUNT_TYPES = ["Asset", "Liability", "Equity", "Income", "Expense"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export const ACCOUNT_SUBTYPES = ["None", "Cash", "Bank", "Receivable", "Payable", "Inventory", "TaxInput", "TaxOutput", "RetainedEarnings", "OpeningBalance",
-  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance", "CostOfGoodsSold", "InventoryAdjustment"] as const;
+  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance", "CostOfGoodsSold", "InventoryAdjustment", "TdsPayable", "TdsReceivable"] as const;
 export type Account = {
   id: string; code: string; name: string; type: AccountType; subtype: string; parentId: string | null;
   isGroup: boolean; isSystem: boolean; isActive: boolean; description?: string | null;
@@ -62,6 +62,7 @@ export type AuditLog = { id: number; timestamp: string; userId: string | null; a
 export type Supplier = {
   id: string; code: string; name: string; legalName: string | null; gstin: string | null; pan: string | null; stateCode: string | null; address: string | null;
   email: string | null; phone: string | null; paymentTermsDays: number; payableAccountId: string; isActive: boolean; createdAt: string;
+  gstTreatment: SupplierGstTreatment; deducteeType: DeducteeType; tdsSectionId: string | null;
 };
 export type DocAudit = { createdBy: string | null; createdAt: string; approvedBy?: string | null; approvedAt?: string | null; rejectionReason?: string | null };
 
@@ -98,6 +99,8 @@ export type SupplierInvoice = DocAudit & {
   dueDate: string; status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; matchStatus: MatchStatus; matchNotes: string | null; isInterState: boolean;
   taxableAmount: number; cgst: number; sgst: number; igst: number; totalAmount: number; paidAmount: number; outstanding: number; journalId: string | null;
   notes: string | null; lines: SupplierInvoiceLine[];
+  tdsSectionId: string | null; tdsSectionCode: string | null; tdsRate: number; tdsBase: number; tdsAmount: number; tdsNote: string | null;
+  tdsWaiverReason: string | null; payableAmount: number;
 };
 
 export const PAYMENT_MODES = ["BankTransfer", "Cheque", "Upi", "Cash", "Other"] as const;
@@ -121,6 +124,7 @@ export type Customer = {
   id: string; code: string; name: string; legalName: string | null; gstin: string | null; pan: string | null; stateCode: string | null;
   billingAddress: string | null; shippingAddress: string | null; email: string | null; phone: string | null; paymentTermsDays: number;
   creditLimit: number | null; receivableAccountId: string; salespersonId: string | null; isActive: boolean; createdAt: string;
+  gstTreatment: CustomerGstTreatment;
 };
 export type CustomerCredit = { customerId: string; creditLimit: number | null; ledgerBalance: number; openOrders: number; exposure: number; available: number | null };
 export type Salesperson = { id: string; code: string; name: string; email: string | null; phone: string | null; isActive: boolean };
@@ -129,6 +133,7 @@ export type SalesLine = {
   id: string; lineNo: number; description: string; hsnCode: string | null; accountId: string; quantity: number; uom: string; rate: number;
   discountPercent: number; discountAmount: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number; total: number;
   itemId: string | null; sourceLineId: string | null; deliveryLineId: string | null; deliveredQuantity: number | null; invoicedQuantity: number | null;
+  priceIncludesTax: boolean;
 };
 type PricedDoc = {
   id: string; number: string | null; branchId: string; customerId: string; customerName: string; salespersonId: string | null; placeOfSupply: string | null;
@@ -155,12 +160,13 @@ export type SalesInvoice = PricedDoc & {
   invoiceDate: string; dueDate: string; customerPoNumber: string | null; billingAddress: string | null; shippingAddress: string | null;
   status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; amountInWords: string; receivedAmount: number; creditedAmount: number; debitedAmount: number;
   outstanding: number; creditHoldNote: string | null; journalId: string | null; rejectionReason: string | null; approvedBy: string | null; approvedAt: string | null;
+  buyerGstin?: string | null; buyerGstTreatment?: CustomerGstTreatment;
 };
 export type ReceiptAllocation = { id: string; salesInvoiceId: string; invoiceNumber: string | null; amount: number };
 export type CustomerReceipt = {
   id: string; number: string | null; branchId: string; customerId: string; customerName: string; receiptDate: string; depositAccountId: string; amount: number;
   allocatedAmount: number; mode: (typeof PAYMENT_MODES)[number]; reference: string | null; status: "Draft" | "Posted" | "Cancelled"; journalId: string | null;
-  notes: string | null; createdBy: string | null; createdAt: string; allocations: ReceiptAllocation[];
+  notes: string | null; createdBy: string | null; createdAt: string; allocations: ReceiptAllocation[]; tdsAmount: number; tdsSection: string | null;
 };
 export const NOTE_REASONS = ["SalesReturn", "PriceAdjustment", "Discount", "Deficiency", "Other"] as const;
 export type CustomerNoteLine = { id: string; lineNo: number; salesInvoiceLineId: string; itemId: string | null; costValue: number; accountId: string; description: string; quantity: number; rate: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number };
@@ -219,3 +225,44 @@ export type SlowMovingRow = { itemId: string; itemCode: string; itemName: string
 export type SlowMovingReport = { asOf: string; days: number; rows: SlowMovingRow[]; nonMovingValue: number; slowMovingValue: number };
 export type BatchExpiryRow = { itemId: string; itemCode: string; itemName: string; unit: string; warehouseId: string; warehouseCode: string; batchNo: string; expiryDate: string;
   quantity: number; daysToExpiry: number; expired: boolean };
+
+// ---------------------------------------------------------------- tax
+export const SUPPLIER_GST_TREATMENTS = ["Registered", "Unregistered", "Composition", "Overseas"] as const;
+export type SupplierGstTreatment = (typeof SUPPLIER_GST_TREATMENTS)[number];
+export const CUSTOMER_GST_TREATMENTS = ["Registered", "Unregistered", "Sez", "Overseas"] as const;
+export type CustomerGstTreatment = (typeof CUSTOMER_GST_TREATMENTS)[number];
+export type DeducteeType = "IndividualOrHuf" | "Other";
+export type TdsThresholdMode = "FullAmountOnceExceeded" | "ExcessOverThreshold";
+
+export type TaxSettings = { enforceGstRates: boolean; minHsnDigits: number; b2clThreshold: number | null; lutNumber: string | null; lutValidFrom: string | null; lutValidTo: string | null; tdsRoundToRupee: boolean };
+export type GstRateSlab = { id: string; rate: number; description: string | null; effectiveFrom: string; effectiveTo: string | null };
+export type TdsRate = { id?: string; effectiveFrom: string; effectiveTo: string | null; rateIndividual: number; rateOther: number; rateNoPan: number; singleThreshold: number | null; aggregateThreshold: number | null };
+export type TdsSection = { id: string; code: string; name: string; thresholdMode: TdsThresholdMode; payableAccountId: string | null; isActive: boolean; rates: TdsRate[] };
+
+export type TdsChallanLine = { id: string; lineNo: number; tdsSectionId: string; sectionCode: string; amount: number };
+export type TdsChallan = DocAudit & {
+  id: string; number: string | null; branchId: string; challanDate: string; paidFromAccountId: string; periodMonth: string; bsrCode: string | null; challanSerial: string | null;
+  amount: number; status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; journalId: string | null; notes: string | null; lines: TdsChallanLine[];
+};
+export type TdsPendingRow = { tdsSectionId: string; code: string; name: string; deducted: number; deposited: number; pending: number };
+
+export type TaxTotals = { key: string; documents: number; taxableAmount: number; cgst: number; sgst: number; igst: number; tax: number };
+export type OutwardRow = { section: string; documentType: string; documentId: string; number: string | null; date: string; customerName: string; gstin: string | null; placeOfSupply: string | null; originalNumber: string | null; gstRate: number; taxableAmount: number; cgst: number; sgst: number; igst: number; totalAmount: number };
+export type OutwardRegister = { from: string; to: string; b2clThreshold: number | null; rows: OutwardRow[]; sections: TaxTotals[]; total: TaxTotals; warnings: string[] };
+export type HsnRow = { hsnCode: string; uom: string; gstRate: number; quantity: number; taxableAmount: number; cgst: number; sgst: number; igst: number };
+export type HsnSummary = { from: string; to: string; rows: HsnRow[]; total: TaxTotals; linesWithoutHsn: number };
+export type InwardRow = { section: string; documentType: string; documentId: string; number: string | null; supplierInvoiceNumber: string; invoiceDate: string; postingDate: string; supplierName: string; gstin: string | null; gstRate: number; taxableAmount: number; cgst: number; sgst: number; igst: number; totalAmount: number };
+export type InwardRegister = { from: string; to: string; rows: InwardRow[]; sections: TaxTotals[]; total: TaxTotals };
+export type GstComponent = { component: string; register: number; ledger: number; difference: number };
+export type GstSummary = { from: string; to: string; output: GstComponent[]; input: GstComponent[]; netCgst: number; netSgst: number; netIgst: number; isReconciled: boolean };
+export type TdsDeductionRow = { documentType: string; documentId: string; number: string | null; supplierInvoiceNumber: string; date: string; supplierName: string; pan: string | null; deducteeType: DeducteeType; sectionCode: string; base: number; rate: number; amount: number };
+export type TdsDepositRow = { documentType: string; challanId: string; number: string | null; date: string; periodMonth: string; bsrCode: string | null; challanSerial: string | null; sectionCode: string; amount: number };
+export type TdsRegister = { from: string; to: string; deductions: TdsDeductionRow[]; deposits: TdsDepositRow[]; sections: { sectionCode: string; deducted: number; deposited: number }[]; totalDeducted: number; totalDeposited: number; outstandingAsOfTo: number; ledgerBalance: number; isReconciled: boolean };
+export type TdsReceivableRow = { documentType: string; receiptId: string; number: string | null; date: string; customerName: string; customerPan: string | null; section: string | null; amount: number };
+export type TdsReceivableRegister = { from: string; to: string; rows: TdsReceivableRow[]; total: number; outstandingAsOfTo: number; ledgerBalance: number; isReconciled: boolean };
+
+export type EInvoiceState = { invoiceId: string; eInvoiceStatus: "None" | "Active" | "Cancelled"; irn: string | null; irnAckNumber: string | null; irnAckDate: string | null; signedQrCode: string | null;
+  irnCancelledAt: string | null; ewayBillStatus: "None" | "Active" | "Cancelled"; ewayBillNumber: string | null; ewayBillDate: string | null; ewayBillValidUntil: string | null };
+export type EInvoiceReadiness = { invoiceId: string; ready: boolean; issues: string[]; provider: string; providerConfigured: boolean; eInvoiceStatus: string; ewayBillStatus: string };
+export type GstPortalLog = { id: string; at: string; operation: "GenerateIrn" | "CancelIrn" | "GenerateEwayBill" | "CancelEwayBill"; outcome: "Succeeded" | "Rejected" | "Failed" | "NotConfigured";
+  provider: string; reference: string | null; errorCode: string | null; message: string | null; durationMs: number; by: string | null };

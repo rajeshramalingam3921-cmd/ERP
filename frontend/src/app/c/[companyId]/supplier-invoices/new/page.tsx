@@ -9,6 +9,7 @@ import type { GoodsReceipt, Paged, SupplierInvoice } from "@/lib/types";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 import { AccountSelect, BranchSelect, defaultBranchId, purchaseAccounts, SupplierSelect, useSuppliers } from "@/components/purchasing";
 import { GST_RATES, gstPreview } from "@/components/PurchaseOrderForm";
+import { useTdsSections } from "@/components/tax";
 
 type Matched = { grnLineId: string; selected: boolean; qty: string; rate: string; gst: string };
 type Direct = { key: number; accountId: string; description: string; qty: string; rate: string; gst: string };
@@ -26,6 +27,9 @@ function NewInvoice() {
   const [postingDate, setPostingDate] = useState(todayIso());
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [tds, setTds] = useState("");          // "" = supplier default, "none" = do not deduct, else a section id
+  const [waiver, setWaiver] = useState("");
+  const { sections } = useTdsSections();
   const [matched, setMatched] = useState<Record<string, Matched>>({});
   const [direct, setDirect] = useState<Direct[]>([]);
   const act = useAction();
@@ -64,8 +68,11 @@ function NewInvoice() {
       if (!d.accountId || !d.description.trim()) return act.setError(`Direct line ${i + 1}: account and description are required.`);
       if (!parseDecimal(d.qty, 3) || parseDecimal(d.rate, 4) === null) return act.setError(`Direct line ${i + 1}: invalid quantity or rate.`);
     }
+    const defaultSection = supplier?.tdsSectionId ?? null;
+    if (tds === "none" && defaultSection && !waiver.trim()) return act.setError("Give the reason TDS is not deducted (for example a lower-deduction certificate).");
     const body = {
       branchId, supplierId, supplierInvoiceNumber: number.trim(), invoiceDate, postingDate, dueDate: dueDate || null, notes: notes || null,
+      tdsSectionId: tds && tds !== "none" ? tds : null, deductTds: tds === "none" ? false : tds ? true : null, tdsWaiverReason: tds === "none" && waiver.trim() ? waiver.trim() : null,
       lines: [
         ...chosen.map(({ v }) => ({ goodsReceiptLineId: v.grnLineId, quantity: parseDecimal(v.qty, 3), rate: parseDecimal(v.rate, 4), gstRate: Number(v.gst) })),
         ...direct.map((d) => ({ accountId: d.accountId, description: d.description.trim(), quantity: parseDecimal(d.qty, 3), rate: parseDecimal(d.rate, 4), gstRate: Number(d.gst) })),
@@ -89,6 +96,16 @@ function NewInvoice() {
         <Field label="Invoice date"><input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></Field>
         <Field label="Posting date"><input type="date" value={postingDate} min={invoiceDate} onChange={(e) => setPostingDate(e.target.value)} /></Field>
         <Field label="Due date" hint={supplier ? `Default: invoice date + ${supplier.paymentTermsDays} days` : undefined}><input type="date" value={dueDate} min={invoiceDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
+        <Field label="TDS" hint="The amount is worked out when saved, from the section's rate and thresholds on the posting date.">
+          <select aria-label="TDS section" value={tds} onChange={(e) => setTds(e.target.value)}>
+            <option value="">{supplier?.tdsSectionId ? `Supplier default (${sections.find((x) => x.id === supplier.tdsSectionId)?.code ?? "section"})` : "No TDS (supplier has no section)"}</option>
+            {sections.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
+            <option value="none">Do not deduct TDS</option>
+          </select>
+        </Field>
+        {tds === "none" && supplier?.tdsSectionId && <Field label="Reason TDS is not deducted" hint="Needs purchase approval or tax management permission." wide>
+          <textarea value={waiver} onChange={(e) => setWaiver(e.target.value)} maxLength={500} placeholder="e.g. lower-deduction certificate number and validity" />
+        </Field>}
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div></div></div>
 

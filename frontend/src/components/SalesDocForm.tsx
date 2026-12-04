@@ -12,16 +12,23 @@ import { CustomerSelect, incomeAccounts, SalespersonSelect, useCustomers, useSal
 import { ItemSelect, useItems } from "./inventory";
 import type { Item } from "@/lib/types";
 
-type Row = { key: number; itemId: string; sourceLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string };
+type Row = { key: number; itemId: string; sourceLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
 let k = 0;
-const blank = (accountId = ""): Row => ({ key: ++k, itemId: "", sourceLineId: null, description: "", hsnCode: "", accountId, quantity: "", uom: "NOS", rate: "", discount: "", gstRate: "18" });
+const blank = (accountId = ""): Row => ({ key: ++k, itemId: "", sourceLineId: null, description: "", hsnCode: "", accountId, quantity: "", uom: "NOS", rate: "", discount: "", gstRate: "18", incl: false });
 
-/** Mirrors the server: discount on gross rounded to paise, GST on the discounted (taxable) value. */
-export function priceLine(qty: number, rate: number, discountPct: number, gst: number, inter: boolean) {
+/**
+ * Mirrors the server: discount on gross rounded to paise, GST on the discounted (taxable) value. When the rate includes tax, the
+ * net inclusive amount is kept and the tax backed out of it (equal CGST/SGST halves); discount is then shown tax-exclusive.
+ */
+export function priceLine(qty: number, rate: number, discountPct: number, gst: number, inter: boolean, inclusive = false) {
   const gross = lineAmount(qty, rate);
   const discount = lineAmount(gross, discountPct / 100);
-  const taxable = sumPaise([gross, -discount]);
-  return { gross, discount, taxable, tax: gstPreview(taxable, gst, inter) };
+  const net = sumPaise([gross, -discount]);
+  if (!inclusive) return { gross, discount, taxable: net, tax: gstPreview(net, gst, inter) };
+  const backedOut = sumPaise([net, -lineAmount(net * 100, 1 / (100 + gst))]);
+  const tax = inter ? backedOut : 2 * lineAmount(backedOut, 0.5);
+  const discountExcl = lineAmount(discount * 100, 1 / (100 + gst));
+  return { gross: sumPaise([net, -tax, discountExcl]), discount: discountExcl, taxable: sumPaise([net, -tax]), tax };
 }
 
 type Kind = "quotation" | "order";
@@ -49,7 +56,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
   const [notes, setNotes] = useState(existing?.notes ?? (quotation ? `From quotation ${quotation.number}` : ""));
   const [rows, setRows] = useState<Row[]>(() => src
     ? src.lines.map((l) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: existing ? l.sourceLineId : l.id, description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId,
-        quantity: String(l.quantity), uom: l.uom, rate: String(l.rate), discount: l.discountPercent ? String(l.discountPercent) : "", gstRate: String(l.gstRate) }))
+        quantity: String(l.quantity), uom: l.uom, rate: String(l.rate), discount: l.discountPercent ? String(l.discountPercent) : "", gstRate: String(l.gstRate), incl: l.priceIncludesTax }))
     : [blank(defaultIncome)]);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
@@ -67,7 +74,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
   const supply = pos || customer?.stateCode || "";
   const inter = !!supply && !!ourState && supply !== ourState;
   const parsed = rows.map((r) => ({ q: parseDecimal(r.quantity, 3), rate: parseDecimal(r.rate, 4), disc: r.discount === "" ? 0 : parseDecimal(r.discount, 2), gst: Number(r.gstRate) }));
-  const priced = parsed.map((p) => (p.q && p.rate !== null && p.disc !== null && p.disc <= 100 ? priceLine(p.q, p.rate, p.disc, p.gst, inter) : null));
+  const priced = parsed.map((p, i) => (p.q && p.rate !== null && p.disc !== null && p.disc <= 100 ? priceLine(p.q, p.rate, p.disc, p.gst, inter, rows[i].incl) : null));
   const taxable = sumPaise(priced.map((x) => x?.taxable ?? 0));
   const tax = sumPaise(priced.map((x) => x?.tax ?? 0));
   const discount = sumPaise(priced.map((x) => x?.discount ?? 0));
@@ -92,7 +99,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
     }
     void act.run(async () => {
       const lines = rows.map((r, i) => ({ sourceLineId: r.sourceLineId, accountId: r.accountId, description: r.description.trim(), hsnCode: r.hsnCode.trim() || null,
-        quantity: parsed[i].q, uom: r.uom || "NOS", rate: parsed[i].rate, discountPercent: parsed[i].disc ?? 0, gstRate: parsed[i].gst, itemId: r.itemId || null }));
+        quantity: parsed[i].q, uom: r.uom || "NOS", rate: parsed[i].rate, discountPercent: parsed[i].disc ?? 0, gstRate: parsed[i].gst, itemId: r.itemId || null, priceIncludesTax: r.incl }));
       const common = { branchId, customerId, salespersonId: salespersonId || null, placeOfSupply: pos || null, terms: terms || null, notes: notes || null, lines };
       const body = kind === "quotation"
         ? { ...common, quoteDate: docDate, validUntil: secondDate || null }
@@ -126,7 +133,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
         <thead><tr><th>#</th><th style={{ minWidth: 170 }}>Item</th><th style={{ minWidth: 180 }}>Description</th><th style={{ width: 90 }}>HSN/SAC</th><th style={{ minWidth: 170 }}>Income account</th><th className="num">Qty</th><th>UoM</th>
-          <th className="num">Rate</th><th className="num" style={{ width: 80 }}>Disc %</th><th>GST %</th><th className="num">Taxable</th><th /></tr></thead>
+          <th className="num">Rate</th><th title="Rate includes GST">Incl.</th><th className="num" style={{ width: 80 }}>Disc %</th><th>GST %</th><th className="num">Taxable</th><th /></tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={r.key}>
             <td className="muted">{i + 1}</td>
@@ -137,6 +144,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
             <td className="amount"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && !parsed[i].q} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
             <td style={{ width: 80 }}><input aria-label={`Line ${i + 1} unit`} value={r.uom} disabled={!!r.itemId} onChange={(e) => upd(r.key, { uom: e.target.value.toUpperCase() })} maxLength={20} /></td>
             <td className="amount"><input aria-label={`Line ${i + 1} rate`} inputMode="decimal" value={r.rate} aria-invalid={r.rate !== "" && parsed[i].rate === null} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
+            <td><input type="checkbox" aria-label={`Line ${i + 1} price includes GST`} checked={r.incl} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
             <td className="amount"><input aria-label={`Line ${i + 1} discount`} inputMode="decimal" value={r.discount} aria-invalid={parsed[i].disc === null} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
             <td style={{ width: 90 }}><select aria-label={`Line ${i + 1} GST rate`} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
             <td className="num">{priced[i] ? money(priced[i]!.taxable) : ""}</td>
@@ -144,10 +152,10 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
           </tr>
         ))}</tbody>
         <tfoot>
-          {discount > 0 && <tr><td colSpan={10}>Discount</td><td className="num">{money(discount)}</td><td /></tr>}
-          <tr><td colSpan={10}>Taxable value</td><td className="num">{money(taxable)}</td><td /></tr>
-          <tr><td colSpan={10}>GST (estimate)</td><td className="num">{money(tax)}</td><td /></tr>
-          <tr><td colSpan={10}>Total</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td><td /></tr>
+          {discount > 0 && <tr><td colSpan={11}>Discount</td><td className="num">{money(discount)}</td><td /></tr>}
+          <tr><td colSpan={11}>Taxable value</td><td className="num">{money(taxable)}</td><td /></tr>
+          <tr><td colSpan={11}>GST (estimate)</td><td className="num">{money(tax)}</td><td /></tr>
+          <tr><td colSpan={11}>Total</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td><td /></tr>
         </tfoot>
       </table></div>
         <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank(defaultIncome)])}>+ Add line</Button></div>

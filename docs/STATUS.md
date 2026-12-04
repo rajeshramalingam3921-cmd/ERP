@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-04 — end of Phase 4 (Inventory)._
+_Last updated: 2026-12-04 — end of Phase 5 (Tax and compliance)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -108,7 +108,73 @@ was adopted as specified.
 - **Unit-of-measure conversions** (buy in boxes, stock in pieces), **in-transit** (two-step) transfers, items on purchase requisitions, landed cost, and re-valuation of stock for purchase price variance (variance still goes to 5210)
 - Dashboard low-stock tile, CSV export of inventory reports (print/PDF only), barcode scanning hardware integration
 
-## 6. Verification actually performed (this session, end of Phase 4)
+## 6. Phase 5 — Tax and compliance (GST, TDS, e-invoice interface): delivered
+
+**No statutory rate, threshold, section or filing format is pre-loaded.** Everything the law decides is
+company configuration with effective dates (spec: "Do not hardcode assumptions that could become outdated").
+The values must be entered — and verified against the law in force — by the company before relying on them.
+
+| Area | Delivered |
+|---|---|
+| Registration details | Company/branch GSTIN, PAN and state code (Phase 1); per-party **GST treatment** — suppliers: registered, unregistered, composition, overseas; customers: registered (B2B), unregistered (B2C), SEZ, overseas (export) — defaulted from the GSTIN and validated against it; supplier **deductee type** (individual/HUF or other) and default TDS section. Existing parties were back-filled from their GSTIN |
+| GST settings (Tax setup) | Enforce rate slabs on/off; minimum HSN/SAC digits on tax invoices (0/4/6/8); B2C-large threshold (not assumed — the outward register warns when unset); letter of undertaking number and validity; TDS rounding to rupees. Every change audited |
+| GST rate slabs | Company list of allowed rates with effective-from/to dates; overlapping slabs for the same rate refused; a slab documents have used cannot be changed, only ended. When enforcement is on, quotation, order, invoice, PO and supplier-bill lines must use a rate valid on the document date |
+| CGST / SGST / IGST and place of supply | Inter-state vs intra-state decided from the branch (or company) state and the place of supply; overseas customers get place of supply 96 and IGST; SEZ and export supplies are always inter-state (IGST); with a letter of undertaking valid on the document date their lines must be at 0% (zero-rated without payment), without one the rate entered is charged; only registered suppliers may charge GST that is booked as input tax (unregistered, composition and overseas suppliers are refused a non-zero rate); HSN/SAC minimum length enforced on tax invoices |
+| Tax-inclusive pricing | Per sales line (quotation, order, invoice, other charges): the rate may include GST. The inclusive amount is kept exactly; tax is backed out (equal CGST/SGST halves) and any odd paisa sits in the taxable value. Credit notes follow the invoice line's mode. Purchases remain tax-exclusive |
+| Input and output tax ledgers | Separate Input and Output CGST/SGST/IGST ledgers (since Phase 2/3); credit notes reverse output tax, debit notes add to it, cancellations reverse the original journal |
+| Party snapshots | Each sales invoice stores the buyer GSTIN and treatment, and each supplier bill the supplier GSTIN, at the time of the document, so later master changes do not rewrite past registers |
+| TDS sections | Company-defined sections (code, name, threshold rule: full amount once a threshold is crossed, or only the excess) with **rate periods** — rates for individual/HUF, others and no-PAN deductees, single-bill and yearly thresholds, each with effective dates; overlap refused; optional own TDS payable ledger |
+| TDS on supplier bills | Computed on the taxable value from the rate in force on the posting date and the deductee's PAN/type; yearly threshold counts the supplier's posted bills under the same section in the financial year, with catch-up on earlier undeducted amounts when crossed; recomputed at posting under a supplier lock so concurrent bills cannot both escape the threshold. Journal: Dr expense + input GST, Cr supplier (net) and Cr TDS payable (party-tagged). Not deducting where the supplier has a section needs `purchase.approve` or `tax.manage` and a recorded reason |
+| TDS deposits (challans) | Record a challan (BSR code, serial, period month, bank, amount per section) → submit → approval by a **different user** when payment approval is on → posted: Dr TDS payable / Cr bank. Pending-to-deposit per section for any month; a challan can never exceed what was deducted and not yet deposited (pending approvals reserve their amount; company-level lock). Posted challans are reversed, not deleted |
+| TDS receivable | Customer receipts record TDS the customer deducted (amount and section): Dr bank + Dr TDS receivable, Cr customer for both, so the invoice is settled in full |
+| Registers and reconciliation | **Outward supplies** by GSTR-1 table (B2B, B2CL, B2CS, SEZ/export with or without payment, notes to registered/unregistered), **HSN summary**, **inward supplies**, **GST reconciliation** (each of the six GST ledgers against its register for the period, with differences and net per head), **TDS payable** (deductions, deposits, by section, outstanding vs ledger) and **TDS receivable** (vs ledger). Cancellations appear as negative rows on the reversal date so registers match the ledger period by period. All with CSV export; branch filter on GST reports |
+| E-invoice (IRN) and e-way bill | A provider interface for an authorised GST service; per-invoice readiness check (posted, seller/buyer GSTIN, eligible supply type, place of supply, HSN); generate/cancel IRN and e-way bill, storing only what the provider returns; every attempt logged with its outcome; cancellation order enforced (e-way bill → IRN → invoice). **No provider is included or configured**: the default refuses every call (HTTP 503) and the attempt is logged — nothing is simulated |
+| Permissions | 3 new (`tax.view`, `tax.manage`, `tds.deposit`) — 41 in total. Administrator gets all three (existing Administrator roles back-filled by the migration); Accountant gets `tax.view` and `tds.deposit`; Approver and Viewer get `tax.view` — for new companies only (other existing roles are not back-filled) |
+| Web UI | **Tax setup** (GST settings, rate slabs, TDS sections with rate periods), **TDS challans** (pending by month, record, submit/approve/reject/cancel), **GST & TDS reports** (six tabs, CSV, print); GST treatment, deductee type and default TDS section on parties; TDS section/waiver on supplier bills with the deduction and net payable on the bill; TDS on customer receipts; "price includes GST" on sales lines; e-invoice & e-way bill panel on posted invoices with readiness issues and the attempt log |
+| Integrity | Check constraints on bill TDS (amount and base not negative, TDS not above the bill total, a section whenever TDS is deducted) and on receipt TDS (not negative); unique IRN per company; migrations `TaxConfiguration`, `TdsAccounting`, `TaxInclusivePricing`, `GstPartySnapshots`, `EInvoiceIntegration` |
+
+### Deferred from the Phase 5 module list (not built — no placeholders exist)
+- **A real e-invoice / e-way bill provider adapter.** Only the interface, the refusing default and a test double
+  exist. The integration is **not operational** until an authorised provider (GSP/ASP or the official API) is
+  chosen, its adapter written to the current official schema, credentials supplied through configuration (never
+  source control) and end-to-end tests run against the provider's sandbox
+- **Official return file formats** (GSTR-1/3B JSON, Form 26Q/24Q text files) and any portal filing; the registers
+  are working aids with CSV export
+- **GSTR-2A/2B matching** of input tax against supplier filings (needs portal data via a provider), ITC set-off
+  order and electronic ledger balances; **TDS certificates** (Form 16A) and **TCS**
+- **Reverse charge**, **lower-deduction certificates** beyond a recorded waiver, **tax-inclusive purchase pricing**,
+  e-way bills for non-invoice movements (stock transfers, deliveries before invoicing), and **supplier debit notes**
+  (still deferred from Phase 2)
+
+## 7. Verification actually performed (this session, end of Phase 5)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **147 passed, 0 failed** (unit + integration; 34 new in Phase 5) |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
+| Playwright e2e against production-mode API + built web (fresh `rajex_e2e` database, migrations applied on start) | **11 passed** (4 accounting incl. mobile, 2 purchasing, 2 sales, 1 inventory, 2 tax) |
+| Migrations applied (13 migrations) | Pass — fresh databases in every test run and for the e2e database |
+| NuGet vulnerable-package scan (incl. transitive) | None |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| E-invoice / e-way bill against a real provider or sandbox | **Not done — no provider exists.** Tested only with the refusing default and an in-process test double |
+| Docker images / Compose stack | **Not re-run in Phases 2–5** (last verified in Phase 1) |
+| GitHub Actions workflow | **Not executed** — no run has been registered on GitHub |
+
+Phase 5 integration tests cover: tax settings, rate slabs and TDS sections (validation, overlap, immutability of
+used slabs, audit); rate enforcement, HSN length, place of supply, SEZ/export with and without LUT, and refusal
+of input GST from unregistered suppliers; TDS thresholds with catch-up, no-PAN rate, waivers needing rights and a
+reason, missing rates, net payable and aging on the net amount; challans limited to undeposited TDS with
+maker-checker; TDS deducted by customers; tax-inclusive invoices and notes; outward/inward/HSN registers, the
+GST and TDS reconciliations including cancellations; and the e-invoice lifecycle with a test double (readiness,
+rejection logged, permissions, duplicate refusal, cancellation order) plus the no-provider refusal. Unit tests
+cover GST rules, inclusive pricing and rounding. The e2e spec configures tax, deducts TDS on a bill, deposits it
+by challan, checks the GST and TDS reconciliations and CSV export, posts a tax-inclusive invoice and shows the
+e-invoice request being refused and logged. The purchasing e2e spec now gives its supplier a GSTIN (input GST
+is only allowed from registered suppliers). **Not covered by an automated test:** TDS section-specific payable
+ledgers, the LUT-expiry path in the UI, and e-way bill generation through the UI (API-tested with the double).
+
+### Phase 4 verification (recorded at the end of Phase 4)
 
 | Check | Result |
 |---|---|
@@ -200,7 +266,7 @@ isolation, RBAC, maker-checker, approval limits, idempotent creation under concu
 gap-free numbering, closed-period rejection, reversals, direct-SQL tampering being rejected by the database,
 audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconciliation.
 
-## 7. Known limitations and decisions to revisit
+## 8. Known limitations and decisions to revisit
 - **Year-end closing entries** are not generated. The balance sheet shows unclosed prior-year profit
   separately, which keeps it balanced; a formal transfer to Retained Earnings should come with Phase 5/7.
 - **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
@@ -236,10 +302,26 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
   it to the real reverse proxy before production (it affects rate limiting by IP and audit IPs).
 - **Password reset by email** is not implemented (needs an email provider); administrators can re-add users.
 - **Multi-factor authentication** is not implemented.
+- **Tax rules must be verified before use.** Rates, thresholds, sections, the B2CL limit and HSN length are entered
+  by the company; the software does not know or check current law.
+- **TDS details:** the yearly threshold counts only bills under the same section; TDS is on the taxable value
+  (GST excluded); if a bill is cancelled after its TDS was deposited, the section's pending amount goes negative
+  (shown with a warning) until it is used against later deductions; lower-deduction certificates are handled only
+  as a recorded waiver.
+- **Registers are not filings.** The outward register follows GSTR-1 table names but is not the official file
+  format; the GST summary shows net tax per head before ITC set-off rules.
+- **Snapshots for old documents** (buyer/supplier GSTIN on invoices posted before Phase 5) were back-filled from the
+  party master at migration time, so a GSTIN changed before then is not reflected historically.
+- **Inclusive pricing with a discount** reports the discount ex-tax, rounded separately; a credit note on such a line
+  can differ from the original line by a paisa.
+- **E-invoice data limits:** document numbers such as `SI/HO/2026-27/000001` (20 characters) may exceed the portal's
+  field limits; the provider adapter must validate against the current schema (or numbering must change). Recovering an
+  IRN the portal already issued for a document (after a timeout) is the adapter's job; the portal's own time limits on
+  cancellation and the e-way bill value threshold are not checked here.
+- **Existing companies after the tax migrations** get the new permissions on Administrator only; grant `tax.view` /
+  `tds.deposit` to other roles under Users & roles. TDS ledgers 1170/2130 were marked as TDS receivable/payable.
 
-## 8. Remaining phases (not started)
-5. GST & TDS — effective-dated tax configuration, registers, reconciliation; e-invoice/e-way bill via an
-   authorised provider (requires real credentials; submissions must not be simulated)
+## 9. Remaining phases (not started)
 6. HR/Payroll and fixed assets
 7. Advanced MIS, Excel/PDF exports, notifications, external integrations
 8. Flutter mobile apps, deployment automation, monitoring, production readiness review
@@ -247,10 +329,12 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
-## 9. Production readiness checklist (open items)
+## 10. Production readiness checklist (open items)
 - [ ] Managed PostgreSQL with automated backups and a scheduled restore drill
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
 - [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)
 - [ ] CI run green on GitHub; staging environment; release process
-- [ ] Phases 5–8 complete and verified; GST/TDS rules verified against current official requirements
+- [ ] Phases 6–8 complete and verified; GST/TDS rules verified against current official requirements
+- [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
+- [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

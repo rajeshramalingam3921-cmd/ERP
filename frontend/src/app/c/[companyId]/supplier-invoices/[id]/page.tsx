@@ -64,6 +64,10 @@ export default function SupplierInvoiceDetail() {
                 <tr><td colSpan={7}>CGST</td><td className="num">{money(inv.cgst)}</td></tr>
                 <tr><td colSpan={7}>SGST</td><td className="num">{money(inv.sgst)}</td></tr></>}
               <tr><td colSpan={7}>Invoice total</td><td className="num"><strong>{money(inv.totalAmount)}</strong></td></tr>
+              {inv.tdsAmount > 0 && <>
+                <tr><td colSpan={7}>Less TDS {inv.tdsSectionCode} @ {inv.tdsRate}% on {money(inv.tdsBase)}</td><td className="num">−{money(inv.tdsAmount)}</td></tr>
+                <tr><td colSpan={7}>Payable to supplier</td><td className="num"><strong>{money(inv.payableAmount)}</strong></td></tr>
+              </>}
             </tfoot>
           </table></div>
           {inv.notes && <div className="card-body"><strong>Notes:</strong> {inv.notes}</div>}
@@ -73,6 +77,11 @@ export default function SupplierInvoiceDetail() {
           <dl className="meta-list">
             <dt>Posting date</dt><dd>{date(inv.postingDate)}</dd>
             <dt>Due date</dt><dd>{date(inv.dueDate)}</dd>
+            {(inv.tdsSectionCode || inv.tdsNote || inv.tdsWaiverReason) && <><dt>TDS</dt><dd className="small">
+              {inv.tdsSectionCode && <>{inv.tdsSectionCode}{inv.tdsAmount > 0 ? ` · ${money(inv.tdsAmount)}` : " · nothing to deduct"}</>}
+              {inv.tdsNote && <div className="muted">{inv.tdsNote}</div>}
+              {inv.tdsWaiverReason && <div>Not deducted: {inv.tdsWaiverReason}</div>}
+            </dd></>}
             {posted && <><dt>Paid</dt><dd>{money(inv.paidAmount)}</dd><dt>Outstanding</dt><dd><strong>{money(inv.outstanding)}</strong></dd></>}
             <dt>Created</dt><dd className="small">{dateTime(inv.createdAt)}</dd>
             {inv.approvedAt && <><dt>Exception approved</dt><dd className="small">{dateTime(inv.approvedAt)}</dd></>}

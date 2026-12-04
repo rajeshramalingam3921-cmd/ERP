@@ -55,6 +55,7 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
         AccountSubtype.TaxOutput, AccountSubtype.RetainedEarnings, AccountSubtype.OpeningBalance, AccountSubtype.InputCgst,
         AccountSubtype.InputSgst, AccountSubtype.InputIgst, AccountSubtype.OutputCgst, AccountSubtype.OutputSgst,
         AccountSubtype.OutputIgst, AccountSubtype.GrniClearing, AccountSubtype.PurchasePriceVariance,
+        AccountSubtype.TdsPayable, AccountSubtype.TdsReceivable,
         // Inventory ledgers move only with stock: pick a stock item on the line instead.
         AccountSubtype.Inventory,
     ];

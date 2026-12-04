@@ -40,6 +40,8 @@ test.describe.serial("Phase 2 procure-to-pay", () => {
     await page.getByRole("button", { name: "New supplier" }).click();
     await page.getByRole("textbox", { name: "Code", exact: true }).fill("ACME");
     await page.getByLabel("Name", { exact: true }).fill("Acme Paper Mills");
+    // Input GST is claimed only from registered suppliers, so the supplier needs a GSTIN (test value, format-valid only).
+    await page.getByRole("textbox", { name: /^GSTIN/ }).fill("33AACCA1234A1Z5");
     await page.getByRole("textbox", { name: /GST state code/ }).fill("33");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Supplier created.")).toBeVisible();

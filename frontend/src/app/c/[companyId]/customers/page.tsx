@@ -5,14 +5,15 @@ import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { money, parseAmount } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import type { Customer, CustomerCredit, Paged, Salesperson } from "@/lib/types";
+import { CUSTOMER_GST_TREATMENTS, type Customer, type CustomerCredit, type Paged, type Salesperson } from "@/lib/types";
+import { CUSTOMER_TREATMENT_LABEL } from "@/components/tax";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Pagination, Tabs } from "@/components/ui";
 import { SalespersonSelect, useSalespersons } from "@/components/sales";
 
 type Form = { code: string; name: string; legalName: string; gstin: string; pan: string; stateCode: string; billingAddress: string; shippingAddress: string;
-  email: string; phone: string; paymentTermsDays: string; creditLimit: string; receivableAccountId: string; salespersonId: string; isActive: boolean };
+  email: string; phone: string; paymentTermsDays: string; creditLimit: string; receivableAccountId: string; salespersonId: string; isActive: boolean; gstTreatment: string };
 const empty: Form = { code: "", name: "", legalName: "", gstin: "", pan: "", stateCode: "", billingAddress: "", shippingAddress: "", email: "", phone: "",
-  paymentTermsDays: "30", creditLimit: "", receivableAccountId: "", salespersonId: "", isActive: true };
+  paymentTermsDays: "30", creditLimit: "", receivableAccountId: "", salespersonId: "", isActive: true, gstTreatment: "" };
 
 export default function CustomersPage() {
   const c = useCompany();
@@ -51,7 +52,7 @@ function CustomersTab() {
       code: x.code, name: x.name, legalName: x.legalName ?? "", gstin: x.gstin ?? "", pan: x.pan ?? "", stateCode: x.stateCode ?? "",
       billingAddress: x.billingAddress ?? "", shippingAddress: x.shippingAddress ?? "", email: x.email ?? "", phone: x.phone ?? "",
       paymentTermsDays: String(x.paymentTermsDays), creditLimit: x.creditLimit === null ? "" : String(x.creditLimit), receivableAccountId: x.receivableAccountId,
-      salespersonId: x.salespersonId ?? "", isActive: x.isActive,
+      salespersonId: x.salespersonId ?? "", isActive: x.isActive, gstTreatment: x.gstTreatment,
     });
   };
 
@@ -66,6 +67,7 @@ function CustomersTab() {
         code: f.code.trim(), name: f.name.trim(), legalName: f.legalName || null, gstin: f.gstin.trim().toUpperCase() || null, pan: f.pan.trim().toUpperCase() || null,
         stateCode: f.stateCode.trim() || null, billingAddress: f.billingAddress || null, shippingAddress: f.shippingAddress || null, email: f.email || null,
         phone: f.phone || null, paymentTermsDays: terms, creditLimit: limit, receivableAccountId: f.receivableAccountId || null, salespersonId: f.salespersonId || null, isActive: f.isActive,
+        gstTreatment: f.gstTreatment || null,
       };
       if (editing === "new") await api(`${c.base}/customers`, { method: "POST", body });
       else if (editing) await api(`${c.base}/customers/${editing.id}`, { method: "PUT", body });
@@ -91,7 +93,7 @@ function CustomersTab() {
               <tr key={x.id}>
                 <td className="mono">{x.code}</td>
                 <td>{x.name}{x.legalName && <div className="muted small">{x.legalName}</div>}</td>
-                <td className="mono">{x.gstin ?? <span className="muted">Unregistered</span>}</td>
+                <td className="mono">{x.gstin ?? <span className="muted">{CUSTOMER_TREATMENT_LABEL[x.gstTreatment] ?? x.gstTreatment}</span>}</td>
                 <td>{x.stateCode}</td><td className="num">{x.paymentTermsDays} days</td>
                 <td className="num">{x.creditLimit === null ? <span className="muted">No limit</span> : money(x.creditLimit)}</td>
                 <td>{spName(x.salespersonId)}</td>
@@ -116,6 +118,12 @@ function CustomersTab() {
           <Field label="Name"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={200} /></Field>
           <Field label="Legal name"><input value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} maxLength={200} /></Field>
           <Field label="GSTIN" hint="Sets state code and PAN automatically."><input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={15} /></Field>
+          <Field label="GST treatment" hint="Blank: registered if a GSTIN is entered, otherwise unregistered. Overseas uses place of supply 96.">
+            <select aria-label="GST treatment" value={f.gstTreatment} onChange={(e) => setF({ ...f, gstTreatment: e.target.value })}>
+              <option value="">From GSTIN</option>
+              {CUSTOMER_GST_TREATMENTS.map((t) => <option key={t} value={t}>{CUSTOMER_TREATMENT_LABEL[t]}</option>)}
+            </select>
+          </Field>
           <Field label="PAN"><input value={f.pan} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} maxLength={10} /></Field>
           <Field label="GST state code" hint="Default place of supply."><input value={f.stateCode} onChange={(e) => setF({ ...f, stateCode: e.target.value })} maxLength={2} inputMode="numeric" /></Field>
           <Field label="Payment terms (days)"><input value={f.paymentTermsDays} onChange={(e) => setF({ ...f, paymentTermsDays: e.target.value })} inputMode="numeric" /></Field>

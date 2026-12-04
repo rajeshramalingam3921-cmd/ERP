@@ -141,6 +141,23 @@ public class TdsTests(ApiFixture fx)
     }
 
     [PgFact]
+    public async Task Purchase_lines_cannot_post_to_tds_ledgers()
+    {
+        var c = await SetupAsync();
+        var supplier = await SupplierAsync(c, "LEDG");
+        // TDS payable and receivable move only through bills, challans and receipts; a purchase line naming one is refused.
+        foreach (var code in new[] { "1170", "2130" })
+        {
+            var body = new
+            {
+                branchId = c.Co.HeadOffice, supplierId = supplier, supplierInvoiceNumber = $"X-{code}", invoiceDate = "2026-05-10", postingDate = "2026-05-10",
+                lines = new[] { new { accountId = c.Co.Accounts[code], description = "Misposted", quantity = 1m, rate = 100m, gstRate = 0m } },
+            };
+            Assert.Equal("purchase.account", (await c.Accountant.PostAsync($"{c.Co.Base}/supplier-invoices", body)).Code);
+        }
+    }
+
+    [PgFact]
     public async Task Tds_deposits_are_limited_to_undeposited_tds_and_need_a_second_person()
     {
         var c = await SetupAsync();

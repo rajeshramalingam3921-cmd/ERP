@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, MODE_LABEL, money } from "@/lib/format";
+import { date, dateTime, MODE_LABEL, money, sumPaise } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { CustomerReceipt } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
@@ -42,7 +42,7 @@ export default function ReceiptDetail() {
               <thead><tr><th>Invoice</th><th className="num">Amount</th></tr></thead>
               <tbody>{r.allocations.map((a) => <tr key={a.id}><td className="mono"><Link href={`${c.path}/sales-invoices/${a.salesInvoiceId}`}>{a.invoiceNumber}</Link></td><td className="num">{money(a.amount)}</td></tr>)}</tbody>
               <tfoot><tr><td>Applied</td><td className="num">{money(r.allocatedAmount)}</td></tr>
-                {r.amount > r.allocatedAmount && <tr><td>On account (advance)</td><td className="num">{money(r.amount - r.allocatedAmount)}</td></tr>}</tfoot>
+                {sumPaise([r.amount, r.tdsAmount]) > r.allocatedAmount && <tr><td>On account (advance)</td><td className="num">{money(sumPaise([r.amount, r.tdsAmount, -r.allocatedAmount]))}</td></tr>}</tfoot>
             </table></div>
           )}
           {r.notes && <div className="card-body"><strong>Notes:</strong> {r.notes}</div>}
@@ -51,6 +51,7 @@ export default function ReceiptDetail() {
           <h2>Receipt</h2>
           <dl className="meta-list">
             <dt>Amount</dt><dd><strong>{money(r.amount)}</strong></dd>
+            {r.tdsAmount > 0 && <><dt>TDS deducted</dt><dd>{money(r.tdsAmount)} <span className="muted small">{r.tdsSection}</span></dd></>}
             <dt>Mode</dt><dd>{MODE_LABEL[r.mode]}</dd>
             <dt>Reference</dt><dd>{r.reference ?? "—"}</dd>
             <dt>Deposited to</dt><dd>{deposit ? `${deposit.code} · ${deposit.name}` : "—"}</dd>

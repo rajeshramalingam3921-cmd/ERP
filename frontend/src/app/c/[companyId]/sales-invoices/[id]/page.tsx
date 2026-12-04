@@ -12,6 +12,7 @@ import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { SalesInvoiceForm } from "@/components/SalesInvoiceForm";
 import { TaxDocument } from "@/components/TaxDocument";
+import { EInvoicePanel } from "@/components/EInvoicePanel";
 
 export default function SalesInvoiceDetail() {
   const { id } = useParams<{ id: string }>();
@@ -92,6 +93,7 @@ export default function SalesInvoiceDetail() {
           </>}
         </div></div>
       </div>
+      {(posted || inv.status === "Cancelled") && <EInvoicePanel invoiceId={inv.id} posted={posted} onChanged={() => void reload()} />}
       <ReasonModal title="Reject invoice" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={inv.invoiceDate} what="invoice"
         onConfirm={(body) => void call("cancel", body, () => "Invoice cancelled.")} />
