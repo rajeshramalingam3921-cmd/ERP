@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-04 — end of Phase 2 (Purchase & Accounts Payable)._
+_Last updated: 2026-12-04 — end of Phase 3 (Sales & Accounts Receivable)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -26,7 +26,7 @@ was adopted as specified.
 
 | Area | Delivered |
 |---|---|
-| Supplier master | Code, legal name, GSTIN/PAN with format + checksum validation, state, payment terms, credit days, MSME flag, payable account (must be a Payable-subtype ledger), duplicate-GSTIN prevention, deactivate/reactivate |
+| Supplier master | Code, legal name, GSTIN/PAN with format + checksum validation, state, payment terms (days), payable account (must be a Payable-subtype ledger), duplicate-GSTIN prevention, deactivate/reactivate |
 | Purchase requisitions | Draft → submit → approve/reject (maker-checker per company setting) → closed/cancelled; branch-scoped; quantities tracked against POs |
 | Purchase orders | Created standalone or from an approved requisition (cannot exceed requisitioned quantity); GST rate per line, intra/inter-state (CGST+SGST vs IGST) from branch and supplier states; approval with role approval limits; short-close when partly received; cancel releases requisition quantities |
 | Goods receipts (GRN) | Against an approved PO, quantity ≤ open quantity, posting creates **Dr expense/asset / Cr GR-not-invoiced (2160)** journal with supplier party; cancel posts a reversal (blocked once invoiced) |
@@ -44,23 +44,78 @@ was adopted as specified.
 - Purchase returns and debit notes (to be built with Phase 4 inventory, since returns move stock)
 - Landed costs (freight/duty apportionment — needs inventory valuation, Phase 4)
 - TDS deduction on supplier invoices/payments (Phase 5 — GST & TDS)
-- Customer sub-ledger (journal lines currently accept only supplier parties; Phase 3)
 - Supplier bank-detail verification, payment files for banks, and cheque printing
 - Email/notification of pending purchase approvals (shown on screens only)
 
-## 4. Verification actually performed (this session, end of Phase 2)
+## 4. Phase 3 — Sales & Accounts Receivable: delivered
+
+| Area | Delivered |
+|---|---|
+| Customer master | Code, legal name, GSTIN/PAN (validated; GSTIN fills state and PAN), state code (default place of supply), billing and shipping addresses, payment terms, optional **credit limit**, receivable account (must be a Receivable-subtype ledger), default salesperson, duplicate code/GSTIN prevention, credit-position view (ledger balance + open approved orders = exposure vs limit) |
+| Salespersons | Master with code, contact details and active flag; assigned to customers, quotations, orders and invoices |
+| Pricing | Per line: quantity × rate, **line discount %** (rounded to paise), taxable value, GST rate per line split into CGST+SGST (intra-state) or IGST (inter-state) by comparing the place of supply with the branch (or company) state; HSN/SAC per line; all amounts `numeric` |
+| Quotations | Draft → sent → accepted (on conversion) / lost (with reason) / cancelled; validity date with expiry check; one live order per quotation |
+| Sales orders | Standalone or from a sent quotation (same customer and branch); customer PO number; **credit check** on submit (customer row locked; exposure = receivable balance + open approved orders) — over the limit goes to approval with a credit-hold note; company switch to require approval for every order; maker-checker with role approval limits; reject; cancel, or **short-close** once anything was delivered or invoiced |
+| Delivery challans | Against an approved order, **partial deliveries**; draft → dispatched (reserves the order quantity under a row lock; over-delivery refused) → delivered (date and receiver recorded); transporter, vehicle, tracking/LR number; cancelling a dispatched challan needs approval permission and a reason and is blocked once invoiced; printable challan. No stock or ledger entry yet (inventory is Phase 4) |
+| Sales invoices | Lines from dispatched challan lines, from undelivered order quantity (advance/service billing), or direct lines against an income ledger; **partial invoicing**; linked lines always take price, discount, GST and account from the order (server-enforced); credit check at posting; number assigned at posting; journal **Dr customer receivable (party) / Cr income (net of discount) / Cr output CGST/SGST/IGST**; amount in words (Indian numbering); cancellation needs approval permission + reason, is blocked by receipts or notes, posts a reversal and releases invoiced quantities |
+| Tax invoice print | GST tax-invoice layout (supplier and customer GSTIN, place of supply, HSN/SAC, discount, CGST/SGST/IGST per line, HSN summary, amount in words, signatory block) printed to PDF from the browser |
+| Customer receipts | Bank/cash deposit account, modes (bank transfer, cheque, UPI, cash, other), allocation to posted invoices (cannot exceed outstanding), unapplied balance kept as an advance; **Dr bank / Cr receivable (party)**; cancelling a posted receipt needs approval permission + reason and posts a reversal |
+| Credit and debit notes | Against one posted invoice, per invoice line, GST at the line's rate; reasons: sales return, price adjustment, discount, deficiency, other. Credit notes always need approval by a different user; caps: credited value per line ≤ billed taxable value, returned quantity ≤ billed quantity, note total ≤ invoice outstanding (pending credit notes counted). Debit notes post directly. Journals reverse/extend the invoice entry; cancellation posts a reversal (a debit note already settled by receipts cannot be cancelled) |
+| Outstanding | Invoice outstanding = total + debit notes − credit notes − posted receipt allocations |
+| Integrity | Row locks in a fixed order (invoice → customer → deliveries → orders; note → invoice; receipt → invoices) prevent double delivery, double invoicing and over-allocation under concurrency; idempotency keys on creates; PostgreSQL triggers (13) reject direct-SQL edits of approved/posted sales documents, their lines, allocations and progress counters; check constraints on amounts and quantities |
+| Sub-ledger | Receivable-account journal lines must name a customer (manual journals included), so the customer ledger reconciles to the control account |
+| Reports | Receivables aging (not due/1–30/31–60/61–90/90+, credit limit flag, control-account reconciliation), customer ledger with running balance, **sales register** grouped by customer, salesperson or branch (credit notes negative), pending sales orders (to deliver / delivered-not-invoiced, with values) |
+| Permissions | 8 new (`customers.view/manage`, `sales.view/create/approve/deliver/invoice`, `receipts.create`) — 33 in total; new template roles **Sales** and **Dispatcher**; role approval limits apply to `sales.approve`; existing Administrator roles back-filled by the migration |
+| Web UI | Screens for all of the above, customer selection on receivable lines in manual journals, sales settings, dashboard tiles linking to the aging reports |
+
+### Deferred from the Phase 3 module list (not built — no placeholders exist)
+- **Configurable pricing** beyond line discounts — price lists, customer/quantity-based prices and schemes need an item master (Phase 4)
+- **Stock movement** on deliveries and sales returns (Phase 4 inventory); a sales-return credit note currently adjusts only the ledger
+- **Refunds** of customer advances or overpaid invoices (payment out to a customer)
+- **Server-generated PDF** and emailing invoices; PDF is produced by browser print
+- **e-Invoice (IRN/QR) and e-way bill** — Phase 5, only through an authorised provider with real credentials
+- TDS deducted by customers on receipts (Phase 5)
+- Email/notification of pending sales approvals (shown on screens only)
+- Existing companies: the new **Sales** and **Dispatcher** template roles are created only for companies created after this migration, and existing non-Administrator template roles (Accountant, Approver, Viewer) were **not** back-filled with the new sales permissions — an administrator must add them under Users & roles
+
+## 5. Verification actually performed (this session, end of Phase 3)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **101 passed, 0 failed** (unit + integration) |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
+| Playwright e2e against production-mode API + built web | **8 passed** (4 accounting incl. mobile, 2 purchasing, 2 sales) |
+| Migrations applied (6 migrations) | Pass — fresh databases in every test run; the two sales migrations applied to the existing dev and e2e databases without data loss |
+| NuGet vulnerable-package scan (incl. transitive) | None |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| Docker images / Compose stack | **Not re-run in Phases 2–3** (last verified in Phase 1) |
+| GitHub Actions workflow | **Not executed** — no run has been registered on GitHub |
+
+Phase 3 integration tests cover: the full quotation → order → partial delivery → partial invoicing → receipt
+cycle with journal balances, invoice outstanding and report reconciliation (aging = receivable control balance,
+customer ledger, register totals by salesperson, pending orders, credit position); a sales-return credit note
+approved by a second user and a debit note posted directly; over-delivery, over-invoicing, over-allocation and
+over-return being refused; credit-limit holds on orders and invoices (approve, reject) and the company switch
+requiring approval of every order; inter-state IGST; cancellation dependency order and reversals back to zero
+balances; concurrent invoicing, concurrent receipt posting and concurrent credit checks not double-counting;
+RBAC, customer validation and direct-SQL tampering being rejected by the database. **Not covered by an
+automated test:** role approval limits on `sales.approve` (the same mechanism is tested for journals and
+purchasing), concurrent dispatch of two challans, and the note-exceeds-outstanding rule at the API level (it is
+exercised by the e2e spec). Unit tests cover line
+pricing with discounts and GST, credit-limit evaluation and amount-in-words.
+The e2e spec drives quotation → order → challan (dispatch, proof of delivery) → invoice → receipt → refused
+credit note on a paid invoice → debit note, then checks aging, customer ledger, sales register, pending orders
+and the trial balance through the UI.
+
+### Phase 2 verification (recorded at the end of Phase 2)
 
 | Check | Result |
 |---|---|
 | `dotnet build -warnaserror` | 0 warnings, 0 errors |
 | Backend tests (`dotnet test`) on PostgreSQL 16 | **82 passed, 0 failed** (unit + integration) |
-| `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
-| Playwright e2e against production-mode API + built web | **6 passed** (4 accounting incl. mobile, 2 purchasing) |
-| Migrations applied to fresh databases (4 migrations) | Pass (every test run + e2e database) |
-| NuGet vulnerable-package scan (incl. transitive) | None |
-| `npm audit --omit=dev` | 0 vulnerabilities |
-| Docker images / Compose stack | **Not re-run in Phase 2** (last verified in Phase 1) |
-| GitHub Actions workflow | **Not executed** — no run has been registered on GitHub |
+| Playwright e2e | **6 passed** |
+| NuGet / npm audits | Clean |
 
 Phase 2 integration tests cover: the full PO → GRN → invoice → payment cycle with journal and report
 reconciliation (aging totals = payable control balance, GRNI = 2160 balance), three-way-match hard stops and
@@ -90,15 +145,21 @@ isolation, RBAC, maker-checker, approval limits, idempotent creation under concu
 gap-free numbering, closed-period rejection, reversals, direct-SQL tampering being rejected by the database,
 audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconciliation.
 
-## 5. Known limitations and decisions to revisit
+## 6. Known limitations and decisions to revisit
 - **Year-end closing entries** are not generated. The balance sheet shows unclosed prior-year profit
   separately, which keeps it balanced; a formal transfer to Retained Earnings should come with Phase 5/7.
 - **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
-- **Bank reconciliation, AR sub-ledger, receipt/contra vouchers, credit/debit notes, cash-flow statement**
-  are not built yet (Phase 3 and later). The AP sub-ledger and supplier payments were delivered in Phase 2.
+- **Bank reconciliation, contra vouchers and the cash-flow statement** are not built yet. The AP and AR
+  sub-ledgers, supplier payments, customer receipts and credit/debit notes were delivered in Phases 2–3.
 - **Purchase price variance** goes to a single account (5210). Once inventory exists (Phase 4), variances on
   stocked items should adjust inventory value where stock is still on hand.
-- **Purchase reports** are computed on demand and unpaginated; large companies will need paging/filters.
+- **Purchase and sales reports** are computed on demand and unpaginated; large companies will need paging/filters.
+- **Receivables party rule on old drafts:** manual journals still in draft from before Phase 3 that debit or credit
+  the receivables account without a customer are now refused at submit/post until a customer is chosen on
+  those lines. Already-posted journals are unaffected, but their receivable amounts have no customer, so the
+  aging report shows a reconciliation difference for them.
+- **Sales reports** have no CSV export yet (print/PDF only); the accounting and purchasing reports do.
+- **Invoice picker lists** load at most 200 open orders/challans/invoices per customer; very active customers will need search and paging there.
 - **Notifications** (pending approvals) are shown on the dashboard only; no email/push yet.
 - **Large ledgers:** the account ledger returns at most 5,000 lines per request; pagination needed for very
   large accounts.
@@ -109,8 +170,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **Password reset by email** is not implemented (needs an email provider); administrators can re-add users.
 - **Multi-factor authentication** is not implemented.
 
-## 6. Remaining phases (not started)
-3. Sales & AR — customers, quotations, orders, delivery, invoices + PDF, receipts, credit notes
+## 7. Remaining phases (not started)
 4. Inventory — items, warehouses, stock movements, valuation (weighted average/FIFO), stock accounting
 5. GST & TDS — effective-dated tax configuration, registers, reconciliation; e-invoice/e-way bill via an
    authorised provider (requires real credentials; submissions must not be simulated)
@@ -118,13 +178,13 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 7. Advanced MIS, Excel/PDF exports, notifications, external integrations
 8. Flutter mobile apps, deployment automation, monitoring, production readiness review
 
-Each phase should follow the same pattern used in Phase 1: migrations → services with server-side rules →
+Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
-## 7. Production readiness checklist (open items)
+## 8. Production readiness checklist (open items)
 - [ ] Managed PostgreSQL with automated backups and a scheduled restore drill
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
 - [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)
 - [ ] CI run green on GitHub; staging environment; release process
-- [ ] Phases 3–8 complete and verified; GST/TDS rules verified against current official requirements
+- [ ] Phases 4–8 complete and verified; GST/TDS rules verified against current official requirements

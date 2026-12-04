@@ -76,8 +76,49 @@ enforced a second time by PostgreSQL triggers.
   purchase documents, their lines and payment allocations, except the controlled status/quantity updates the
   services perform.
 
+## Sales and receivables (Phase 3)
+- **Documents:** customer → quotation → sales order → delivery challan → sales invoice → customer receipt, plus
+  credit/debit notes against a posted invoice. Numbers come from the branch sequence: `QT/`, `SO/` and `DC/`
+  at creation, `RV/` at creation, `SI/`, `CN/` and `DN/` only at posting (drafts and held invoices have no
+  number, so the tax-invoice series has no gaps from abandoned drafts).
+- **Pricing** (`SalesRules.Price`): gross = qty × rate; discount = gross × % rounded to paise; taxable = gross −
+  discount; GST per component on the taxable value (`PurchaseRules.Gst`). The place of supply defaults to the
+  customer's state and is compared with the branch state (or company state) for CGST+SGST vs IGST. Invoice lines
+  linked to an order line or challan line always take price, discount, GST rate and income account from the
+  order line; an invoice whose supply type differs from its order is refused.
+- **Progress counters:** `sales_order_lines.delivered_quantity` (moved when a challan is dispatched or
+  cancelled), `invoiced_quantity` on order and challan lines (moved when an invoice is posted or cancelled).
+  Check constraints keep them within the ordered/delivered quantity; drafts never move counters.
+- **Credit control:** exposure = the customer's posted receivable balance (+ uninvoiced value of other approved
+  orders, for orders). The customer row is locked for the check, so two concurrent orders cannot both use the
+  same headroom. Over the limit, an order or invoice goes to `PendingApproval` with a credit-hold note; a user
+  with `sales.approve` other than the maker approves it (role approval limits apply).
+- **Accounting:**
+
+  | Event | Entry |
+  |---|---|
+  | Invoice posted | Dr customer receivable (party) / Cr income ledgers (taxable, net of discount) / Cr output CGST/SGST/IGST |
+  | Receipt posted | Dr bank or cash / Cr customer receivable (unapplied part remains a customer advance) |
+  | Credit note posted | Dr income + Dr output GST / Cr customer receivable |
+  | Debit note posted | Dr customer receivable / Cr income + Cr output GST |
+  | Any cancellation of a posted document | Linked reversal of its journal |
+
+  Deliveries post nothing yet; stock and cost of goods sold arrive with inventory (Phase 4).
+- **Sub-ledger:** any journal line on a Receivable-subtype account must name a customer of the same company,
+  so customer ledgers and the aging reconcile to the control account.
+- **Outstanding** = invoice total + posted debit notes − posted credit notes − posted receipt allocations.
+  Credit notes are capped at the outstanding (pending credit notes counted), returns at the billed quantity
+  and credited value at the billed taxable value per line.
+- **Concurrency:** fixed lock order invoice → customer → challans → orders; challan → order; order → customer;
+  note → invoice; receipt → invoices.
+- **Database triggers** (migration `SalesIntegrityGuards`, 13 triggers) reject direct changes to
+  approved/posted sales documents, their lines, receipt allocations and progress counters beyond the
+  controlled updates the services perform.
+- **Tax invoice output:** the web app renders a GST tax-invoice layout and relies on browser print-to-PDF.
+
 ## Reports
-Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) are computed the same way.
+Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) and sales reports (receivables
+aging, customer ledger, sales register, pending orders) are computed the same way.
 All reports are computed on demand from posted ledger lines (`Posted` + `Reversed` journals); nothing is
 cached, so they reconcile with the ledger by construction. The balance sheet shows unclosed profit as
 "prior years" and "current year" lines. A formal year-end transfer to retained earnings is not yet
