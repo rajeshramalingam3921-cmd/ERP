@@ -120,6 +120,8 @@ public class SupplierInvoice : PurchaseDocument
     public string SupplierInvoiceNumber { get; set; } = "";
     /// <summary>Upper-case alphanumerics without leading zeros; unique per supplier to stop duplicate bills.</summary>
     public string NormalizedNumber { get; set; } = "";
+    /// <summary>Supplier's GSTIN when the bill was recorded (input tax is claimable only from registered suppliers).</summary>
+    public string? SupplierGstin { get; set; }
     public DateOnly InvoiceDate { get; set; }
     public DateOnly PostingDate { get; set; }
     public DateOnly DueDate { get; set; }

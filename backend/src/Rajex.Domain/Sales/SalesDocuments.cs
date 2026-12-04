@@ -148,6 +148,9 @@ public class SalesInvoice : PricedDocument
     public string? ShippingAddress { get; set; }
     public SalesInvoiceStatus Status { get; set; }
     public string? CreditHoldNote { get; set; }
+    /// <summary>Buyer's GSTIN and GST treatment as they stood when the invoice was made (for GST returns).</summary>
+    public string? BuyerGstin { get; set; }
+    public Rajex.Domain.Tax.CustomerGstTreatment BuyerGstTreatment { get; set; } = Rajex.Domain.Tax.CustomerGstTreatment.Unregistered;
     public Guid? JournalId { get; set; }
     public List<SalesInvoiceLine> Lines { get; set; } = [];
 }

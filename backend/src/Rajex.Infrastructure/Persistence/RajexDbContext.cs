@@ -395,6 +395,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasIndex(x => new { x.CompanyId, x.TdsSectionId, x.PostingDate });
             e.Property(x => x.TdsRate).HasPrecision(6, 3);
             e.Property(x => x.TdsWaiverReason).HasMaxLength(500);
+            e.Property(x => x.SupplierGstin).HasMaxLength(15);
             e.Property(x => x.TdsNote).HasMaxLength(300);
             e.ToTable(t =>
             {
@@ -568,6 +569,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
 
         m.Entity<SalesInvoice>(e =>
         {
+            e.Property(x => x.BuyerGstin).HasMaxLength(15);
+            e.Property(x => x.BuyerGstTreatment).HasConversion<string>().HasMaxLength(20);
             Priced(e);
             e.HasIndex(x => new { x.CompanyId, x.CustomerId, x.Status });
             e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);

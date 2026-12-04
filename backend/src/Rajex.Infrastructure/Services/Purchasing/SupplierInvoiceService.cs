@@ -349,6 +349,7 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         if (directAccounts.Count > 0) await support.PurchaseAccountsAsync(actor.CompanyId, directAccounts, ct);
 
         inv.BranchId = branch.Id; inv.SupplierId = supplier.Id; inv.SupplierInvoiceNumber = number; inv.NormalizedNumber = normalized;
+        inv.SupplierGstin = supplier.Gstin;
         inv.InvoiceDate = input.InvoiceDate; inv.PostingDate = input.PostingDate; inv.DueDate = input.DueDate ?? input.InvoiceDate.AddDays(supplier.PaymentTermsDays);
         inv.Notes = PurchasingSupport.Clean(input.Notes, 1000);
         inv.IsInterState = await support.IsInterStateAsync(actor.CompanyId, branch, supplier, ct);

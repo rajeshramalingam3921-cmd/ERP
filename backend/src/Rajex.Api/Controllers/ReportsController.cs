@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
@@ -67,22 +65,5 @@ public class ReportsController(ReportService reports) : ControllerBase
 
     private static bool IsCsv(string? f) => string.Equals(f, "csv", StringComparison.OrdinalIgnoreCase);
 
-    private FileContentResult Csv(string name, string[] header, IEnumerable<object[]> rows)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine(string.Join(',', header.Select(Escape)));
-        foreach (var r in rows) sb.AppendLine(string.Join(',', r.Select(v => Escape(v switch
-        {
-            decimal d => d.ToString("0.00", CultureInfo.InvariantCulture),
-            _ => v?.ToString() ?? "",
-        }))));
-        return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", name);
-    }
-
-    /// <summary>Quotes values and neutralises spreadsheet formula injection.</summary>
-    private static string Escape(string s)
-    {
-        if (s.Length > 0 && "=+-@\t\r".Contains(s[0]) && !decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out _)) s = "'" + s;
-        return s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
-    }
+    private FileContentResult Csv(string name, string[] header, IEnumerable<object[]> rows) => CsvExport.File(this, name, header, rows);
 }

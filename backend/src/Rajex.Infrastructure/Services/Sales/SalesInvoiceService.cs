@@ -316,6 +316,7 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
         var firstOrder = orders.Values.OrderBy(o => o.OrderDate).FirstOrDefault();
         var (pos, inter) = await support.SupplyAsync(actor.CompanyId, branch, customer, input.PlaceOfSupply ?? firstOrder?.PlaceOfSupply, ct);
         inv.BranchId = branch.Id; inv.CustomerId = customer.Id; inv.PlaceOfSupply = pos; inv.IsInterState = inter;
+        inv.BuyerGstin = customer.Gstin; inv.BuyerGstTreatment = customer.GstTreatment;
         inv.SalespersonId = await support.SalespersonAsync(actor.CompanyId, input.SalespersonId ?? firstOrder?.SalespersonId ?? customer.SalespersonId, ct);
         inv.InvoiceDate = input.InvoiceDate; inv.DueDate = input.DueDate ?? input.InvoiceDate.AddDays(customer.PaymentTermsDays);
         inv.CustomerPoNumber = SalesSupport.Clean(input.CustomerPoNumber, 50) ?? firstOrder?.CustomerPoNumber;
