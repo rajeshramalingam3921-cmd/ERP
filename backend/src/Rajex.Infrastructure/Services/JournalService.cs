@@ -1,0 +1,351 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Rajex.Domain.Accounting;
+using Rajex.Domain.Common;
+using Rajex.Domain.Identity;
+using Rajex.Domain.Organization;
+using Rajex.Infrastructure.Persistence;
+
+namespace Rajex.Infrastructure.Services;
+
+public record JournalInput(Guid BranchId, DateOnly JournalDate, string Narration, string? Reference, JournalType Type, IReadOnlyList<JournalLineInput> Lines);
+public record JournalFilter(JournalStatus? Status, Guid? BranchId, DateOnly? From, DateOnly? To, string? Search, Guid? AccountId);
+
+public record JournalCreateResult(Journal Journal, bool Replayed);
+
+public class JournalService(RajexDbContext db, AuditWriter audit, SequenceService sequences)
+{
+    public const string DocumentType = "JOURNAL";
+    public const string Prefix = "JV";
+
+    // ------------------------------------------------------------------ queries
+
+    public async Task<Paged<Journal>> ListAsync(Actor actor, JournalFilter f, PageRequest page, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalView);
+        var q = db.Journals.AsNoTracking().Where(j => j.CompanyId == actor.CompanyId);
+        if (actor.BranchScope is { } scope) q = q.Where(j => scope.Contains(j.BranchId));
+        if (f.Status is { } s) q = q.Where(j => j.Status == s);
+        if (f.BranchId is { } b) q = q.Where(j => j.BranchId == b);
+        if (f.From is { } from) q = q.Where(j => j.JournalDate >= from);
+        if (f.To is { } to) q = q.Where(j => j.JournalDate <= to);
+        if (f.AccountId is { } acc) q = q.Where(j => j.Lines.Any(l => l.AccountId == acc));
+        if (!string.IsNullOrWhiteSpace(f.Search))
+        {
+            var term = $"%{f.Search.Trim()}%";
+            q = q.Where(j => EF.Functions.ILike(j.Narration, term) || (j.Number != null && EF.Functions.ILike(j.Number, term)) || (j.Reference != null && EF.Functions.ILike(j.Reference, term)));
+        }
+        var total = await q.CountAsync(ct);
+        var items = await q.OrderByDescending(j => j.JournalDate).ThenByDescending(j => j.CreatedAt)
+            .Skip(page.Skip).Take(page.SafeSize).ToListAsync(ct);
+        return new Paged<Journal>(items, page.SafePage, page.SafeSize, total);
+    }
+
+    public async Task<Journal> GetAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalView);
+        var j = await db.Journals.AsNoTracking().Include(x => x.Lines.OrderBy(l => l.LineNo))
+            .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct) ?? throw new NotFoundException("Journal not found.");
+        if (!actor.CanAccessBranch(j.BranchId)) throw new NotFoundException("Journal not found.");
+        return j;
+    }
+
+    // ------------------------------------------------------------------ draft lifecycle
+
+    /// <summary>Creates a draft. A repeated request with the same idempotency key returns the original journal.</summary>
+    public async Task<JournalCreateResult> CreateDraftAsync(Actor actor, JournalInput input, string? idempotencyKey, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalCreate);
+        if (input.Type is JournalType.Reversal or JournalType.System)
+            throw new BusinessRuleException("journal.type", "Reversal and system journals are created by the system only.");
+
+        if (idempotencyKey is not null)
+        {
+            var existing = await FindByKeyAsync(actor.CompanyId, idempotencyKey, ct);
+            if (existing is not null) return new JournalCreateResult(existing, true);
+        }
+
+        await ValidateInputAsync(actor, input, ct);
+        var j = new Journal
+        {
+            CompanyId = actor.CompanyId, Status = JournalStatus.Draft, IdempotencyKey = idempotencyKey, SourceType = "ManualJournal",
+        };
+        j.SourceId = j.Id;
+        Apply(j, input);
+        db.Journals.Add(j);
+        audit.Add(actor.CompanyId, "journal.created", nameof(Journal), j.Id, new { j.JournalDate, j.TotalDebit, lines = j.Lines.Count });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (idempotencyKey is not null && IsUniqueViolation(ex))
+        {
+            // A concurrent request with the same key won the race: return its result.
+            db.ChangeTracker.Clear();
+            var winner = await FindByKeyAsync(actor.CompanyId, idempotencyKey, ct);
+            if (winner is not null) return new JournalCreateResult(winner, true);
+            throw;
+        }
+        return new JournalCreateResult(j, false);
+    }
+
+    public async Task<Journal> UpdateDraftAsync(Actor actor, Guid id, JournalInput input, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalCreate);
+        if (input.Type is JournalType.Reversal or JournalType.System)
+            throw new BusinessRuleException("journal.type", "Reversal and system journals are created by the system only.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var j = await LockAsync(actor, id, ct);
+        if (!j.IsEditable) throw new BusinessRuleException("journal.not_editable", $"A {j.Status} journal cannot be edited.");
+        await ValidateInputAsync(actor, input, ct);
+        db.JournalLines.RemoveRange(j.Lines);
+        await db.SaveChangesAsync(ct);
+        j.Lines.Clear();
+        Apply(j, input);
+        audit.Add(actor.CompanyId, "journal.updated", nameof(Journal), j.Id, new { j.JournalDate, j.TotalDebit, lines = j.Lines.Count });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return j;
+    }
+
+    public async Task<Journal> SubmitAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalCreate);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var j = await LockAsync(actor, id, ct);
+        if (j.Status == JournalStatus.PendingApproval) return j; // idempotent
+        if (j.Status != JournalStatus.Draft) throw new BusinessRuleException("journal.state", $"Only drafts can be submitted (current: {j.Status}).");
+        await ResolveOpenPeriodAsync(actor.CompanyId, j.JournalDate, lockForPosting: false, ct);
+        j.Status = JournalStatus.PendingApproval; j.SubmittedBy = actor.UserId; j.SubmittedAt = DateTimeOffset.UtcNow; j.RejectionReason = null;
+        audit.Add(actor.CompanyId, "journal.submitted", nameof(Journal), j.Id);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return j;
+    }
+
+    public async Task<Journal> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalApprove);
+        if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("journal.reason_required", "A rejection reason is required.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var j = await LockAsync(actor, id, ct);
+        if (j.Status != JournalStatus.PendingApproval) throw new BusinessRuleException("journal.state", $"Only journals awaiting approval can be rejected (current: {j.Status}).");
+        EnsureNotMaker(actor, j);
+        j.Status = JournalStatus.Draft; j.RejectionReason = reason.Trim();
+        audit.Add(actor.CompanyId, "journal.rejected", nameof(Journal), j.Id, new { reason });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return j;
+    }
+
+    public async Task<Journal> CancelAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalCreate);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var j = await LockAsync(actor, id, ct);
+        if (j.Status == JournalStatus.Cancelled) return j;
+        if (j.Status is not (JournalStatus.Draft or JournalStatus.PendingApproval))
+            throw new BusinessRuleException("journal.state", "Posted journals cannot be cancelled; reverse them instead.");
+        j.Status = JournalStatus.Cancelled;
+        audit.Add(actor.CompanyId, "journal.cancelled", nameof(Journal), j.Id);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return j;
+    }
+
+    // ------------------------------------------------------------------ posting
+
+    /// <summary>Approver (a different user from the maker) approves a submitted journal; it is posted in the same transaction.</summary>
+    public async Task<Journal> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalApprove);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var j = await LockAsync(actor, id, ct);
+        if (j.Status == JournalStatus.Posted && j.ApprovedBy == actor.UserId) return j; // repeated request
+        if (j.Status != JournalStatus.PendingApproval)
+            throw new BusinessRuleException("journal.state", $"Only journals awaiting approval can be approved (current: {j.Status}).");
+        EnsureNotMaker(actor, j);
+        if (!actor.HasUnlimitedApproval && (actor.ApprovalLimit is null || j.TotalDebit > actor.ApprovalLimit))
+            throw new ForbiddenException($"Journal value {j.TotalDebit:0.00} exceeds your approval limit.");
+        j.ApprovedBy = actor.UserId; j.ApprovedAt = DateTimeOffset.UtcNow;
+        await PostInternalAsync(actor, j, ct);
+        await tx.CommitAsync(ct);
+        return j;
+    }
+
+    /// <summary>Direct posting, allowed only when the company does not require journal approval.</summary>
+    public async Task<Journal> PostAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalPost);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var j = await LockAsync(actor, id, ct);
+        if (j.Status == JournalStatus.Posted) return j; // repeated request
+        var requiresApproval = await db.Companies.Where(c => c.Id == actor.CompanyId).Select(c => c.RequireJournalApproval).FirstAsync(ct);
+        if (requiresApproval)
+            throw new BusinessRuleException("journal.approval_required", "This company requires approval: submit the journal for approval instead.");
+        if (j.Status != JournalStatus.Draft)
+            throw new BusinessRuleException("journal.state", $"Only drafts can be posted (current: {j.Status}).");
+        await PostInternalAsync(actor, j, ct);
+        await tx.CommitAsync(ct);
+        return j;
+    }
+
+    /// <summary>Creates and posts an offsetting journal, then marks the original as reversed. Nothing is deleted or overwritten.</summary>
+    public async Task<Journal> ReverseAsync(Actor actor, Guid id, DateOnly reversalDate, string reason, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalReverse);
+        if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("journal.reason_required", "A reversal reason is required.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var original = await LockAsync(actor, id, ct);
+        if (original.Status == JournalStatus.Reversed && original.ReversedById is { } existingId)
+            return await db.Journals.Include(x => x.Lines).FirstAsync(x => x.Id == existingId, ct); // repeated request
+        if (original.Status != JournalStatus.Posted)
+            throw new BusinessRuleException("journal.state", $"Only posted journals can be reversed (current: {original.Status}).");
+        if (original.Type == JournalType.Reversal)
+            throw new BusinessRuleException("journal.reverse_reversal", "A reversal entry cannot itself be reversed.");
+        if (reversalDate < original.JournalDate)
+            throw new BusinessRuleException("journal.reversal_date", "The reversal date cannot be before the original journal date.");
+
+        var rev = new Journal
+        {
+            CompanyId = actor.CompanyId, Status = JournalStatus.Draft, Type = JournalType.Reversal, BranchId = original.BranchId,
+            JournalDate = reversalDate, Narration = $"Reversal of {original.Number}: {reason.Trim()}".Truncate(1000),
+            Reference = original.Number, SourceType = original.SourceType, SourceId = original.SourceId, ReversalOfId = original.Id,
+        };
+        AddLines(rev, JournalRules.ReversalOf(original.Lines));
+        db.Journals.Add(rev);
+        await db.SaveChangesAsync(ct);
+        await PostInternalAsync(actor, rev, ct);
+
+        original.Status = JournalStatus.Reversed;
+        original.ReversedById = rev.Id;
+        audit.Add(actor.CompanyId, "journal.reversed", nameof(Journal), original.Id, new { reversal = rev.Id, rev.Number, reason });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return rev;
+    }
+
+    private async Task PostInternalAsync(Actor actor, Journal j, CancellationToken ct)
+    {
+        // Re-validate everything at posting time: accounts may have been deactivated since the draft was saved.
+        var lines = j.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId)).ToList();
+        JournalRules.ValidateLines(lines);
+        await ValidateReferencesAsync(actor.CompanyId, j.BranchId, lines, ct);
+        var (period, fy) = await ResolveOpenPeriodAsync(actor.CompanyId, j.JournalDate, lockForPosting: true, ct);
+
+        j.FinancialYearId = fy.Id;
+        j.PeriodId = period.Id;
+        j.Number = await sequences.NextAsync(actor.CompanyId, j.BranchId, fy.Id, DocumentType, Prefix, ct);
+        j.Status = JournalStatus.Posted;
+        j.PostedBy = actor.UserId;
+        j.PostedAt = DateTimeOffset.UtcNow;
+        audit.Add(actor.CompanyId, "journal.posted", nameof(Journal), j.Id, new { j.Number, j.TotalDebit, j.JournalDate });
+        await db.SaveChangesAsync(ct);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private Task<Journal?> FindByKeyAsync(Guid companyId, string key, CancellationToken ct) =>
+        db.Journals.Include(x => x.Lines.OrderBy(l => l.LineNo)).FirstOrDefaultAsync(x => x.CompanyId == companyId && x.IdempotencyKey == key, ct);
+
+    /// <summary>Loads a journal with a row lock so concurrent approve/post/reverse requests serialise.</summary>
+    private async Task<Journal> LockAsync(Actor actor, Guid id, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM journals WHERE id = {id} AND company_id = {actor.CompanyId} FOR UPDATE", ct);
+        var j = await db.Journals.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct)
+            ?? throw new NotFoundException("Journal not found.");
+        if (!actor.CanAccessBranch(j.BranchId)) throw new NotFoundException("Journal not found.");
+        return j;
+    }
+
+    private static void EnsureNotMaker(Actor actor, Journal j)
+    {
+        if (j.CreatedBy == actor.UserId || j.SubmittedBy == actor.UserId)
+            throw new ForbiddenException("Maker-checker: you cannot approve or reject a journal you created or submitted.");
+    }
+
+    private async Task<(AccountingPeriod Period, FinancialYear Year)> ResolveOpenPeriodAsync(Guid companyId, DateOnly date, bool lockForPosting, CancellationToken ct)
+    {
+        var period = await db.AccountingPeriods.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.CompanyId == companyId && p.StartDate <= date && p.EndDate >= date, ct)
+            ?? throw new BusinessRuleException("period.missing", $"No accounting period exists for {date:yyyy-MM-dd}. Create the financial year first.");
+        if (lockForPosting)
+        {
+            // Shared lock: blocks a concurrent period close until this posting commits.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM accounting_periods WHERE id = {period.Id} FOR SHARE", ct);
+            period = await db.AccountingPeriods.AsNoTracking().FirstAsync(p => p.Id == period.Id, ct);
+        }
+        if (period.Status != PeriodStatus.Open)
+            throw new BusinessRuleException("period.closed", $"The accounting period {period.Name} is closed.");
+        var fy = await db.FinancialYears.AsNoTracking().FirstAsync(f => f.Id == period.FinancialYearId, ct);
+        if (fy.Status != FinancialYearStatus.Open)
+            throw new BusinessRuleException("period.fy_closed", $"Financial year {fy.Code} is closed.");
+        return (period, fy);
+    }
+
+    private async Task ValidateInputAsync(Actor actor, JournalInput input, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Narration)) throw new BusinessRuleException("journal.narration_required", "Narration is required.");
+        actor.RequireBranch(input.BranchId);
+        JournalRules.ValidateLines(input.Lines);
+        await ValidateReferencesAsync(actor.CompanyId, input.BranchId, input.Lines, ct);
+        if (!await db.AccountingPeriods.AnyAsync(p => p.CompanyId == actor.CompanyId && p.StartDate <= input.JournalDate && p.EndDate >= input.JournalDate, ct))
+            throw new BusinessRuleException("period.missing", $"No accounting period exists for {input.JournalDate:yyyy-MM-dd}. Create the financial year first.");
+    }
+
+    /// <summary>Every referenced branch, account and cost centre must belong to the same company and be usable.</summary>
+    private async Task ValidateReferencesAsync(Guid companyId, Guid branchId, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
+    {
+        if (!await db.Branches.AnyAsync(b => b.Id == branchId && b.CompanyId == companyId && b.IsActive, ct))
+            throw new BusinessRuleException("journal.branch", "Branch not found or inactive.");
+
+        var accountIds = lines.Select(l => l.AccountId).Distinct().ToList();
+        var accounts = await db.Accounts.AsNoTracking().Where(a => accountIds.Contains(a.Id) && a.CompanyId == companyId)
+            .ToDictionaryAsync(a => a.Id, ct);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (!accounts.TryGetValue(lines[i].AccountId, out var acc))
+                throw new BusinessRuleException("journal.account", $"Line {i + 1}: account not found.");
+            if (acc.IsGroup) throw new BusinessRuleException("journal.group_account", $"Line {i + 1}: {acc.Code} {acc.Name} is a group; post to a ledger account.");
+            if (!acc.IsActive) throw new BusinessRuleException("journal.inactive_account", $"Line {i + 1}: account {acc.Code} is inactive.");
+        }
+
+        var ccIds = lines.Where(l => l.CostCentreId is not null).Select(l => l.CostCentreId!.Value).Distinct().ToList();
+        if (ccIds.Count > 0)
+        {
+            var found = await db.CostCentres.CountAsync(c => ccIds.Contains(c.Id) && c.CompanyId == companyId && c.IsActive, ct);
+            if (found != ccIds.Count) throw new BusinessRuleException("journal.cost_centre", "A cost centre was not found or is inactive.");
+        }
+    }
+
+    private static void Apply(Journal j, JournalInput input)
+    {
+        j.BranchId = input.BranchId;
+        j.JournalDate = input.JournalDate;
+        j.Narration = input.Narration.Trim();
+        j.Reference = string.IsNullOrWhiteSpace(input.Reference) ? null : input.Reference.Trim();
+        j.Type = input.Type;
+        AddLines(j, input.Lines);
+    }
+
+    private static void AddLines(Journal j, IReadOnlyList<JournalLineInput> lines)
+    {
+        var n = 0;
+        foreach (var l in lines)
+            j.Lines.Add(new JournalLine
+            {
+                JournalId = j.Id, CompanyId = j.CompanyId, LineNo = ++n, AccountId = l.AccountId, CostCentreId = l.CostCentreId,
+                Debit = l.Debit, Credit = l.Credit, Description = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim(),
+            });
+        var (dr, cr) = JournalRules.Totals(lines);
+        j.TotalDebit = dr;
+        j.TotalCredit = cr;
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException ex) => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+}
+
+internal static class StringExtensions
+{
+    public static string Truncate(this string s, int max) => s.Length <= max ? s : s[..max];
+}

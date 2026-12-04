@@ -1,0 +1,37 @@
+using Rajex.Domain.Common;
+
+namespace Rajex.Domain.Accounting;
+
+public enum AccountType { Asset, Liability, Equity, Income, Expense }
+
+/// <summary>Functional sub-classification used by reports and later modules (receivables, bank reconciliation, …).</summary>
+public enum AccountSubtype { None, Cash, Bank, Receivable, Payable, Inventory, TaxInput, TaxOutput, RetainedEarnings, OpeningBalance }
+
+public class Account : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public AccountType Type { get; set; }
+    public AccountSubtype Subtype { get; set; }
+    public Guid? ParentId { get; set; }
+    /// <summary>Group accounts organise the tree; only non-group (ledger) accounts accept postings.</summary>
+    public bool IsGroup { get; set; }
+    /// <summary>Created by the system template; cannot be deleted.</summary>
+    public bool IsSystem { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Description { get; set; }
+
+    public static bool IsDebitNormal(AccountType t) => t is AccountType.Asset or AccountType.Expense;
+    public static bool IsBalanceSheet(AccountType t) => t is AccountType.Asset or AccountType.Liability or AccountType.Equity;
+}
+
+public class CostCentre : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>Profit centres are cost centres that also carry revenue.</summary>
+    public bool IsProfitCentre { get; set; }
+    public bool IsActive { get; set; } = true;
+}

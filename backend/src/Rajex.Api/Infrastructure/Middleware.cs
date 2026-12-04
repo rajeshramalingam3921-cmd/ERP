@@ -1,0 +1,84 @@
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Rajex.Domain.Common;
+
+namespace Rajex.Api.Infrastructure;
+
+public partial class CorrelationIdMiddleware(RequestDelegate next, ILogger<CorrelationIdMiddleware> logger)
+{
+    public const string Header = "X-Correlation-Id";
+    [GeneratedRegex("^[A-Za-z0-9._-]{1,64}$")] private static partial Regex Valid();
+
+    public async Task Invoke(HttpContext ctx)
+    {
+        var incoming = ctx.Request.Headers[Header].ToString();
+        var id = Valid().IsMatch(incoming) ? incoming : Guid.NewGuid().ToString("N");
+        ctx.Items[HttpContextExtensions.CorrelationKey] = id;
+        ctx.Response.Headers[Header] = id;
+        using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id }))
+            await next(ctx);
+    }
+}
+
+public class SecurityHeadersMiddleware(RequestDelegate next)
+{
+    public Task Invoke(HttpContext ctx)
+    {
+        var h = ctx.Response.Headers;
+        h["X-Content-Type-Options"] = "nosniff";
+        h["X-Frame-Options"] = "DENY";
+        h["Referrer-Policy"] = "no-referrer";
+        h["Cross-Origin-Opener-Policy"] = "same-origin";
+        if (!ctx.Request.Path.StartsWithSegments("/swagger"))
+            h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+        if (ctx.Request.Path.StartsWithSegments("/api")) h["Cache-Control"] = "no-store";
+        return next(ctx);
+    }
+}
+
+/// <summary>Maps domain and database exceptions to RFC 7807 problem responses. Internal details are never returned.</summary>
+public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandlingMiddleware> logger)
+{
+    public async Task Invoke(HttpContext ctx)
+    {
+        try { await next(ctx); }
+        catch (Exception ex) when (!ctx.Response.HasStarted)
+        {
+            var (status, code, title) = Map(ex);
+            if (status >= 500) logger.LogError(ex, "Unhandled error");
+            else logger.LogInformation("Request failed with {Status} {Code}: {Message}", status, code, ex.Message);
+
+            var problem = new ProblemDetails { Status = status, Title = title };
+            problem.Extensions["code"] = code;
+            problem.Extensions["correlationId"] = ctx.Items[HttpContextExtensions.CorrelationKey];
+            ctx.Response.StatusCode = status;
+            await ctx.Response.WriteAsJsonAsync(problem, (System.Text.Json.JsonSerializerOptions?)null, "application/problem+json");
+        }
+    }
+
+    private static (int, string, string) Map(Exception ex) => ex switch
+    {
+        BusinessRuleException b => (422, b.Code, b.Message),
+        NotFoundException n => (404, "not_found", n.Message),
+        UnauthorizedAccessException u => (401, "unauthorized", u.Message),
+        ForbiddenException f => (403, "forbidden", f.Message),
+        ConflictException c => (409, c.Code, c.Message),
+        DbUpdateConcurrencyException => (409, "concurrency", "The record was changed by someone else. Reload and try again."),
+        DbUpdateException { InnerException: PostgresException pg } => MapPg(pg),
+        PostgresException pg => MapPg(pg),
+        BadHttpRequestException => (400, "bad_request", "The request was malformed."),
+        OperationCanceledException => (499, "cancelled", "The request was cancelled."),
+        _ => (500, "server_error", "An unexpected error occurred."),
+    };
+
+    private static (int, string, string) MapPg(PostgresException pg) => pg.SqlState switch
+    {
+        PostgresErrorCodes.UniqueViolation => (409, "duplicate", "A record with the same unique value already exists."),
+        PostgresErrorCodes.ForeignKeyViolation => (422, "reference", "The record is referenced by, or refers to, data that does not allow this change."),
+        PostgresErrorCodes.CheckViolation => (422, "constraint", "The data violates an integrity rule."),
+        PostgresErrorCodes.RaiseException when pg.MessageText.StartsWith("ledger_integrity") => (422, "ledger_integrity", pg.MessageText["ledger_integrity: ".Length..]),
+        _ => (500, "database_error", "A database error occurred."),
+    };
+}

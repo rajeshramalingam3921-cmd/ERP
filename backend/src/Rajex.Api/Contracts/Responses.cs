@@ -1,0 +1,18 @@
+using Rajex.Domain.Accounting;
+
+namespace Rajex.Api.Contracts;
+
+public record UserInfo(Guid Id, string Email, string FullName, bool IsSystemAdmin);
+public record AuthResponse(string AccessToken, DateTimeOffset ExpiresAt, UserInfo User, string? RefreshToken = null);
+public record CompanyMembership(Guid Id, string Code, string Name, IReadOnlyCollection<string> Permissions, bool AllBranches);
+public record MeResponse(UserInfo User, IReadOnlyList<CompanyMembership> Companies);
+
+public record JournalLineView(Guid Id, int LineNo, Guid AccountId, string AccountCode, string AccountName, Guid? CostCentreId, decimal Debit, decimal Credit, string? Description);
+public record JournalView(Guid Id, string? Number, Guid BranchId, string BranchCode, DateOnly JournalDate, JournalType Type, JournalStatus Status,
+    string Narration, string? Reference, string SourceType, Guid? SourceId, decimal TotalDebit, decimal TotalCredit,
+    Guid? ReversalOfId, Guid? ReversedById, string? RejectionReason,
+    Guid? CreatedBy, string? CreatedByName, DateTimeOffset CreatedAt, Guid? SubmittedBy, DateTimeOffset? SubmittedAt,
+    Guid? ApprovedBy, string? ApprovedByName, DateTimeOffset? ApprovedAt, Guid? PostedBy, string? PostedByName, DateTimeOffset? PostedAt,
+    IReadOnlyList<JournalLineView> Lines);
+public record JournalSummary(Guid Id, string? Number, Guid BranchId, DateOnly JournalDate, JournalType Type, JournalStatus Status, string Narration,
+    string? Reference, decimal TotalDebit, Guid? CreatedBy, DateTimeOffset CreatedAt);

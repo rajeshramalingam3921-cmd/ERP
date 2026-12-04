@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+# Environment & secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
