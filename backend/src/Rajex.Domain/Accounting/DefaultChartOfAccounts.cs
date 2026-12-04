@@ -53,7 +53,8 @@ public static class DefaultChartOfAccounts
         new("4400", "Interest Income", AccountType.Income, "4000", false),
 
         new("5000", "Expenses", AccountType.Expense, null, true),
-        new("5100", "Cost of Goods Sold", AccountType.Expense, "5000", false),
+        new("5100", "Cost of Goods Sold", AccountType.Expense, "5000", false, AccountSubtype.CostOfGoodsSold),
+        new("5110", "Inventory Adjustments", AccountType.Expense, "5000", false, AccountSubtype.InventoryAdjustment),
         new("5200", "Purchases", AccountType.Expense, "5000", false),
         new("5210", "Purchase Price Variance", AccountType.Expense, "5000", false, AccountSubtype.PurchasePriceVariance),
         new("5300", "Salaries and Wages", AccountType.Expense, "5000", false),

@@ -6,26 +6,28 @@ using Rajex.Domain.Identity;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Sales;
 
 public record CustomerNoteLineInput(Guid SalesInvoiceLineId, decimal Quantity, decimal Rate, [MaxLength(500)] string? Description);
 public record CustomerNoteInput(NoteKind Kind, Guid SalesInvoiceId, DateOnly NoteDate, NoteReason Reason, [MaxLength(500)] string? ReasonText,
-    [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<CustomerNoteLineInput> Lines);
+    [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<CustomerNoteLineInput> Lines, Guid? WarehouseId = null);
 
 public record CustomerNoteLineView(Guid Id, int LineNo, Guid SalesInvoiceLineId, Guid AccountId, string Description, decimal Quantity, decimal Rate,
-    decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst);
+    decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, Guid? ItemId, decimal CostValue);
 public record CustomerNoteView(Guid Id, string? Number, NoteKind Kind, Guid BranchId, Guid CustomerId, string CustomerName, Guid SalesInvoiceId,
     string? InvoiceNumber, DateOnly NoteDate, NoteReason Reason, string? ReasonText, NoteStatus Status, bool IsInterState, decimal TaxableAmount,
     decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string AmountInWords, Guid? JournalId, string? Notes, string? RejectionReason,
-    Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<CustomerNoteLineView> Lines);
+    Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, Guid? WarehouseId, string? WarehouseCode, IReadOnlyList<CustomerNoteLineView> Lines);
 
 /// <summary>
 /// Credit notes reduce a posted invoice (returns, price reductions, discounts) and always need a second person's approval;
 /// debit notes add to it (under-billing, extra charges) and post directly. Both carry the invoice's GST treatment.
 /// </summary>
-public class CustomerNoteService(RajexDbContext db, SalesSupport support, JournalService journals, SalesInvoiceService invoices, AuditWriter audit)
+public class CustomerNoteService(RajexDbContext db, SalesSupport support, JournalService journals, SalesInvoiceService invoices, InventorySupport inventory,
+    StockEngine stock, AuditWriter audit)
 {
     public const string CreditDocType = "CREDIT_NOTE";
     public const string DebitDocType = "DEBIT_NOTE";
@@ -165,6 +167,12 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
                 if (SalesInvoiceService.Outstanding(inv, s) - n.TotalAmount < 0)
                     throw new BusinessRuleException("note.settled", "Receipts already settle this debit note; cancel those receipts first.");
             }
+            var moved = await stock.OpenMovementsAsync(actor.CompanyId, Source, n.Id, ct);
+            if (moved.Count > 0)
+            {
+                await stock.LockAsync(actor.CompanyId, actor.UserId, moved.Select(m => (m.ItemId, m.WarehouseId)), ct);
+                await stock.ReverseAsync(moved, reversalDate ?? n.NoteDate, ct);
+            }
             if (n.JournalId is { } jid)
                 await journals.ReverseSystemJournalAsync(actor, jid, reversalDate ?? n.NoteDate, $"{Label(n)} {n.Number} cancelled: {reason.Trim()}", ct);
             n.Status = NoteStatus.Cancelled;
@@ -236,6 +244,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         if (n.Sgst > 0) lines.Add(Line(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputSgst, ct), n.Sgst, "Output SGST"));
         if (n.Igst > 0) lines.Add(Line(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputIgst, ct), n.Igst, "Output IGST"));
         lines.Add(Opposite(customer.ReceivableAccountId, n.TotalAmount, $"{Label(n)} {n.Number}", PartyType.Customer, customer.Id));
+        lines.AddRange(await ReturnStockAsync(actor, n, ct));
         var invNumber = await db.SalesInvoices.Where(i => i.Id == n.SalesInvoiceId).Select(i => i.Number).FirstAsync(ct);
         var j = await journals.PostSystemJournalAsync(actor, n.BranchId, n.NoteDate, $"{Label(n)} {n.Number} on invoice {invNumber} to {customer.Name}",
             n.Number, Source, n.Id, lines, ct);
@@ -257,6 +266,15 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         n.Reason = input.Reason; n.ReasonText = SalesSupport.Clean(input.ReasonText, 500); n.Notes = SalesSupport.Clean(input.Notes, 1000);
         n.IsInterState = inv.IsInterState;
         var invLines = inv.Lines.ToDictionary(l => l.Id);
+        var items = await support.ItemsAsync(actor.CompanyId, inv.Lines.Select(l => l.ItemId), requireActive: false, ct);
+        var returnsStock = input.Reason == NoteReason.SalesReturn
+            && input.Lines.Any(l => invLines.TryGetValue(l.SalesInvoiceLineId, out var x) && x.ItemId is { } i && items[i].IsStock && x.DeliveryLineId is not null);
+        if (returnsStock)
+        {
+            if (input.WarehouseId is not { } wid) throw new BusinessRuleException("note.warehouse", "Choose the warehouse the returned goods come back into.");
+            n.WarehouseId = (await inventory.WarehouseAsync(actor, wid, inv.BranchId, ct)).Id;
+        }
+        else n.WarehouseId = null;
         var no = 0;
         foreach (var l in input.Lines)
         {
@@ -268,7 +286,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             var gst = PurchaseRules.Gst(taxable, il.GstRate, inv.IsInterState);
             n.Lines.Add(new CustomerNoteLine
             {
-                NoteId = n.Id, LineNo = no, SalesInvoiceLineId = il.Id, AccountId = il.AccountId, Description = SalesSupport.Clean(l.Description, 500) ?? il.Description,
+                NoteId = n.Id, LineNo = no, SalesInvoiceLineId = il.Id, ItemId = il.ItemId, AccountId = il.AccountId, Description = SalesSupport.Clean(l.Description, 500) ?? il.Description,
                 Quantity = l.Quantity, Rate = l.Rate, TaxableAmount = taxable, GstRate = il.GstRate, Cgst = gst.Cgst, Sgst = gst.Sgst, Igst = gst.Igst,
             });
         }
@@ -277,6 +295,66 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         n.TotalAmount = n.TaxableAmount + n.Cgst + n.Sgst + n.Igst;
         if (n.TotalAmount <= 0) throw new BusinessRuleException("note.zero", "The note total must be greater than zero.");
         await CheckAsync(n, lockInvoice: false, ct);
+    }
+
+    /// <summary>
+    /// Sales returns of stock items: the goods come back at the cost they left with on the delivery challan (batch by batch), and the
+    /// cost of goods sold is reversed: Dr Inventory / Cr COGS. Returns the extra journal lines.
+    /// </summary>
+    private async Task<List<JournalLineInput>> ReturnStockAsync(Actor actor, CustomerNote n, CancellationToken ct)
+    {
+        if (n.Kind != NoteKind.CreditNote || n.Reason != NoteReason.SalesReturn) return [];
+        var invLineIds = n.Lines.Select(l => l.SalesInvoiceLineId).ToList();
+        var invLines = await db.SalesInvoiceLines.AsNoTracking().Where(l => invLineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
+        var items = await support.ItemsAsync(actor.CompanyId, invLines.Values.Select(l => l.ItemId), requireActive: false, ct);
+        var stockLines = n.Lines.Where(l => invLines[l.SalesInvoiceLineId] is { ItemId: { } i, DeliveryLineId: not null } && items[i].IsStock).OrderBy(l => l.LineNo).ToList();
+        if (stockLines.Count == 0) return [];
+        if (n.WarehouseId is not { } wh) throw new BusinessRuleException("note.warehouse", "Choose the warehouse the returned goods come back into.");
+        var dlIds = stockLines.Select(l => invLines[l.SalesInvoiceLineId].DeliveryLineId!.Value).Distinct().ToList();
+
+        // What left on each delivery line, per batch (not reversed), and what has already come back on earlier returns.
+        var issued = await db.StockMovements.AsNoTracking()
+            .Where(m => m.CompanyId == actor.CompanyId && m.SourceType == DeliveryService.Source && m.SourceLineId != null && dlIds.Contains(m.SourceLineId.Value)
+                        && m.ReversalOfId == null && m.Quantity < 0 && !db.StockMovements.Any(r => r.ReversalOfId == m.Id))
+            .OrderBy(m => m.Sequence).ToListAsync(ct);
+        var returnedRows = await db.StockMovements.AsNoTracking()
+            .Where(m => m.CompanyId == actor.CompanyId && m.SourceType == Source && m.RelatedLineId != null && dlIds.Contains(m.RelatedLineId.Value))
+            .Select(m => new { m.RelatedLineId, m.BatchNo, m.Quantity, m.Value }).ToListAsync(ct);
+        var returned = returnedRows.GroupBy(r => (r.RelatedLineId!.Value, r.BatchNo)).ToDictionary(g => g.Key, g => (Qty: g.Sum(r => r.Quantity), Value: g.Sum(r => r.Value)));
+
+        await stock.LockAsync(actor.CompanyId, actor.UserId, stockLines.Select(l => (invLines[l.SalesInvoiceLineId].ItemId!.Value, wh)), ct);
+        var source = new StockSource(Source, n.Id, n.Number, n.BranchId, n.NoteDate);
+        var inv = new Dictionary<Guid, decimal>();
+        var cogs = new Dictionary<Guid, decimal>();
+        foreach (var l in stockLines)
+        {
+            var il = invLines[l.SalesInvoiceLineId];
+            var dl = il.DeliveryLineId!.Value;
+            var item = items[il.ItemId!.Value].Item;
+            var left = l.Quantity;
+            foreach (var batch in issued.Where(m => m.SourceLineId == dl).GroupBy(m => m.BatchNo))
+            {
+                if (left == 0) break;
+                var outQty = -batch.Sum(m => m.Quantity);
+                var outValue = -batch.Sum(m => m.Value);
+                var back = returned.GetValueOrDefault((dl, batch.Key));
+                var open = outQty - back.Qty;
+                if (open <= 0) continue;
+                var q = Math.Min(left, open);
+                var value = q == open ? outValue - back.Value : PurchaseRules.Money(outValue * q / outQty);
+                var expiry = batch.First().ExpiryDate;
+                await stock.ReceiveAsync(source, new StockIn(item.Id, wh, q, value, batch.Key, expiry, l.Id, dl), ct);
+                returned[(dl, batch.Key)] = (back.Qty + q, back.Value + value);
+                l.CostValue += value;
+                left -= q;
+            }
+            if (left > 0)
+                throw new BusinessRuleException("note.over_return", $"Line {l.LineNo}: only {l.Quantity - left:0.###} of {item.Code} left on the delivery challan can be returned.");
+            inv[item.InventoryAccountId!.Value] = inv.GetValueOrDefault(item.InventoryAccountId!.Value) + l.CostValue;
+            cogs[item.CogsAccountId!.Value] = cogs.GetValueOrDefault(item.CogsAccountId!.Value) + l.CostValue;
+        }
+        return inv.Where(x => x.Value != 0).Select(x => new JournalLineInput(x.Key, x.Value, 0, "Returned goods back into stock"))
+            .Concat(cogs.Where(x => x.Value != 0).Select(x => new JournalLineInput(x.Key, 0, x.Value, "Cost of goods returned"))).ToList();
     }
 
     private async Task<CustomerNote> LockAsync(Actor actor, Guid id, CancellationToken ct)
@@ -292,10 +370,13 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         var names = await support.CustomerNamesAsync(list.Select(x => x.CustomerId), ct);
         var invIds = list.Select(n => n.SalesInvoiceId).Distinct().ToList();
         var invs = await db.SalesInvoices.AsNoTracking().Where(i => invIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Number, ct);
+        var whIds = list.Where(x => x.WarehouseId is not null).Select(x => x.WarehouseId!.Value).Distinct().ToList();
+        var whs = await db.Warehouses.AsNoTracking().Where(w => whIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Code, ct);
         return list.Select(n => new CustomerNoteView(n.Id, n.Number, n.Kind, n.BranchId, n.CustomerId, names.GetValueOrDefault(n.CustomerId, ""), n.SalesInvoiceId,
             invs.GetValueOrDefault(n.SalesInvoiceId), n.NoteDate, n.Reason, n.ReasonText, n.Status, n.IsInterState, n.TaxableAmount, n.Cgst, n.Sgst, n.Igst,
             n.TotalAmount, SalesRules.AmountInWords(n.TotalAmount), n.JournalId, n.Notes, n.RejectionReason, n.CreatedBy, n.CreatedAt, n.ApprovedBy, n.ApprovedAt,
+            n.WarehouseId, n.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new CustomerNoteLineView(l.Id, l.LineNo, l.SalesInvoiceLineId, l.AccountId, l.Description, l.Quantity, l.Rate,
-                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst)).ToList())).ToList();
+                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, l.CostValue)).ToList())).ToList();
     }
 }

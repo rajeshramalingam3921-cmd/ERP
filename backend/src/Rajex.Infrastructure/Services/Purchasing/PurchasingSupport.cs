@@ -55,6 +55,8 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
         AccountSubtype.TaxOutput, AccountSubtype.RetainedEarnings, AccountSubtype.OpeningBalance, AccountSubtype.InputCgst,
         AccountSubtype.InputSgst, AccountSubtype.InputIgst, AccountSubtype.OutputCgst, AccountSubtype.OutputSgst,
         AccountSubtype.OutputIgst, AccountSubtype.GrniClearing, AccountSubtype.PurchasePriceVariance,
+        // Inventory ledgers move only with stock: pick a stock item on the line instead.
+        AccountSubtype.Inventory,
     ];
 
     /// <summary>Purchase lines debit an expense or asset ledger; control, tax and clearing accounts are posted by the system only.</summary>
@@ -67,7 +69,9 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
             if (!accounts.TryGetValue(id, out var a)) throw new BusinessRuleException("purchase.account", "Account not found.");
             if (a.IsGroup || !a.IsActive) throw new BusinessRuleException("purchase.account", $"{a.Code} {a.Name} is a group or inactive account.");
             if (a.Type is not (AccountType.Expense or AccountType.Asset) || NotForPurchaseLines.Contains(a.Subtype))
-                throw new BusinessRuleException("purchase.account", $"{a.Code} {a.Name} cannot be used on a purchase line; choose an expense or asset ledger.");
+                throw new BusinessRuleException("purchase.account", a.Subtype == AccountSubtype.Inventory
+                    ? $"{a.Code} {a.Name} is an inventory ledger; choose a stock item on the line so the goods are added to stock."
+                    : $"{a.Code} {a.Name} cannot be used on a purchase line; choose an expense or asset ledger.");
         }
         return accounts;
     }

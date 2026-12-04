@@ -4,21 +4,22 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Purchasing;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Inventory;
 
 namespace Rajex.Infrastructure.Services.Purchasing;
 
 public record PurchaseOrderLineInput(Guid? RequisitionLineId, [Required, MaxLength(500)] string Description, Guid AccountId, decimal Quantity,
-    [MaxLength(20)] string? Uom, decimal Rate, decimal GstRate);
+    [MaxLength(20)] string? Uom, decimal Rate, decimal GstRate, Guid? ItemId = null);
 public record PurchaseOrderInput(Guid BranchId, Guid SupplierId, DateOnly OrderDate, DateOnly? ExpectedDate, [MaxLength(2000)] string? Terms,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<PurchaseOrderLineInput> Lines);
 
 public record PurchaseOrderLineView(Guid Id, int LineNo, Guid? RequisitionLineId, string Description, Guid AccountId, decimal Quantity, string Uom,
-    decimal Rate, decimal GstRate, decimal TaxableAmount, decimal TaxAmount, decimal ReceivedQuantity, decimal InvoicedQuantity);
+    decimal Rate, decimal GstRate, decimal TaxableAmount, decimal TaxAmount, decimal ReceivedQuantity, decimal InvoicedQuantity, Guid? ItemId = null);
 public record PurchaseOrderView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, DateOnly OrderDate, DateOnly? ExpectedDate,
     PurchaseOrderStatus Status, bool IsInterState, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount, string? Terms, string? Notes,
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines);
 
-public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, AuditWriter audit)
+public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit)
 {
     public const string DocType = "PURCHASE_ORDER";
     public const string Prefix = "PO";
@@ -234,7 +235,9 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         var supplier = await support.SupplierAsync(actor.CompanyId, input.SupplierId, requireActive: true, ct);
         if (input.Lines is not { Count: > 0 }) throw new BusinessRuleException("purchase_order.lines", "Add at least one line.");
         if (input.ExpectedDate is { } ed && ed < input.OrderDate) throw new BusinessRuleException("purchase_order.expected_date", "Expected date is before the order date.");
-        await support.PurchaseAccountsAsync(actor.CompanyId, input.Lines.Select(l => l.AccountId), ct);
+        // Stock items always debit their inventory ledger; other lines need an expense or asset ledger.
+        var items = await inventory.ItemsAsync(actor.CompanyId, input.Lines.Select(l => l.ItemId), requireActive: true, ct);
+        await support.PurchaseAccountsAsync(actor.CompanyId, input.Lines.Where(l => l.ItemId is not { } i || !items[i].IsStock).Select(l => l.AccountId), ct);
 
         var reqLineIds = input.Lines.Where(l => l.RequisitionLineId is not null).Select(l => l.RequisitionLineId!.Value).Distinct().ToList();
         if (reqLineIds.Count > 0)
@@ -258,12 +261,15 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
             if (string.IsNullOrWhiteSpace(l.Description)) throw new BusinessRuleException("purchase_order.description", $"Line {n}: description is required.");
             PurchaseRules.ValidateQuantity(l.Quantity, n);
             PurchaseRules.ValidateRate(l.Rate, n);
+            var item = l.ItemId is { } iid ? items[iid] : null;
+            if (item is not null) Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(l.Quantity, item.AllowsFraction, n);
             var amount = PurchaseRules.LineAmount(l.Quantity, l.Rate);
             var gst = PurchaseRules.Gst(amount, l.GstRate, po.IsInterState);
             po.Lines.Add(new PurchaseOrderLine
             {
-                PurchaseOrderId = po.Id, LineNo = n, RequisitionLineId = l.RequisitionLineId, Description = l.Description.Trim(), AccountId = l.AccountId,
-                Quantity = l.Quantity, Uom = PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS", Rate = l.Rate, GstRate = l.GstRate,
+                PurchaseOrderId = po.Id, LineNo = n, RequisitionLineId = l.RequisitionLineId, Description = l.Description.Trim(), ItemId = item?.Item.Id,
+                AccountId = item is { IsStock: true } ? item.Item.InventoryAccountId!.Value : l.AccountId,
+                Quantity = l.Quantity, Uom = item?.UnitCode ?? PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS", Rate = l.Rate, GstRate = l.GstRate,
                 TaxableAmount = amount, TaxAmount = gst.Total,
             });
             taxable += amount; tax += gst.Total;
@@ -278,6 +284,6 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         return list.Select(p => new PurchaseOrderView(p.Id, p.Number, p.BranchId, p.SupplierId, names.GetValueOrDefault(p.SupplierId, ""), p.OrderDate, p.ExpectedDate,
             p.Status, p.IsInterState, p.TaxableAmount, p.TaxAmount, p.TotalAmount, p.Terms, p.Notes, p.RejectionReason, p.CreatedBy, p.CreatedAt, p.ApprovedBy, p.ApprovedAt,
             p.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineView(l.Id, l.LineNo, l.RequisitionLineId, l.Description, l.AccountId, l.Quantity, l.Uom,
-                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity)).ToList())).ToList();
+                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId)).ToList())).ToList();
     }
 }

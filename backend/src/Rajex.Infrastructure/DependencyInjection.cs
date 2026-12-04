@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Security;
 using Rajex.Infrastructure.Services;
+using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Purchasing;
 using Rajex.Infrastructure.Services.Sales;
 
@@ -39,6 +40,12 @@ public static class DependencyInjection
         services.AddScoped<CustomerReceiptService>();
         services.AddScoped<CustomerNoteService>();
         services.AddScoped<SalesReportService>();
+        services.AddScoped<InventorySupport>();
+        services.AddScoped<StockEngine>();
+        services.AddScoped<ItemService>();
+        services.AddScoped<StockAdjustmentService>();
+        services.AddScoped<StockTransferService>();
+        services.AddScoped<InventoryReportService>();
         return services;
     }
 }

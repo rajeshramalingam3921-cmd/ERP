@@ -33,6 +33,8 @@ public abstract class PricedLine
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public int LineNo { get; set; }
+    /// <summary>Item master entry. Stock items leave stock on dispatch and can be billed only from delivery challans.</summary>
+    public Guid? ItemId { get; set; }
     public string Description { get; set; } = "";
     /// <summary>HSN (goods) or SAC (services) code printed on the tax invoice.</summary>
     public string? HsnCode { get; set; }
@@ -100,10 +102,14 @@ public class SalesOrderLine : PricedLine
     public decimal InvoicedQuantity { get; set; }
 }
 
-/// <summary>Delivery challan: goods dispatched against a sales order. No ledger entry until inventory exists (Phase 4).</summary>
+/// <summary>Delivery challan: goods dispatched against a sales order. Stock items leave the warehouse at cost (Dr COGS / Cr Inventory).</summary>
 public class Delivery : SalesDocument
 {
     public Guid SalesOrderId { get; set; }
+    /// <summary>Warehouse the goods are issued from. Required when the challan contains stock items.</summary>
+    public Guid? WarehouseId { get; set; }
+    /// <summary>Cost-of-goods-sold journal posted at dispatch (null when nothing of value left stock).</summary>
+    public Guid? JournalId { get; set; }
     public DateOnly DeliveryDate { get; set; }
     public DeliveryStatus Status { get; set; }
     public string? ShippingAddress { get; set; }
@@ -125,6 +131,10 @@ public class DeliveryLine
     public int LineNo { get; set; }
     public decimal Quantity { get; set; }
     public decimal InvoicedQuantity { get; set; }
+    /// <summary>Optional batch to pick from; when empty, batches are picked first-expiry-first-out.</summary>
+    public string? BatchNo { get; set; }
+    /// <summary>Cost of the goods issued, recorded at dispatch.</summary>
+    public decimal CostValue { get; set; }
 }
 
 public class SalesInvoice : PricedDocument
@@ -178,6 +188,8 @@ public class CustomerNote : SalesDocument
     public NoteReason Reason { get; set; }
     public string? ReasonText { get; set; }
     public NoteStatus Status { get; set; }
+    /// <summary>Sales returns of stock items: the warehouse the goods come back into.</summary>
+    public Guid? WarehouseId { get; set; }
     public bool IsInterState { get; set; }
     public decimal TaxableAmount { get; set; }
     public decimal Cgst { get; set; }
@@ -194,6 +206,7 @@ public class CustomerNoteLine
     public Guid NoteId { get; set; }
     public int LineNo { get; set; }
     public Guid SalesInvoiceLineId { get; set; }
+    public Guid? ItemId { get; set; }
     public Guid AccountId { get; set; }
     public string Description { get; set; } = "";
     public decimal Quantity { get; set; }
@@ -203,4 +216,6 @@ public class CustomerNoteLine
     public decimal Cgst { get; set; }
     public decimal Sgst { get; set; }
     public decimal Igst { get; set; }
+    /// <summary>Sales returns of stock items: cost put back into stock (the original dispatch cost).</summary>
+    public decimal CostValue { get; set; }
 }

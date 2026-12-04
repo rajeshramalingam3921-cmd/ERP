@@ -68,8 +68,10 @@ public class PurchaseOrderLine
     public Guid PurchaseOrderId { get; set; }
     public int LineNo { get; set; }
     public Guid? RequisitionLineId { get; set; }
+    /// <summary>Item master entry; for stock items the account is the item's inventory ledger and receipts add stock.</summary>
+    public Guid? ItemId { get; set; }
     public string Description { get; set; } = "";
-    /// <summary>Ledger debited on receipt (expense, or inventory once the inventory module exists).</summary>
+    /// <summary>Ledger debited on receipt (expense, or the item's inventory ledger for stock items).</summary>
     public Guid AccountId { get; set; }
     public decimal Quantity { get; set; }
     public string Uom { get; set; } = "NOS";
@@ -87,6 +89,8 @@ public class GoodsReceipt : PurchaseDocument
     public Guid PurchaseOrderId { get; set; }
     public DateOnly ReceiptDate { get; set; }
     public string? SupplierDeliveryNote { get; set; }
+    /// <summary>Where stock items are put away. Required when the receipt contains stock items.</summary>
+    public Guid? WarehouseId { get; set; }
     public ReceiptStatus Status { get; set; }
     public decimal TotalAmount { get; set; }
     public Guid? JournalId { get; set; }
@@ -100,6 +104,8 @@ public class GoodsReceiptLine
     public Guid PurchaseOrderLineId { get; set; }
     public int LineNo { get; set; }
     public decimal Quantity { get; set; }
+    public string? BatchNo { get; set; }
+    public DateOnly? ExpiryDate { get; set; }
     /// <summary>PO rate at receipt; GRNI is accrued at this rate.</summary>
     public decimal Rate { get; set; }
     public decimal Amount { get; set; }

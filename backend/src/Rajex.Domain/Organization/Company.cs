@@ -25,6 +25,10 @@ public class Company : Entity
     public decimal PurchasePriceTolerancePercent { get; set; }
     /// <summary>Sales orders need a different user's approval (orders over a customer's credit limit always do).</summary>
     public bool RequireSalesOrderApproval { get; set; }
+    /// <summary>How issues are costed. Can be changed only before the first stock movement.</summary>
+    public Rajex.Domain.Inventory.ValuationMethod InventoryValuationMethod { get; set; }
+    /// <summary>Stock adjustments (opening, write-offs, counts) need a different user's approval before posting.</summary>
+    public bool RequireStockAdjustmentApproval { get; set; } = true;
     public bool IsActive { get; set; } = true;
 }
 

@@ -3,6 +3,7 @@ using Rajex.Domain.Accounting;
 using Rajex.Domain.Audit;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
+using Rajex.Domain.Inventory;
 using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
@@ -60,6 +61,19 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<ReceiptAllocation> ReceiptAllocations => Set<ReceiptAllocation>();
     public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
     public DbSet<CustomerNoteLine> CustomerNoteLines => Set<CustomerNoteLine>();
+    public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
+    public DbSet<Item> Items => Set<Item>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+    public DbSet<StockBatch> StockBatches => Set<StockBatch>();
+    public DbSet<StockLayer> StockLayers => Set<StockLayer>();
+    public DbSet<StockLayerConsumption> StockLayerConsumptions => Set<StockLayerConsumption>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+    public DbSet<StockAdjustmentLine> StockAdjustmentLines => Set<StockAdjustmentLine>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -79,6 +93,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.BaseCurrency).HasMaxLength(3);
             e.Property(x => x.Address).HasMaxLength(1000);
             e.Property(x => x.PurchasePriceTolerancePercent).HasPrecision(5, 2);
+            e.Property(x => x.InventoryValuationMethod).HasConversion<string>().HasMaxLength(20);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_companies_fy_month", "financial_year_start_month BETWEEN 1 AND 12");
@@ -233,6 +248,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
 
         ConfigurePurchasing(m);
         ConfigureSales(m);
+        ConfigureInventory(m);
 
         m.Entity<AuditLog>(e =>
         {
@@ -310,6 +326,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasIndex(x => new { x.PurchaseOrderId, x.LineNo }).IsUnique();
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<PurchaseRequisitionLine>().WithMany().HasForeignKey(x => x.RequisitionLineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Description).HasMaxLength(500);
             e.Property(x => x.Uom).HasMaxLength(20);
             e.Property(x => x.Quantity).HasPrecision(18, 3);
@@ -329,6 +346,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.SupplierDeliveryNote).HasMaxLength(100);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.GoodsReceiptId).OnDelete(DeleteBehavior.Cascade);
         });
         m.Entity<GoodsReceiptLine>(e =>
@@ -339,6 +357,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Quantity).HasPrecision(18, 3);
             e.Property(x => x.InvoicedQuantity).HasPrecision(18, 3);
             e.Property(x => x.Rate).HasPrecision(18, 4);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
             e.ToTable(t => t.HasCheckConstraint("ck_grn_lines_qty",
                 "quantity > 0 AND invoiced_quantity >= 0 AND invoiced_quantity <= quantity AND invoiced_amount >= 0 AND invoiced_amount <= amount"));
         });
@@ -447,6 +466,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
         void Line<T>(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<T> e, string table) where T : PricedLine
         {
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Description).HasMaxLength(500);
             e.Property(x => x.HsnCode).HasMaxLength(10);
             e.Property(x => x.Uom).HasMaxLength(20);
@@ -499,6 +519,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             Doc(e);
             e.HasIndex(x => new { x.CompanyId, x.SalesOrderId });
             e.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.ShippingAddress).HasMaxLength(1000);
             e.Property(x => x.Transporter).HasMaxLength(100);
@@ -514,7 +536,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasOne<SalesOrderLine>().WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Quantity).HasPrecision(18, 3);
             e.Property(x => x.InvoicedQuantity).HasPrecision(18, 3);
-            e.ToTable(t => t.HasCheckConstraint("ck_delivery_lines_qty", "quantity > 0 AND invoiced_quantity >= 0 AND invoiced_quantity <= quantity"));
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.ToTable(t => t.HasCheckConstraint("ck_delivery_lines_qty", "quantity > 0 AND invoiced_quantity >= 0 AND invoiced_quantity <= quantity AND cost_value >= 0"));
         });
 
         m.Entity<SalesInvoice>(e =>
@@ -566,6 +589,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasIndex(x => new { x.CompanyId, x.SalesInvoiceId });
             e.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
@@ -579,11 +603,190 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasIndex(x => x.SalesInvoiceLineId);
             e.HasOne<SalesInvoiceLine>().WithMany().HasForeignKey(x => x.SalesInvoiceLineId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Description).HasMaxLength(500);
             e.Property(x => x.Quantity).HasPrecision(18, 3);
             e.Property(x => x.Rate).HasPrecision(18, 4);
             e.Property(x => x.GstRate).HasPrecision(5, 2);
             e.ToTable(t => t.HasCheckConstraint("ck_customer_note_lines", "quantity > 0 AND rate >= 0 AND gst_rate BETWEEN 0 AND 100"));
+        });
+    }
+
+    private static void ConfigureInventory(ModelBuilder m)
+    {
+        m.Entity<Unit>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(100);
+        });
+        m.Entity<ItemCategory>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+        });
+        m.Entity<Item>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Barcode }).IsUnique().HasFilter("barcode IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.Name });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ItemCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.InventoryAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.CogsAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.IncomeAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(40);
+            e.Property(x => x.Barcode).HasMaxLength(50);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.HsnCode).HasMaxLength(10);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.GstRate).HasPrecision(5, 2);
+            e.Property(x => x.SalesRate).HasPrecision(18, 4);
+            e.Property(x => x.PurchaseRate).HasPrecision(18, 4);
+            e.Property(x => x.ReorderLevel).HasPrecision(18, 3);
+            e.Property(x => x.ReorderQuantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_items",
+                "gst_rate BETWEEN 0 AND 100 AND reorder_level >= 0 AND reorder_quantity >= 0 AND (sales_rate IS NULL OR sales_rate >= 0) " +
+                "AND (purchase_rate IS NULL OR purchase_rate >= 0) AND (NOT track_expiry OR track_batch) " +
+                "AND (type <> 'Stock' OR (inventory_account_id IS NOT NULL AND cogs_account_id IS NOT NULL)) " +
+                "AND (type <> 'Service' OR (NOT track_batch AND inventory_account_id IS NULL AND cogs_account_id IS NULL))"));
+        });
+        m.Entity<Warehouse>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Address).HasMaxLength(1000);
+        });
+
+        m.Entity<StockBalance>(e =>
+        {
+            e.HasIndex(x => new { x.ItemId, x.WarehouseId }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.WarehouseId });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_balances", "quantity >= 0 AND value >= 0 AND (quantity <> 0 OR value = 0)"));
+        });
+        m.Entity<StockBatch>(e =>
+        {
+            e.HasIndex(x => new { x.ItemId, x.WarehouseId, x.BatchNo }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.ExpiryDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_batches", "quantity >= 0"));
+        });
+        m.Entity<StockLayer>(e =>
+        {
+            e.HasIndex(x => new { x.ItemId, x.WarehouseId, x.LayerDate, x.Sequence });
+            e.HasIndex(x => x.MovementId).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.MovementId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.RemainingQuantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_layers",
+                "quantity > 0 AND remaining_quantity >= 0 AND remaining_quantity <= quantity AND remaining_value >= 0 AND (remaining_quantity <> 0 OR remaining_value = 0)"));
+        });
+        m.Entity<StockLayerConsumption>(e =>
+        {
+            e.HasIndex(x => x.MovementId);
+            e.HasIndex(x => x.LayerId);
+            e.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.MovementId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StockLayer>().WithMany().HasForeignKey(x => x.LayerId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_layer_consumptions", "quantity > 0 AND value >= 0"));
+        });
+        m.Entity<StockMovement>(e =>
+        {
+            e.Property(x => x.Sequence).UseIdentityAlwaysColumn();
+            e.HasIndex(x => x.Sequence).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.ItemId, x.WarehouseId, x.MovementDate, x.Sequence });
+            e.HasIndex(x => new { x.CompanyId, x.MovementDate });
+            e.HasIndex(x => new { x.SourceType, x.SourceId });
+            e.HasIndex(x => x.RelatedLineId);
+            e.HasIndex(x => x.ReversalOfId).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.ReversalOfId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.BalanceQuantity).HasPrecision(18, 3);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.Property(x => x.SourceType).HasMaxLength(40);
+            e.Property(x => x.SourceNumber).HasMaxLength(60);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_movements",
+                "quantity <> 0 AND unit_cost >= 0 AND sign(value) * sign(quantity) >= 0 AND balance_quantity >= 0 AND balance_value >= 0"));
+        });
+
+        m.Entity<StockAdjustment>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.OffsetAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.AdjustmentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<StockAdjustmentLine>(e =>
+        {
+            e.HasIndex(x => new { x.AdjustmentId, x.LineNo }).IsUnique();
+            e.HasIndex(x => x.ItemId);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.BookQuantity).HasPrecision(18, 3);
+            e.Property(x => x.PostedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_adjustment_lines", "quantity >= 0 AND (unit_cost IS NULL OR unit_cost >= 0)"));
+        });
+
+        m.Entity<StockTransfer>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.FromWarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.ToWarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.TransferId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_transfers_warehouses", "from_warehouse_id <> to_warehouse_id"));
+        });
+        m.Entity<StockTransferLine>(e =>
+        {
+            e.HasIndex(x => new { x.TransferId, x.LineNo }).IsUnique();
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_transfer_lines", "quantity > 0"));
         });
     }
 

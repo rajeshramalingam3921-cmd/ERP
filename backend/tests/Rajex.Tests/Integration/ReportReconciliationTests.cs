@@ -12,7 +12,7 @@ public class ReportReconciliationTests(ApiFixture fx)
         // Opening capital, credit sale, purchase, expenses, receipt, payment — some with GST ledgers.
         await co.PostJournalAsync("2026-04-01", new("1121", 500000, 0), new("3100", 0, 500000));
         await co.PostJournalAsync("2026-05-10", new("1130", 118000, 0, Customer: customer), new("4100", 0, 100000), new("2121", 0, 9000), new("2122", 0, 9000));
-        await co.PostJournalAsync("2026-05-12", new("1140", 60000, 0), new("1161", 5400, 0), new("1162", 5400, 0), new("2110", 0, 70800, supplier));
+        await co.PostJournalAsync("2026-05-12", new("1150", 60000, 0), new("1161", 5400, 0), new("1162", 5400, 0), new("2110", 0, 70800, supplier));
         await co.PostJournalAsync("2026-06-01", new("5400", 25000, 0), new("1121", 0, 25000));
         await co.PostJournalAsync("2026-06-05", new("5300", 40000, 0), new("1110", 0, 1000), new("1121", 0, 39000));
         await co.PostJournalAsync("2026-06-20", new("1121", 118000, 0), new("1130", 0, 118000, Customer: customer));

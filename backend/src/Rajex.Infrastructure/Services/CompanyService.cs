@@ -13,7 +13,7 @@ public record CreateCompanyRequest(string Code, string Name, string? LegalName, 
 
 public record UpdateCompanyRequest(string Name, string? LegalName, string? Gstin, string? Pan, string? StateCode, string? Address, bool RequireJournalApproval,
     bool? RequirePurchaseApproval = null, bool? RequirePaymentApproval = null, decimal? PurchasePriceTolerancePercent = null,
-    bool? RequireSalesOrderApproval = null);
+    bool? RequireSalesOrderApproval = null, Rajex.Domain.Inventory.ValuationMethod? InventoryValuationMethod = null, bool? RequireStockAdjustmentApproval = null);
 
 public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearService years)
 {
@@ -65,6 +65,11 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
             db.Accounts.Add(acc);
         }
 
+        // Common units and a main warehouse at the head office, so stock can be recorded straight away.
+        foreach (var (uc, un, frac) in new[] { ("NOS", "Numbers", false), ("BOX", "Boxes", false), ("KG", "Kilograms", true), ("LTR", "Litres", true), ("MTR", "Metres", true) })
+            db.Units.Add(new Rajex.Domain.Inventory.Unit { CompanyId = company.Id, Code = uc, Name = un, AllowsFraction = frac });
+        db.Warehouses.Add(new Rajex.Domain.Inventory.Warehouse { CompanyId = company.Id, BranchId = ho.Id, Code = "MAIN", Name = "Main store" });
+
         await db.SaveChangesAsync(ct);
 
         var start = req.FirstFinancialYearStart ?? DefaultYearStart(DateOnly.FromDateTime(DateTime.UtcNow), req.FinancialYearStartMonth);
@@ -86,7 +91,7 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
     {
         actor.Require(Permissions.CompanyManage);
         var c = await db.Companies.FirstAsync(x => x.Id == actor.CompanyId, ct);
-        var before = new { c.Name, c.Gstin, c.RequireJournalApproval, c.RequirePurchaseApproval, c.RequirePaymentApproval, c.PurchasePriceTolerancePercent, c.RequireSalesOrderApproval };
+        var before = new { c.Name, c.Gstin, c.RequireJournalApproval, c.RequirePurchaseApproval, c.RequirePaymentApproval, c.PurchasePriceTolerancePercent, c.RequireSalesOrderApproval, c.InventoryValuationMethod, c.RequireStockAdjustmentApproval };
         if (req.PurchasePriceTolerancePercent is { } tol && (tol < 0 || tol > 100 || decimal.Round(tol, 2) != tol))
             throw new BusinessRuleException("company.tolerance", "Price tolerance must be between 0 and 100 with at most 2 decimals.");
         c.Name = req.Name.Trim(); c.LegalName = req.LegalName; c.Gstin = req.Gstin?.ToUpperInvariant(); c.Pan = req.Pan?.ToUpperInvariant();
@@ -95,7 +100,15 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
         if (req.RequirePaymentApproval is { } rpy) c.RequirePaymentApproval = rpy;
         if (req.PurchasePriceTolerancePercent is { } t) c.PurchasePriceTolerancePercent = t;
         if (req.RequireSalesOrderApproval is { } rso) c.RequireSalesOrderApproval = rso;
-        audit.Add(c.Id, "company.updated", nameof(Company), c.Id, new { before, after = new { c.Name, c.Gstin, c.RequireJournalApproval, c.RequirePurchaseApproval, c.RequirePaymentApproval, c.PurchasePriceTolerancePercent, c.RequireSalesOrderApproval } });
+        if (req.RequireStockAdjustmentApproval is { } rsa) c.RequireStockAdjustmentApproval = rsa;
+        if (req.InventoryValuationMethod is { } vm && vm != c.InventoryValuationMethod)
+        {
+            if (!Enum.IsDefined(vm)) throw new BusinessRuleException("company.valuation", "Unknown valuation method.");
+            if (await db.StockMovements.AnyAsync(m => m.CompanyId == c.Id, ct))
+                throw new BusinessRuleException("company.valuation_locked", "The valuation method cannot change once stock has moved.");
+            c.InventoryValuationMethod = vm;
+        }
+        audit.Add(c.Id, "company.updated", nameof(Company), c.Id, new { before, after = new { c.Name, c.Gstin, c.RequireJournalApproval, c.RequirePurchaseApproval, c.RequirePaymentApproval, c.PurchasePriceTolerancePercent, c.RequireSalesOrderApproval, c.InventoryValuationMethod, c.RequireStockAdjustmentApproval } });
         await db.SaveChangesAsync(ct);
         return c;
     }

@@ -272,6 +272,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             .Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId)).ToList();
         JournalRules.ValidateLines(lines);
         await ValidateReferencesAsync(actor.CompanyId, j.BranchId, lines, ct);
+        if (j.Type is not (JournalType.System or JournalType.Reversal)) await EnsureNoInventoryLedgerAsync(actor.CompanyId, lines, ct);
         var (period, fy) = await ResolveOpenPeriodAsync(actor.CompanyId, j.JournalDate, lockForPosting: true, ct);
 
         j.FinancialYearId = fy.Id;
@@ -330,8 +331,22 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         actor.RequireBranch(input.BranchId);
         JournalRules.ValidateLines(input.Lines);
         await ValidateReferencesAsync(actor.CompanyId, input.BranchId, input.Lines, ct);
+        await EnsureNoInventoryLedgerAsync(actor.CompanyId, input.Lines, ct);
         if (!await db.AccountingPeriods.AnyAsync(p => p.CompanyId == actor.CompanyId && p.StartDate <= input.JournalDate && p.EndDate >= input.JournalDate, ct))
             throw new BusinessRuleException("period.missing", $"No accounting period exists for {input.JournalDate:yyyy-MM-dd}. Create the financial year first.");
+    }
+
+    /// <summary>
+    /// Inventory ledgers carry the value of the stock records, so only stock documents (receipts, deliveries, adjustments, returns)
+    /// may post to them. A manual journal would make the ledger disagree with the stock valuation.
+    /// </summary>
+    private async Task EnsureNoInventoryLedgerAsync(Guid companyId, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
+    {
+        var ids = lines.Select(l => l.AccountId).Distinct().ToList();
+        var inv = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && ids.Contains(a.Id) && a.Subtype == AccountSubtype.Inventory)
+            .Select(a => a.Code + " " + a.Name).FirstOrDefaultAsync(ct);
+        if (inv is not null)
+            throw new BusinessRuleException("journal.inventory_account", $"{inv} is an inventory ledger; record stock through goods receipts, deliveries or stock adjustments instead of a journal.");
     }
 
     /// <summary>Every referenced branch, account and cost centre must belong to the same company and be usable.</summary>

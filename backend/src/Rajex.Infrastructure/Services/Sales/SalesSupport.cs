@@ -6,21 +6,22 @@ using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Sales;
 
 /// <summary>A priced line as entered (quotation/order). SourceLineId: the quotation line an order line comes from.</summary>
 public record SalesLineInput(Guid? SourceLineId, Guid? AccountId, [MaxLength(500)] string? Description, [MaxLength(10)] string? HsnCode,
-    decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate);
+    decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null);
 
 /// <summary>Line view shared by quotations, orders and invoices. Progress fields are null where they do not apply.</summary>
 public record SalesLineView(Guid Id, int LineNo, string Description, string? HsnCode, Guid AccountId, decimal Quantity, string Uom, decimal Rate,
     decimal DiscountPercent, decimal DiscountAmount, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal Total,
-    Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null);
+    Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null, Guid? ItemId = null);
 
 /// <summary>Shared lookups, pricing and guards used by the sales services.</summary>
-public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing)
+public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, InventorySupport inventory)
 {
     public RajexDbContext Db => db;
 
@@ -106,18 +107,23 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing)
         where TLine : PricedLine
     {
         if (input is not { Count: > 0 }) throw new BusinessRuleException("sales.lines", "Add at least one line.");
-        if (input.Any(l => l.AccountId is null)) throw new BusinessRuleException("sales.account", "Every line needs an income account.");
-        await RevenueAccountsAsync(companyId, input.Select(l => l.AccountId!.Value), ct);
+        var items = await inventory.ItemsAsync(companyId, input.Select(l => l.ItemId), requireActive: true, ct);
+        Guid? AccountOf(SalesLineInput l) => l.AccountId ?? (l.ItemId is { } i ? items[i].Item.IncomeAccountId : null);
+        if (input.Any(l => AccountOf(l) is null)) throw new BusinessRuleException("sales.account", "Every line needs an income account.");
+        await RevenueAccountsAsync(companyId, input.Select(l => AccountOf(l)!.Value), ct);
         var result = new List<TLine>();
         var n = 0;
         foreach (var i in input)
         {
             n++;
             var l = create(i);
-            l.AccountId = i.AccountId!.Value;
-            l.Description = Clean(i.Description, 500) ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
-            l.HsnCode = Clean(i.HsnCode, 10);
-            l.Uom = Clean(i.Uom, 20)?.ToUpperInvariant() ?? "NOS";
+            var item = i.ItemId is { } iid ? items[iid] : null;
+            l.ItemId = item?.Item.Id;
+            l.AccountId = AccountOf(i)!.Value;
+            l.Description = Clean(i.Description, 500) ?? item?.Item.Name ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
+            l.HsnCode = Clean(i.HsnCode, 10) ?? item?.Item.HsnCode;
+            l.Uom = item?.UnitCode ?? Clean(i.Uom, 20)?.ToUpperInvariant() ?? "NOS";
+            if (item is not null) Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(i.Quantity, item.AllowsFraction, n);
             Price(l, n, i.Quantity, i.Rate, i.DiscountPercent, i.GstRate, interState);
             result.Add(l);
         }
@@ -183,7 +189,10 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing)
 
     public static SalesLineView View(PricedLine l, Guid? source = null, Guid? delivery = null, decimal? delivered = null, decimal? invoiced = null) =>
         new(l.Id, l.LineNo, l.Description, l.HsnCode, l.AccountId, l.Quantity, l.Uom, l.Rate, l.DiscountPercent, l.DiscountAmount, l.TaxableAmount,
-            l.GstRate, l.Cgst, l.Sgst, l.Igst, l.TaxableAmount + l.Cgst + l.Sgst + l.Igst, source, delivery, delivered, invoiced);
+            l.GstRate, l.Cgst, l.Sgst, l.Igst, l.TaxableAmount + l.Cgst + l.Sgst + l.Igst, source, delivery, delivered, invoiced, l.ItemId);
+
+    public Task<Dictionary<Guid, ItemRef>> ItemsAsync(Guid companyId, IEnumerable<Guid?> ids, bool requireActive, CancellationToken ct) =>
+        inventory.ItemsAsync(companyId, ids, requireActive, ct);
 
     public async Task<Dictionary<Guid, string>> CustomerNamesAsync(IEnumerable<Guid> ids, CancellationToken ct)
     {

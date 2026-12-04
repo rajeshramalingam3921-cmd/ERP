@@ -13,6 +13,10 @@ public enum AccountSubtype
     GrniClearing,
     /// <summary>Difference between invoice price and purchase-order price.</summary>
     PurchasePriceVariance,
+    /// <summary>Cost of stock items dispatched to customers.</summary>
+    CostOfGoodsSold,
+    /// <summary>Stock count differences, write-offs and other inventory adjustments.</summary>
+    InventoryAdjustment,
 }
 
 public class Account : Entity, ICompanyOwned

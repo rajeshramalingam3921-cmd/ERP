@@ -15,7 +15,7 @@ namespace Rajex.Infrastructure.Services.Sales;
 /// Linked lines take price, discount, GST and account from the order; only the quantity is entered.
 /// </summary>
 public record SalesInvoiceLineInput(Guid? DeliveryLineId, Guid? SalesOrderLineId, Guid? AccountId, [MaxLength(500)] string? Description,
-    [MaxLength(10)] string? HsnCode, decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate);
+    [MaxLength(10)] string? HsnCode, decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null);
 public record SalesInvoiceInput(Guid BranchId, Guid CustomerId, Guid? SalespersonId, [MaxLength(2)] string? PlaceOfSupply, DateOnly InvoiceDate,
     DateOnly? DueDate, [MaxLength(50)] string? CustomerPoNumber, [MaxLength(1000)] string? BillingAddress, [MaxLength(1000)] string? ShippingAddress,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SalesInvoiceLineInput> Lines);
@@ -304,7 +304,11 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
         var sls = await db.SalesOrderLines.AsNoTracking().Where(l => slIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
         var orderIds = sls.Values.Select(l => l.SalesOrderId).Distinct().ToList();
         var orders = await db.SalesOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id) && o.CompanyId == actor.CompanyId).ToDictionaryAsync(o => o.Id, ct);
-        var directAccounts = input.Lines.Where(l => l.DeliveryLineId is null && l.SalesOrderLineId is null).Select(l => l.AccountId ?? Guid.Empty).ToList();
+        // Stock items leave stock only through a delivery challan, so they are billed from challan lines; direct lines take service items only.
+        var items = await support.ItemsAsync(actor.CompanyId, sls.Values.Select(l => l.ItemId).Concat(input.Lines.Where(l => l.DeliveryLineId is null && l.SalesOrderLineId is null).Select(l => l.ItemId)),
+            requireActive: false, ct);
+        Guid? DirectAccount(SalesInvoiceLineInput l) => l.AccountId ?? (l.ItemId is { } i ? items[i].Item.IncomeAccountId : null);
+        var directAccounts = input.Lines.Where(l => l.DeliveryLineId is null && l.SalesOrderLineId is null).Select(l => DirectAccount(l) ?? Guid.Empty).ToList();
         if (directAccounts.Contains(Guid.Empty)) throw new BusinessRuleException("sales.account", "Lines without an order need an income account.");
         if (directAccounts.Count > 0) await support.RevenueAccountsAsync(actor.CompanyId, directAccounts, ct);
 
@@ -334,14 +338,22 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
             if (soLineId is { } sid)
             {
                 if (!sls.TryGetValue(sid, out var sl) || !orders.ContainsKey(sl.SalesOrderId)) throw new BusinessRuleException("sales_invoice.order", $"Line {n}: order line not found.");
-                line.SalesOrderLineId = sid; line.AccountId = sl.AccountId; line.Uom = sl.Uom; line.HsnCode = sl.HsnCode;
+                if (line.DeliveryLineId is null && sl.ItemId is { } si && items[si].IsStock)
+                    throw new BusinessRuleException("sales_invoice.stock_item", $"Line {n}: {items[si].Item.Code} is a stock item; dispatch it on a delivery challan and bill the challan line.");
+                line.SalesOrderLineId = sid; line.AccountId = sl.AccountId; line.Uom = sl.Uom; line.HsnCode = sl.HsnCode; line.ItemId = sl.ItemId;
                 line.Description = SalesSupport.Clean(l.Description, 500) ?? sl.Description;
                 SalesSupport.Price(line, n, l.Quantity, sl.Rate, sl.DiscountPercent, sl.GstRate, inter);
             }
             else
             {
-                line.AccountId = l.AccountId!.Value; line.Uom = SalesSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS"; line.HsnCode = SalesSupport.Clean(l.HsnCode, 10);
-                line.Description = SalesSupport.Clean(l.Description, 500) ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
+                var item = l.ItemId is { } di ? items[di] : null;
+                if (item is { IsStock: true })
+                    throw new BusinessRuleException("sales_invoice.stock_item", $"Line {n}: {item.Item.Code} is a stock item; it must be ordered and dispatched on a delivery challan before it is billed.");
+                if (item is { Item.IsActive: false }) throw new BusinessRuleException("item.inactive", $"Line {n}: item {item.Item.Code} is inactive.");
+                line.ItemId = item?.Item.Id;
+                line.AccountId = DirectAccount(l)!.Value; line.Uom = item?.UnitCode ?? SalesSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS";
+                line.HsnCode = SalesSupport.Clean(l.HsnCode, 10) ?? item?.Item.HsnCode;
+                line.Description = SalesSupport.Clean(l.Description, 500) ?? item?.Item.Name ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
                 SalesSupport.Price(line, n, l.Quantity, l.Rate, l.DiscountPercent, l.GstRate, inter);
             }
             inv.Lines.Add(line);
