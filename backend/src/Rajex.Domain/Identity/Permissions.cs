@@ -51,6 +51,7 @@ public static class Permissions
     public const string HrApprove = "hr.approve";
     public const string PayrollView = "payroll.view";
     public const string PayrollManage = "payroll.manage";
+    public const string PayrollApprove = "payroll.approve";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -101,7 +102,8 @@ public static class Permissions
         [HrAttendance] = "Mark attendance, record leave applications and allocate leave",
         [HrApprove] = "Approve or reject leave; lock and unlock attendance months",
         [PayrollView] = "View pay components, employees' salary structures and payroll",
-        [PayrollManage] = "Set up pay components and salary structures",
+        [PayrollManage] = "Set up pay components and salary structures; prepare payroll, advances and reimbursements; record salary payments",
+        [PayrollApprove] = "Approve payroll runs, employee advances and reimbursements; cancel approved payroll",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -120,5 +122,6 @@ public static class Permissions
         ["Dispatcher"] = [CompanyView, CustomersView, SalesView, SalesDeliver, InventoryView],
         ["HR"] = [CompanyView, HrView, HrManage, HrPersonal, HrAttendance, HrApprove],
         ["Payroll"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollManage],
+        ["Payroll approver"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollApprove],
     };
 }

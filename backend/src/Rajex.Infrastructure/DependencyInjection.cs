@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Hr.EmployeeService>();
         services.AddScoped<Services.Hr.AttendanceService>();
         services.AddScoped<Services.Hr.SalaryService>();
+        services.AddScoped<Services.Hr.PayrollService>();
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
         services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
         return services;

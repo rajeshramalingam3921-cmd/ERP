@@ -26,7 +26,7 @@ export type Account = {
 export type JournalStatus = "Draft" | "PendingApproval" | "Posted" | "Reversed" | "Cancelled";
 export type JournalType = "Manual" | "Opening" | "Reversal" | "System";
 export type JournalLine = { id: string; lineNo: number; accountId: string; accountCode: string; accountName: string; costCentreId: string | null; debit: number; credit: number; description: string | null;
-  partyType?: "Supplier" | "Customer" | null; partyId?: string | null; partyName?: string | null };
+  partyType?: "Supplier" | "Customer" | "Employee" | null; partyId?: string | null; partyName?: string | null };
 export type Journal = {
   id: string; number: string | null; branchId: string; branchCode: string; journalDate: string; type: JournalType; status: JournalStatus;
   narration: string; reference: string | null; sourceType: string; sourceId: string | null; totalDebit: number; totalCredit: number;

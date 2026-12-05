@@ -44,6 +44,10 @@ public class Company : Entity
     /// <summary>Weekly off days for attendance and leave, as comma-separated day names (for example "Sunday" or "Saturday,Sunday"). Empty = none.</summary>
     public string WeeklyOffDays { get; set; } = "Sunday";
     public Hr.UnmarkedAttendance UnmarkedAttendance { get; set; } = Hr.UnmarkedAttendance.Present;
+    /// <summary>Liability ledger credited with net pay when payroll is approved (cleared by salary payments).</summary>
+    public Guid? SalaryPayableAccountId { get; set; }
+    /// <summary>Asset ledger debited when an employee advance is paid and credited as payroll recovers it.</summary>
+    public Guid? EmployeeAdvanceAccountId { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

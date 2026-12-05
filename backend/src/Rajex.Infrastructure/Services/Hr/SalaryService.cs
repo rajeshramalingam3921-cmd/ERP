@@ -250,6 +250,8 @@ public class SalaryService(RajexDbContext db, AuditWriter audit)
         var emp = await EmployeeAsync(actor, employeeId, ct);
         var rev = await db.SalaryRevisions.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == revisionId && r.EmployeeId == emp.Id, ct)
             ?? throw new NotFoundException("Salary revision not found.");
+        if (await db.Payslips.AnyAsync(p => p.SalaryRevisionId == rev.Id && db.PayrollRuns.Any(r => r.Id == p.PayrollRunId && r.Status != PayrollRunStatus.Cancelled), ct))
+            throw new BusinessRuleException("salary.in_use", "Payroll has been calculated with this revision; add a new revision instead.");
         db.SalaryRevisionLines.RemoveRange(rev.Lines);
         db.SalaryRevisions.Remove(rev);
         audit.Add(actor.CompanyId, "salary.revision_deleted", nameof(Employee), emp.Id, new { EmployeeCode = emp.Code, rev.EffectiveFrom });

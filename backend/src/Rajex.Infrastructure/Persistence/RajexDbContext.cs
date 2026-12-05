@@ -98,6 +98,12 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<PayComponentSlab> PayComponentSlabs => Set<PayComponentSlab>();
     public DbSet<SalaryRevision> SalaryRevisions => Set<SalaryRevision>();
     public DbSet<SalaryRevisionLine> SalaryRevisionLines => Set<SalaryRevisionLine>();
+    public DbSet<EmployeeAdvance> EmployeeAdvances => Set<EmployeeAdvance>();
+    public DbSet<Reimbursement> Reimbursements => Set<Reimbursement>();
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<Payslip> Payslips => Set<Payslip>();
+    public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
+    public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -122,6 +128,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.LutNumber).HasMaxLength(50);
             e.Property(x => x.WeeklyOffDays).HasMaxLength(80);
             e.Property(x => x.UnmarkedAttendance).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.SalaryPayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.EmployeeAdvanceAccountId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_companies_fy_month", "financial_year_start_month BETWEEN 1 AND 12");
@@ -882,6 +890,93 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasIndex(x => new { x.SalaryRevisionId, x.PayComponentId }).IsUnique();
             e.HasOne<PayComponent>().WithMany().HasForeignKey(x => x.PayComponentId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("ck_salary_revision_lines", "amount IS NULL OR amount >= 0"));
+        });
+        m.Entity<EmployeeAdvance>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasIndex(x => new { x.EmployeeId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_employee_advances",
+                "amount > 0 AND monthly_recovery > 0 AND monthly_recovery <= amount AND extract(day from recover_from) = 1 AND ((status = 'Approved') = (journal_id IS NOT NULL) OR status = 'Cancelled')"));
+        });
+        m.Entity<Reimbursement>(e =>
+        {
+            e.HasIndex(x => new { x.EmployeeId, x.Status });
+            e.HasIndex(x => x.PayrollRunId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PayrollRun>().WithMany().HasForeignKey(x => x.PayrollRunId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_reimbursements", "amount > 0 AND (payroll_run_id IS NULL OR status = 'Approved')"));
+        });
+        m.Entity<PayrollRun>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Month }).IsUnique().HasFilter("status <> 'Cancelled'");
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Payslips).WithOne().HasForeignKey(x => x.PayrollRunId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_payroll_runs",
+                "extract(day from month) = 1 AND net = gross - deductions - advance_recovery + reimbursements AND ((status = 'Approved') = (approved_at IS NOT NULL) OR status = 'Cancelled')"));
+        });
+        m.Entity<Payslip>(e =>
+        {
+            e.HasIndex(x => new { x.PayrollRunId, x.EmployeeId }).IsUnique();
+            e.HasIndex(x => x.EmployeeId);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SalaryRevision>().WithMany().HasForeignKey(x => x.SalaryRevisionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SalaryPayment>().WithMany().HasForeignKey(x => x.SalaryPaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.PayslipId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.PayableDays).HasPrecision(5, 1);
+            e.Property(x => x.LopDays).HasPrecision(5, 1);
+            e.ToTable(t => t.HasCheckConstraint("ck_payslips", "net >= 0 AND net = gross - deductions - advance_recovery + reimbursements"));
+        });
+        m.Entity<PayslipLine>(e =>
+        {
+            e.HasIndex(x => new { x.PayslipId, x.LineNo }).IsUnique();
+            e.HasIndex(x => x.EmployeeAdvanceId);
+            e.HasOne<PayComponent>().WithMany().HasForeignKey(x => x.PayComponentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<EmployeeAdvance>().WithMany().HasForeignKey(x => x.EmployeeAdvanceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Reimbursement>().WithMany().HasForeignKey(x => x.ReimbursementId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ContraAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Basis).HasMaxLength(200);
+            e.ToTable(t => t.HasCheckConstraint("ck_payslip_lines", "amount >= 0 AND full_amount >= 0"));
+        });
+        m.Entity<SalaryPayment>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasIndex(x => x.PayrollRunId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PayrollRun>().WithMany().HasForeignKey(x => x.PayrollRunId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reference).HasMaxLength(100);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_salary_payments", "amount > 0 AND employees > 0"));
         });
 
         m.Entity<GstPortalRequest>(e =>

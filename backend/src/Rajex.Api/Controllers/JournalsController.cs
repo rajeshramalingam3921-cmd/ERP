@@ -75,6 +75,7 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
         var partyIds = j.Lines.Where(l => l.PartyId is not null).Select(l => l.PartyId!.Value).Distinct().ToList();
         var parties = await db.Suppliers.AsNoTracking().Where(s => partyIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         foreach (var c in await db.Customers.AsNoTracking().Where(c => partyIds.Contains(c.Id)).Select(c => new { c.Id, c.Name }).ToListAsync(ct)) parties[c.Id] = c.Name;
+        foreach (var e in await db.Employees.AsNoTracking().Where(e => partyIds.Contains(e.Id)).Select(e => new { e.Id, e.Name }).ToListAsync(ct)) parties[e.Id] = e.Name;
         return new JournalView(j.Id, j.Number, j.BranchId, branch, j.JournalDate, j.Type, j.Status, j.Narration, j.Reference, j.SourceType, j.SourceId,
             j.TotalDebit, j.TotalCredit, j.ReversalOfId, j.ReversedById, j.RejectionReason, j.CreatedBy, N(j.CreatedBy), j.CreatedAt,
             j.SubmittedBy, j.SubmittedAt, j.ApprovedBy, N(j.ApprovedBy), j.ApprovedAt, j.PostedBy, N(j.PostedBy), j.PostedAt,

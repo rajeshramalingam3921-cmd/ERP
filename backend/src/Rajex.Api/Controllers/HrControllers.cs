@@ -111,3 +111,81 @@ public class SalaryController(SalaryService svc) : PurchasingControllerBase
     public Task<SalaryPreviewView> Preview(Guid companyId, Guid id, [FromQuery] DateOnly month, [FromQuery] decimal? payableDays, CancellationToken ct) =>
         svc.PreviewAsync(Actor, id, month, payableDays, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}")]
+public class PayrollController(PayrollService svc) : PurchasingControllerBase
+{
+    [HttpGet("payroll-settings")] public Task<PayrollSettingsView> Settings(Guid companyId, CancellationToken ct) => svc.SettingsAsync(Actor, ct);
+    [HttpPut("payroll-settings")]
+    public Task<PayrollSettingsView> UpdateSettings(Guid companyId, PayrollSettingsInput b, CancellationToken ct) => svc.UpdateSettingsAsync(Actor, b, ct);
+
+    // advances
+    [HttpGet("employee-advances")]
+    public Task<List<AdvanceView>> Advances(Guid companyId, [FromQuery] Guid? employeeId, [FromQuery] AdvanceStatus? status, CancellationToken ct) =>
+        svc.AdvancesAsync(Actor, employeeId, status, ct);
+    [HttpGet("employee-advances/{id:guid}")] public Task<AdvanceView> Advance(Guid companyId, Guid id, CancellationToken ct) => svc.AdvanceAsync(Actor, id, ct);
+    [HttpPost("employee-advances")]
+    public async Task<ActionResult<AdvanceView>> CreateAdvance(Guid companyId, AdvanceInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAdvanceAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Advance), companyId, v.Id, v, replayed);
+    }
+    [HttpPost("employee-advances/{id:guid}/approve")]
+    public Task<AdvanceView> ApproveAdvance(Guid companyId, Guid id, DecisionInput? b, CancellationToken ct) => svc.ApproveAdvanceAsync(Actor, id, b ?? new(null), ct);
+    [HttpPost("employee-advances/{id:guid}/reject")]
+    public Task<AdvanceView> RejectAdvance(Guid companyId, Guid id, DecisionInput b, CancellationToken ct) => svc.RejectAdvanceAsync(Actor, id, b, ct);
+    [HttpPost("employee-advances/{id:guid}/cancel")]
+    public Task<AdvanceView> CancelAdvance(Guid companyId, Guid id, CancelInput b, CancellationToken ct) => svc.CancelAdvanceAsync(Actor, id, b, ct);
+
+    // reimbursements
+    [HttpGet("reimbursements")]
+    public Task<List<ReimbursementView>> Reimbursements(Guid companyId, [FromQuery] Guid? employeeId, [FromQuery] ReimbursementStatus? status, CancellationToken ct) =>
+        svc.ReimbursementsAsync(Actor, employeeId, status, ct);
+    [HttpPost("reimbursements")]
+    public async Task<ActionResult<ReimbursementView>> CreateReimbursement(Guid companyId, ReimbursementInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await svc.CreateReimbursementAsync(Actor, b, ct));
+    [HttpPost("reimbursements/{id:guid}/approve")]
+    public Task<ReimbursementView> ApproveReimbursement(Guid companyId, Guid id, DecisionInput? b, CancellationToken ct) =>
+        svc.DecideReimbursementAsync(Actor, id, true, b ?? new(null), ct);
+    [HttpPost("reimbursements/{id:guid}/reject")]
+    public Task<ReimbursementView> RejectReimbursement(Guid companyId, Guid id, DecisionInput b, CancellationToken ct) =>
+        svc.DecideReimbursementAsync(Actor, id, false, b, ct);
+
+    // runs
+    [HttpGet("payroll-runs")] public Task<List<PayrollRunListItem>> Runs(Guid companyId, CancellationToken ct) => svc.RunsAsync(Actor, ct);
+    [HttpGet("payroll-runs/{id:guid}")] public Task<PayrollRunView> Run(Guid companyId, Guid id, CancellationToken ct) => svc.RunAsync(Actor, id, ct);
+    [HttpPost("payroll-runs")]
+    public async Task<ActionResult<PayrollRunView>> CreateRun(Guid companyId, PayrollRunInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateRunAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Run), companyId, v.Id, v, replayed);
+    }
+    [HttpPost("payroll-runs/{id:guid}/recalculate")] public Task<PayrollRunView> Recalculate(Guid companyId, Guid id, CancellationToken ct) => svc.RecalculateAsync(Actor, id, ct);
+    [HttpPost("payroll-runs/{id:guid}/submit")] public Task<PayrollRunView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("payroll-runs/{id:guid}/approve")] public Task<PayrollRunView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("payroll-runs/{id:guid}/reject")]
+    public Task<PayrollRunView> Reject(Guid companyId, Guid id, CancelInput b, CancellationToken ct) => svc.RejectAsync(Actor, id, b, ct);
+    [HttpPost("payroll-runs/{id:guid}/cancel")]
+    public Task<PayrollRunView> Cancel(Guid companyId, Guid id, CancelInput b, CancellationToken ct) => svc.CancelAsync(Actor, id, b, ct);
+    [HttpGet("payroll-runs/{id:guid}/payslips/{employeeId:guid}")]
+    public Task<PayslipView> Payslip(Guid companyId, Guid id, Guid employeeId, CancellationToken ct) => svc.PayslipAsync(Actor, id, employeeId, ct);
+
+    // payments
+    [HttpPost("payroll-runs/{id:guid}/payments")]
+    public async Task<ActionResult<SalaryPaymentView>> Pay(Guid companyId, Guid id, SalaryPaymentInput b, [FromHeader(Name = "Idempotency-Key")] string? key,
+        CancellationToken ct)
+    {
+        var (v, replayed) = await svc.PayAsync(Actor, id, b, Key(key), ct);
+        if (replayed) Response.Headers["Idempotent-Replayed"] = "true";
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+    [HttpPost("salary-payments/{id:guid}/cancel")]
+    public Task<SalaryPaymentView> CancelPayment(Guid companyId, Guid id, CancelInput b, CancellationToken ct) => svc.CancelPaymentAsync(Actor, id, b, ct);
+
+    // reports
+    [HttpGet("employees/{id:guid}/payslips")]
+    public Task<List<EmployeePayslipItem>> EmployeePayslips(Guid companyId, Guid id, CancellationToken ct) => svc.EmployeePayslipsAsync(Actor, id, ct);
+    [HttpGet("reports/payroll-summary")]
+    public Task<PayrollSummaryView> Summary(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) => svc.SummaryAsync(Actor, from, to, ct);
+}

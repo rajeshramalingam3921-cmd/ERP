@@ -92,3 +92,146 @@ public class SalaryRevisionLine
     public Guid PayComponentId { get; set; }
     public decimal? Amount { get; set; }
 }
+
+// ---------------------------------------------------------------------------------------------------------------- advances & reimbursements
+
+public enum AdvanceStatus { Pending, Approved, Rejected, Cancelled }
+
+/// <summary>Money lent to an employee: approval pays it out (Dr advances, Cr bank); payroll recovers it in monthly instalments.</summary>
+public class EmployeeAdvance : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public Guid BranchId { get; set; }
+    public DateOnly AdvanceDate { get; set; }
+    public decimal Amount { get; set; }
+    public Guid PaidFromAccountId { get; set; }
+    public decimal MonthlyRecovery { get; set; }
+    /// <summary>First payroll month (first day) that recovers it.</summary>
+    public DateOnly RecoverFrom { get; set; }
+    public AdvanceStatus Status { get; set; }
+    public Guid? JournalId { get; set; }
+    public string? Notes { get; set; }
+    public string? DecisionNote { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public uint Version { get; set; }
+}
+
+public enum ReimbursementStatus { Pending, Approved, Rejected }
+
+/// <summary>An expense claim. Once approved it is paid with the next payroll whose month ends on or after the claim date.</summary>
+public class Reimbursement : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public DateOnly ClaimDate { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Amount { get; set; }
+    public Guid ExpenseAccountId { get; set; }
+    public ReimbursementStatus Status { get; set; }
+    /// <summary>The payroll run (not cancelled) that pays it.</summary>
+    public Guid? PayrollRunId { get; set; }
+    public string? DecisionNote { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public uint Version { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------- payroll runs
+
+public enum PayrollRunStatus { Draft, PendingApproval, Approved, Cancelled }
+
+/// <summary>
+/// One month's payroll for the company, calculated from the locked attendance month and salary structures. Approval posts one accrual
+/// journal per branch; payments then clear salaries payable. Amounts on the run and payslips are frozen when calculated.
+/// </summary>
+public class PayrollRun : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public DateOnly Month { get; set; }
+    public PayrollRunStatus Status { get; set; }
+    public decimal Gross { get; set; }
+    public decimal Deductions { get; set; }
+    public decimal AdvanceRecovery { get; set; }
+    public decimal Reimbursements { get; set; }
+    public decimal Net { get; set; }
+    public decimal EmployerContributions { get; set; }
+    public List<Guid> JournalIds { get; set; } = [];
+    public string? IdempotencyKey { get; set; }
+    public Guid? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public Guid? CancelledBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public string? CancelReason { get; set; }
+    /// <summary>Why an approver sent it back to draft.</summary>
+    public string? RejectionReason { get; set; }
+    public List<Payslip> Payslips { get; set; } = [];
+    public uint Version { get; set; }
+}
+
+public class Payslip
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PayrollRunId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid SalaryRevisionId { get; set; }
+    public int DaysInMonth { get; set; }
+    public decimal PayableDays { get; set; }
+    public decimal LopDays { get; set; }
+    public decimal Gross { get; set; }
+    public decimal Deductions { get; set; }
+    public decimal AdvanceRecovery { get; set; }
+    public decimal Reimbursements { get; set; }
+    public decimal Net { get; set; }
+    public decimal EmployerContributions { get; set; }
+    public Guid? SalaryPaymentId { get; set; }
+    public List<PayslipLine> Lines { get; set; } = [];
+}
+
+public enum PayslipLineKind { Earning, Deduction, EmployerContribution, AdvanceRecovery, Reimbursement }
+
+/// <summary>A frozen payslip line. AccountId is the ledger it posts to (expense for earnings, contributions and reimbursements; liability
+/// for deductions; the advances ledger for recoveries); ContraAccountId is the liability side of an employer contribution.</summary>
+public class PayslipLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PayslipId { get; set; }
+    public int LineNo { get; set; }
+    public PayslipLineKind Kind { get; set; }
+    public Guid? PayComponentId { get; set; }
+    public Guid? EmployeeAdvanceId { get; set; }
+    public Guid? ReimbursementId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal FullAmount { get; set; }
+    public decimal Amount { get; set; }
+    public string? Basis { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid? ContraAccountId { get; set; }
+}
+
+public enum SalaryPaymentStatus { Posted, Cancelled }
+
+/// <summary>Payment of approved payslips: Dr salaries payable (per employee), Cr bank — one journal per branch.</summary>
+public class SalaryPayment : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid PayrollRunId { get; set; }
+    public DateOnly PaymentDate { get; set; }
+    public Guid PaidFromAccountId { get; set; }
+    public decimal Amount { get; set; }
+    public int Employees { get; set; }
+    public string? Reference { get; set; }
+    public SalaryPaymentStatus Status { get; set; }
+    public List<Guid> JournalIds { get; set; } = [];
+    /// <summary>Payslips this payment covered, kept after cancellation for the record.</summary>
+    public List<Guid> PayslipIds { get; set; } = [];
+    public string? IdempotencyKey { get; set; }
+    public string? CancelReason { get; set; }
+    public uint Version { get; set; }
+}

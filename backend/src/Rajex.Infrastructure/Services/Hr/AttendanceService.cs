@@ -592,6 +592,8 @@ public class AttendanceService(RajexDbContext db, AuditWriter audit)
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM companies WHERE id = {actor.CompanyId} FOR UPDATE", ct);
         var m = await db.AttendanceMonths.Include(x => x.Summaries).FirstOrDefaultAsync(x => x.CompanyId == actor.CompanyId && x.Month == start, ct);
         if (m is null || !m.IsLocked) throw new BusinessRuleException("attendance.not_locked", $"{start:MMMM yyyy} is not locked.");
+        if (await db.PayrollRuns.AnyAsync(r => r.CompanyId == actor.CompanyId && r.Month == start && r.Status != PayrollRunStatus.Cancelled, ct))
+            throw new BusinessRuleException("attendance.payroll_exists", $"Payroll for {start:MMMM yyyy} uses this attendance; cancel the payroll first.");
         db.AttendanceSummaries.RemoveRange(m.Summaries);
         m.IsLocked = false; m.LockedBy = null; m.LockedAt = null;
         audit.Add(actor.CompanyId, "attendance.unlocked", nameof(AttendanceMonth), m.Id, new { month = start, reason });

@@ -26,4 +26,4 @@ public class Supplier : Entity, ICompanyOwned
 }
 
 /// <summary>Sub-ledger dimension on journal lines. Every line on a payables account carries the supplier.</summary>
-public enum PartyType { Supplier, Customer }
+public enum PartyType { Supplier, Customer, Employee }

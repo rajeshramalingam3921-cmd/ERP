@@ -385,6 +385,12 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             var found = await db.Customers.CountAsync(c => customerIds.Contains(c.Id) && c.CompanyId == companyId, ct);
             if (found != customerIds.Count) throw new BusinessRuleException("journal.party", "A customer on this journal was not found.");
         }
+        var employeeIds = lines.Where(l => l.PartyType == PartyType.Employee).Select(l => l.PartyId!.Value).Distinct().ToList();
+        if (employeeIds.Count > 0)
+        {
+            var found = await db.Employees.CountAsync(e => employeeIds.Contains(e.Id) && e.CompanyId == companyId, ct);
+            if (found != employeeIds.Count) throw new BusinessRuleException("journal.party", "An employee on this journal was not found.");
+        }
 
         var ccIds = lines.Where(l => l.CostCentreId is not null).Select(l => l.CostCentreId!.Value).Distinct().ToList();
         if (ccIds.Count > 0)
