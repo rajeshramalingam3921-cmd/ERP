@@ -7,10 +7,11 @@ import { useAuth } from "@/lib/auth";
 import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre } from "@/lib/types";
 import { Alert, Loading } from "@/components/ui";
+import { NotificationBell } from "@/components/NotificationBell";
 
 type NavItem = { href: string; label: string; icon: string; perm?: string | string[] };
 const NAV: { section: string; items: NavItem[] }[] = [
-  { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧" }] },
+  { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧" }, { href: "notifications", label: "Notifications", icon: "◔" }] },
   { section: "Accounting", items: [
     { href: "journals", label: "Journals", icon: "≡", perm: "journal.view" },
     { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },
@@ -161,6 +162,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               </select>
             </div>
             <div className="spacer" />
+            <NotificationBell />
             <label className="sr-only" htmlFor="theme-select">Theme</label>
             <select id="theme-select" className="hide-sm" style={{ width: "auto" }} value={theme} onChange={(e) => changeTheme(e.target.value)}>
               <option value="system">System theme</option><option value="light">Light</option><option value="dark">Dark</option>

@@ -183,7 +183,7 @@ Plan (each step is built, tested and pushed before the next):
 3. **Cash-flow statement and year-end closing to retained earnings** — delivered, see below
 4. **Bank reconciliation (statement import and matching) and a banking/payment provider interface** — delivered, see below
 5. **Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements** — delivered, see below
-6. In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface
+6. **In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface** — delivered, see below
 7. Document attachments behind a storage interface; browser tests, documentation and full verification
 
 | Area | Delivered in step 1 |
@@ -246,6 +246,18 @@ cash ledgers, and an actual banking connection (needs a bank or aggregator agree
 Not in step 5: PDFs of other documents (quotations, orders, delivery challans, purchase orders, receipts, credit/debit notes,
 journals), digital signatures on PDFs, the e-invoice QR code on the invoice PDF, company logos, Excel export of the executive
 dashboard, and e-mailing documents (step 6 adds the e-mail channel).
+
+| Area | Delivered in step 6 |
+|---|---|
+| In-app notifications | **Approval requests** to every user who could approve the document: holds the approval permission, can access the document's branch (company-wide documents only to company-wide users) and, for journals, purchase orders, supplier bills and payments, TDS challans, sales orders and invoices, credit/debit notes and stock adjustments, has an approval limit covering the amount. The maker is never asked. Covered: journals, requisitions, purchase orders, supplier bills held for match exceptions, supplier payments, TDS challans, sales orders, invoices on credit hold, credit/debit notes, stock adjustments, budgets, year-end closings, payroll runs, leave, salary advances, reimbursement claims, asset transactions and depreciation runs to post. **Decisions** (approved, posted, rejected or returned, with the reason) go back to the person who submitted. A request is **resolved for everyone** as soon as the document stops waiting (approved, rejected or cancelled). **Low stock**: active stock items whose available quantity (on hand less open approved sales orders) is at or below the reorder level, to company-wide users with inventory access, once per item until it recovers (checked hourly) |
+| How it works | Every action already writes an audit entry in the same transaction as the change; a background worker reads new entries every 15 seconds, decides recipients from the document's current state and records each entry as processed in the same transaction as the notifications, so a notification is never created twice or lost, and the API's request path does not change. Several API instances share the work through a database lock |
+| E-mail channel | `IEmailSender` interface with an SMTP implementation (any relay with STARTTLS). E-mail is **opt-in per user** and, with no provider configured (the default), **nothing is queued or sent** and the page says so. Messages go through an outbox: sent by the worker, never twice (row locks), retried after 2, 4, 8 and 16 minutes and marked failed after five attempts with the error kept; administrators see the company's sent/waiting/failed counts. Each e-mail has the title, amount and a link (when `Notifications:AppBaseUrl` is set) and how to turn e-mail off |
+| API | `notifications` (own only, unread filter, paging), `notifications/summary`, mark one or all read, `notifications/settings` (e-mail opt-in, channel status) |
+| Web UI | **Bell** in the top bar with the unread count and the latest five (opening one marks it read and goes to the document), **Notifications** page (unread/all, mark all read, e-mail setting and channel status) |
+
+Not in step 6: push or SMS channels, digests, per-event preferences, budget-overrun and overdue-receivable alerts, notifications
+about e-invoice failures, and real-time delivery (the bell refreshes every minute and on navigation). The SMTP sender is tested
+against a local test server only; **no real mail provider has been connected or verified**.
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -421,7 +433,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
   aging report shows a reconciliation difference for them.
 - **Sales reports:** the sales register and receivables aging export to CSV/Excel/PDF; the customer ledger and pending-orders report are print only.
 - **Invoice picker lists** load at most 200 open orders/challans/invoices per customer; very active customers will need search and paging there.
-- **Notifications** (pending approvals) are shown on the dashboard only; no email/push yet.
+- **Notifications:** approval requests, decisions and low stock in the app; e-mail only once an SMTP relay is configured (none is). Recipients are worked out when the event is processed: a user who gains approval rights later is not told about documents already waiting (the dashboard queues still show them), and a notification stays visible to a user who later loses the permission (opening the document is still checked).
 - **Large ledgers:** the account ledger returns at most 5,000 lines per request; pagination needed for very
   large accounts.
 - **PostCSS override:** Next.js 15 bundles a PostCSS with published advisories; we pin `postcss@^8.5.34`

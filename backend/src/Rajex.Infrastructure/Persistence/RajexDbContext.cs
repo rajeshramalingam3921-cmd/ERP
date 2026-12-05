@@ -89,6 +89,10 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<BankMatch> BankMatches => Set<BankMatch>();
     public DbSet<BankMatchStatementLine> BankMatchStatementLines => Set<BankMatchStatementLine>();
     public DbSet<BankMatchJournalLine> BankMatchJournalLines => Set<BankMatchJournalLine>();
+    public DbSet<Rajex.Domain.Notifications.Notification> Notifications => Set<Rajex.Domain.Notifications.Notification>();
+    public DbSet<Rajex.Domain.Notifications.NotificationSourceEntry> NotificationSources => Set<Rajex.Domain.Notifications.NotificationSourceEntry>();
+    public DbSet<Rajex.Domain.Notifications.UserNotificationSettings> UserNotificationSettings => Set<Rajex.Domain.Notifications.UserNotificationSettings>();
+    public DbSet<Rajex.Domain.Notifications.EmailMessage> EmailMessages => Set<Rajex.Domain.Notifications.EmailMessage>();
     public DbSet<YearEndClosing> YearEndClosings => Set<YearEndClosing>();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
@@ -331,6 +335,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
         {
             e.HasIndex(x => new { x.CompanyId, x.Timestamp });
             e.HasIndex(x => new { x.EntityType, x.EntityId });
+            e.HasIndex(x => x.Timestamp);
             e.Property(x => x.Action).HasMaxLength(80);
             e.Property(x => x.EntityType).HasMaxLength(60);
             e.Property(x => x.EntityId).HasMaxLength(60);
@@ -1165,6 +1170,42 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasKey(x => new { x.MatchId, x.JournalLineId });
             e.HasIndex(x => x.JournalLineId).IsUnique();
             e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<Rajex.Domain.Notifications.Notification>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.CompanyId, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.DedupKey }).IsUnique().HasFilter("resolved_at IS NULL");
+            e.HasIndex(x => new { x.EntityType, x.EntityId }).HasFilter("resolved_at IS NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Event).HasMaxLength(80);
+            e.Property(x => x.Body).HasMaxLength(1000);
+            e.Property(x => x.Link).HasMaxLength(300);
+            e.Property(x => x.EntityType).HasMaxLength(60);
+            e.Property(x => x.DedupKey).HasMaxLength(120);
+        });
+        m.Entity<Rajex.Domain.Notifications.NotificationSourceEntry>(e =>
+        {
+            e.ToTable("notification_sources");
+            e.HasKey(x => x.AuditLogId);
+            e.Property(x => x.AuditLogId).ValueGeneratedNever();
+            e.HasIndex(x => x.ProcessedAt);
+        });
+        m.Entity<Rajex.Domain.Notifications.UserNotificationSettings>(e =>
+        {
+            e.HasKey(x => x.UserId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<Rajex.Domain.Notifications.EmailMessage>(e =>
+        {
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ToAddress).HasMaxLength(256);
+            e.Property(x => x.Subject).HasMaxLength(250);
+            e.Property(x => x.Body).HasMaxLength(4000);
+            e.Property(x => x.LastError).HasMaxLength(500);
         });
         m.Entity<BudgetLine>(e =>
         {

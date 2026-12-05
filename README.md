@@ -96,8 +96,12 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 |---|---|
 | `ConnectionStrings__Default` | PostgreSQL connection string (required) |
 | `Jwt__SigningKey` | HMAC key for access tokens, ≥ 32 bytes (required outside Development) |
-| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`, Phase 5's `TaxConfiguration` … `EInvoiceIntegration`, Phase 6's `HrMasters` … `FixedAssets`, Phase 7's `Budgets`, `YearEndClosingAndCashFlow` and `BankReconciliation`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold, add account 5110 Inventory Adjustments, mark accounts 1170/2130 as TDS receivable/payable and back-fill GST treatment and document GSTIN snapshots for existing companies |
+| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`, Phase 5's `TaxConfiguration` … `EInvoiceIntegration`, Phase 6's `HrMasters` … `FixedAssets`, Phase 7's `Budgets`, `YearEndClosingAndCashFlow`, `BankReconciliation` and `Notifications`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold, add account 5110 Inventory Adjustments, mark accounts 1170/2130 as TDS receivable/payable and back-fill GST treatment and document GSTIN snapshots for existing companies |
 | `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | Create the first system administrator on an empty database |
+| `Notifications__WorkerEnabled` / `PollSeconds` / `ConditionScanMinutes` | Background notification worker (default on, every 15 s; low-stock check hourly) |
+| `Notifications__AppBaseUrl` | Public web address used for links in notification e-mails (no link without it) |
+| `Email__Smtp__Host` / `Port` / `EnableSsl` / `From` / `FromName` | SMTP relay for notification e-mail. **Unset = e-mail off**: nothing is queued or sent. The API refuses to start if a host is set without a valid `From` |
+| `Email__Smtp__Username` / `Email__Smtp__Password` | SMTP credentials — from the secret store only, never committed |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |
 | `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |

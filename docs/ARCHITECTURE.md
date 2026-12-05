@@ -278,6 +278,18 @@ Fonts: `BundledFontResolver` serves DejaVu Sans and DejaVu Sans Bold embedded in
 PDFsharp/MigraDoc is MIT-licensed; `System.Security.Cryptography.Pkcs` is pinned to 8.0.2 because the version it pulls in
 transitively has a published advisory.
 
+## Notifications (Phase 7)
+The audit log is the outbox: services already write an audit entry in the same transaction as every change, so nothing in the
+request path changed. `NotificationProcessor.RunOnceAsync` (called by `NotificationWorker`, a hosted service) takes
+`pg_advisory_xact_lock`, reads audit entries of the last `LookbackMinutes` that are not in `notification_sources`, maps the action
+to a rule (approval request with the permission and whether approval limits apply, or a decision), loads the document's current
+state (`LoadAsync`, one case per document type), resolves recipients through `PermissionService` (permission, branch scope, approval
+limit, never the maker) and inserts `notifications` plus the `notification_sources` row in one transaction. A partial unique index
+(`user_id`, `dedup_key`) where unresolved prevents duplicates. Requests are resolved when an entry for the same document shows it is no
+longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. E-mail: `IEmailSender` (default
+`UnconfiguredEmailSender`; `SmtpEmailSender` when `Email:Smtp:Host` is set) and an `email_messages` outbox drained by
+`EmailDispatcher` with `FOR UPDATE SKIP LOCKED`, exponential retry and a failed state. Processed-entry bookkeeping older than a day is pruned.
+
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login
 errors with timing equalisation, refresh-token rotation with reuse detection (revokes the token family),

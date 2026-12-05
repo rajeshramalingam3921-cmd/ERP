@@ -67,6 +67,11 @@ public static class DependencyInjection
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
         services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
         services.TryAddSingleton<Services.Banking.IBankingProvider, Services.Banking.UnconfiguredBankingProvider>();
+        // Default: no e-mail provider. Program registers SmtpEmailSender when Email:Smtp:Host is set; nothing is sent otherwise.
+        services.TryAddSingleton<Services.Notifications.IEmailSender, Services.Notifications.UnconfiguredEmailSender>();
+        services.AddScoped<Services.Notifications.NotificationProcessor>();
+        services.AddScoped<Services.Notifications.NotificationService>();
+        services.AddScoped<Services.Notifications.EmailDispatcher>();
         return services;
     }
 }

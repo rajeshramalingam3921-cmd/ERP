@@ -9,6 +9,12 @@ namespace Rajex.Tests.Integration;
 public class PayrollTests(ApiFixture fx)
 {
     private static Guid Id(JsonNode n) => n["id"]!.GetValue<Guid>();
+    private async Task NotifyAsync()
+    {
+        using var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(fx.Factory.Services);
+        await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<Rajex.Infrastructure.Services.Notifications.NotificationProcessor>(scope.ServiceProvider).RunOnceAsync();
+    }
     private static decimal D(JsonNode n, string p) => n[p]!.GetValue<decimal>();
     private static string S(JsonNode n, string p) => n[p]!.GetValue<string>();
 
@@ -122,8 +128,16 @@ public class PayrollTests(ApiFixture fx)
         Assert.Equal("payroll.state", (await c.Approver.PostAsync($"{co.Base}/payroll-runs/{id}/approve")).Code);
         (await c.Preparer.PostAsync($"{co.Base}/payroll-runs/{id}/submit")).EnsureOk();
         Assert.Equal(HttpStatusCode.Forbidden, (await c.Preparer.PostAsync($"{co.Base}/payroll-runs/{id}/approve")).Status);
+        await NotifyAsync();
+        var request = (await c.Approver.GetAsync($"{co.Base}/notifications")).Body!["page"]!["items"]!.AsArray()
+            .Single(n => n!["event"]!.GetValue<string>() == "payroll.submitted")!;
+        Assert.Equal("Payroll Jun 2026 awaits your approval", S(request, "title"));
+        Assert.Equal($"payroll/{id}", S(request, "link"));
         var approved = await c.Approver.PostAsync($"{co.Base}/payroll-runs/{id}/approve");
         approved.EnsureOk();
+        await NotifyAsync();
+        Assert.Contains((await c.Preparer.GetAsync($"{co.Base}/notifications")).Body!["page"]!["items"]!.AsArray(),
+            n => S(n!, "title").StartsWith("Payroll Jun 2026 was approved and posted"));
         Assert.Equal("Approved", S(approved.Body!, "status"));
         Assert.Equal(2, approved.Body!["journalIds"]!.AsArray().Count); // one per branch
         // Approving again changes nothing.

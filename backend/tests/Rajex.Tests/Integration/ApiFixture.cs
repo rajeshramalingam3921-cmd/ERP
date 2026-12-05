@@ -59,6 +59,8 @@ public sealed class ApiFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Jwt__SigningKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)));
         Environment.SetEnvironmentVariable("RateLimits__AuthPerMinute", "100000");
         Environment.SetEnvironmentVariable("RateLimits__GlobalPerMinute", "100000");
+        // Tests drive the notification processor and e-mail dispatcher directly, so the background worker is off.
+        Environment.SetEnvironmentVariable("Notifications__WorkerEnabled", "false");
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
         _ = Factory.Server; // start + migrate + bootstrap
     }

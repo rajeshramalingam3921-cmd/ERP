@@ -35,6 +35,12 @@ builder.Services.Configure<JwtOptions>(o =>
 });
 
 builder.Services.AddRajexInfrastructure(connectionString);
+builder.Services.Configure<Rajex.Infrastructure.Services.Notifications.NotificationOptions>(config.GetSection("Notifications"));
+var smtp = config.GetSection("Email:Smtp").Get<Rajex.Infrastructure.Services.Notifications.SmtpOptions>() ?? new();
+smtp.Validate();
+if (smtp.IsSet)
+    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Notifications.IEmailSender>(new Rajex.Infrastructure.Services.Notifications.SmtpEmailSender(smtp));
+if (config.GetValue("Notifications:WorkerEnabled", true)) builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<AuthService>();

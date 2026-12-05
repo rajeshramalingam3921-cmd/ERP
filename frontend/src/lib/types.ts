@@ -361,3 +361,16 @@ export type BankReconciliationStatement = {
   openingDifference: number; calculatedBankBalance: number; statementBalance: number | null; difference: number | null; basis: string;
 };
 export type BankingProviderStatus = { name: string; isConfigured: boolean; message: string };
+
+// Notifications (Phase 7)
+export type NotificationKind = "ApprovalRequest" | "Decision" | "Exception";
+export interface AppNotification {
+  id: string; kind: NotificationKind; event: string; title: string; body: string | null; link: string | null;
+  createdAt: string; readAt: string | null; resolvedAt: string | null;
+}
+export interface NotificationList { page: Paged<AppNotification>; unread: number }
+export interface NotificationSummary { unread: number; openRequests: number; latest: AppNotification[] }
+export interface NotificationSettings {
+  emailEnabled: boolean; email: string; channel: { configured: boolean; provider: string };
+  outbox: { pending: number; sent: number; failed: number; lastError: string | null } | null;
+}
