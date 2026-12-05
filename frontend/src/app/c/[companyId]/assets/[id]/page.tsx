@@ -13,6 +13,7 @@ import { TX_LABEL, txSummary } from "@/components/assets";
 import { EmployeeSelect, useEmployees } from "@/components/hr";
 import { AccountSelect, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Alert, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { Attachments } from "@/components/Attachments";
 
 type Tab = "transactions" | "schedule" | "history";
 
@@ -96,6 +97,7 @@ export default function AssetDetail() {
       {tab === "history" && <History a={a} />}
       {request && <RequestModal a={a} type={request} onClose={() => setRequest(null)} onDone={() => { setRequest(null); void refresh("Request saved; another user approves it."); }} />}
       <ReasonModal title="Reject asset transaction" open={!!rejecting} onClose={() => setRejecting(null)} busy={act.busy} onConfirm={(r) => rejecting && decide(rejecting, "reject", r)} />
+      <div className="no-print"><Attachments entityType="FixedAsset" entityId={id} /></div>
     </>
   );
 }

@@ -9,6 +9,7 @@ import type { TdsChallan } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { TdsChallanForm } from "@/components/TdsChallanForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function TdsChallanDetail() {
   const { id } = useParams<{ id: string }>();
@@ -80,6 +81,7 @@ export default function TdsChallanDetail() {
       <ReasonModal title="Reject challan" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={x.challanDate} what="challan"
         onConfirm={(body) => void call("cancel", body, () => "Challan cancelled.")} />
+      <div className="no-print"><Attachments entityType="TdsChallan" entityId={id} /></div>
     </>
   );
 }

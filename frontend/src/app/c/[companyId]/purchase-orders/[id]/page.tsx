@@ -11,6 +11,7 @@ import type { GoodsReceipt, Paged, PurchaseOrder } from "@/lib/types";
 import { Alert, Button, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function PurchaseOrderDetail() {
   const { id } = useParams<{ id: string }>();
@@ -87,6 +88,7 @@ export default function PurchaseOrderDetail() {
         footer={<><Button onClick={() => setDialog(null)}>Back</Button><Button variant="danger" busy={act.busy} onClick={() => void call("cancel", undefined, received ? "Order closed." : "Order cancelled.")}>{received ? "Short-close" : "Cancel order"}</Button></>}>
         <p>{received ? "No further goods can be received. Goods already received can still be invoiced." : "The order will be cancelled and any requisition quantity released."}</p>
       </Modal>
+      <div className="no-print"><Attachments entityType="PurchaseOrder" entityId={id} /></div>
     </>
   );
 }

@@ -10,6 +10,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Journal } from "@/lib/types";
 import { Alert, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { JournalForm } from "@/components/JournalForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function JournalDetail() {
   const { id } = useParams<{ id: string }>();
@@ -116,6 +117,7 @@ export default function JournalDetail() {
         footer={<><Button onClick={() => setDialog(null)}>Keep it</Button><Button variant="danger" busy={act.busy} onClick={() => void call("cancel", undefined, "Journal cancelled.")}>Cancel journal</Button></>}>
         <p>This unposted journal will be marked as cancelled. It never affected the ledger and will remain visible for audit.</p>
       </Modal>
+      <div className="no-print"><Attachments entityType="Journal" entityId={id} /></div>
     </>
   );
 }

@@ -12,6 +12,7 @@ import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/p
 import { DocumentMovements } from "@/components/inventory";
 import { CustomerNoteForm } from "@/components/CustomerNoteForm";
 import { TaxDocument } from "@/components/TaxDocument";
+import { Attachments } from "@/components/Attachments";
 
 export default function CustomerNoteDetail() {
   const { id } = useParams<{ id: string }>();
@@ -83,6 +84,7 @@ export default function CustomerNoteDetail() {
       <ReasonModal title={`Reject ${label.toLowerCase()}`} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={n.noteDate} what="note"
         onConfirm={(body) => void call("cancel", body, () => "Note cancelled.")} />
+      <div className="no-print"><Attachments entityType="CustomerNote" entityId={id} /></div>
     </>
   );
 }

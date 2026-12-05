@@ -21,3 +21,5 @@ test-results/
 .DS_Store
 .vscode/
 .idea/
+# Local attachment storage (development)
+App_Data/

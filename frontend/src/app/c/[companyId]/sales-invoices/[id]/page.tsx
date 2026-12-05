@@ -14,6 +14,7 @@ import { SalesInvoiceForm } from "@/components/SalesInvoiceForm";
 import { TaxDocument } from "@/components/TaxDocument";
 import { EInvoicePanel } from "@/components/EInvoicePanel";
 import { PdfButton } from "@/components/ExportButtons";
+import { Attachments } from "@/components/Attachments";
 
 export default function SalesInvoiceDetail() {
   const { id } = useParams<{ id: string }>();
@@ -99,6 +100,7 @@ export default function SalesInvoiceDetail() {
       <ReasonModal title="Reject invoice" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={inv.invoiceDate} what="invoice"
         onConfirm={(body) => void call("cancel", body, () => "Invoice cancelled.")} />
+      <div className="no-print"><Attachments entityType="SalesInvoice" entityId={id} /></div>
     </>
   );
 }

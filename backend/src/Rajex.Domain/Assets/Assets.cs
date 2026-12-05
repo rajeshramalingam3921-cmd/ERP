@@ -49,7 +49,7 @@ public enum AssetStatus { Draft, Capitalised, Disposed }
 /// A fixed asset. Cost and depreciation history live in <see cref="AssetBookEntry"/> rows; the running totals here are kept in step
 /// for quick checks. Depreciation settings may be revised; revisions apply prospectively from the next undepreciated month.
 /// </summary>
-public class FixedAsset : Entity, ICompanyOwned
+public class FixedAsset : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }

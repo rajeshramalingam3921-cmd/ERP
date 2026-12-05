@@ -72,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<Services.Notifications.NotificationProcessor>();
         services.AddScoped<Services.Notifications.NotificationService>();
         services.AddScoped<Services.Notifications.EmailDispatcher>();
+        services.TryAddSingleton<Services.Attachments.IFileStorage, Services.Attachments.UnconfiguredFileStorage>();
+        services.AddScoped<Services.Attachments.AttachmentService>();
         return services;
     }
 }

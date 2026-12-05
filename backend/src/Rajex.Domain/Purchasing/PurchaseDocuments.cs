@@ -10,7 +10,7 @@ public enum MatchStatus { NotApplicable, Matched, Exception }
 public enum PaymentStatus { Draft, PendingApproval, Posted, Cancelled }
 public enum PaymentMode { BankTransfer, Cheque, Upi, Cash, Other }
 
-public abstract class PurchaseDocument : Entity, ICompanyOwned
+public abstract class PurchaseDocument : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }

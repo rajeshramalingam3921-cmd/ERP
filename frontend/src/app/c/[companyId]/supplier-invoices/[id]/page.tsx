@@ -9,6 +9,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { SupplierInvoice } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, MatchBadge, ReasonModal } from "@/components/purchasing";
+import { Attachments } from "@/components/Attachments";
 
 export default function SupplierInvoiceDetail() {
   const { id } = useParams<{ id: string }>();
@@ -93,6 +94,7 @@ export default function SupplierInvoiceDetail() {
       <ReasonModal title="Reject invoice" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={inv.postingDate} what="invoice"
         onConfirm={(body) => void call("cancel", body, () => "Invoice cancelled.")} />
+      <div className="no-print"><Attachments entityType="SupplierInvoice" entityId={id} /></div>
     </>
   );
 }

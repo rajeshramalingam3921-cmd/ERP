@@ -62,7 +62,7 @@ public class TdsSectionRate
 public enum TdsChallanStatus { Draft, PendingApproval, Posted, Cancelled }
 
 /// <summary>Deposit of deducted TDS with the government: Dr TDS payable / Cr bank.</summary>
-public class TdsChallan : Entity, ICompanyOwned
+public class TdsChallan : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }

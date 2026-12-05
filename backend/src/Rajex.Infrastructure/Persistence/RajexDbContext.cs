@@ -93,6 +93,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<Rajex.Domain.Notifications.NotificationSourceEntry> NotificationSources => Set<Rajex.Domain.Notifications.NotificationSourceEntry>();
     public DbSet<Rajex.Domain.Notifications.UserNotificationSettings> UserNotificationSettings => Set<Rajex.Domain.Notifications.UserNotificationSettings>();
     public DbSet<Rajex.Domain.Notifications.EmailMessage> EmailMessages => Set<Rajex.Domain.Notifications.EmailMessage>();
+    public DbSet<Rajex.Domain.Documents.Attachment> Attachments => Set<Rajex.Domain.Documents.Attachment>();
     public DbSet<YearEndClosing> YearEndClosings => Set<YearEndClosing>();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
@@ -1206,6 +1207,21 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Subject).HasMaxLength(250);
             e.Property(x => x.Body).HasMaxLength(4000);
             e.Property(x => x.LastError).HasMaxLength(500);
+        });
+        m.Entity<Rajex.Domain.Documents.Attachment>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.EntityType, x.EntityId });
+            e.HasIndex(x => x.StorageKey).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UploadedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.RemovedBy).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.EntityType).HasMaxLength(60);
+            e.Property(x => x.FileName).HasMaxLength(160);
+            e.Property(x => x.ContentType).HasMaxLength(120);
+            e.Property(x => x.Sha256).HasMaxLength(64).IsFixedLength();
+            e.Property(x => x.StorageKey).HasMaxLength(120);
+            e.ToTable(t => t.HasCheckConstraint("ck_attachments", "size_bytes > 0 AND length(sha256) = 64 AND ((removed_at IS NULL AND removed_by IS NULL AND removal_reason IS NULL) OR (removed_at IS NOT NULL AND removed_by IS NOT NULL AND removal_reason IS NOT NULL))"));
         });
         m.Entity<BudgetLine>(e =>
         {

@@ -154,7 +154,7 @@ public class StockMovement : ICompanyOwned
     public Guid? CreatedBy { get; set; }
 }
 
-public class StockAdjustment : Entity, ICompanyOwned
+public class StockAdjustment : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }

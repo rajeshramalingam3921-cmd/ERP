@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-05 — Phase 7 in progress (steps 1–2 of 7: executive dashboard, budgets)._
+_Last updated: 2026-12-05 — Phase 7 delivered (all 7 steps); Phase 8 not started._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -175,7 +175,7 @@ must be entered — and checked against the law in force — before use.
 - **Fixed assets:** partial disposal, component accounting, revaluation, capitalisation directly from supplier
   bills or GRNs, asset verification/tagging workflows, and capital-work-in-progress
 
-## 7a. Phase 7 — Advanced reporting and integrations: in progress
+## 7a. Phase 7 — Advanced reporting and integrations: delivered
 
 Plan (each step is built, tested and pushed before the next):
 1. **Executive dashboard (MIS)** — delivered, see below
@@ -184,7 +184,7 @@ Plan (each step is built, tested and pushed before the next):
 4. **Bank reconciliation (statement import and matching) and a banking/payment provider interface** — delivered, see below
 5. **Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements** — delivered, see below
 6. **In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface** — delivered, see below
-7. Document attachments behind a storage interface; browser tests, documentation and full verification
+7. **Document attachments behind a storage interface; browser tests, documentation and full verification** — delivered, see below
 
 | Area | Delivered in step 1 |
 |---|---|
@@ -258,6 +258,31 @@ dashboard, and e-mailing documents (step 6 adds the e-mail channel).
 Not in step 6: push or SMS channels, digests, per-event preferences, budget-overrun and overdue-receivable alerts, notifications
 about e-invoice failures, and real-time delivery (the bell refreshes every minute and on navigation). The SMTP sender is tested
 against a local test server only; **no real mail provider has been connected or verified**.
+
+| Area | Delivered in step 7 |
+|---|---|
+| Attachments | Files on journals, requisitions, purchase orders, supplier bills and payments, sales orders, sales invoices, credit/debit notes, customer receipts, stock adjustments, TDS challans and fixed assets. **Permissions follow the document**: view needs the document's view permission and access to its branch; adding and removing needs the permission that prepares that document type. Other companies cannot see or reach a file |
+| Upload checks | Allowed: PDF, PNG, JPEG, XLSX, DOCX, CSV, TXT. The extension **and the file's leading bytes** must agree (a renamed executable is refused); size limit (default 10 MB, configurable) enforced while reading; file names cleaned of paths and reserved characters; content type set by the server |
+| Integrity | SHA-256 stored at upload and **verified on every download** (a file altered on disk is refused). Removal needs a reason and keeps the file and row; uploads and removals are audited; a database trigger rejects deleting attachment rows or changing anything other than the one-time removal |
+| Storage | `IFileStorage` interface; local-directory implementation (`Storage:LocalPath`, atomic writes, never overwrites, keys cannot escape the root). Outside Development/Testing, no path configured means attachments are **off** and the API says so (503) |
+| Web UI | **Attachments** panel on the twelve document pages: list, upload with description, download, remove with reason, show removed |
+
+Not in step 7: object storage (S3/Azure) adapters, virus scanning, previews/thumbnails, attachments on masters other than fixed
+assets (suppliers, customers, employees, items), and removal of the stored file itself (removed files stay on disk for the
+record). Backups of the storage directory must be arranged with the database backups (Phase 8).
+
+### Phase 7 verification (this session, end of Phase 7)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **268 passed, 0 failed** (31 new for attachments: 26 unit, 5 integration) |
+| `has-pending-model-changes` | No pending changes |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
+| Playwright e2e against production-mode API + built web (`rajex_e2e_p7` database, migrations applied on start) | **17 passed, 0 failed** (the 16 earlier specs plus the new attachments spec) |
+| NuGet vulnerable-package scan (incl. transitive) | None |
+| `npm audit` | 0 vulnerabilities |
+| Docker images / Compose stack, GitHub Actions | **Not run in Phase 7** |
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -473,18 +498,18 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
   through the advances workflow instead.
 
 ## 10. Remaining phases
-7. Advanced reporting and integrations — **in progress** (see 7a)
+7. Advanced reporting and integrations — **delivered** (see 7a)
 8. Flutter mobile apps, deployment automation, monitoring, production readiness review
 
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
 ## 11. Production readiness checklist (open items)
-- [ ] Managed PostgreSQL with automated backups and a scheduled restore drill
+- [ ] Managed PostgreSQL with automated backups and a scheduled restore drill (include the attachment storage directory)
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
 - [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)
 - [ ] CI run green on GitHub; staging environment; release process
-- [ ] Phases 7–8 complete and verified; GST/TDS rules verified against current official requirements
+- [ ] Phase 8 complete and verified; GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
 - [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

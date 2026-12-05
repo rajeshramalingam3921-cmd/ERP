@@ -5,7 +5,7 @@ namespace Rajex.Domain.Accounting;
 public enum JournalStatus { Draft, PendingApproval, Posted, Reversed, Cancelled }
 public enum JournalType { Manual, Opening, Reversal, System }
 
-public class Journal : Entity, ICompanyOwned
+public class Journal : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }

@@ -9,6 +9,7 @@ import type { Requisition } from "@/lib/types";
 import { Alert, Button, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { RequisitionForm } from "@/components/RequisitionForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function RequisitionDetail() {
   const { id } = useParams<{ id: string }>();
@@ -67,6 +68,7 @@ export default function RequisitionDetail() {
         footer={<><Button onClick={() => setDialog(null)}>Back</Button><Button variant="danger" busy={act.busy} onClick={() => void call("cancel", undefined, ordered ? "Closed." : "Cancelled.")}>{ordered ? "Close" : "Cancel requisition"}</Button></>}>
         <p>{ordered ? "The remaining quantity will no longer be available for ordering." : "The requisition will be marked cancelled."}</p>
       </Modal>
+      <div className="no-print"><Attachments entityType="PurchaseRequisition" entityId={id} /></div>
     </>
   );
 }

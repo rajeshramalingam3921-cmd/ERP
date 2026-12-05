@@ -374,3 +374,15 @@ export interface NotificationSettings {
   emailEnabled: boolean; email: string; channel: { configured: boolean; provider: string };
   outbox: { pending: number; sent: number; failed: number; lastError: string | null } | null;
 }
+
+export type AttachmentEntityType =
+  | "Journal" | "PurchaseRequisition" | "PurchaseOrder" | "SupplierInvoice" | "SupplierPayment" | "SalesOrder" | "SalesInvoice"
+  | "CustomerNote" | "CustomerReceipt" | "StockAdjustment" | "TdsChallan" | "FixedAsset";
+
+export type Attachment = {
+  id: string; entityType: AttachmentEntityType; entityId: string; fileName: string; contentType: string; sizeBytes: number; sha256: string;
+  description: string | null; uploadedBy: string; uploadedByName: string | null; uploadedAt: string;
+  removedBy: string | null; removedByName: string | null; removedAt: string | null; removalReason: string | null;
+};
+
+export type AttachmentList = { items: Attachment[]; canAttach: boolean; storageConfigured: boolean; maxBytes: number; allowedExtensions: string[] };

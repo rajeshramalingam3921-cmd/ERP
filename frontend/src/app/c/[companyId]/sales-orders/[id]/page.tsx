@@ -12,6 +12,7 @@ import { Alert, Button, Loading, Modal, PageHeader, StatusBadge } from "@/compon
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { SalesLinesTable } from "@/components/sales";
 import { SalesDocForm } from "@/components/SalesDocForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function SalesOrderDetail() {
   const { id } = useParams<{ id: string }>();
@@ -91,6 +92,7 @@ export default function SalesOrderDetail() {
         footer={<><Button onClick={() => setDialog(null)}>Back</Button><Button variant="danger" busy={act.busy} onClick={() => void call("cancel", undefined, (x) => (x.status === "Closed" ? "Order closed." : "Order cancelled."))}>{progressed ? "Short-close" : "Cancel order"}</Button></>}>
         <p>{progressed ? "Nothing further can be delivered against this order. Deliveries already made can still be invoiced." : "The order will be cancelled and stay visible for audit."}</p>
       </Modal>
+      <div className="no-print"><Attachments entityType="SalesOrder" entityId={id} /></div>
     </>
   );
 }

@@ -39,6 +39,7 @@ public sealed class ApiFixture : IAsyncLifetime
     private string? _server;
     public string DbName { get; } = "rajex_test_" + Guid.NewGuid().ToString("N")[..12];
     public string ConnectionString { get; private set; } = "";
+    public string StoragePath { get; private set; } = "";
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
     public async Task InitializeAsync()
@@ -61,6 +62,8 @@ public sealed class ApiFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("RateLimits__GlobalPerMinute", "100000");
         // Tests drive the notification processor and e-mail dispatcher directly, so the background worker is off.
         Environment.SetEnvironmentVariable("Notifications__WorkerEnabled", "false");
+        StoragePath = Path.Combine(Path.GetTempPath(), "rajex-test-files-" + Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable("Storage__LocalPath", StoragePath);
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
         _ = Factory.Server; // start + migrate + bootstrap
     }
@@ -69,6 +72,7 @@ public sealed class ApiFixture : IAsyncLifetime
     {
         if (string.IsNullOrEmpty(_server)) return;
         await Factory.DisposeAsync();
+        if (Directory.Exists(StoragePath)) Directory.Delete(StoragePath, recursive: true);
         NpgsqlConnection.ClearAllPools();
         await using var c = new NpgsqlConnection(_server);
         await c.OpenAsync();

@@ -9,6 +9,7 @@ import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { DocumentMovements } from "@/components/inventory";
 import { StockAdjustmentForm } from "@/components/StockAdjustmentForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function StockAdjustmentDetail() {
   const { id } = useParams<{ id: string }>();
@@ -70,6 +71,7 @@ export default function StockAdjustmentDetail() {
         note="The adjustment returns to draft with your reason." onConfirm={(reason) => void call("reject", { reason }, "Rejected; returned to draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={a.adjustmentDate} what="adjustment"
         onConfirm={(body) => void call("cancel", body, posted ? "Reversed: stock and journal restored." : "Cancelled.")} />
+      <div className="no-print"><Attachments entityType="StockAdjustment" entityId={id} /></div>
     </>
   );
 }

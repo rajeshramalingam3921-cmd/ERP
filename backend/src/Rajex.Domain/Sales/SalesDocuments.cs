@@ -12,7 +12,7 @@ public enum NoteKind { CreditNote, DebitNote }
 public enum NoteReason { SalesReturn, PriceAdjustment, Discount, Deficiency, Other }
 public enum NoteStatus { Draft, PendingApproval, Posted, Cancelled }
 
-public abstract class SalesDocument : Entity, ICompanyOwned
+public abstract class SalesDocument : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }

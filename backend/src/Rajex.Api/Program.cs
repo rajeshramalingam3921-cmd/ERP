@@ -41,6 +41,17 @@ smtp.Validate();
 if (smtp.IsSet)
     builder.Services.AddSingleton<Rajex.Infrastructure.Services.Notifications.IEmailSender>(new Rajex.Infrastructure.Services.Notifications.SmtpEmailSender(smtp));
 if (config.GetValue("Notifications:WorkerEnabled", true)) builder.Services.AddHostedService<NotificationWorker>();
+builder.Services.Configure<Rajex.Infrastructure.Services.Attachments.AttachmentOptions>(config.GetSection("Attachments"));
+var attachmentMax = config.GetValue("Attachments:MaxBytes", 10L * 1024 * 1024);
+if (attachmentMax < 1024 || attachmentMax > Rajex.Api.Controllers.AttachmentsController.BodyCeiling - 1024 * 1024)
+    throw new InvalidOperationException("Attachments__MaxBytes must be between 1 KB and 31 MB.");
+// Attachments are stored only where a directory is configured. Development and Testing fall back to a folder under the content
+// root; any other environment without Storage:LocalPath runs with uploads disabled (503 storage.not_configured).
+var storagePath = config["Storage:LocalPath"];
+if (string.IsNullOrWhiteSpace(storagePath) && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
+    storagePath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "attachments");
+if (!string.IsNullOrWhiteSpace(storagePath))
+    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Attachments.IFileStorage>(new Rajex.Infrastructure.Services.Attachments.LocalFileStorage(storagePath));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<AuthService>();

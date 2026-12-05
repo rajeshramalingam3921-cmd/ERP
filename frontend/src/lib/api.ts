@@ -40,11 +40,13 @@ type Opts = { method?: string; body?: unknown; headers?: Record<string, string>;
 
 export async function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
   const headers: Record<string, string> = { ...(opts.headers ?? {}) };
-  if (opts.body !== undefined) headers["content-type"] = "application/json";
+  // FormData (file uploads) is sent as-is so the browser sets the multipart boundary; everything else is JSON.
+  const form = typeof FormData !== "undefined" && opts.body instanceof FormData;
+  if (opts.body !== undefined && !form) headers["content-type"] = "application/json";
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
   const res = await fetch(path, {
     method: opts.method ?? "GET", headers, credentials: "same-origin",
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body: opts.body === undefined ? undefined : form ? (opts.body as FormData) : JSON.stringify(opts.body),
   });
   if (res.status === 401 && retry && !path.startsWith("/api/v1/auth/login")) {
     if (await refreshSession()) return api<T>(path, opts, false);

@@ -9,6 +9,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { SupplierPayment } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
+import { Attachments } from "@/components/Attachments";
 
 export default function PaymentDetail() {
   const { id } = useParams<{ id: string }>();
@@ -75,6 +76,7 @@ export default function PaymentDetail() {
       <ReasonModal title="Reject payment" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={p.paymentDate} what="payment"
         onConfirm={(body) => void call("cancel", body, () => "Payment cancelled.")} />
+      <div className="no-print"><Attachments entityType="SupplierPayment" entityId={id} /></div>
     </>
   );
 }

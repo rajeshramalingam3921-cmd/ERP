@@ -72,6 +72,8 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         DbUpdateConcurrencyException => (409, "concurrency", "The record was changed by someone else. Reload and try again."),
         DbUpdateException { InnerException: PostgresException pg } => MapPg(pg),
         PostgresException pg => MapPg(pg),
+        Rajex.Infrastructure.Services.Attachments.StorageNotConfiguredException => (503, "storage.not_configured", "File storage is not configured on this server, so attachments are unavailable."),
+        BadHttpRequestException { StatusCode: 413 } => (413, "attachment.too_large", "The upload is larger than the server accepts."),
         BadHttpRequestException => (400, "bad_request", "The request was malformed."),
         OperationCanceledException => (499, "cancelled", "The request was cancelled."),
         _ => (500, "server_error", "An unexpected error occurred."),

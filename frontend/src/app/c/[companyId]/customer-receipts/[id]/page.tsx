@@ -8,6 +8,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { CustomerReceipt } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink } from "@/components/purchasing";
+import { Attachments } from "@/components/Attachments";
 
 export default function ReceiptDetail() {
   const { id } = useParams<{ id: string }>();
@@ -63,6 +64,7 @@ export default function ReceiptDetail() {
       </div>
       <CancelModal open={cancelling} onClose={() => setCancelling(false)} busy={act.busy} posted={posted} minDate={r.receiptDate} what="receipt"
         onConfirm={(body) => void call("cancel", body, "Receipt cancelled.")} />
+      <div className="no-print"><Attachments entityType="CustomerReceipt" entityId={id} /></div>
     </>
   );
 }
