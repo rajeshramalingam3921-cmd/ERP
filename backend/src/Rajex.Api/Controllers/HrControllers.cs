@@ -34,3 +34,55 @@ public class EmployeesController(EmployeeService svc) : PurchasingControllerBase
     [HttpPost("employees/{id:guid}/exit")] public Task<EmployeeView> Exit(Guid companyId, Guid id, ExitInput b, CancellationToken ct) => svc.ExitAsync(Actor, id, b, ct);
     [HttpPost("employees/{id:guid}/reinstate")] public Task<EmployeeView> Reinstate(Guid companyId, Guid id, ReinstateInput b, CancellationToken ct) => svc.ReinstateAsync(Actor, id, b, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}")]
+public class AttendanceController(AttendanceService svc) : PurchasingControllerBase
+{
+    [HttpGet("hr-settings")] public Task<HrSettingsView> Settings(Guid companyId, CancellationToken ct) => svc.SettingsAsync(Actor, ct);
+    [HttpPut("hr-settings")] public Task<HrSettingsView> UpdateSettings(Guid companyId, HrSettingsInput b, CancellationToken ct) => svc.UpdateSettingsAsync(Actor, b, ct);
+
+    [HttpGet("holidays")] public Task<List<HolidayView>> Holidays(Guid companyId, [FromQuery] int? year, CancellationToken ct) => svc.HolidaysAsync(Actor, year, ct);
+    [HttpPost("holidays")] public Task<HolidayView> AddHoliday(Guid companyId, HolidayInput b, CancellationToken ct) => svc.AddHolidayAsync(Actor, b, ct);
+    [HttpDelete("holidays/{id:guid}")]
+    public async Task<IActionResult> DeleteHoliday(Guid companyId, Guid id, CancellationToken ct) { await svc.DeleteHolidayAsync(Actor, id, ct); return NoContent(); }
+
+    [HttpGet("leave-types")] public Task<List<LeaveTypeView>> LeaveTypes(Guid companyId, CancellationToken ct) => svc.LeaveTypesAsync(Actor, ct);
+    [HttpPost("leave-types")] public Task<LeaveTypeView> CreateLeaveType(Guid companyId, LeaveTypeInput b, CancellationToken ct) => svc.SaveLeaveTypeAsync(Actor, null, b, ct);
+    [HttpPut("leave-types/{id:guid}")] public Task<LeaveTypeView> UpdateLeaveType(Guid companyId, Guid id, LeaveTypeInput b, CancellationToken ct) => svc.SaveLeaveTypeAsync(Actor, id, b, ct);
+
+    [HttpPost("leave-credits")] public Task<LeaveLedgerView> Credit(Guid companyId, LeaveCreditInput b, CancellationToken ct) => svc.CreditAsync(Actor, b, ct);
+    [HttpGet("employees/{id:guid}/leave-balances")]
+    public Task<List<LeaveBalanceView>> Balances(Guid companyId, Guid id, [FromQuery] DateOnly? asOf, CancellationToken ct) => svc.BalancesAsync(Actor, id, asOf, ct);
+    [HttpGet("employees/{id:guid}/leave-ledger")]
+    public Task<List<LeaveLedgerView>> Ledger(Guid companyId, Guid id, [FromQuery] Guid? leaveTypeId, CancellationToken ct) => svc.LedgerAsync(Actor, id, leaveTypeId, ct);
+
+    [HttpGet("leave-applications")]
+    public Task<Paged<LeaveApplicationView>> Applications(Guid companyId, [FromQuery] Guid? employeeId, [FromQuery] LeaveStatus? status, [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ApplicationsAsync(Actor, employeeId, status, from, to, new PageRequest(page, pageSize), ct);
+    [HttpGet("leave-applications/{id:guid}")] public Task<LeaveApplicationView> Application(Guid companyId, Guid id, CancellationToken ct) => svc.GetApplicationAsync(Actor, id, ct);
+    [HttpPost("leave-applications")]
+    public async Task<ActionResult<LeaveApplicationView>> Apply(Guid companyId, LeaveApplicationInput b, CancellationToken ct)
+    {
+        var v = await svc.ApplyAsync(Actor, b, ct);
+        return CreatedAtAction(nameof(Application), new { companyId, id = v.Id }, v);
+    }
+    [HttpPost("leave-applications/{id:guid}/approve")]
+    public Task<LeaveApplicationView> Approve(Guid companyId, Guid id, LeaveDecisionInput? b, CancellationToken ct) => svc.ApproveAsync(Actor, id, b ?? new(null), ct);
+    [HttpPost("leave-applications/{id:guid}/reject")]
+    public Task<LeaveApplicationView> Reject(Guid companyId, Guid id, LeaveDecisionInput b, CancellationToken ct) => svc.RejectAsync(Actor, id, b, ct);
+    [HttpPost("leave-applications/{id:guid}/cancel")]
+    public Task<LeaveApplicationView> Cancel(Guid companyId, Guid id, LeaveDecisionInput? b, CancellationToken ct) => svc.CancelAsync(Actor, id, b ?? new(null), ct);
+
+    [HttpGet("attendance")]
+    public Task<AttendanceSheetView> Sheet(Guid companyId, [FromQuery] DateOnly month, [FromQuery] Guid? branchId, CancellationToken ct) => svc.SheetAsync(Actor, month, branchId, ct);
+    [HttpPost("attendance")]
+    public async Task<object> Mark(Guid companyId, AttendanceMarkInput b, CancellationToken ct) => new { changed = await svc.MarkAsync(Actor, b, ct) };
+    [HttpGet("attendance/summary")]
+    public Task<AttendanceMonthView> Summary(Guid companyId, [FromQuery] DateOnly month, [FromQuery] Guid? branchId, CancellationToken ct) => svc.SummaryAsync(Actor, month, branchId, ct);
+    [HttpPost("attendance/months/{month}/lock")]
+    public Task<AttendanceMonthView> Lock(Guid companyId, DateOnly month, CancellationToken ct) => svc.LockAsync(Actor, month, ct);
+    [HttpPost("attendance/months/{month}/unlock")]
+    public Task<AttendanceMonthView> Unlock(Guid companyId, DateOnly month, UnlockInput b, CancellationToken ct) => svc.UnlockAsync(Actor, month, b, ct);
+}

@@ -85,6 +85,13 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<Designation> Designations => Set<Designation>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EmploymentEvent> EmploymentEvents => Set<EmploymentEvent>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<LeaveLedgerEntry> LeaveLedger => Set<LeaveLedgerEntry>();
+    public DbSet<LeaveApplication> LeaveApplications => Set<LeaveApplication>();
+    public DbSet<AttendanceEntry> AttendanceEntries => Set<AttendanceEntry>();
+    public DbSet<AttendanceMonth> AttendanceMonths => Set<AttendanceMonth>();
+    public DbSet<AttendanceSummary> AttendanceSummaries => Set<AttendanceSummary>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -107,6 +114,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.InventoryValuationMethod).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.B2clThreshold).HasPrecision(18, 2);
             e.Property(x => x.LutNumber).HasMaxLength(50);
+            e.Property(x => x.WeeklyOffDays).HasMaxLength(80);
+            e.Property(x => x.UnmarkedAttendance).HasConversion<string>().HasMaxLength(20);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_companies_fy_month", "financial_year_start_month BETWEEN 1 AND 12");
@@ -751,6 +760,71 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Details).HasMaxLength(1000);
             e.Property(x => x.Notes).HasMaxLength(500);
+        });
+        m.Entity<Holiday>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Date, x.BranchId });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Name).HasMaxLength(200);
+        });
+        m.Entity<LeaveType>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Version).IsRowVersion();
+        });
+        m.Entity<LeaveLedgerEntry>(e =>
+        {
+            e.ToTable("leave_ledger", t => t.HasCheckConstraint("ck_leave_ledger_days", "days <> 0 AND (days * 2) = trunc(days * 2)"));
+            e.HasIndex(x => new { x.EmployeeId, x.LeaveTypeId, x.Date });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LeaveType>().WithMany().HasForeignKey(x => x.LeaveTypeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LeaveApplication>().WithMany().HasForeignKey(x => x.LeaveApplicationId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Days).HasPrecision(7, 1);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Notes).HasMaxLength(500);
+        });
+        m.Entity<LeaveApplication>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Status, x.FromDate });
+            e.HasIndex(x => new { x.EmployeeId, x.FromDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LeaveType>().WithMany().HasForeignKey(x => x.LeaveTypeId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Days).HasPrecision(7, 1);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_leave_applications", "to_date >= from_date AND days > 0"));
+        });
+        m.Entity<AttendanceEntry>(e =>
+        {
+            e.HasIndex(x => new { x.EmployeeId, x.Date }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Date });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Notes).HasMaxLength(200);
+        });
+        m.Entity<AttendanceMonth>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Month }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Summaries).WithOne().HasForeignKey(x => x.AttendanceMonthId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_attendance_months", "extract(day from month) = 1 AND (is_locked = (locked_at IS NOT NULL))"));
+        });
+        m.Entity<AttendanceSummary>(e =>
+        {
+            e.HasIndex(x => new { x.AttendanceMonthId, x.EmployeeId }).IsUnique();
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            foreach (var p in new[] { "WorkingDays", "NonWorkingDays", "PresentDays", "PaidLeaveDays", "UnpaidLeaveDays", "AbsentDays", "UnmarkedDays", "LopDays", "PayableDays" })
+                e.Property(p).HasPrecision(5, 1);
         });
 
         m.Entity<GstPortalRequest>(e =>

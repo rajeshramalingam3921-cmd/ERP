@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Tax.TaxReportService>();
         services.AddScoped<Services.Tax.EInvoiceService>();
         services.AddScoped<Services.Hr.EmployeeService>();
+        services.AddScoped<Services.Hr.AttendanceService>();
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
         services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
         return services;

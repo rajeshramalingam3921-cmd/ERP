@@ -41,6 +41,9 @@ public class Company : Entity
     public DateOnly? LutValidTo { get; set; }
     /// <summary>Round TDS to whole rupees (otherwise to paise).</summary>
     public bool TdsRoundToRupee { get; set; } = true;
+    /// <summary>Weekly off days for attendance and leave, as comma-separated day names (for example "Sunday" or "Saturday,Sunday"). Empty = none.</summary>
+    public string WeeklyOffDays { get; set; } = "Sunday";
+    public Hr.UnmarkedAttendance UnmarkedAttendance { get; set; } = Hr.UnmarkedAttendance.Present;
     public bool IsActive { get; set; } = true;
 }
 
