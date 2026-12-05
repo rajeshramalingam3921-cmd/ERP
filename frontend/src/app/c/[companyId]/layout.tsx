@@ -10,7 +10,7 @@ import { Alert, Loading } from "@/components/ui";
 
 type NavItem = { href: string; label: string; icon: string; perm?: string | string[] };
 const NAV: { section: string; items: NavItem[] }[] = [
-  { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧", perm: "reports.view" }] },
+  { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧" }] },
   { section: "Accounting", items: [
     { href: "journals", label: "Journals", icon: "≡", perm: "journal.view" },
     { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },

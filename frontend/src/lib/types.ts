@@ -266,3 +266,23 @@ export type EInvoiceState = { invoiceId: string; eInvoiceStatus: "None" | "Activ
 export type EInvoiceReadiness = { invoiceId: string; ready: boolean; issues: string[]; provider: string; providerConfigured: boolean; eInvoiceStatus: string; ewayBillStatus: string };
 export type GstPortalLog = { id: string; at: string; operation: "GenerateIrn" | "CancelIrn" | "GenerateEwayBill" | "CancelEwayBill"; outcome: "Succeeded" | "Rejected" | "Failed" | "NotConfigured";
   provider: string; reference: string | null; errorCode: string | null; message: string | null; durationMs: number; by: string | null };
+
+export type AccountBalance = { accountId: string; code: string; name: string; balance: number };
+export type PartyTotal = { id: string; name: string; amount: number };
+export type AgingSummary = { asOf: string; notDue: number; overdue: number; over90: number; openDocuments: number };
+export type ExecutiveDashboard = {
+  from: string; to: string; branchId: string | null; previousFrom: string; previousTo: string;
+  finance: {
+    cashAndBank: AccountBalance[]; cashAndBankTotal: number; receivables: number; payables: number; income: number; expenses: number; netProfit: number;
+    previousIncome: number; previousExpenses: number; previousNetProfit: number; trend: { month: string; income: number; expenses: number }[]; topExpenses: StatementLine[];
+    draftJournals: number; recentJournals: Dashboard["recent"];
+  } | null;
+  sales: { invoices: number; notes: number; netSales: number; taxAmount: number; totalAmount: number; previousNetSales: number; topCustomers: PartyTotal[]; receivables: AgingSummary | null } | null;
+  purchases: { bills: number; netPurchases: number; taxAmount: number; totalAmount: number; previousNetPurchases: number; topSuppliers: PartyTotal[]; payables: AgingSummary | null } | null;
+  trade: { month: string; sales: number | null; purchases: number | null }[] | null;
+  inventory: { asOf: string; stockValue: number; itemsInStock: number; belowReorder: number; lowStock: { itemId: string; code: string; name: string; onHand: number; reorderLevel: number; reorderQuantity: number }[] } | null;
+  tax: { asOf: string; outputGst: number; inputGst: number; netGst: number; tdsPayable: number; tdsReceivable: number } | null;
+  approvals: { kind: string; label: string; count: number }[];
+  branches: { branchId: string; code: string; name: string; income: number; expenses: number; netProfit: number; netSales: number | null }[] | null;
+  notes: string[];
+};

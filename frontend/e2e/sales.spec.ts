@@ -154,5 +154,17 @@ test.describe.serial("Phase 3 order-to-cash", () => {
 
     await nav(page, "Trial balance").click();
     await expect(page.getByText("✓ Balanced")).toBeVisible();
+
+    // The executive dashboard's sales tile drills down to the same register total.
+    await nav(page, "Dashboard").click();
+    const tile = page.locator(".stat").filter({ hasText: "Net sales (before tax)" });
+    await expect(tile).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Top customers (net sales)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Globex Retail" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Receivables aging" })).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}/dashboard.png`, fullPage: true });
+    await tile.getByRole("link").click();
+    await expect(page.getByRole("heading", { name: "Sales register" })).toBeVisible();
+    await expect(page.locator("tfoot").first()).toContainText("6,442.80");
   });
 });

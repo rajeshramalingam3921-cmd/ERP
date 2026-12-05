@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-05 — end of Phase 6 (HR, payroll and fixed assets)._
+_Last updated: 2026-12-05 — Phase 7 in progress (step 1 of 7: executive dashboard)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -174,6 +174,26 @@ must be entered — and checked against the law in force — before use.
 - **Biometric or shift-based attendance**, overtime, and employee self-service
 - **Fixed assets:** partial disposal, component accounting, revaluation, capitalisation directly from supplier
   bills or GRNs, asset verification/tagging workflows, and capital-work-in-progress
+
+## 7a. Phase 7 — Advanced reporting and integrations: in progress
+
+Plan (each step is built, tested and pushed before the next):
+1. **Executive dashboard (MIS)** — delivered, see below
+2. Budgets and budget-versus-actual reporting
+3. Cash-flow statement and year-end closing to retained earnings
+4. Bank reconciliation (statement import and matching) and a banking/payment provider interface
+5. Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements
+6. In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface
+7. Document attachments behind a storage interface; browser tests, documentation and full verification
+
+| Area | Delivered in step 1 |
+|---|---|
+| Executive dashboard | One endpoint (`reports/executive`) with date and branch filters and a comparison with the previous period of the same length. **Each section is computed by the server only when the user holds the permission of its source report**, so a user sees only what they could already open: finance (`reports.view`): net profit, income and expenses, cash and bank balances per ledger, receivables and payables control balances, monthly income/expense trend, largest expenses, recent journals; sales (`sales.view`): net sales before tax as on the sales register, top customers, receivables aging; purchases (`purchase.view`): posted supplier bills by posting date, top suppliers, payables aging; inventory (`inventory.view`): stock value from stock movements, items at or below reorder level; tax (`tax.view`): output and input GST, net GST before set-off rules, TDS payable and receivable from the ledgers; approvals: documents waiting in each queue the user may decide; branch performance (more than one branch visible, no branch filter) |
+| Drill-down | Every tile and table row links to its source: P&L, sales register, aging reports, account ledger, customer/supplier ledger, stock summary and availability, GST reconciliation and TDS reports, and the approval queues |
+| Web UI | The dashboard page now uses the executive endpoint and is open to every role (sections depend on permissions); the income/expense chart component also draws sales against purchases |
+
+Not in step 1: budget versus actual (step 2); Excel/PDF export of the dashboard (step 5). Aging is company-wide and is not shown when one
+branch is selected; payroll and depreciation runs are company-wide approval queues and are counted only without a branch filter.
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -388,8 +408,8 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **Payroll payment date** must be on or after the last day of the payroll month; mid-month advances are paid
   through the advances workflow instead.
 
-## 10. Remaining phases (not started)
-7. Advanced MIS, Excel/PDF exports, notifications, external integrations
+## 10. Remaining phases
+7. Advanced reporting and integrations — **in progress** (see 7a)
 8. Flutter mobile apps, deployment automation, monitoring, production readiness review
 
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →

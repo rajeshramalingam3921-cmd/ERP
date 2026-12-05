@@ -220,6 +220,14 @@ enforced a second time by PostgreSQL triggers.
 - **Database triggers** (migrations `HrMasters` … `FixedAssets`) keep employment events, the leave ledger and asset
   book entries append-only and guard payslip and depreciation lines once a run leaves draft.
 
+## Executive dashboard (Phase 7)
+`MisService.ExecutiveAsync` assembles the dashboard from the existing report services and the same queries they use
+(`ReportService` for ledger figures, `SalesReportService`/`PurchaseReportService` for aging, posted sales documents as on the
+sales register, posted supplier bills by posting date, stock movements for stock value). Each section is added only when the
+actor has the permission of its source report; approval counts only for queues the actor may decide; everything is limited
+to the actor's branch scope or the chosen branch. Nothing is cached, so every figure reconciles with its report (covered by
+`MisTests`).
+
 ## Reports
 Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) and sales reports (receivables
 aging, customer ledger, sales register, pending orders) are computed the same way. Inventory reports (stock

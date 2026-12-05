@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<MasterDataService>();
         services.AddScoped<JournalService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<MisService>();
         services.AddScoped<UserAdminService>();
         services.AddScoped<PurchasingSupport>();
         services.AddScoped<SupplierService>();

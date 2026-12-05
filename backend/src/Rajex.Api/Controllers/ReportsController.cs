@@ -8,12 +8,16 @@ namespace Rajex.Api.Controllers;
 /// <summary>Financial reports. Add ?format=csv to download a CSV file.</summary>
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/reports")]
-public class ReportsController(ReportService reports) : ControllerBase
+public class ReportsController(ReportService reports, MisService mis) : ControllerBase
 {
     private Actor Actor => HttpContext.GetActor();
 
     [HttpGet("dashboard")]
     public Task<Dashboard> Dashboard(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct) => reports.DashboardAsync(Actor, from, to, branchId, ct);
+
+    /// <summary>Executive dashboard: each section is included only when the user may see its source report.</summary>
+    [HttpGet("executive")]
+    public Task<ExecutiveDashboard> Executive(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct) => mis.ExecutiveAsync(Actor, from, to, branchId, ct);
 
     [HttpGet("trial-balance")]
     public async Task<IActionResult> TrialBalance(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, string? format, CancellationToken ct)
