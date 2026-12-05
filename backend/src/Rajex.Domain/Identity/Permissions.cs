@@ -52,6 +52,9 @@ public static class Permissions
     public const string PayrollView = "payroll.view";
     public const string PayrollManage = "payroll.manage";
     public const string PayrollApprove = "payroll.approve";
+    public const string AssetsView = "assets.view";
+    public const string AssetsManage = "assets.manage";
+    public const string AssetsApprove = "assets.approve";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -104,6 +107,9 @@ public static class Permissions
         [PayrollView] = "View pay components, employees' salary structures and payroll",
         [PayrollManage] = "Set up pay components and salary structures; prepare payroll, advances and reimbursements; record salary payments",
         [PayrollApprove] = "Approve payroll runs, employee advances and reimbursements; cancel approved payroll",
+        [AssetsView] = "View fixed assets, categories, depreciation and asset reports",
+        [AssetsManage] = "Register assets and categories; request capitalisation, transfers, impairment, disposal and revisions; prepare depreciation",
+        [AssetsApprove] = "Approve asset transactions and post or reverse depreciation",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -123,5 +129,7 @@ public static class Permissions
         ["HR"] = [CompanyView, HrView, HrManage, HrPersonal, HrAttendance, HrApprove],
         ["Payroll"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollManage],
         ["Payroll approver"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollApprove],
+        ["Asset manager"] = [CompanyView, AccountsView, SuppliersView, CustomersView, HrView, AssetsView, AssetsManage],
+        ["Asset approver"] = [CompanyView, AccountsView, AssetsView, AssetsApprove],
     };
 }

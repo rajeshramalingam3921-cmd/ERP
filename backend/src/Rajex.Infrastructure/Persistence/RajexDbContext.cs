@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Accounting;
+using Rajex.Domain.Assets;
 using Rajex.Domain.Audit;
 using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
@@ -104,6 +105,13 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<Payslip> Payslips => Set<Payslip>();
     public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
     public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
+    public DbSet<AssetCategory> AssetCategories => Set<AssetCategory>();
+    public DbSet<AssetCategoryTaxRate> AssetCategoryTaxRates => Set<AssetCategoryTaxRate>();
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+    public DbSet<AssetTransaction> AssetTransactions => Set<AssetTransaction>();
+    public DbSet<DepreciationRun> DepreciationRuns => Set<DepreciationRun>();
+    public DbSet<DepreciationLine> DepreciationLines => Set<DepreciationLine>();
+    public DbSet<AssetBookEntry> AssetBookEntries => Set<AssetBookEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -977,6 +985,115 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.CancelReason).HasMaxLength(500);
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_salary_payments", "amount > 0 AND employees > 0"));
+        });
+
+        m.Entity<AssetCategory>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AssetAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccumulatedDepreciationAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.DepreciationExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.DisposalGainAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.DisposalLossAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.TaxRates).WithOne().HasForeignKey(x => x.AssetCategoryId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.DefaultMethod).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.DefaultWdvRate).HasPrecision(7, 4);
+            e.Property(x => x.DefaultResidualPercent).HasPrecision(7, 4);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_asset_categories",
+                "accumulated_depreciation_account_id <> asset_account_id AND default_residual_percent >= 0 AND default_residual_percent < 100 AND tax_opening_wdv >= 0"
+                + " AND (default_useful_life_months IS NULL OR default_useful_life_months > 0) AND (default_wdv_rate IS NULL OR (default_wdv_rate > 0 AND default_wdv_rate <= 100))"
+                + " AND (tax_half_rate_days_threshold IS NULL OR tax_half_rate_days_threshold > 0)"));
+        });
+        m.Entity<AssetCategoryTaxRate>(e =>
+        {
+            e.HasIndex(x => new { x.AssetCategoryId, x.EffectiveFrom }).IsUnique();
+            e.Property(x => x.Rate).HasPrecision(7, 4);
+            e.ToTable(t => t.HasCheckConstraint("ck_asset_category_tax_rates", "rate >= 0 AND rate <= 100"));
+        });
+        m.Entity<FixedAsset>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasIndex(x => x.CategoryId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AssetCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.CustodianId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.SerialNumber).HasMaxLength(100);
+            e.Property(x => x.Location).HasMaxLength(200);
+            e.Property(x => x.Method).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.WdvRate).HasPrecision(7, 4);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_fixed_assets",
+                "cost >= 0 AND residual_value >= 0 AND accumulated_depreciation >= 0 AND accumulated_depreciation <= cost AND months_depreciated >= 0"
+                + " AND (useful_life_months IS NULL OR useful_life_months > 0) AND (wdv_rate IS NULL OR (wdv_rate > 0 AND wdv_rate <= 100))"
+                + " AND (depreciated_to IS NULL OR extract(day from depreciated_to) = 1)"
+                + " AND (status = 'Draft' OR capitalisation_date IS NOT NULL) AND ((status = 'Disposed') = (disposal_date IS NOT NULL))"));
+        });
+        m.Entity<AssetTransaction>(e =>
+        {
+            e.HasIndex(x => x.AssetId).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ix_asset_transactions_one_pending");
+            e.HasIndex(x => new { x.AssetId, x.Date });
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.CreditAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ProceedsAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ClearingAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.ToBranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ToCustodianId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.PartyType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Method).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.WdvRate).HasPrecision(7, 4);
+            e.Property(x => x.ToLocation).HasMaxLength(200);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_asset_transactions",
+                "amount >= 0 AND opening_accumulated >= 0 AND opening_months_depreciated >= 0 AND ((status = 'Posted') = (decided_at IS NOT NULL) OR status IN ('Rejected', 'Cancelled'))"));
+        });
+        m.Entity<DepreciationRun>(e =>
+        {
+            e.HasIndex(x => x.CompanyId).IsUnique().HasFilter("status = 'Draft'").HasDatabaseName("ix_depreciation_runs_one_draft");
+            e.HasIndex(x => new { x.CompanyId, x.Month }).IsUnique().HasFilter("status <> 'Reversed'");
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.DepreciationRunId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.ReversalReason).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_depreciation_runs",
+                "extract(day from month) = 1 AND total >= 0 AND ((status = 'Draft') = (posted_at IS NULL))"));
+        });
+        m.Entity<DepreciationLine>(e =>
+        {
+            e.HasIndex(x => new { x.DepreciationRunId, x.AssetId }).IsUnique();
+            e.HasIndex(x => x.AssetId);
+            e.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_depreciation_lines", "amount >= 0 AND months >= 0 AND extract(day from from_month) = 1"));
+        });
+        m.Entity<AssetBookEntry>(e =>
+        {
+            e.HasIndex(x => new { x.AssetId, x.Date });
+            e.HasIndex(x => new { x.SourceType, x.SourceId });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.SourceType).HasMaxLength(50);
         });
 
         m.Entity<GstPortalRequest>(e =>

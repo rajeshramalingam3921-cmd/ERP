@@ -423,6 +423,770 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetBookEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal>("CostChange")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost_change");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<decimal>("DepreciationChange")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("depreciation_change");
+
+                    b.Property<decimal>("ImpairmentChange")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("impairment_change");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("source_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asset_book_entries");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_asset_book_entries_company_id");
+
+                    b.HasIndex("AssetId", "Date")
+                        .HasDatabaseName("ix_asset_book_entries_asset_id_date");
+
+                    b.HasIndex("SourceType", "SourceId")
+                        .HasDatabaseName("ix_asset_book_entries_source_type_source_id");
+
+                    b.ToTable("asset_book_entries", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccumulatedDepreciationAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accumulated_depreciation_account_id");
+
+                    b.Property<Guid>("AssetAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_account_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DefaultMethod")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("default_method");
+
+                    b.Property<decimal>("DefaultResidualPercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("default_residual_percent");
+
+                    b.Property<int?>("DefaultUsefulLifeMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("default_useful_life_months");
+
+                    b.Property<decimal?>("DefaultWdvRate")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("default_wdv_rate");
+
+                    b.Property<Guid>("DepreciationExpenseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("depreciation_expense_account_id");
+
+                    b.Property<Guid>("DisposalGainAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("disposal_gain_account_id");
+
+                    b.Property<Guid>("DisposalLossAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("disposal_loss_account_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int?>("TaxHalfRateDaysThreshold")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_half_rate_days_threshold");
+
+                    b.Property<decimal>("TaxOpeningWdv")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax_opening_wdv");
+
+                    b.Property<DateOnly?>("TaxOpeningYearStart")
+                        .HasColumnType("date")
+                        .HasColumnName("tax_opening_year_start");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asset_categories");
+
+                    b.HasIndex("AccumulatedDepreciationAccountId")
+                        .HasDatabaseName("ix_asset_categories_accumulated_depreciation_account_id");
+
+                    b.HasIndex("AssetAccountId")
+                        .HasDatabaseName("ix_asset_categories_asset_account_id");
+
+                    b.HasIndex("DepreciationExpenseAccountId")
+                        .HasDatabaseName("ix_asset_categories_depreciation_expense_account_id");
+
+                    b.HasIndex("DisposalGainAccountId")
+                        .HasDatabaseName("ix_asset_categories_disposal_gain_account_id");
+
+                    b.HasIndex("DisposalLossAccountId")
+                        .HasDatabaseName("ix_asset_categories_disposal_loss_account_id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asset_categories_company_id_code");
+
+                    b.ToTable("asset_categories", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_asset_categories", "accumulated_depreciation_account_id <> asset_account_id AND default_residual_percent >= 0 AND default_residual_percent < 100 AND tax_opening_wdv >= 0 AND (default_useful_life_months IS NULL OR default_useful_life_months > 0) AND (default_wdv_rate IS NULL OR (default_wdv_rate > 0 AND default_wdv_rate <= 100)) AND (tax_half_rate_days_threshold IS NULL OR tax_half_rate_days_threshold > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetCategoryTaxRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_category_id");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asset_category_tax_rates");
+
+                    b.HasIndex("AssetCategoryId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asset_category_tax_rates_asset_category_id_effective_from");
+
+                    b.ToTable("asset_category_tax_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_asset_category_tax_rates", "rate >= 0 AND rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<bool>("ClearCustodian")
+                        .HasColumnType("boolean")
+                        .HasColumnName("clear_custodian");
+
+                    b.Property<Guid?>("ClearingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clearing_account_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CreditAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credit_account_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<decimal>("DepreciationCharged")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("depreciation_charged");
+
+                    b.Property<Guid?>("ExpenseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_account_id");
+
+                    b.Property<decimal>("GainLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gain_loss");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<List<Guid>>("JournalIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("journal_ids");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("OpeningAccumulated")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_accumulated");
+
+                    b.Property<DateOnly?>("OpeningDepreciatedTo")
+                        .HasColumnType("date")
+                        .HasColumnName("opening_depreciated_to");
+
+                    b.Property<int>("OpeningMonthsDepreciated")
+                        .HasColumnType("integer")
+                        .HasColumnName("opening_months_depreciated");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PartyType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("party_type");
+
+                    b.Property<Guid?>("ProceedsAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proceeds_account_id");
+
+                    b.Property<decimal?>("ResidualValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("residual_value");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("ToBranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_branch_id");
+
+                    b.Property<Guid?>("ToCustodianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_custodian_id");
+
+                    b.Property<string>("ToLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("to_location");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int?>("UsefulLifeMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("useful_life_months");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<decimal?>("WdvRate")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("wdv_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asset_transactions");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asset_transactions_one_pending")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("ClearingAccountId")
+                        .HasDatabaseName("ix_asset_transactions_clearing_account_id");
+
+                    b.HasIndex("CreditAccountId")
+                        .HasDatabaseName("ix_asset_transactions_credit_account_id");
+
+                    b.HasIndex("ExpenseAccountId")
+                        .HasDatabaseName("ix_asset_transactions_expense_account_id");
+
+                    b.HasIndex("ProceedsAccountId")
+                        .HasDatabaseName("ix_asset_transactions_proceeds_account_id");
+
+                    b.HasIndex("ToBranchId")
+                        .HasDatabaseName("ix_asset_transactions_to_branch_id");
+
+                    b.HasIndex("ToCustodianId")
+                        .HasDatabaseName("ix_asset_transactions_to_custodian_id");
+
+                    b.HasIndex("AssetId", "Date")
+                        .HasDatabaseName("ix_asset_transactions_asset_id_date");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asset_transactions_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("ix_asset_transactions_company_id_status");
+
+                    b.ToTable("asset_transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_asset_transactions", "amount >= 0 AND opening_accumulated >= 0 AND opening_months_depreciated >= 0 AND ((status = 'Posted') = (decided_at IS NOT NULL) OR status IN ('Rejected', 'Cancelled'))");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.DepreciationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("DepreciationRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("depreciation_run_id");
+
+                    b.Property<DateOnly>("FromMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("from_month");
+
+                    b.Property<int>("Months")
+                        .HasColumnType("integer")
+                        .HasColumnName("months");
+
+                    b.Property<decimal>("OpeningNbv")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_nbv");
+
+                    b.Property<DateOnly?>("PreviousDepreciatedTo")
+                        .HasColumnType("date")
+                        .HasColumnName("previous_depreciated_to");
+
+                    b.Property<int>("PreviousMonthsDepreciated")
+                        .HasColumnType("integer")
+                        .HasColumnName("previous_months_depreciated");
+
+                    b.HasKey("Id")
+                        .HasName("pk_depreciation_lines");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_depreciation_lines_asset_id");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_depreciation_lines_branch_id");
+
+                    b.HasIndex("DepreciationRunId", "AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_depreciation_lines_depreciation_run_id_asset_id");
+
+                    b.ToTable("depreciation_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_depreciation_lines", "amount >= 0 AND months >= 0 AND extract(day from from_month) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.DepreciationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<List<Guid>>("JournalIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("journal_ids");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reversal_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_depreciation_runs");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_depreciation_runs_one_draft")
+                        .HasFilter("status = 'Draft'");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_depreciation_runs_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_depreciation_runs_company_id_month")
+                        .HasFilter("status <> 'Reversed'");
+
+                    b.ToTable("depreciation_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_depreciation_runs", "extract(day from month) = 1 AND total >= 0 AND ((status = 'Draft') = (posted_at IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.FixedAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AccumulatedDepreciation")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("accumulated_depreciation");
+
+                    b.Property<DateOnly?>("AcquisitionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("acquisition_date");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateOnly?>("CapitalisationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("capitalisation_date");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustodianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("custodian_id");
+
+                    b.Property<DateOnly?>("DepreciatedTo")
+                        .HasColumnType("date")
+                        .HasColumnName("depreciated_to");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("DisposalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("disposal_date");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("method");
+
+                    b.Property<int>("MonthsDepreciated")
+                        .HasColumnType("integer")
+                        .HasColumnName("months_depreciated");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("ResidualValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("residual_value");
+
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("serial_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int?>("UsefulLifeMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("useful_life_months");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<decimal?>("WdvRate")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("wdv_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fixed_assets");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_fixed_assets_branch_id");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_fixed_assets_category_id");
+
+                    b.HasIndex("CustodianId")
+                        .HasDatabaseName("ix_fixed_assets_custodian_id");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_fixed_assets_supplier_id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fixed_assets_company_id_code");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("ix_fixed_assets_company_id_status");
+
+                    b.ToTable("fixed_assets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_fixed_assets", "cost >= 0 AND residual_value >= 0 AND accumulated_depreciation >= 0 AND accumulated_depreciation <= cost AND months_depreciated >= 0 AND (useful_life_months IS NULL OR useful_life_months > 0) AND (wdv_rate IS NULL OR (wdv_rate > 0 AND wdv_rate <= 100)) AND (depreciated_to IS NULL OR extract(day from depreciated_to) = 1) AND (status = 'Draft' OR capitalisation_date IS NOT NULL) AND ((status = 'Disposed') = (disposal_date IS NOT NULL))");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Audit.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -7752,6 +8516,201 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_journal_lines_journals_journal_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetBookEntry", b =>
+                {
+                    b.HasOne("Rajex.Domain.Assets.FixedAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_book_entries_fixed_assets_asset_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_book_entries_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetCategory", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccumulatedDepreciationAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_categories_accounts_accumulated_depreciation_account_");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AssetAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_categories_accounts_asset_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_categories_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DepreciationExpenseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_categories_accounts_depreciation_expense_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DisposalGainAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_categories_accounts_disposal_gain_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DisposalLossAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_categories_accounts_disposal_loss_account_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetCategoryTaxRate", b =>
+                {
+                    b.HasOne("Rajex.Domain.Assets.AssetCategory", null)
+                        .WithMany("TaxRates")
+                        .HasForeignKey("AssetCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_category_tax_rates_asset_categories_asset_category_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetTransaction", b =>
+                {
+                    b.HasOne("Rajex.Domain.Assets.FixedAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_transactions_fixed_assets_asset_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ClearingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_asset_transactions_accounts_clearing_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_transactions_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CreditAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_asset_transactions_accounts_credit_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_asset_transactions_accounts_expense_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ProceedsAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_asset_transactions_accounts_proceeds_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("ToBranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_asset_transactions_branches_to_branch_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ToCustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_asset_transactions_employees_to_custodian_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.DepreciationLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Assets.FixedAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_depreciation_lines_fixed_assets_asset_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_depreciation_lines_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Assets.DepreciationRun", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("DepreciationRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_depreciation_lines_depreciation_runs_depreciation_run_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.DepreciationRun", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_depreciation_runs_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.FixedAsset", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fixed_assets_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Assets.AssetCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fixed_assets_asset_categories_category_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fixed_assets_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("CustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_fixed_assets_employees_custodian_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_fixed_assets_suppliers_supplier_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.AttendanceEntry", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Company", null)
@@ -9472,6 +10431,16 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Rajex.Domain.Accounting.Journal", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.AssetCategory", b =>
+                {
+                    b.Navigation("TaxRates");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Assets.DepreciationRun", b =>
                 {
                     b.Navigation("Lines");
                 });
