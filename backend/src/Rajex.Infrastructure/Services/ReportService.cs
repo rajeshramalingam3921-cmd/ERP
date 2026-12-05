@@ -38,18 +38,27 @@ public class ReportService(RajexDbContext db)
 {
     private record Sum(Guid AccountId, decimal Debit, decimal Credit);
 
-    private IQueryable<JournalLine> LedgerLines(Actor actor, Guid? branchId)
+    /// <summary>Which year-end closing journals to leave out: none (trial balance, ledger), all (profit and loss), or one year's (balance sheet).</summary>
+    private sealed record ClosingFilter(bool All, Guid? Year)
+    {
+        public static readonly ClosingFilter None = new(false, null);
+        public static readonly ClosingFilter Every = new(true, null);
+    }
+
+    private IQueryable<JournalLine> LedgerLines(Actor actor, Guid? branchId, ClosingFilter? closing = null)
     {
         if (branchId is { } b) actor.RequireBranch(b);
         var journals = db.Journals.Where(j => j.CompanyId == actor.CompanyId && Journal.LedgerStatuses.Contains(j.Status));
+        if (closing?.All == true) journals = journals.Where(j => j.SourceType != YearEndClosing.SourceType);
+        else if (closing?.Year is { } y) journals = journals.Where(j => !(j.SourceType == YearEndClosing.SourceType && j.FinancialYearId == y));
         if (branchId is { } bid) journals = journals.Where(j => j.BranchId == bid);
         else if (actor.BranchScope is { } scope) journals = journals.Where(j => scope.Contains(j.BranchId));
         return from l in db.JournalLines join j in journals on l.JournalId equals j.Id select l;
     }
 
-    private async Task<Dictionary<Guid, Sum>> SumsAsync(Actor actor, Guid? branchId, DateOnly? from, DateOnly? to, CancellationToken ct)
+    private async Task<Dictionary<Guid, Sum>> SumsAsync(Actor actor, Guid? branchId, DateOnly? from, DateOnly? to, CancellationToken ct, ClosingFilter? closing = null)
     {
-        var q = from l in LedgerLines(actor, branchId) join j in db.Journals on l.JournalId equals j.Id select new { l, j.JournalDate };
+        var q = from l in LedgerLines(actor, branchId, closing) join j in db.Journals on l.JournalId equals j.Id select new { l, j.JournalDate };
         if (from is { } f) q = q.Where(x => x.JournalDate >= f);
         if (to is { } t) q = q.Where(x => x.JournalDate <= t);
         return await q.GroupBy(x => x.l.AccountId)
@@ -116,7 +125,7 @@ public class ReportService(RajexDbContext db)
         actor.Require(Permissions.ReportsView);
         if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
         var accounts = await AccountsAsync(actor.CompanyId, ct);
-        var sums = await SumsAsync(actor, branchId, from, to, ct);
+        var sums = await SumsAsync(actor, branchId, from, to, ct, ClosingFilter.Every);
         var names = accounts.ToDictionary(a => a.Id, a => a.Name);
         List<StatementLine> Lines(AccountType t, int sign) => accounts
             .Where(a => a.Type == t && !a.IsGroup && sums.ContainsKey(a.Id))
@@ -132,7 +141,10 @@ public class ReportService(RajexDbContext db)
     {
         actor.Require(Permissions.ReportsView);
         var accounts = await AccountsAsync(actor.CompanyId, ct);
-        var sums = await SumsAsync(actor, branchId, null, asOf, ct);
+        // The year's own closing entry is left out so its profit shows as current-year profit; earlier years' closings are in retained earnings.
+        var fy = await db.FinancialYears.AsNoTracking().FirstOrDefaultAsync(f => f.CompanyId == actor.CompanyId && f.StartDate <= asOf && f.EndDate >= asOf, ct);
+        var closing = new ClosingFilter(false, fy?.Id);
+        var sums = await SumsAsync(actor, branchId, null, asOf, ct, closing);
         var names = accounts.ToDictionary(a => a.Id, a => a.Name);
         decimal Net(Account a) => sums.TryGetValue(a.Id, out var s) ? s.Debit - s.Credit : 0;
         List<StatementLine> Lines(AccountType t, int sign) => accounts
@@ -140,9 +152,8 @@ public class ReportService(RajexDbContext db)
             .Select(a => new StatementLine(a.Id, a.Code, a.Name, a.ParentId is { } p ? names.GetValueOrDefault(p) : null, sign * Net(a))).ToList();
 
         // Unclosed profit: income/expense balances not yet transferred to retained earnings.
-        var fy = await db.FinancialYears.AsNoTracking().FirstOrDefaultAsync(f => f.CompanyId == actor.CompanyId && f.StartDate <= asOf && f.EndDate >= asOf, ct);
         var yearStart = fy?.StartDate ?? asOf;
-        var priorSums = await SumsAsync(actor, branchId, null, yearStart.AddDays(-1), ct);
+        var priorSums = await SumsAsync(actor, branchId, null, yearStart.AddDays(-1), ct, closing);
         decimal PnlNet(Dictionary<Guid, Sum> s) => -accounts.Where(a => a.Type is AccountType.Income or AccountType.Expense)
             .Sum(a => s.TryGetValue(a.Id, out var x) ? x.Debit - x.Credit : 0);
         var totalPnl = PnlNet(sums);
@@ -168,7 +179,7 @@ public class ReportService(RajexDbContext db)
 
         // Monthly income/expense trend for the selected range (max 24 months).
         var types = accounts.Where(a => a.Type is AccountType.Income or AccountType.Expense).ToDictionary(a => a.Id, a => a.Type);
-        var monthly = await (from l in LedgerLines(actor, branchId) join j in db.Journals on l.JournalId equals j.Id
+        var monthly = await (from l in LedgerLines(actor, branchId, ClosingFilter.Every) join j in db.Journals on l.JournalId equals j.Id
                              where j.JournalDate >= @from && j.JournalDate <= to
                              group l by new { j.JournalDate.Year, j.JournalDate.Month, l.AccountId } into g
                              select new { g.Key.Year, g.Key.Month, g.Key.AccountId, Net = g.Sum(x => x.Debit - x.Credit) }).ToListAsync(ct);

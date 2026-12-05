@@ -1,6 +1,7 @@
 namespace Rajex.Domain.Accounting;
 
-public record AccountTemplate(string Code, string Name, AccountType Type, string? ParentCode, bool IsGroup, AccountSubtype Subtype = AccountSubtype.None);
+public record AccountTemplate(string Code, string Name, AccountType Type, string? ParentCode, bool IsGroup, AccountSubtype Subtype = AccountSubtype.None,
+    CashFlowCategory? CashFlow = null);
 
 /// <summary>
 /// Starter chart of accounts for an Indian business. Companies can add, rename and deactivate accounts afterwards.
@@ -24,8 +25,8 @@ public static class DefaultChartOfAccounts
         new("1163", "Input IGST", AccountType.Asset, "1160", false, AccountSubtype.InputIgst),
         new("1170", "TDS Receivable", AccountType.Asset, "1100", false, AccountSubtype.TdsReceivable),
         new("1200", "Non-Current Assets", AccountType.Asset, "1000", true),
-        new("1210", "Property, Plant and Equipment", AccountType.Asset, "1200", false),
-        new("1220", "Accumulated Depreciation", AccountType.Asset, "1200", false),
+        new("1210", "Property, Plant and Equipment", AccountType.Asset, "1200", false, CashFlow: CashFlowCategory.Investing),
+        new("1220", "Accumulated Depreciation", AccountType.Asset, "1200", false, CashFlow: CashFlowCategory.Operating),
 
         new("2000", "Liabilities", AccountType.Liability, null, true),
         new("2100", "Current Liabilities", AccountType.Liability, "2000", true),
@@ -39,7 +40,7 @@ public static class DefaultChartOfAccounts
         new("2150", "Other Current Liabilities", AccountType.Liability, "2100", false),
         new("2160", "Goods Received Not Invoiced", AccountType.Liability, "2100", false, AccountSubtype.GrniClearing),
         new("2200", "Non-Current Liabilities", AccountType.Liability, "2000", true),
-        new("2210", "Long-term Borrowings", AccountType.Liability, "2200", false),
+        new("2210", "Long-term Borrowings", AccountType.Liability, "2200", false, CashFlow: CashFlowCategory.Financing),
 
         new("3000", "Equity", AccountType.Equity, null, true),
         new("3100", "Share Capital / Owner's Capital", AccountType.Equity, "3000", false),

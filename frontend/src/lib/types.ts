@@ -21,6 +21,7 @@ export const ACCOUNT_SUBTYPES = ["None", "Cash", "Bank", "Receivable", "Payable"
 export type Account = {
   id: string; code: string; name: string; type: AccountType; subtype: string; parentId: string | null;
   isGroup: boolean; isSystem: boolean; isActive: boolean; description?: string | null;
+  cashFlowCategory?: "Operating" | "Investing" | "Financing" | null;
 };
 
 export type JournalStatus = "Draft" | "PendingApproval" | "Posted" | "Reversed" | "Cancelled";
@@ -301,4 +302,30 @@ export type BudgetVsActual = {
   financialYearId: string; financialYear: string; from: string; to: string; branchId: string | null; budgets: { id: string; name: string; revision: number; branchId: string | null }[];
   basis: string; rows: BudgetVarianceRow[]; months: { month: string; incomeBudget: number; incomeActual: number; expenseBudget: number; expenseActual: number }[];
   incomeBudget: number; incomeActual: number; expenseBudget: number; expenseActual: number; netBudget: number; netActual: number;
+};
+
+export type CashFlowCategory = "Operating" | "Investing" | "Financing";
+export type CashFlowLine = { accountId: string; code: string; name: string; category: CashFlowCategory; defaultRule: boolean; amount: number };
+export type CashFlowStatement = {
+  from: string; to: string; branchId: string | null; netProfit: number;
+  operating: CashFlowLine[]; operatingTotal: number; investing: CashFlowLine[]; investingTotal: number; financing: CashFlowLine[]; financingTotal: number;
+  netChange: number; openingCash: number; closingCash: number; reconciles: boolean;
+  cashAccounts: { accountId: string; code: string; name: string; opening: number; closing: number }[];
+  direct: { sourceType: string; label: string; receipts: number; payments: number; journals: number }[]; directReceipts: number; directPayments: number; basis: string;
+};
+
+export type YearEndStatus = "PendingApproval" | "Posted" | "Rejected" | "Reversed";
+export type YearEndPreview = {
+  financialYearId: string; financialYear: string; closingDate: string; yearStatus: string; closingPeriodOpen: boolean;
+  retainedEarningsAccountId: string | null; retainedEarningsAccount: string | null;
+  accounts: { accountId: string; code: string; name: string; type: AccountType; balance: number }[];
+  branches: { branchId: string; code: string; name: string; netProfit: number; ledgers: number }[];
+  totalIncome: number; totalExpenses: number; netProfit: number; pendingJournals: number; pendingClosingId: string | null; blockers: string[];
+};
+export type YearEndClosing = {
+  id: string; financialYearId: string; financialYear: string; closingDate: string; status: YearEndStatus; amount: number;
+  retainedEarningsAccountId: string; retainedEarningsAccount: string; createdBy: string | null; createdByName: string | null; createdAt: string;
+  approvedBy: string | null; approvedByName: string | null; approvedAt: string | null; postedAt: string | null;
+  rejectionReason: string | null; reversalReason: string | null; reversedAt: string | null;
+  journals: { id: string; number: string | null; branchId: string; branchName: string; status: JournalStatus; amount: number }[];
 };

@@ -4,6 +4,9 @@ namespace Rajex.Domain.Accounting;
 
 public enum AccountType { Asset, Liability, Equity, Income, Expense }
 
+/// <summary>Cash-flow statement section of a balance-sheet account.</summary>
+public enum CashFlowCategory { Operating, Investing, Financing }
+
 /// <summary>Functional sub-classification used by reports and later modules (receivables, bank reconciliation, …).</summary>
 public enum AccountSubtype
 {
@@ -37,6 +40,8 @@ public class Account : Entity, ICompanyOwned
     public bool IsSystem { get; set; }
     public bool IsActive { get; set; } = true;
     public string? Description { get; set; }
+    /// <summary>Section of the cash-flow statement for a balance-sheet account; null means the default rule (see CashFlowRules).</summary>
+    public CashFlowCategory? CashFlowCategory { get; set; }
 
     public static bool IsDebitNormal(AccountType t) => t is AccountType.Asset or AccountType.Expense;
     public static bool IsBalanceSheet(AccountType t) => t is AccountType.Asset or AccountType.Liability or AccountType.Equity;

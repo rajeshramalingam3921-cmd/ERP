@@ -35,7 +35,8 @@ public record CodeNameBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")
 public record CostCentreBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name, bool IsProfitCentre = false, bool IsActive = true);
 
 public record AccountBody([Required, RegularExpression("^[A-Za-z0-9._-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name,
-    AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, [MaxLength(500)] string? Description, bool IsActive = true);
+    AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, [MaxLength(500)] string? Description, bool IsActive = true,
+    CashFlowCategory? CashFlowCategory = null);
 
 public record FinancialYearBody(DateOnly StartDate, DateOnly EndDate);
 

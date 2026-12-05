@@ -83,6 +83,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<TdsSectionRate> TdsSectionRates => Set<TdsSectionRate>();
     public DbSet<TdsChallan> TdsChallans => Set<TdsChallan>();
     public DbSet<Budget> Budgets => Set<Budget>();
+    public DbSet<YearEndClosing> YearEndClosings => Set<YearEndClosing>();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
     public DbSet<GstPortalRequest> GstPortalRequests => Set<GstPortalRequest>();
@@ -243,6 +244,25 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Subtype).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.CashFlowCategory).HasConversion<string>().HasMaxLength(20);
+            e.ToTable(t => t.HasCheckConstraint("ck_accounts_cash_flow", "cash_flow_category IS NULL OR type IN ('Asset', 'Liability', 'Equity')"));
+        });
+
+        m.Entity<YearEndClosing>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.FinancialYearId });
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // One closing waiting for approval per year at a time.
+            e.HasIndex(x => x.FinancialYearId).IsUnique().HasFilter("status = 'PendingApproval'").HasDatabaseName("ux_year_end_closings_pending");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FinancialYear>().WithMany().HasForeignKey(x => x.FinancialYearId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.RetainedEarningsAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.ReversalReason).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_year_end_closings", "(status IN ('Posted', 'Reversed')) = (posted_at IS NOT NULL)"));
         });
 
         m.Entity<CostCentre>(e =>

@@ -180,7 +180,7 @@ must be entered — and checked against the law in force — before use.
 Plan (each step is built, tested and pushed before the next):
 1. **Executive dashboard (MIS)** — delivered, see below
 2. **Budgets and budget-versus-actual reporting** — delivered, see below
-3. Cash-flow statement and year-end closing to retained earnings
+3. **Cash-flow statement and year-end closing to retained earnings** — delivered, see below
 4. Bank reconciliation (statement import and matching) and a banking/payment provider interface
 5. Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements
 6. In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface
@@ -205,6 +205,21 @@ branch is selected; payroll and depreciation runs are company-wide approval queu
 | Web UI | **Budgets** (list by year, new budget by scope) and the budget editor (ledger × month grid, spread a yearly amount evenly, totals, submit/approve/return/revise/discard), **Budget vs actual** report |
 
 Not in step 2: budgets by cost centre, copying last year's actuals into a new budget, and budgets for balance-sheet items or cash flow.
+
+| Area | Delivered in step 3 |
+|---|---|
+| Year-end closing | Preview per year (income and expense ledgers still carrying a balance for the year, per ledger and per branch, and every reason it cannot be posted yet). Request needs `fy.manage` and access to all branches; refused while journals dated in the year await approval or when nothing is left to close; one request awaiting approval per year (unique index). Where the company requires journal approval a **different user** with `journal.approve` approves or rejects it with a reason; otherwise it posts at once. Balances are taken again when it posts, under a per-year lock. Posting creates **one system journal per branch, dated on the last day of the year**, bringing each income and expense ledger of that branch to zero against retained earnings (or another active equity ledger chosen). A retried request with the same `Idempotency-Key`, or a repeated approval, returns the first result and posts nothing more. A later closing picks up entries posted after an earlier one |
+| Reversal | `fy.manage` + `journal.reverse`, with a reason, while the year is open: every closing journal is reversed on the year-end date through the normal reversal path, and the ledgers carry their balances again |
+| Year close | Closing a financial year is now refused (`fy.unclosed_profit`) while any branch's income or expense ledger still has a balance for that year |
+| Reports | Profit and loss, the dashboard trend and budget actuals leave closing journals out, so they still show the year's result. The balance sheet leaves out only the closing of the year containing its date (that year's profit stays on the "current year" line) and shows earlier years' closed profit in retained earnings. The trial balance and ledgers include closing journals (post-closing view) |
+| Cash flow statement | Any period up to two years, company or branch, from posted journals (closing journals excluded). **Indirect method:** net profit, then the change in every other balance-sheet ledger, by section; a ledger can carry its own section (operating, investing or financing — balance-sheet ledgers other than cash and bank only); otherwise equity is financing, fixed-asset ledgers of asset categories investing, everything else operating. **Direct method:** each journal's net effect on cash and bank ledgers grouped by the document type that posted it (bank-to-cash transfers drop out). Opening and closing balance of every cash and bank ledger, and a **reconciliation flag**: both methods must equal the change in cash and bank. CSV export, print, drill-down to ledgers |
+| Chart of accounts | New `cash_flow_category` on accounts (database check: balance-sheet accounts only). New companies get 1210 investing, 1220 operating (depreciation added back), 2210 financing; migration `YearEndClosingAndCashFlow` sets the same on existing companies' ledgers whose code **and** default name still match |
+| Web UI | **Year-end closing** page (preview, request/post, approve/reject, reverse with reason, history with links to the closing journals), **Cash flow** report, cash flow section on the account form |
+
+Not in step 3: closing entries per cost centre (closing lines carry no cost centre), a cash-flow statement split by
+cost centre, automatic carry-forward of the closing into the next year's opening entries (balances already carry
+forward because reports read all posted history), and classification of individual manual-journal cash lines in the
+direct method (they appear as one "Manual journals" line).
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -354,10 +369,10 @@ gap-free numbering, closed-period rejection, reversals, direct-SQL tampering bei
 audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconciliation.
 
 ## 9. Known limitations and decisions to revisit
-- **Year-end closing entries** are not generated. The balance sheet shows unclosed prior-year profit
-  separately, which keeps it balanced; a formal transfer to Retained Earnings should come with Phase 5/7.
+- **Year-end closing** (Phase 7 step 3) posts per branch without cost centres. Balance sheets dated in a year whose
+  profit is not yet closed still show it on the "prior years" line.
 - **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
-- **Bank reconciliation, contra vouchers and the cash-flow statement** are not built yet. The AP and AR
+- **Bank reconciliation and contra vouchers** are not built yet (bank reconciliation is Phase 7 step 4). The AP and AR
   sub-ledgers, supplier payments, customer receipts and credit/debit notes were delivered in Phases 2–3.
 - **Purchase price variance** goes to a single account (5210), including on stock items: stock stays valued
   at the PO rate. Re-valuing stock still on hand by the variance is a later refinement.

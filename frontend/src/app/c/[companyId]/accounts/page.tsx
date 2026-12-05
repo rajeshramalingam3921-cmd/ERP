@@ -7,7 +7,7 @@ import { useAction } from "@/lib/hooks";
 import { ACCOUNT_SUBTYPES, ACCOUNT_TYPES, type Account, type AccountType } from "@/lib/types";
 import { Alert, Badge, Button, Field, Modal, PageHeader } from "@/components/ui";
 
-type Form = { code: string; name: string; type: AccountType; subtype: string; parentId: string; isGroup: boolean; description: string; isActive: boolean };
+type Form = { code: string; name: string; type: AccountType; subtype: string; parentId: string; isGroup: boolean; description: string; isActive: boolean; cashFlowCategory: string };
 
 export default function AccountsPage() {
   const c = useCompany();
@@ -33,12 +33,13 @@ export default function AccountsPage() {
   const open = (a?: Account, parent?: Account) => {
     act.setError(null);
     setEdit({ id: a?.id ?? null, form: a
-      ? { code: a.code, name: a.name, type: a.type, subtype: a.subtype, parentId: a.parentId ?? "", isGroup: a.isGroup, description: a.description ?? "", isActive: a.isActive }
-      : { code: "", name: "", type: parent?.type ?? "Asset", subtype: "None", parentId: parent?.id ?? "", isGroup: false, description: "", isActive: true } });
+      ? { code: a.code, name: a.name, type: a.type, subtype: a.subtype, parentId: a.parentId ?? "", isGroup: a.isGroup, description: a.description ?? "", isActive: a.isActive, cashFlowCategory: a.cashFlowCategory ?? "" }
+      : { code: "", name: "", type: parent?.type ?? "Asset", subtype: "None", parentId: parent?.id ?? "", isGroup: false, description: "", isActive: true, cashFlowCategory: "" } });
   };
   const save = () => edit && act.run(async () => {
     const f = edit.form;
-    const body = { ...f, parentId: f.parentId || null, description: f.description || null };
+    const bs = f.type !== "Income" && f.type !== "Expense" && !f.isGroup && f.subtype !== "Cash" && f.subtype !== "Bank";
+    const body = { ...f, parentId: f.parentId || null, description: f.description || null, cashFlowCategory: bs && f.cashFlowCategory ? f.cashFlowCategory : null };
     await api(edit.id ? `${c.base}/accounts/${edit.id}` : `${c.base}/accounts`, { method: edit.id ? "PUT" : "POST", body });
     await c.reloadMasters();
     setEdit(null);
@@ -95,6 +96,13 @@ export default function AccountsPage() {
             <Field label="Function" hint="Used by reports such as cash and receivables">
               <select value={edit.form.subtype} onChange={(e) => set({ subtype: e.target.value })}>{ACCOUNT_SUBTYPES.map((s) => <option key={s}>{s}</option>)}</select>
             </Field>
+            {edit.form.type !== "Income" && edit.form.type !== "Expense" && !edit.form.isGroup && edit.form.subtype !== "Cash" && edit.form.subtype !== "Bank" && (
+              <Field label="Cash flow section" hint="Default: equity is financing, fixed-asset ledgers investing, others operating">
+                <select value={edit.form.cashFlowCategory} onChange={(e) => set({ cashFlowCategory: e.target.value })}>
+                  <option value="">Default rule</option><option>Operating</option><option>Investing</option><option>Financing</option>
+                </select>
+              </Field>
+            )}
             <Field label="Description" wide><input value={edit.form.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} /></Field>
             <label className="check"><input type="checkbox" checked={edit.form.isGroup} onChange={(e) => set({ isGroup: e.target.checked })} /> Group (no postings)</label>
             <label className="check"><input type="checkbox" checked={edit.form.isActive} onChange={(e) => set({ isActive: e.target.checked })} /> Active</label>

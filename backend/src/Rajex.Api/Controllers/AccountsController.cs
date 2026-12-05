@@ -34,5 +34,5 @@ public class AccountsController(MasterDataService master) : ControllerBase
     public Task<CostCentre> UpdateCostCentre(Guid companyId, Guid id, CostCentreBody b, CancellationToken ct) =>
         master.SaveCostCentreAsync(Actor, id, new CostCentreInput(b.Code, b.Name, b.IsProfitCentre, b.IsActive), ct);
 
-    private static AccountInput Map(AccountBody b) => new(b.Code, b.Name, b.Type, b.Subtype, b.ParentId, b.IsGroup, b.Description, b.IsActive);
+    private static AccountInput Map(AccountBody b) => new(b.Code, b.Name, b.Type, b.Subtype, b.ParentId, b.IsGroup, b.Description, b.IsActive, b.CashFlowCategory);
 }

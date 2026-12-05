@@ -252,7 +252,8 @@ public class BudgetService(RajexDbContext db, AuditWriter audit)
         }
         var lines = budgets.SelectMany(b => b.Lines).Where(l => l.Month >= from && l.Month <= to).ToList();
 
-        var journals = db.Journals.Where(j => j.CompanyId == actor.CompanyId && Journal.LedgerStatuses.Contains(j.Status) && j.JournalDate >= from && j.JournalDate <= end);
+        var journals = db.Journals.Where(j => j.CompanyId == actor.CompanyId && Journal.LedgerStatuses.Contains(j.Status) && j.JournalDate >= from && j.JournalDate <= end
+                                          && j.SourceType != YearEndClosing.SourceType);
         if (branchId is { } b2) journals = journals.Where(j => j.BranchId == b2);
         else if (actor.BranchScope is { } scope2) journals = journals.Where(j => scope2.Contains(j.BranchId));
         var actuals = await (from l in db.JournalLines join j in journals on l.JournalId equals j.Id

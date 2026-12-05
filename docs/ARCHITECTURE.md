@@ -243,8 +243,17 @@ summary/valuation, movement ledger, availability, slow-moving, batch expiry) are
 stock movements and balances.
 All reports are computed on demand from posted ledger lines (`Posted` + `Reversed` journals); nothing is
 cached, so they reconcile with the ledger by construction. The balance sheet shows unclosed profit as
-"prior years" and "current year" lines. A formal year-end transfer to retained earnings is not yet
-implemented (see STATUS.md).
+"prior years" and "current year" lines.
+
+## Year-end closing and cash flow (Phase 7)
+`YearEndService` computes, per branch and income/expense ledger, the net of posted journals dated in the year, and posts
+one system journal per branch (source type `YearEndClosing`, source id = the `year_end_closings` row) dated on the year end,
+under `pg_advisory_xact_lock('year_end', year)`. Requests are idempotent by key; approval is maker-checker; reversal uses
+`JournalService.ReverseSystemJournalAsync`, which copies the source type, so reversals are recognised as closing entries too.
+`ReportService` filters closing journals with a `ClosingFilter`: none (trial balance, ledger), all (P&L, dashboard trend) or
+the as-of year's (balance sheet). `FinancialYearService.CloseYearAsync` refuses a year with unclosed income or expense.
+`CashFlowService` builds both methods from the same journal set; because every journal balances within one branch, the
+indirect total always equals the change in cash and bank, and the reconciliation flag checks it on every request.
 
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login

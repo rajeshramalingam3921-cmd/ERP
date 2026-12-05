@@ -58,7 +58,7 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
         {
             var acc = new Account
             {
-                CompanyId = company.Id, Code = t.Code, Name = t.Name, Type = t.Type, Subtype = t.Subtype, IsGroup = t.IsGroup, IsSystem = true,
+                CompanyId = company.Id, Code = t.Code, Name = t.Name, Type = t.Type, Subtype = t.Subtype, IsGroup = t.IsGroup, IsSystem = true, CashFlowCategory = t.CashFlow,
                 ParentId = t.ParentCode is null ? null : byCode[t.ParentCode],
             };
             byCode[t.Code] = acc.Id;
