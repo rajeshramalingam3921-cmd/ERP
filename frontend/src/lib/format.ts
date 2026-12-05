@@ -32,6 +32,7 @@ export function fyRange(startMonth: number, iso = todayIso()): { from: string; t
 export const STATUS_LABEL: Record<string, string> = {
   Draft: "Draft", PendingApproval: "Pending approval", Posted: "Posted", Reversed: "Reversed", Cancelled: "Cancelled",
   Approved: "Approved", Rejected: "Rejected", Closed: "Closed",
+  Pending: "Pending", Capitalised: "In use", Disposed: "Disposed", Active: "Active", Exited: "Exited",
   Sent: "Sent", Accepted: "Accepted", Lost: "Lost", Dispatched: "Dispatched", Delivered: "Delivered",
 };
 

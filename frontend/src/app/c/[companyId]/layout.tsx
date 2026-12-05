@@ -47,6 +47,16 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "tds-challans", label: "TDS challans", icon: "⇱", perm: ["tax.view", "tds.deposit"] },
     { href: "reports/tax", label: "GST & TDS reports", icon: "☰", perm: "tax.view" },
   ] },
+  { section: "People", items: [
+    { href: "employees", label: "Employees", icon: "☻", perm: "hr.view" },
+    { href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" },
+    { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view" },
+  ] },
+  { section: "Fixed assets", items: [
+    { href: "assets", label: "Assets", icon: "⌂", perm: "assets.view" },
+    { href: "depreciation", label: "Depreciation", icon: "↘", perm: "assets.view" },
+    { href: "reports/assets", label: "Asset reports", icon: "☰", perm: "assets.view" },
+  ] },
   { section: "Reports", items: [
     { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
     { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },

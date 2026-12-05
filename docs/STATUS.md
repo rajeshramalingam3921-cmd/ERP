@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-04 — end of Phase 5 (Tax and compliance)._
+_Last updated: 2026-12-05 — end of Phase 6 (HR, payroll and fixed assets)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -146,7 +146,63 @@ The values must be entered — and verified against the law in force — by the 
   e-way bills for non-invoice movements (stock transfers, deliveries before invoicing), and **supplier debit notes**
   (still deferred from Phase 2)
 
-## 7. Verification actually performed (this session, end of Phase 5)
+## 7. Phase 6 — HR, payroll and fixed assets: delivered
+
+**No statutory rate, ceiling, slab or depreciation rate is pre-loaded.** Provident fund, ESI, professional tax,
+income-tax (TDS on salary) and tax-block depreciation rates are company configuration with effective dates and
+must be entered — and checked against the law in force — before use.
+
+| Area | Delivered |
+|---|---|
+| Employee master | Code, name, branch, department, designation, employment type, joining date, manager; a restricted **personal group** (date of birth, gender, personal e-mail and phone, address, emergency contact, PAN, UAN, ESI number, bank name, account and IFSC) visible and editable only with `hr.personal` and never written to the audit log; PAN/UAN/ESI/IFSC format checks; designations; append-only **employment history** (joined, changed, exited with reason, reinstated); branch scoping |
+| Attendance and leave | Weekly offs and the treatment of unmarked days as company settings; holidays (company-wide or per branch); leave types (paid with balances, or unpaid); append-only leave ledger (allocations, adjustments, leave taken, reversals); leave applications with approval by a second person; daily attendance marks over date ranges; monthly summaries of payable and loss-of-pay days, **frozen when the month is locked** for payroll |
+| Pay components and salary structures | Company-defined earnings, deductions and employer contributions: fixed amounts, percentages of fixed earnings with **dated rates, ceilings and gross eligibility limits**, or **dated state-wise slabs**; each mapped to a ledger. Month-effective salary revisions per employee; a calculator prorates for payable days. Salary amounts need payroll permissions and stay out of the audit log |
+| Payroll | Settings (salaries payable and employee advance ledgers); monthly runs calculated from locked attendance and salary structures; recalculate while draft; submit → approval by a **different user** → posted as one accrual journal per branch; salary payments (date on or after the month end) with idempotency keys; cancellation by reversal; employee **advances** (paid on approval, recovered in monthly instalments) and **reimbursement claims** (paid with the next payroll); payslips, employee pay history and a component summary report. Employees are a journal party type |
+| Fixed assets | Categories with asset, accumulated depreciation, expense and gain/loss ledgers, default book method (**straight line or written-down value**), useful life/rate and residual value; **tax block rates with effective dates kept separate from the books**. Register with location, custodian and supplier; capitalisation (including assets brought in part-depreciated), branch transfers through a clearing ledger, impairment, disposal or sale with gain or loss, and prospective revision of depreciation settings — each **requested by one user and approved by another**, posting its journals once |
+| Depreciation | Monthly runs that catch up missed months, one journal per branch, prepared by one user and posted by another; the latest run can be reversed while its assets have had no later transaction. Book entries are append-only |
+| Reports | Asset register as at a date, depreciation and movement schedule for a period (cost and accumulated depreciation roll-forward), **tax depreciation** by block for a tax year (rolled forward year by year, posts nothing; only for users who see all branches) |
+| Permissions and roles | 11 new (`hr.view`, `hr.manage`, `hr.personal`, `hr.attendance`, `hr.approve`, `payroll.view`, `payroll.manage`, `payroll.approve`, `assets.view`, `assets.manage`, `assets.approve`) — 52 in total. Administrator roles (including existing ones) get them all; new template roles **HR, Payroll, Payroll approver, Asset manager, Asset approver** for new companies |
+| Web UI | **Employees** (list, profile, personal details, exit/reinstate, leave balances, salary revisions with monthly preview, payslips, history), **Leave & attendance** (applications, monthly attendance with lock/unlock, holidays and week-offs, leave types), **Payroll** (runs, pay components with rates and slabs, advances, reimbursements, summary, settings; run detail with approve/pay/cancel and payslips), **Assets** (register, categories with tax rates, approvals; asset detail with transactions, depreciation schedule, book history), **Depreciation** and **Asset reports** |
+| Integrity | Database triggers keep employment history, the leave ledger and asset book entries append-only and guard payslip lines and depreciation lines of non-draft runs; locked attendance months are refused changes by the services; numeric types for all amounts; migrations `HrMasters`, `LeaveAttendance`, `SalaryStructures`, `PayrollRuns`, `FixedAssets` |
+
+### Deferred from the Phase 6 module list (not built — no placeholders exist)
+- **Statutory payroll returns and challans** (PF ECR, ESI contribution file, professional-tax returns, Form 24Q,
+  Form 16) and any portal filing; **TDS on salary** is only a company-defined deduction component — no
+  income-tax computation, regime choice or investment declarations
+- **Gratuity and leave-encashment provisions**, bonus computation, full-and-final settlement, arrears for
+  back-dated revisions, bank salary-transfer files, payslip e-mail
+- **Biometric or shift-based attendance**, overtime, and employee self-service
+- **Fixed assets:** partial disposal, component accounting, revaluation, capitalisation directly from supplier
+  bills or GRNs, asset verification/tagging workflows, and capital-work-in-progress
+
+## 8. Verification actually performed (this session, end of Phase 6)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **186 passed, 0 failed** (unit + integration; 39 new in Phase 6) |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
+| Playwright e2e against production-mode API + built web (fresh `rajex_e2e_p6` database, migrations applied on start) | **12 passed** (the 11 earlier specs plus the new HR/payroll/assets spec) |
+| Migrations applied (18 migrations) | Pass — fresh databases in every test run and for the e2e database |
+| NuGet vulnerable-package scan (incl. transitive) | None |
+| `npm audit` | 0 vulnerabilities |
+| Docker images / Compose stack | **Not re-run in Phases 2–6** (last verified in Phase 1) |
+| GitHub Actions workflow | **Not executed** — no run has been registered on GitHub |
+
+Phase 6 integration tests cover employee validation, branch scoping and hiding of personal data without
+`hr.personal`; append-only history; leave balances, applications and approval by another user; attendance
+marking and month locking; pay component rates, ceilings and slabs; salary revisions and proration; payroll
+calculation from locked attendance, second-person approval, posting per branch, idempotent payments, advances,
+reimbursements and cancellation; asset capitalisation, transfer, impairment, disposal and revision with
+maker-checker; depreciation runs (catch-up, straight line and WDV, reversal rules, append-only lines) and the
+register, movement and tax reports. The e2e spec adds a second approver user, sets up payroll, an employee and a
+salary, locks the month, prepares the payroll (the preparer cannot approve it), has the approver post it, pays it
+and checks the payslip; then registers and capitalises an asset, runs and posts depreciation through the
+approver, and checks the asset register and the trial balance. **Not covered by an automated browser test:**
+leave applications, advances, reimbursements, asset transfers/impairment/disposal and the tax depreciation
+report (API-tested only).
+
+### Phase 5 verification (recorded at the end of Phase 5)
 
 | Check | Result |
 |---|---|
@@ -266,7 +322,7 @@ isolation, RBAC, maker-checker, approval limits, idempotent creation under concu
 gap-free numbering, closed-period rejection, reversals, direct-SQL tampering being rejected by the database,
 audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconciliation.
 
-## 8. Known limitations and decisions to revisit
+## 9. Known limitations and decisions to revisit
 - **Year-end closing entries** are not generated. The balance sheet shows unclosed prior-year profit
   separately, which keeps it balanced; a formal transfer to Retained Earnings should come with Phase 5/7.
 - **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
@@ -321,20 +377,30 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **Existing companies after the tax migrations** get the new permissions on Administrator only; grant `tax.view` /
   `tds.deposit` to other roles under Users & roles. TDS ledgers 1170/2130 were marked as TDS receivable/payable.
 
-## 9. Remaining phases (not started)
-6. HR/Payroll and fixed assets
+- **Payroll and asset rules must be verified before use.** PF/ESI/professional-tax rates, ceilings and slabs,
+  salary TDS and tax-block depreciation rates are entered by the company; the software does not know current law.
+- **Tax depreciation report is simplified** (block WDV roll-forward with a half-rate rule for additions used for a
+  short period, sale proceeds deducted); it needs review by a tax professional before use in a return.
+- **Assets brought in part-depreciated:** the opening accumulated depreciation is journalised on the
+  capitalisation date, not as an opening-balance entry.
+- **Existing companies after the Phase 6 migrations** get the new permissions on Administrator only; the new
+  template roles exist only in new companies — create equivalent roles under Users & roles.
+- **Payroll payment date** must be on or after the last day of the payroll month; mid-month advances are paid
+  through the advances workflow instead.
+
+## 10. Remaining phases (not started)
 7. Advanced MIS, Excel/PDF exports, notifications, external integrations
 8. Flutter mobile apps, deployment automation, monitoring, production readiness review
 
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
-## 10. Production readiness checklist (open items)
+## 11. Production readiness checklist (open items)
 - [ ] Managed PostgreSQL with automated backups and a scheduled restore drill
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
 - [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)
 - [ ] CI run green on GitHub; staging environment; release process
-- [ ] Phases 6–8 complete and verified; GST/TDS rules verified against current official requirements
+- [ ] Phases 7–8 complete and verified; GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
 - [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

@@ -2,7 +2,7 @@
 
 Integrated business management for Indian small, medium and large businesses.
 
-> **Status: Phase 5 (Tax and compliance) complete — not yet production-ready.**
+> **Status: Phase 6 (HR, payroll and fixed assets) complete — not yet production-ready.**
 > Organisation setup, users/roles, chart of accounts, double-entry general ledger, financial reports,
 > procure-to-pay (suppliers, requisitions, purchase orders, goods receipts, supplier invoices with three-way
 > matching, supplier payments, payables reports), order-to-cash (customers with credit limits, quotations,
@@ -13,8 +13,13 @@ Integrated business management for Indian small, medium and large businesses.
 > tax-inclusive pricing, TDS deduction and challan deposits, customer TDS, GST/HSN/TDS registers with ledger
 > reconciliation and CSV export) work end to end. **E-invoice and e-way bill have an integration interface only:
 > no GST service provider is connected, so every request is refused and logged — nothing is simulated.** No
-> statutory rates are pre-loaded; verify the tax setup against current law. Payroll, fixed assets and the mobile
-> app are **not built yet**. See
+> statutory rates are pre-loaded; verify the tax setup against current law. HR and payroll (employees with
+> restricted personal data, leave and attendance with month locking, company-defined pay components with dated
+> rates and slabs, salary revisions, payroll approved by a second person and posted per branch, salary payments,
+> advances, reimbursements, payslips) and fixed assets (categories with book and separate tax rates,
+> capitalisation, transfers, impairment, disposal, monthly depreciation, asset register and tax depreciation
+> reports) also work end to end; PF/ESI/PT and salary-TDS rates must be entered by the company and no statutory
+> return files are produced. Advanced MIS, notifications, integrations and the mobile app are **not built yet**. See
 > [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what was tested, and what remains.
 
 | Layer | Technology |
@@ -91,7 +96,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 |---|---|
 | `ConnectionStrings__Default` | PostgreSQL connection string (required) |
 | `Jwt__SigningKey` | HMAC key for access tokens, ≥ 32 bytes (required outside Development) |
-| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`, Phase 5's `TaxConfiguration` … `EInvoiceIntegration`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold, add account 5110 Inventory Adjustments, mark accounts 1170/2130 as TDS receivable/payable and back-fill GST treatment and document GSTIN snapshots for existing companies |
+| `Database__MigrateOnStartup` | Apply migrations at startup (`true` in Development/Compose). When it is off, apply new migrations (e.g. Phase 4's `InventoryModule` and `InventoryIntegrityGuards`, Phase 5's `TaxConfiguration` … `EInvoiceIntegration`, Phase 6's `HrMasters` … `FixedAssets`) to an existing database before starting a newer API — they add tables, columns, triggers and permissions, classify account 5100 as cost of goods sold, add account 5110 Inventory Adjustments, mark accounts 1170/2130 as TDS receivable/payable and back-fill GST treatment and document GSTIN snapshots for existing companies |
 | `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | Create the first system administrator on an empty database |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |

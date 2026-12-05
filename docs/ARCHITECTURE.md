@@ -182,6 +182,44 @@ enforced a second time by PostgreSQL triggers.
   is chosen; it maps the neutral document to the official schema and enforces schema limits. Credentials must come from
   configuration/secret storage, never source control.
 
+
+## HR, payroll and fixed assets (Phase 6)
+- **Personal data:** the employee's personal group (identity numbers, bank details, contact) is returned and
+  accepted only with `hr.personal`; salary structures, payroll and payslips need `payroll.*`. Neither personal values
+  nor salary amounts are written to the audit log (it records that a change happened). Branch scoping applies to
+  employees, payroll lines and assets.
+- **Configuration, not constants.** `SalaryService` keeps company pay components with effective-dated rates,
+  ceilings, eligibility limits and state-wise slabs; `PayCalculator` (pure) works out a month's pay with proration
+  for payable days. Nothing statutory is seeded.
+- **Attendance → payroll:** `AttendanceService` builds monthly summaries (payable and loss-of-pay days) from marks,
+  approved leave, holidays and week-offs; locking a month freezes it. A payroll run reads only locked months.
+- **Payroll runs:** prepare (idempotency key) → recalculate while draft → submit → approve by another user → one
+  accrual journal per branch; payments are idempotent and dated on or after the month end; cancellation reverses.
+
+  | Event | Journal |
+  |---|---|
+  | Payroll approved (per branch) | Dr earning/contribution expense ledgers; Cr deduction and contribution ledgers, Cr employee advances (recoveries, employee-tagged), Cr salaries payable (net, employee-tagged) |
+  | Salary payment (per branch) | Dr salaries payable (employee-tagged) / Cr bank |
+  | Advance paid | Dr employee advances (employee-tagged) / Cr bank |
+
+- **Fixed assets:** `AssetService` handles capitalisation, transfer (through a clearing ledger), impairment, disposal
+  and revision as maker-checker transactions; each posts its journal once and writes append-only
+  `asset_book_entries`, from which the register and movement reports are built. `DepreciationCalculator` (pure)
+  implements straight line and written-down value with residual value and catch-up of missed months;
+  `DepreciationService` runs months, posts one journal per branch and reverses only the latest run. Tax block
+  depreciation uses separate dated category rates and posts nothing.
+
+  | Event | Journal |
+  |---|---|
+  | Capitalisation | Dr asset (cost) / Cr chosen ledger (cost less any depreciation brought in) and Cr accumulated depreciation (brought in) |
+  | Depreciation | Dr depreciation expense / Cr accumulated depreciation |
+  | Impairment | Dr chosen expense ledger / Cr accumulated depreciation |
+  | Transfer between branches | Out: Dr accumulated depreciation + clearing (NBV) / Cr asset; in: Dr asset / Cr accumulated depreciation + clearing |
+  | Disposal or sale | Depreciation to the disposal date first; then Dr accumulated depreciation + proceeds ledger (+ loss); Cr asset (+ gain) |
+
+- **Database triggers** (migrations `HrMasters` … `FixedAssets`) keep employment events, the leave ledger and asset
+  book entries append-only and guard payslip and depreciation lines once a run leaves draft.
+
 ## Reports
 Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) and sales reports (receivables
 aging, customer ledger, sales register, pending orders) are computed the same way. Inventory reports (stock
