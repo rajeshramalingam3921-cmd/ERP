@@ -1368,6 +1368,238 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_logs", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("Suggested")
+                        .HasColumnType("boolean")
+                        .HasColumnName("suggested");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_matches");
+
+                    b.HasIndex("BankAccountId")
+                        .HasDatabaseName("ix_bank_matches_bank_account_id");
+
+                    b.HasIndex("CompanyId", "BankAccountId")
+                        .HasDatabaseName("ix_bank_matches_company_id_bank_account_id");
+
+                    b.ToTable("bank_matches", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatchJournalLine", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("match_id");
+
+                    b.Property<Guid>("JournalLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_line_id");
+
+                    b.HasKey("MatchId", "JournalLineId")
+                        .HasName("pk_bank_match_journal_lines");
+
+                    b.HasIndex("JournalLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bank_match_journal_lines_journal_line_id");
+
+                    b.ToTable("bank_match_journal_lines", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatchStatementLine", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("match_id");
+
+                    b.Property<Guid>("StatementLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statement_line_id");
+
+                    b.HasKey("MatchId", "StatementLineId")
+                        .HasName("pk_bank_match_statement_lines");
+
+                    b.HasIndex("StatementLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bank_match_statement_lines_statement_line_id");
+
+                    b.ToTable("bank_match_statement_lines", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankStatement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<decimal>("ClosingBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("closing_balance");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("from_date");
+
+                    b.Property<decimal>("OpeningBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_balance");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("to_date");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_statements");
+
+                    b.HasIndex("BankAccountId", "ContentHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bank_statements_bank_account_id_content_hash");
+
+                    b.HasIndex("CompanyId", "BankAccountId", "FromDate")
+                        .HasDatabaseName("ix_bank_statements_company_id_bank_account_id_from_date");
+
+                    b.ToTable("bank_statements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bank_statements", "to_date >= from_date");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankStatementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal?>("Balance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("balance");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid>("StatementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statement_id");
+
+                    b.Property<DateOnly>("TransactionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("transaction_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_statement_lines");
+
+                    b.HasIndex("BankAccountId", "TransactionDate")
+                        .HasDatabaseName("ix_bank_statement_lines_bank_account_id_transaction_date");
+
+                    b.HasIndex("StatementId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bank_statement_lines_statement_id_line_no");
+
+                    b.ToTable("bank_statement_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bank_statement_lines", "amount <> 0");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.AttendanceEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9010,6 +9242,91 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_fixed_assets_suppliers_supplier_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatch", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_matches_accounts_bank_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_matches_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatchJournalLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.JournalLine", null)
+                        .WithMany()
+                        .HasForeignKey("JournalLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_match_journal_lines_journal_lines_journal_line_id");
+
+                    b.HasOne("Rajex.Domain.Banking.BankMatch", null)
+                        .WithMany("JournalLines")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_match_journal_lines_bank_matches_match_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatchStatementLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Banking.BankMatch", null)
+                        .WithMany("StatementLines")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_match_statement_lines_bank_matches_match_id");
+
+                    b.HasOne("Rajex.Domain.Banking.BankStatementLine", null)
+                        .WithMany()
+                        .HasForeignKey("StatementLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_match_statement_lines_bank_statement_lines_statement_l");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankStatement", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_statements_accounts_bank_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_statements_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankStatementLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_statement_lines_accounts_bank_account_id");
+
+                    b.HasOne("Rajex.Domain.Banking.BankStatement", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("StatementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_statement_lines_bank_statements_statement_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.AttendanceEntry", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Company", null)
@@ -10786,6 +11103,18 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Rajex.Domain.Assets.DepreciationRun", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankMatch", b =>
+                {
+                    b.Navigation("JournalLines");
+
+                    b.Navigation("StatementLines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Banking.BankStatement", b =>
                 {
                     b.Navigation("Lines");
                 });

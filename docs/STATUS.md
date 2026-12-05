@@ -181,7 +181,7 @@ Plan (each step is built, tested and pushed before the next):
 1. **Executive dashboard (MIS)** — delivered, see below
 2. **Budgets and budget-versus-actual reporting** — delivered, see below
 3. **Cash-flow statement and year-end closing to retained earnings** — delivered, see below
-4. Bank reconciliation (statement import and matching) and a banking/payment provider interface
+4. **Bank reconciliation (statement import and matching) and a banking/payment provider interface** — delivered, see below
 5. Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements
 6. In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface
 7. Document attachments behind a storage interface; browser tests, documentation and full verification
@@ -220,6 +220,20 @@ Not in step 3: closing entries per cost centre (closing lines carry no cost cent
 cost centre, automatic carry-forward of the closing into the next year's opening entries (balances already carry
 forward because reports read all posted history), and classification of individual manual-journal cash lines in the
 direct method (they appear as one "Manual journals" line).
+
+| Area | Delivered in step 4 |
+|---|---|
+| Statement import | CSV file from the bank with a column mapping chosen from the file's own rows: date (9 formats), description, reference, separate withdrawal/deposit columns or one signed amount column (`Dr`/`Cr` suffixes, brackets, Indian digit grouping), optional running balance; header and leading rows to skip. Preview before import. Rows that cannot be read are reported by row number and block the import; rows without a date (totals, footers) or with no amount are skipped and counted. Newest-first files are put in date order. With a balance column every running balance is checked; without one the opening and closing balances are entered and must agree with the lines. Statements of a ledger follow each other (start after the previous one ends, open with its closing balance); the same file cannot be imported twice (content hash). Limits: 2 MB, 5,000 lines |
+| Matching | Unmatched statement and ledger lines side by side for a date range; tick lines on both sides with equal totals (one-to-one, one-to-many, many-to-many) and match them; an entry and its reversal can be matched together without a statement line. Suggestions pair lines of the same amount within 7 days, closer dates and a shared reference (cheque or UTR number in the narration) first, one-to-one; accepted together or not at all. Unmatch. Matching never changes the ledger; every match and unmatch is audited |
+| Reconciliation statement | For any date: balance per books, payments not yet presented, deposits not yet credited, bank credits and debits not yet in the books, the calculated balance per bank, the balance per imported statements and the difference. An item is cleared only when every line in its match is dated on or before that date, so earlier dates reconcile too. Ledger history before the first statement enters as one opening difference that shrinks as older lines are matched. CSV export, print, links to journals |
+| Integrity | Migration `BankReconciliation`: statements, statement lines and matches cannot be updated; a line can be in one match only (unique indexes); a deferred database check at commit refuses a match that does not balance, has fewer than two lines or has a line on another ledger. Only the latest statement of a ledger, with no matched lines, can be removed |
+| Banking provider | `IBankingProvider` interface for statement feeds and payment instructions through an authorised bank API or aggregator. **No provider is configured**: the status endpoint and the page say so, and a fetch is refused with `banking.not_configured` (HTTP 503) — no statement or payment status is ever simulated. A configured provider's feed would be imported through the same checks as a file. Payment instructions are not sent from any screen yet |
+| Permissions | 2 new (`bank.view`, `bank.reconcile`) — 57 in total. Administrator (existing roles back-filled) gets both; for new companies Accountant gets both, Approver and Viewer get view. Bank ledgers are shared by all branches, so reconciliation needs access to all branches |
+| Web UI | **Bank reconciliation** (bank ledgers with book and statement balances and unmatched counts) and per ledger: **Match**, **Statements** (import with mapping and preview, list, remove latest) and **Reconciliation statement** |
+
+Not in step 4: bank-specific statement formats (MT940, CAMT.053, OFX, Excel files), creating a journal directly from an
+unmatched statement line (record it as a journal, then match), automatic matching without review, reconciliation of
+cash ledgers, and an actual banking connection (needs a bank or aggregator agreement and credentials).
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -372,7 +386,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **Year-end closing** (Phase 7 step 3) posts per branch without cost centres. Balance sheets dated in a year whose
   profit is not yet closed still show it on the "prior years" line.
 - **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
-- **Bank reconciliation and contra vouchers** are not built yet (bank reconciliation is Phase 7 step 4). The AP and AR
+- **Contra vouchers** are not built yet; bank-to-cash transfers are recorded as journals. The AP and AR
   sub-ledgers, supplier payments, customer receipts and credit/debit notes were delivered in Phases 2–3.
 - **Purchase price variance** goes to a single account (5210), including on stock items: stock stays valued
   at the PO rate. Re-valuing stock still on hand by the variance is a later refinement.

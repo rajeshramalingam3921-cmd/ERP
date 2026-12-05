@@ -329,3 +329,35 @@ export type YearEndClosing = {
   rejectionReason: string | null; reversalReason: string | null; reversedAt: string | null;
   journals: { id: string; number: string | null; branchId: string; branchName: string; status: JournalStatus; amount: number }[];
 };
+
+export type BankAccountSummary = {
+  id: string; code: string; name: string; isActive: boolean; bookBalance: number; statementBalance: number | null;
+  statementsFrom: string | null; statementsTo: string | null; statements: number; unmatchedStatementLines: number; unmatchedBookLines: number;
+};
+export type StatementMapping = {
+  dateColumn: number; descriptionColumn: number; referenceColumn: number | null; withdrawalColumn: number | null; depositColumn: number | null;
+  amountColumn: number | null; balanceColumn: number | null; dateFormat: string; hasHeader: boolean; skipRows: number;
+};
+export type ParsedStatementLine = { row: number; date: string; description: string; reference: string | null; amount: number; balance: number | null };
+export type StatementPreview = {
+  sample: string[][]; totalRows: number; lines: ParsedStatementLine[]; lineCount: number; from: string | null; to: string | null;
+  openingBalance: number | null; closingBalance: number | null; deposits: number; withdrawals: number; previousClosing: number | null; previousTo: string | null;
+  errors: string[]; skippedRows: number; reversed: boolean; dateFormats: string[];
+};
+export type StatementSummary = {
+  id: string; bankAccountId: string; fromDate: string; toDate: string; openingBalance: number; closingBalance: number; fileName: string | null;
+  lines: number; matchedLines: number; createdAt: string; createdByName: string | null; canDelete: boolean;
+};
+export type StatementLineView = { id: string; statementId: string; lineNo: number; date: string; description: string; reference: string | null; amount: number; balance: number | null; matchId: string | null };
+export type BookLineView = { journalLineId: string; journalId: string; number: string | null; date: string; narration: string; description: string | null; reference: string | null;
+  branchCode: string; sourceType: string; amount: number; matchId: string | null };
+export type BankMatchView = { id: string; amount: number; suggested: boolean; createdAt: string; createdByName: string | null; statementLines: StatementLineView[]; bookLines: BookLineView[] };
+export type ReconciliationWorkspace = { bankAccountId: string; from: string; to: string; statementLines: StatementLineView[]; bookLines: BookLineView[]; matches: BankMatchView[] };
+export type MatchSuggestion = { statementLineId: string; journalLineId: string; score: number; reason: string };
+export type ReconItem = { date: string; description: string; reference: string | null; amount: number; journalId: string | null; statementLineId: string | null };
+export type BankReconciliationStatement = {
+  bankAccountId: string; code: string; name: string; asOf: string; reconciliationStart: string | null; statementsTo: string | null; bookBalance: number;
+  depositsNotCredited: ReconItem[]; paymentsNotPresented: ReconItem[]; bankCreditsNotInBooks: ReconItem[]; bankDebitsNotInBooks: ReconItem[];
+  openingDifference: number; calculatedBankBalance: number; statementBalance: number | null; difference: number | null; basis: string;
+};
+export type BankingProviderStatus = { name: string; isConfigured: boolean; message: string };

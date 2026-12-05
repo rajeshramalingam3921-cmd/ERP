@@ -255,6 +255,16 @@ the as-of year's (balance sheet). `FinancialYearService.CloseYearAsync` refuses 
 `CashFlowService` builds both methods from the same journal set; because every journal balances within one branch, the
 indirect total always equals the change in cash and bank, and the reconciliation flag checks it on every request.
 
+## Bank reconciliation (Phase 7)
+`StatementCsv` parses a statement with an explicit column mapping (no guessing); `BankReconciliationService` stores statements
+(`bank_statements`, `bank_statement_lines`, amounts signed from the bank's side: deposits positive) in sequence per bank ledger
+under `pg_advisory_xact_lock('bank_recon', account)`. A match (`bank_matches` with `bank_match_statement_lines` and
+`bank_match_journal_lines`) links statement lines to posted journal lines of that ledger; each line belongs to at most one match
+(unique indexes) and a deferred constraint trigger checks at commit that the match balances. The reconciliation statement is
+computed on request: an item is cleared at date D when its match's latest line is on or before D, which makes the identity
+books − outstanding ledger items + unrecorded statement items − opening difference = statement balance hold for every date.
+`IBankingProvider` (default `UnconfiguredBankingProvider`) is the seam for a real bank connection; its errors map to 503/502.
+
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login
 errors with timing equalisation, refresh-token rotation with reuse detection (revokes the token family),

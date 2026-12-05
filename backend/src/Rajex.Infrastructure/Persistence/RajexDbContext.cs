@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Accounting;
 using Rajex.Domain.Assets;
 using Rajex.Domain.Audit;
+using Rajex.Domain.Banking;
 using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
@@ -83,6 +84,11 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<TdsSectionRate> TdsSectionRates => Set<TdsSectionRate>();
     public DbSet<TdsChallan> TdsChallans => Set<TdsChallan>();
     public DbSet<Budget> Budgets => Set<Budget>();
+    public DbSet<BankStatement> BankStatements => Set<BankStatement>();
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
+    public DbSet<BankMatch> BankMatches => Set<BankMatch>();
+    public DbSet<BankMatchStatementLine> BankMatchStatementLines => Set<BankMatchStatementLine>();
+    public DbSet<BankMatchJournalLine> BankMatchJournalLines => Set<BankMatchJournalLine>();
     public DbSet<YearEndClosing> YearEndClosings => Set<YearEndClosing>();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
@@ -1119,6 +1125,46 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_budgets", "revision >= 1 AND ((status = 'Approved' OR status = 'Superseded') = (approved_at IS NOT NULL))"));
+        });
+        m.Entity<BankStatement>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.BankAccountId, x.FromDate });
+            e.HasIndex(x => new { x.BankAccountId, x.ContentHash }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.StatementId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.FileName).HasMaxLength(200);
+            e.Property(x => x.ContentHash).HasMaxLength(64);
+            e.ToTable(t => t.HasCheckConstraint("ck_bank_statements", "to_date >= from_date"));
+        });
+        m.Entity<BankStatementLine>(e =>
+        {
+            e.HasIndex(x => new { x.StatementId, x.LineNo }).IsUnique();
+            e.HasIndex(x => new { x.BankAccountId, x.TransactionDate });
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Reference).HasMaxLength(100);
+            e.ToTable(t => t.HasCheckConstraint("ck_bank_statement_lines", "amount <> 0"));
+        });
+        m.Entity<BankMatch>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.BankAccountId });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.StatementLines).WithOne().HasForeignKey(l => l.MatchId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.JournalLines).WithOne().HasForeignKey(l => l.MatchId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<BankMatchStatementLine>(e =>
+        {
+            e.HasKey(x => new { x.MatchId, x.StatementLineId });
+            e.HasIndex(x => x.StatementLineId).IsUnique();
+            e.HasOne<BankStatementLine>().WithMany().HasForeignKey(x => x.StatementLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<BankMatchJournalLine>(e =>
+        {
+            e.HasKey(x => new { x.MatchId, x.JournalLineId });
+            e.HasIndex(x => x.JournalLineId).IsUnique();
+            e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<BudgetLine>(e =>
         {

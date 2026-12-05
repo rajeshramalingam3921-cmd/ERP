@@ -16,6 +16,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },
     { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view" },
     { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"] },
+    { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view" },
   ] },
   { section: "Purchasing", items: [
     { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },

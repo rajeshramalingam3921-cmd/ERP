@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<BudgetService>();
         services.AddScoped<YearEndService>();
         services.AddScoped<CashFlowService>();
+        services.AddScoped<Services.Banking.BankReconciliationService>();
         services.AddScoped<UserAdminService>();
         services.AddScoped<PurchasingSupport>();
         services.AddScoped<SupplierService>();
@@ -64,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Assets.DepreciationService>();
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
         services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
+        services.TryAddSingleton<Services.Banking.IBankingProvider, Services.Banking.UnconfiguredBankingProvider>();
         return services;
     }
 }

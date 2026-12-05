@@ -63,6 +63,8 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         BusinessRuleException b => (422, b.Code, b.Message),
         Rajex.Infrastructure.Services.Tax.GstPortalException g => (g.Code == Rajex.Infrastructure.Services.Tax.UnconfiguredGstPortalProvider.NotConfiguredCode ? 503
             : g.Rejected ? 422 : 502, g.Code, g.Message),
+        Rajex.Infrastructure.Services.Banking.BankingProviderException bp => (bp.Code == Rajex.Infrastructure.Services.Banking.UnconfiguredBankingProvider.NotConfiguredCode ? 503 : 502,
+            bp.Code, bp.Message),
         NotFoundException n => (404, "not_found", n.Message),
         UnauthorizedAccessException u => (401, "unauthorized", u.Message),
         ForbiddenException f => (403, "forbidden", f.Message),
