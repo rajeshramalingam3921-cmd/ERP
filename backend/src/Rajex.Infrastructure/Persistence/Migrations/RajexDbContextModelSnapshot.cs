@@ -1309,6 +1309,321 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("leave_types", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Calculation")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("calculation");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid?>("ExpenseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_account_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("PayableAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payable_account_id");
+
+                    b.Property<bool>("Prorate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("prorate");
+
+                    b.Property<bool>("RoundToRupee")
+                        .HasColumnType("boolean")
+                        .HasColumnName("round_to_rupee");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pay_components");
+
+                    b.HasIndex("ExpenseAccountId")
+                        .HasDatabaseName("ix_pay_components_expense_account_id");
+
+                    b.HasIndex("PayableAccountId")
+                        .HasDatabaseName("ix_pay_components_payable_account_id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pay_components_company_id_code");
+
+                    b.ToTable("pay_components", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pay_components_accounts", "(kind = 'Earning' AND expense_account_id IS NOT NULL AND payable_account_id IS NULL) OR (kind = 'Deduction' AND payable_account_id IS NOT NULL AND expense_account_id IS NULL) OR (kind = 'EmployerContribution' AND expense_account_id IS NOT NULL AND payable_account_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponentBase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BaseComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("base_component_id");
+
+                    b.Property<Guid>("PayComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pay_component_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pay_component_bases");
+
+                    b.HasIndex("BaseComponentId")
+                        .HasDatabaseName("ix_pay_component_bases_base_component_id");
+
+                    b.HasIndex("PayComponentId", "BaseComponentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pay_component_bases_pay_component_id_base_component_id");
+
+                    b.ToTable("pay_component_bases", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponentRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("BaseCeiling")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("base_ceiling");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<decimal?>("EligibleGrossLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("eligible_gross_limit");
+
+                    b.Property<decimal?>("MaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_amount");
+
+                    b.Property<Guid>("PayComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pay_component_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pay_component_rates");
+
+                    b.HasIndex("PayComponentId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pay_component_rates_pay_component_id_effective_from");
+
+                    b.ToTable("pay_component_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pay_component_rates", "rate > 0 AND rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponentSlab", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<decimal?>("MaxGross")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_gross");
+
+                    b.Property<decimal>("MinGross")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("min_gross");
+
+                    b.Property<Guid>("PayComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pay_component_id");
+
+                    b.Property<string>("StateCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("state_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pay_component_slabs");
+
+                    b.HasIndex("PayComponentId", "EffectiveFrom", "StateCode")
+                        .HasDatabaseName("ix_pay_component_slabs_pay_component_id_effective_from_state_c");
+
+                    b.ToTable("pay_component_slabs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pay_component_slabs", "min_gross >= 0 AND amount >= 0 AND (max_gross IS NULL OR max_gross >= min_gross)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.SalaryRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_salary_revisions");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_salary_revisions_company_id");
+
+                    b.HasIndex("EmployeeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_salary_revisions_employee_id_effective_from");
+
+                    b.ToTable("salary_revisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_salary_revisions_month", "extract(day from effective_from) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.SalaryRevisionLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("PayComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pay_component_id");
+
+                    b.Property<Guid>("SalaryRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("salary_revision_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_salary_revision_lines");
+
+                    b.HasIndex("PayComponentId")
+                        .HasDatabaseName("ix_salary_revision_lines_pay_component_id");
+
+                    b.HasIndex("SalaryRevisionId", "PayComponentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_salary_revision_lines_salary_revision_id_pay_component_id");
+
+                    b.ToTable("salary_revision_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_salary_revision_lines", "amount IS NULL OR amount >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6953,6 +7268,99 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_leave_types_companies_company_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponent", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_components_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pay_components_accounts_expense_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PayableAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pay_components_accounts_payable_account_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponentBase", b =>
+                {
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("BaseComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_component_bases_pay_components_base_component_id");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany("Bases")
+                        .HasForeignKey("PayComponentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_component_bases_pay_components_pay_component_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponentRate", b =>
+                {
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("PayComponentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_component_rates_pay_components_pay_component_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponentSlab", b =>
+                {
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany("Slabs")
+                        .HasForeignKey("PayComponentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_component_slabs_pay_components_pay_component_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.SalaryRevision", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_salary_revisions_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_salary_revisions_employees_employee_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.SalaryRevisionLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("PayComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_salary_revision_lines_pay_components_pay_component_id");
+
+                    b.HasOne("Rajex.Domain.Hr.SalaryRevision", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SalaryRevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_salary_revision_lines_salary_revisions_salary_revision_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Identity.RefreshToken", b =>
                 {
                     b.HasOne("Rajex.Domain.Identity.User", null)
@@ -8207,6 +8615,20 @@ namespace Rajex.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rajex.Domain.Hr.AttendanceMonth", b =>
                 {
                     b.Navigation("Summaries");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.PayComponent", b =>
+                {
+                    b.Navigation("Bases");
+
+                    b.Navigation("Rates");
+
+                    b.Navigation("Slabs");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.SalaryRevision", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Identity.Role", b =>

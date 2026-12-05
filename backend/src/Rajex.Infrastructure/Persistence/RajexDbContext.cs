@@ -92,6 +92,12 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<AttendanceEntry> AttendanceEntries => Set<AttendanceEntry>();
     public DbSet<AttendanceMonth> AttendanceMonths => Set<AttendanceMonth>();
     public DbSet<AttendanceSummary> AttendanceSummaries => Set<AttendanceSummary>();
+    public DbSet<PayComponent> PayComponents => Set<PayComponent>();
+    public DbSet<PayComponentBase> PayComponentBases => Set<PayComponentBase>();
+    public DbSet<PayComponentRate> PayComponentRates => Set<PayComponentRate>();
+    public DbSet<PayComponentSlab> PayComponentSlabs => Set<PayComponentSlab>();
+    public DbSet<SalaryRevision> SalaryRevisions => Set<SalaryRevision>();
+    public DbSet<SalaryRevisionLine> SalaryRevisionLines => Set<SalaryRevisionLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -825,6 +831,57 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
             foreach (var p in new[] { "WorkingDays", "NonWorkingDays", "PresentDays", "PaidLeaveDays", "UnpaidLeaveDays", "AbsentDays", "UnmarkedDays", "LopDays", "PayableDays" })
                 e.Property(p).HasPrecision(5, 1);
+        });
+        m.Entity<PayComponent>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Bases).WithOne().HasForeignKey(x => x.PayComponentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Rates).WithOne().HasForeignKey(x => x.PayComponentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Slabs).WithOne().HasForeignKey(x => x.PayComponentId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Calculation).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_pay_components_accounts",
+                "(kind = 'Earning' AND expense_account_id IS NOT NULL AND payable_account_id IS NULL) OR "
+                + "(kind = 'Deduction' AND payable_account_id IS NOT NULL AND expense_account_id IS NULL) OR "
+                + "(kind = 'EmployerContribution' AND expense_account_id IS NOT NULL AND payable_account_id IS NOT NULL)"));
+        });
+        m.Entity<PayComponentBase>(e =>
+        {
+            e.HasIndex(x => new { x.PayComponentId, x.BaseComponentId }).IsUnique();
+            e.HasOne<PayComponent>().WithMany().HasForeignKey(x => x.BaseComponentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<PayComponentRate>(e =>
+        {
+            e.HasIndex(x => new { x.PayComponentId, x.EffectiveFrom }).IsUnique();
+            e.Property(x => x.Rate).HasPrecision(6, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_pay_component_rates", "rate > 0 AND rate <= 100"));
+        });
+        m.Entity<PayComponentSlab>(e =>
+        {
+            e.HasIndex(x => new { x.PayComponentId, x.EffectiveFrom, x.StateCode });
+            e.Property(x => x.StateCode).HasMaxLength(2);
+            e.ToTable(t => t.HasCheckConstraint("ck_pay_component_slabs", "min_gross >= 0 AND amount >= 0 AND (max_gross IS NULL OR max_gross >= min_gross)"));
+        });
+        m.Entity<SalaryRevision>(e =>
+        {
+            e.HasIndex(x => new { x.EmployeeId, x.EffectiveFrom }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SalaryRevisionId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("ck_salary_revisions_month", "extract(day from effective_from) = 1"));
+        });
+        m.Entity<SalaryRevisionLine>(e =>
+        {
+            e.HasIndex(x => new { x.SalaryRevisionId, x.PayComponentId }).IsUnique();
+            e.HasOne<PayComponent>().WithMany().HasForeignKey(x => x.PayComponentId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_salary_revision_lines", "amount IS NULL OR amount >= 0"));
         });
 
         m.Entity<GstPortalRequest>(e =>

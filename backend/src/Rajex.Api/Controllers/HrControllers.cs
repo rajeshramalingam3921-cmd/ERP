@@ -86,3 +86,28 @@ public class AttendanceController(AttendanceService svc) : PurchasingControllerB
     [HttpPost("attendance/months/{month}/unlock")]
     public Task<AttendanceMonthView> Unlock(Guid companyId, DateOnly month, UnlockInput b, CancellationToken ct) => svc.UnlockAsync(Actor, month, b, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}")]
+public class SalaryController(SalaryService svc) : PurchasingControllerBase
+{
+    [HttpGet("pay-components")] public Task<List<PayComponentView>> Components(Guid companyId, CancellationToken ct) => svc.ComponentsAsync(Actor, ct);
+    [HttpPost("pay-components")] public Task<PayComponentView> CreateComponent(Guid companyId, PayComponentInput b, CancellationToken ct) => svc.SaveComponentAsync(Actor, null, b, ct);
+    [HttpPut("pay-components/{id:guid}")]
+    public Task<PayComponentView> UpdateComponent(Guid companyId, Guid id, PayComponentInput b, CancellationToken ct) => svc.SaveComponentAsync(Actor, id, b, ct);
+
+    [HttpGet("employees/{id:guid}/salary")]
+    public Task<List<SalaryRevisionView>> Revisions(Guid companyId, Guid id, CancellationToken ct) => svc.RevisionsAsync(Actor, id, ct);
+    [HttpPost("employees/{id:guid}/salary")]
+    public async Task<ActionResult<SalaryRevisionView>> Revise(Guid companyId, Guid id, SalaryRevisionInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await svc.ReviseAsync(Actor, id, b, ct));
+    [HttpDelete("employees/{id:guid}/salary/{revisionId:guid}")]
+    public async Task<IActionResult> DeleteRevision(Guid companyId, Guid id, Guid revisionId, CancellationToken ct)
+    {
+        await svc.DeleteRevisionAsync(Actor, id, revisionId, ct);
+        return NoContent();
+    }
+    [HttpGet("employees/{id:guid}/salary/preview")]
+    public Task<SalaryPreviewView> Preview(Guid companyId, Guid id, [FromQuery] DateOnly month, [FromQuery] decimal? payableDays, CancellationToken ct) =>
+        svc.PreviewAsync(Actor, id, month, payableDays, ct);
+}

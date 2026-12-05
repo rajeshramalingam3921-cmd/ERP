@@ -49,6 +49,8 @@ public static class Permissions
     public const string HrPersonal = "hr.personal";
     public const string HrAttendance = "hr.attendance";
     public const string HrApprove = "hr.approve";
+    public const string PayrollView = "payroll.view";
+    public const string PayrollManage = "payroll.manage";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -98,6 +100,8 @@ public static class Permissions
         [HrPersonal] = "View and edit employees' personal, statutory-ID and bank details",
         [HrAttendance] = "Mark attendance, record leave applications and allocate leave",
         [HrApprove] = "Approve or reject leave; lock and unlock attendance months",
+        [PayrollView] = "View pay components, employees' salary structures and payroll",
+        [PayrollManage] = "Set up pay components and salary structures",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -115,5 +119,6 @@ public static class Permissions
         ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],
         ["Dispatcher"] = [CompanyView, CustomersView, SalesView, SalesDeliver, InventoryView],
         ["HR"] = [CompanyView, HrView, HrManage, HrPersonal, HrAttendance, HrApprove],
+        ["Payroll"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollManage],
     };
 }
