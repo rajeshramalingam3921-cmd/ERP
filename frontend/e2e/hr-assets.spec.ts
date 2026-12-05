@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // Phase 6 people and fixed-asset flows through the UI. Requires the same stack and admin as accounting.spec.ts.
@@ -125,6 +126,12 @@ test.describe.serial("Phase 6 people and assets", () => {
     await page.getByRole("button", { name: "Payslip" }).click();
     await expect(page.getByText("Net pay: 30,000.00")).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/payslip.png`, fullPage: true });
+    const slipPdf = page.waitForEvent("download");
+    await page.getByRole("dialog").getByRole("button", { name: "Download PDF" }).click();
+    const slip = await slipPdf;
+    expect(slip.suggestedFilename()).toMatch(/^payslip_.+_\d{6}\.pdf$/);
+    expect((await readFile((await slip.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    if (shots) await slip.saveAs(`${shots}/payslip.pdf`);
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
 
     // ---- Fixed assets: a category, an asset capitalised this month, and depreciation.

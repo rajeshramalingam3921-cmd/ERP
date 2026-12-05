@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 // Order-to-cash through the UI. Requires the same stack and admin as accounting.spec.ts.
@@ -98,6 +99,12 @@ test.describe.serial("Phase 3 order-to-cash", () => {
     await expect(page.locator(".invoice-doc")).toContainText("Rupees Six Thousand Three Hundred Seventy Two Only");
     await expect(page.locator(".invoice-doc")).toContainText("9401");
     if (shots) await page.screenshot({ path: `${shots}/sales-invoice.png`, fullPage: true });
+    const pdf = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    const invoicePdf = await pdf;
+    expect(invoicePdf.suggestedFilename()).toMatch(/^invoice_SI-HO-.+\.pdf$/);
+    expect((await readFile((await invoicePdf.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    if (shots) await invoicePdf.saveAs(`${shots}/sales-invoice.pdf`);
 
     // Collect in full.
     await page.getByRole("button", { name: "Record receipt" }).click();

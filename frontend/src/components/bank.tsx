@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { api, download, qs } from "@/lib/api";
+import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, money, rupees, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
@@ -9,6 +9,7 @@ import type {
   BankReconciliationStatement, BookLineView, MatchSuggestion, ReconItem, ReconciliationWorkspace, StatementLineView, StatementMapping, StatementPreview, StatementSummary,
 } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 const amountCell = (v: number) => <td className={`num ${v < 0 ? "neg" : ""}`}>{money(v)}</td>;
 
@@ -262,7 +263,6 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
 export function ReconciliationReport({ accountId, tick }: { accountId: string; tick: number }) {
   const c = useCompany();
   const [asOf, setAsOf] = useState(todayIso());
-  const [err, setErr] = useState<string | null>(null);
   const { data, error, loading } = useApi<BankReconciliationStatement>(`${c.base}/bank/accounts/${accountId}/reconciliation${qs({ asOf, t: tick })}`);
   const section = (title: string, items: ReconItem[], sign: "add" | "less") => (
     <>
@@ -279,11 +279,11 @@ export function ReconciliationReport({ accountId, tick }: { accountId: string; t
       <div className="filters">
         <Field label="Reconcile as of"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
         <div className="row gap-sm">
-          <Button onClick={() => download(`${c.base}/bank/accounts/${accountId}/reconciliation${qs({ asOf })}&format=csv`, "bank-reconciliation.csv").catch((e) => setErr(e.message))}>Export CSV</Button>
-          <Button onClick={() => window.print()}>Print / PDF</Button>
+          <ExportButtons path={`${c.base}/bank/accounts/${accountId}/reconciliation${qs({ asOf })}`} name="bank-reconciliation" />
+          <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
-      <Alert>{error ?? err}</Alert>
+      <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && (
         <>
           {data.difference === null ? <Alert kind="warning">No statement covers this date yet; import the bank statement to reconcile.</Alert>

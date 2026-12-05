@@ -62,7 +62,7 @@ public class BankReconciliationController(BankReconciliationService svc) : Contr
     public async Task<IActionResult> Reconciliation(Guid companyId, Guid accountId, DateOnly asOf, string? format, CancellationToken ct)
     {
         var r = await svc.StatementAsync(Actor, accountId, asOf, ct);
-        if (!string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase)) return Ok(r);
+        if (!ReportExport.IsExport(format)) return Ok(r);
         IEnumerable<object[]> Items(string section, List<ReconItem> items) => items.Select(i => new object[] { section, i.Date.ToString("yyyy-MM-dd"), i.Description, i.Reference ?? "", i.Amount });
         var rows = new List<object[]> { new object[] { "Balance per books", "", "", "", r.BookBalance } }
             .Concat(Items("Deposits not yet credited by the bank (less)", r.DepositsNotCredited))
@@ -73,6 +73,6 @@ public class BankReconciliationController(BankReconciliationService svc) : Contr
             .Append(["Calculated balance per bank", "", "", "", r.CalculatedBankBalance])
             .Append(["Balance per bank statement", "", "", "", r.StatementBalance?.ToString() ?? "no statement"])
             .Append(["Difference", "", "", "", r.Difference?.ToString() ?? ""]);
-        return CsvExport.File(this, $"bank-reconciliation_{r.Code}_{r.AsOf:yyyyMMdd}.csv", ["Section", "Date", "Description", "Reference", "Amount"], rows);
+        return await ReportExport.FileAsync(this, format, $"bank-reconciliation_{r.Code}_{r.AsOf:yyyyMMdd}", $"Bank reconciliation {r.Code} {r.Name}", $"As of {r.AsOf:dd MMM yyyy}", ["Section", "Date", "Description", "Reference", "Amount"], rows);
     }
 }

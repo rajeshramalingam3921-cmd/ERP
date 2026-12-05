@@ -1,3 +1,4 @@
+using System.Net;
 namespace Rajex.Tests.Integration;
 
 [Collection("api")]
@@ -82,5 +83,49 @@ public class ReportReconciliationTests(ApiFixture fx)
         Assert.StartsWith("Code,Account,Type,Opening Dr", text.TrimStart('\uFEFF'));
         Assert.Contains("TOTAL", text);
         Assert.Contains("1110,Cash in Hand,Asset", text);
+    }
+
+    [PgFact]
+    public async Task Reports_download_as_excel_and_pdf_with_the_same_permissions()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        await co.PostJournalAsync("2026-06-01", new("1110", 2500, 0), new("3100", 0, 2500));
+        var url = $"{co.Base}/reports/trial-balance?from=2026-04-01&to=2027-03-31";
+
+        var xlsx = await co.Admin.GetAsync(url + "&format=xlsx");
+        xlsx.EnsureOk();
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx.Raw.Content.Headers.ContentType!.MediaType);
+        var bytes = await xlsx.Raw.Content.ReadAsByteArrayAsync();
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes)))
+        {
+            using var sheet = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+            var xml = await sheet.ReadToEndAsync();
+            Assert.Contains("Cash in Hand", xml);
+            Assert.Matches("<v>2500(\\.0+)?</v>", xml);   // a real number cell, not text
+        }
+
+        var pdf = await co.Admin.GetAsync(url + "&format=pdf");
+        pdf.EnsureOk();
+        Assert.Equal("application/pdf", pdf.Raw.Content.Headers.ContentType!.MediaType);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(await pdf.Raw.Content.ReadAsByteArrayAsync(), 0, 5));
+
+        // Other reports converted in this step answer in every format.
+        foreach (var path in new[]
+                 {
+                     "reports/sales/customer-aging?asOf=2026-06-30", "reports/purchasing/supplier-aging?asOf=2026-06-30", "reports/sales/register?from=2026-04-01&to=2026-06-30",
+                     "inventory/stock-summary?asOf=2026-06-30", "reports/asset-register?asOf=2026-06-30", "reports/payroll-summary?from=2026-04-01&to=2026-06-30",
+                     "reports/cash-flow?from=2026-04-01&to=2026-06-30", "reports/tax/gst-outward?from=2026-04-01&to=2026-06-30",
+                 })
+        foreach (var f in new[] { "csv", "xlsx", "pdf" })
+        {
+            var r = await co.Admin.GetAsync($"{co.Base}/{path}&format={f}");
+            Assert.True(r.Status == HttpStatusCode.OK, $"{path} {f}: {r.Status} {r.Body}");
+            Assert.NotEqual("application/json", r.Raw.Content.Headers.ContentType!.MediaType);
+        }
+
+        // A user without report permission gets 403 for every format, not a file.
+        var (hr, _) = await co.UserAsync("HR");
+        foreach (var f in new[] { "csv", "xlsx", "pdf" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync(url + $"&format={f}")).Status);
     }
 }

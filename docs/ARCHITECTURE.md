@@ -115,7 +115,8 @@ enforced a second time by PostgreSQL triggers.
 - **Database triggers** (migration `SalesIntegrityGuards`, 13 triggers) reject direct changes to
   approved/posted sales documents, their lines, receipt allocations and progress counters beyond the
   controlled updates the services perform.
-- **Tax invoice output:** the web app renders a GST tax-invoice layout and relies on browser print-to-PDF.
+- **Tax invoice output:** the web app renders a GST tax-invoice layout for print, and the API generates the invoice PDF
+  (see "Exports and documents").
 
 ## Inventory (Phase 4)
 - **Masters:** units (whole/fractional), item categories, items (Stock or Service; SKU, barcode, HSN, GST, rates,
@@ -264,6 +265,18 @@ under `pg_advisory_xact_lock('bank_recon', account)`. A match (`bank_matches` wi
 computed on request: an item is cleared at date D when its match's latest line is on or before D, which makes the identity
 books − outstanding ledger items + unrecorded statement items − opening difference = statement balance hold for every date.
 `IBankingProvider` (default `UnconfiguredBankingProvider`) is the seam for a real bank connection; its errors map to 503/502.
+
+## Exports and documents (Phase 7)
+Report endpoints take `format=csv|xlsx|pdf`. The controller runs the normal report service call (so permission, branch scope and
+company checks are unchanged), then hands one header and one list of rows to `ReportExport.FileAsync`, which writes CSV
+(`CsvExport`, formula-injection escaping), Excel (`XlsxWriter`: a minimal SpreadsheetML package with inline strings, typed numeric and
+date cells, styles, frozen header and autofilter) or PDF (`TablePdf` on MigraDoc). The same rows feed all three formats.
+`DocumentPdfService` lays out the tax invoice and the payslip; it reads them through `SalesInvoiceService.GetAsync` and
+`PayrollService.PayslipAsync`, so the PDF obeys exactly the rules of the screen (including the masking of personal data).
+Fonts: `BundledFontResolver` serves DejaVu Sans and DejaVu Sans Bold embedded in `Rajex.Infrastructure`
+(`Documents/Fonts`, licence in `Documents/Fonts/LICENSE.txt`), so rendering is identical on every host and needs no system fonts.
+PDFsharp/MigraDoc is MIT-licensed; `System.Security.Cryptography.Pkcs` is pinned to 8.0.2 because the version it pulls in
+transitively has a published advisory.
 
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login

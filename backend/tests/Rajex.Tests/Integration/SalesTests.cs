@@ -148,6 +148,12 @@ public class SalesTests(ApiFixture fx)
         var inv1 = (await p.Accountant.PostAsync($"{co.Base}/sales-invoices/{Id(draft.Body!)}/post")).Body!;
         Assert.Equal("Posted", S(inv1, "status"));
         Assert.StartsWith("SI/", S(inv1, "number"));
+        var pdf = await p.Sales.GetAsync($"{co.Base}/sales-invoices/{Id(inv1)}/pdf");
+        pdf.EnsureOk();
+        Assert.Equal("application/pdf", pdf.Raw.Content.Headers.ContentType!.MediaType);
+        var pdfName = pdf.Raw.Content.Headers.ContentDisposition!.FileNameStar ?? pdf.Raw.Content.Headers.ContentDisposition.FileName!;
+        Assert.Equal($"invoice_{S(inv1, "number").Replace('/', '-')}.pdf", pdfName.Trim('"'));
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(await pdf.Raw.Content.ReadAsByteArrayAsync(), 0, 5));
         Assert.Equal("Rupees Six Thousand Three Hundred Seventy Two Only", S(inv1, "amountInWords"));
         Assert.Equal(6372m, await BalanceAsync(co, "1130"));
         Assert.Equal(-5400m, await BalanceAsync(co, "4100"));
@@ -366,6 +372,13 @@ public class SalesTests(ApiFixture fx)
         var other = await fx.NewCompanyAsync();
         var (outsider, _) = await other.UserAsync("Accountant");
         Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"{co.Base}/sales-invoices")).Status);
+        var draftInvoice = await InvoiceAsync(p, customer, "2026-05-10", Direct(co, 1, 100));
+        draftInvoice.EnsureStatus(HttpStatusCode.Created);
+        var anyInvoice = Id(draftInvoice.Body!);
+        (await viewer.GetAsync($"{co.Base}/sales-invoices/{anyInvoice}/pdf")).EnsureOk();
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"{co.Base}/sales-invoices/{anyInvoice}/pdf")).Status);
+        var (hr, _) = await co.UserAsync("HR");
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync($"{co.Base}/sales-invoices/{anyInvoice}/pdf")).Status);
         var cross = await outsider.PostAsync($"{other.Base}/sales-invoices", new { branchId = other.HeadOffice, customerId = customer, invoiceDate = "2026-05-01",
             lines = new[] { Direct(other, 1, 1) } });
         Assert.Equal("sales.customer", cross.Code);

@@ -117,8 +117,15 @@ public class DeliveriesController(DeliveryService svc) : PurchasingControllerBas
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/sales-invoices")]
-public class SalesInvoicesController(SalesInvoiceService svc) : PurchasingControllerBase
+public class SalesInvoicesController(SalesInvoiceService svc, Rajex.Infrastructure.Documents.DocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.SalesInvoiceAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<SalesInvoiceView>> List(Guid companyId, [FromQuery] SalesInvoiceStatus? status, [FromQuery] Guid? customerId, [FromQuery] bool? openOnly,
         [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
@@ -193,16 +200,33 @@ public class CustomerNotesController(CustomerNoteService svc) : PurchasingContro
 public class SalesReportsController(SalesReportService reports) : PurchasingControllerBase
 {
     [HttpGet("customer-aging")]
-    public Task<CustomerAging> Aging(Guid companyId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
-        reports.CustomerAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+    public async Task<IActionResult> Aging(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.CustomerAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"receivables-aging_{r.AsOf:yyyyMMdd}", "Receivables aging", $"As of {r.AsOf:dd MMM yyyy}",
+            ["Code", "Customer", "Credit limit", "Not due", "1-30 days", "31-60 days", "61-90 days", "Over 90 days", "Open invoices", "Unapplied", "Ledger balance"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.CreditLimit, x.NotDue, x.Days1To30, x.Days31To60, x.Days61To90, x.Over90, x.OpenInvoices, x.Unapplied, x.LedgerBalance })
+             .Append(["", "TOTAL", null, r.TotalNotDue, r.TotalDays1To30, r.TotalDays31To60, r.TotalDays61To90, r.TotalOver90, r.TotalOpenInvoices, r.TotalUnapplied, r.TotalLedgerBalance])
+             .Append(["", "Receivables control account", null, null, null, null, null, null, null, null, r.ControlAccountBalance]));
+    }
 
     [HttpGet("customer-ledger/{customerId:guid}")]
     public Task<CustomerLedger> Ledger(Guid companyId, Guid customerId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
         reports.CustomerLedgerAsync(Actor, customerId, from, to, ct);
 
     [HttpGet("register")]
-    public Task<SalesRegister> Register(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? groupBy, CancellationToken ct) =>
-        reports.SalesRegisterAsync(Actor, from, to, groupBy, ct);
+    public async Task<IActionResult> Register(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? groupBy, [FromQuery] string? format,
+        CancellationToken ct)
+    {
+        var r = await reports.SalesRegisterAsync(Actor, from, to, groupBy, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"sales-register_{from:yyyyMMdd}_{to:yyyyMMdd}", "Sales register", $"{from:dd MMM yyyy} to {to:dd MMM yyyy}",
+            ["Document", "Number", "Date", "Branch", "Customer", "GSTIN", "Salesperson", "Taxable", "CGST", "SGST", "IGST", "Total"],
+            r.Rows.Select(x => new object?[] { x.DocumentType, x.Number, x.Date, x.BranchName, x.CustomerName, x.CustomerGstin, x.SalespersonName, x.TaxableAmount, x.Cgst, x.Sgst,
+                x.Igst, x.TotalAmount })
+             .Append(["TOTAL", "", null, "", "", "", "", r.TotalTaxable, r.TotalCgst, r.TotalSgst, r.TotalIgst, r.TotalAmount]));
+    }
 
     [HttpGet("pending-orders")]
     public Task<PendingOrders> Pending(Guid companyId, [FromQuery] Guid? customerId, CancellationToken ct) => reports.PendingOrdersAsync(Actor, customerId, ct);

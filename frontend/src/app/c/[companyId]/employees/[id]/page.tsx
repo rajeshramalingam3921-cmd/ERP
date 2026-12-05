@@ -14,6 +14,7 @@ import type { Paged } from "@/lib/types";
 import { EmployeeFields, employeeBody, type EmployeeForm } from "@/components/EmployeeForm";
 import { CALC_LABEL, EXIT_REASON_LABEL, KIND_LABEL, MonthField, thisMonthStart } from "@/components/hr";
 import { Alert, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { PdfButton } from "@/components/ExportButtons";
 
 type Tab = "profile" | "leave" | "salary" | "payslips" | "history";
 
@@ -374,12 +375,13 @@ function PayslipsTab({ e }: { e: Employee }) {
       <Alert>{error}</Alert>
       {!data ? <Loading /> : data.length === 0 ? <Empty title="No approved payslips yet." /> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Month</th><th className="num">Payable days</th><th className="num">Gross</th><th className="num">Deductions</th><th className="num">Net</th><th>Paid</th></tr></thead>
+          <thead><tr><th>Month</th><th className="num">Payable days</th><th className="num">Gross</th><th className="num">Deductions</th><th className="num">Net</th><th>Paid</th><th></th></tr></thead>
           <tbody>{data.map((p) => (
             <tr key={p.id}>
               <td><Link href={`${c.path}/payroll/${p.payrollRunId}?employee=${e.id}`}>{monthLabel(p.month)}</Link></td>
               <td className="num">{p.payableDays}</td><td className="num">{money(p.gross)}</td><td className="num">{money(p.deductions)}</td>
               <td className="num"><strong>{money(p.net)}</strong></td><td>{p.paid ? "Yes" : "No"}</td>
+              <td><PdfButton path={`${c.base}/payroll-runs/${p.payrollRunId}/payslips/${e.id}/pdf`} name={`payslip_${e.code}.pdf`} label="PDF" /></td>
             </tr>
           ))}</tbody>
         </table></div>

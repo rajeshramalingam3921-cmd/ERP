@@ -13,6 +13,7 @@ import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/p
 import { SalesInvoiceForm } from "@/components/SalesInvoiceForm";
 import { TaxDocument } from "@/components/TaxDocument";
 import { EInvoicePanel } from "@/components/EInvoicePanel";
+import { PdfButton } from "@/components/ExportButtons";
 
 export default function SalesInvoiceDetail() {
   const { id } = useParams<{ id: string }>();
@@ -53,7 +54,8 @@ export default function SalesInvoiceDetail() {
           {posted && inv.outstanding > 0 && c.has("receipts.create") && <Button variant="primary" onClick={() => router.push(`${c.path}/customer-receipts/new?customer=${inv.customerId}&invoice=${inv.id}`)}>Record receipt</Button>}
           {posted && canInvoice && <Button onClick={() => router.push(`${c.path}/customer-notes/new?invoice=${inv.id}`)}>Credit / debit note</Button>}
           {((["Draft", "PendingApproval"].includes(inv.status) && canInvoice) || (posted && c.has("sales.approve"))) && <Button variant="ghost" onClick={() => setDialog("cancel")}>Cancel invoice</Button>}
-          <Button variant="ghost" onClick={() => window.print()}>Print / PDF</Button>
+          <PdfButton path={`${c.base}/sales-invoices/${inv.id}/pdf`} name={`invoice_${(inv.number ?? "draft").replace(/\//g, "-")}.pdf`} />
+          <Button variant="ghost" onClick={() => window.print()}>Print</Button>
         </>} />
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error}</Alert>

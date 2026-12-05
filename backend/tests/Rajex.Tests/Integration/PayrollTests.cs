@@ -148,6 +148,11 @@ public class PayrollTests(ApiFixture fx)
         var slip = (await c.Approver.GetAsync($"{co.Base}/payroll-runs/{id}/payslips/{c.E1}")).Body!;
         Assert.Equal(24720m, D(slip, "net"));
         Assert.Null(slip["pan"]);
+        var slipPdf = await c.Approver.GetAsync($"{co.Base}/payroll-runs/{id}/payslips/{c.E1}/pdf");
+        slipPdf.EnsureOk();
+        Assert.Equal("application/pdf", slipPdf.Raw.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("payslip_E1_202606.pdf", slipPdf.Raw.Content.Headers.ContentDisposition!.FileNameStar ?? slipPdf.Raw.Content.Headers.ContentDisposition.FileName);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(await slipPdf.Raw.Content.ReadAsByteArrayAsync(), 0, 5));
         Assert.Equal(["BASIC", "FUND", "EFUND", "ADV", "REIMB"], slip["lines"]!.AsArray().Select(l => S(l!, "code")));
 
         // Payment.
@@ -208,6 +213,9 @@ public class PayrollTests(ApiFixture fx)
         (await c.Approver.PostAsync($"{co.Base}/payroll-runs/{run}/approve")).EnsureOk();
         (await scoped.GetAsync($"{co.Base}/payroll-runs/{run}/payslips/{c.E2}")).EnsureOk();
         Assert.Equal(HttpStatusCode.NotFound, (await scoped.GetAsync($"{co.Base}/payroll-runs/{run}/payslips/{c.E1}")).Status);
+        // The PDF follows the same branch rule as the payslip screen.
+        (await scoped.GetAsync($"{co.Base}/payroll-runs/{run}/payslips/{c.E2}/pdf")).EnsureOk();
+        Assert.Equal(HttpStatusCode.NotFound, (await scoped.GetAsync($"{co.Base}/payroll-runs/{run}/payslips/{c.E1}/pdf")).Status);
     }
 
     [PgFact]

@@ -83,8 +83,18 @@ public class DepreciationController(DepreciationService svc) : PurchasingControl
     public Task<DepreciationRunView> Reverse(Guid companyId, Guid id, ReverseRunInput b, CancellationToken ct) => svc.ReverseAsync(Actor, id, b, ct);
 
     [HttpGet("reports/asset-register")]
-    public Task<AssetRegisterView> Register(Guid companyId, [FromQuery] DateOnly asOf, [FromQuery] Guid? categoryId, [FromQuery] Guid? branchId, CancellationToken ct) =>
-        svc.RegisterAsync(Actor, asOf, categoryId, branchId, ct);
+    public async Task<IActionResult> Register(Guid companyId, [FromQuery] DateOnly asOf, [FromQuery] Guid? categoryId, [FromQuery] Guid? branchId,
+        [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await svc.RegisterAsync(Actor, asOf, categoryId, branchId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"asset-register_{asOf:yyyyMMdd}", "Fixed asset register",
+            $"As of {asOf:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId),
+            ["Code", "Asset", "Category", "Location", "Custodian", "Capitalised", "Cost", "Accumulated depreciation", "Impairment", "Net book value", "Status"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.CategoryCode, x.Location, x.CustodianName, x.CapitalisationDate, x.Cost, x.AccumulatedDepreciation,
+                x.Impairment, x.NetBookValue, x.Status })
+             .Append(["", "TOTAL", "", "", "", null, r.Cost, r.AccumulatedDepreciation, r.Impairment, r.NetBookValue, ""]));
+    }
     [HttpGet("reports/asset-depreciation")]
     public Task<DepreciationReportView> Movement(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? categoryId, CancellationToken ct) =>
         svc.MovementAsync(Actor, from, to, categoryId, ct);

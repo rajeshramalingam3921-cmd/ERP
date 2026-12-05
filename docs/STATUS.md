@@ -72,7 +72,7 @@ was adopted as specified.
 - **Configurable pricing** beyond line discounts — price lists, customer/quantity-based prices and schemes need an item master (Phase 4)
 - ~~Stock movement on deliveries and sales returns~~ — delivered in Phase 4
 - **Refunds** of customer advances or overpaid invoices (payment out to a customer)
-- **Server-generated PDF** and emailing invoices; PDF is produced by browser print
+- **E-mailing invoices** (a server-generated invoice PDF exists since Phase 7 step 5)
 - **e-Invoice (IRN/QR) and e-way bill** — Phase 5, only through an authorised provider with real credentials
 - TDS deducted by customers on receipts (Phase 5)
 - Email/notification of pending sales approvals (shown on screens only)
@@ -182,7 +182,7 @@ Plan (each step is built, tested and pushed before the next):
 2. **Budgets and budget-versus-actual reporting** — delivered, see below
 3. **Cash-flow statement and year-end closing to retained earnings** — delivered, see below
 4. **Bank reconciliation (statement import and matching) and a banking/payment provider interface** — delivered, see below
-5. Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements
+5. **Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements** — delivered, see below
 6. In-app notifications for pending approvals and exceptions, with an e-mail channel behind a provider interface
 7. Document attachments behind a storage interface; browser tests, documentation and full verification
 
@@ -234,6 +234,18 @@ direct method (they appear as one "Manual journals" line).
 Not in step 4: bank-specific statement formats (MT940, CAMT.053, OFX, Excel files), creating a journal directly from an
 unmatched statement line (record it as a journal, then match), automatic matching without review, reconciliation of
 cash ledgers, and an actual banking connection (needs a bank or aggregator agreement and credentials).
+
+| Area | Delivered in step 5 |
+|---|---|
+| Report exports | Every report that had CSV now also downloads as **Excel (.xlsx)** and **PDF**, and six reports gained all three: trial balance, ledger, profit and loss, balance sheet, cash flow, budget vs actual, bank reconciliation statement, the six GST/TDS registers, **receivables aging, payables aging, sales register, stock valuation, fixed asset register and payroll summary**. One `format` parameter (`csv`, `xlsx`, `pdf`) on the existing report endpoint; the three files are built from the same rows, so they agree with each other and with the screen. Excel cells are typed (amounts and quantities as numbers with `#,##0.00`, dates as dates), with a title, frozen header and filter. PDFs repeat the header row on every page, number pages and use landscape for wide reports. Same permission, branch and company checks as the report itself (an export never returns data the report would not) |
+| Tax invoice PDF | `sales-invoices/{id}/pdf`: seller with branch GSTIN and PAN, bill-to and ship-to with buyer GSTIN, place of supply, intra- or inter-state, lines with HSN/SAC, quantity, rate, discount, taxable value, GST rate and CGST/SGST or IGST, totals, amount in words, HSN-wise tax summary, IRN/acknowledgement and e-way bill number when present, signatory block. Drafts and invoices awaiting approval are titled "Draft — not a tax invoice"; cancelled invoices are marked CANCELLED |
+| Payslip PDF | `payroll-runs/{id}/payslips/{employeeId}/pdf`: employee details, earnings (full-month and actual) beside deductions and advance recovery, reimbursements, net pay in figures and words, payment date, employer contributions shown separately. PAN, UAN and bank account appear only for users with `hr.personal` (masked as on screen); runs not yet approved are marked "not final" |
+| Rendering | PDFsharp/MigraDoc 6.2 (MIT licence), Excel written directly as Office Open XML (no library). DejaVu Sans fonts (Bitstream Vera licence, includes the ₹ sign) are embedded in the API so output does not depend on fonts installed on the server. Amounts in PDFs use Indian digit grouping |
+| Web UI | **Export CSV / Excel / PDF** on every report above; **Download PDF** on the sales invoice and in the payslip window, and a PDF button per month on the employee's payslip tab. Browser print remains available |
+
+Not in step 5: PDFs of other documents (quotations, orders, delivery challans, purchase orders, receipts, credit/debit notes,
+journals), digital signatures on PDFs, the e-invoice QR code on the invoice PDF, company logos, Excel export of the executive
+dashboard, and e-mailing documents (step 6 adds the e-mail channel).
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -385,7 +397,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 ## 9. Known limitations and decisions to revisit
 - **Year-end closing** (Phase 7 step 3) posts per branch without cost centres. Balance sheets dated in a year whose
   profit is not yet closed still show it on the "prior years" line.
-- **Exports:** CSV only. Excel (.xlsx) and server-generated PDF are not implemented; PDF is via browser print.
+- **Exports:** CSV, Excel and PDF for the reports listed in 7a step 5. Inventory movement, availability, slow-moving and batch-expiry reports, GRNI, PO variance, supplier/customer ledgers, asset movement and tax depreciation reports still have print only. Exports are built in memory: very large ledgers are bounded by the report limits (5,000 ledger lines).
 - **Contra vouchers** are not built yet; bank-to-cash transfers are recorded as journals. The AP and AR
   sub-ledgers, supplier payments, customer receipts and credit/debit notes were delivered in Phases 2–3.
 - **Purchase price variance** goes to a single account (5210), including on stock items: stock stays valued
@@ -407,7 +419,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
   the receivables account without a customer are now refused at submit/post until a customer is chosen on
   those lines. Already-posted journals are unaffected, but their receivable amounts have no customer, so the
   aging report shows a reconciliation difference for them.
-- **Sales reports** have no CSV export yet (print/PDF only); the accounting and purchasing reports do.
+- **Sales reports:** the sales register and receivables aging export to CSV/Excel/PDF; the customer ledger and pending-orders report are print only.
 - **Invoice picker lists** load at most 200 open orders/challans/invoices per customer; very active customers will need search and paging there.
 - **Notifications** (pending approvals) are shown on the dashboard only; no email/push yet.
 - **Large ledgers:** the account ledger returns at most 5,000 lines per request; pagination needed for very

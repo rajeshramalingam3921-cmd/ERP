@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import { useReportParams } from "@/lib/useReportParams";
 import type { SalesRegister } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 const DOC: Record<string, { label: string; path: string }> = {
   Invoice: { label: "Invoice", path: "sales-invoices" }, CreditNote: { label: "Credit note", path: "customer-notes" }, DebitNote: { label: "Debit note", path: "customer-notes" },
@@ -27,7 +28,8 @@ function Register() {
         <Field label="From"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
         <Field label="Summarise by"><select value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>{GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-        <Button onClick={() => window.print()}>Print / PDF</Button>
+        <ExportButtons path={`${c.base}/reports/sales/register${qs({ from: p.from, to: p.to })}`} name="sales-register" />
+        <Button onClick={() => window.print()}>Print</Button>
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>

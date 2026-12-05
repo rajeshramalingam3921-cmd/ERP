@@ -104,8 +104,17 @@ public class InventoryReportsController(InventoryReportService reports) : Purcha
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     [HttpGet("stock-summary")]
-    public Task<StockSummary> StockSummary(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] Guid? warehouseId, [FromQuery] Guid? categoryId, CancellationToken ct) =>
-        reports.StockSummaryAsync(Actor, asOf ?? Today, warehouseId, categoryId, ct);
+    public async Task<IActionResult> StockSummary(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] Guid? warehouseId, [FromQuery] Guid? categoryId,
+        [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.StockSummaryAsync(Actor, asOf ?? Today, warehouseId, categoryId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"stock-valuation_{r.AsOf:yyyyMMdd}", "Stock valuation", $"As of {r.AsOf:dd MMM yyyy}",
+            ["Item code", "Item", "Category", "Warehouse", "Unit", "Quantity", "Average cost", "Value"],
+            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Category, x.WarehouseCode, x.Unit, x.Quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                x.AverageCost, x.Value })
+             .Append(["", "TOTAL", "", "", "", "", null, r.TotalValue]));
+    }
 
     [HttpGet("movements")]
     public Task<MovementLedger> Movements(Guid companyId, [FromQuery] Guid itemId, [FromQuery] Guid? warehouseId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>

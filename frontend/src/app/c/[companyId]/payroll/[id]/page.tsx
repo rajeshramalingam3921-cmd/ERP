@@ -9,6 +9,7 @@ import { date, dateTime, money, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { monthLabel, type PayrollRun, type Payslip, type SalaryPayment } from "@/lib/hrTypes";
 import { KIND_LABEL } from "@/components/hr";
+import { PdfButton } from "@/components/ExportButtons";
 import { AccountSelect, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Alert, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 
@@ -182,7 +183,8 @@ function PayslipModal({ runId, employeeId, onClose }: { runId: string; employeeI
   const group = (kinds: string[]) => p?.lines.filter((l) => kinds.includes(l.kind)) ?? [];
   return (
     <Modal title={p ? `Payslip — ${p.employeeName}, ${monthLabel(p.month)}` : "Payslip"} open onClose={onClose} size="lg"
-      footer={<><Button onClick={() => window.print()}>Print</Button><Button onClick={onClose}>Close</Button></>}>
+      footer={<><PdfButton variant="secondary" path={`${c.base}/payroll-runs/${runId}/payslips/${employeeId}/pdf`} name="payslip.pdf" />
+        <Button onClick={() => window.print()}>Print</Button><Button onClick={onClose}>Close</Button></>}>
       <Alert>{error}</Alert>
       {!p ? <Loading /> : <>
         <dl className="meta-list">

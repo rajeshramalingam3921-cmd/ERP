@@ -14,6 +14,7 @@ import {
 import { CALC_LABEL, EmployeeSelect, KIND_LABEL, MonthField, previousMonthStart, useEmployees } from "@/components/hr";
 import { AccountSelect, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 type Tab = "runs" | "components" | "advances" | "claims" | "summary" | "settings";
 
@@ -350,6 +351,7 @@ function Summary() {
       <div className="filters">
         <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <ExportButtons path={`${c.base}/reports/payroll-summary${qs({ from, to })}`} name="payroll-summary" />
       </div>
       <Alert>{error}</Alert>
       {!data ? <Loading /> : <>

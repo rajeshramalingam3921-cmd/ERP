@@ -6,6 +6,7 @@ import { date, fyRange, money, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { AssetCategory, AssetMovement, AssetRegister, MovementRow, TaxDepreciation } from "@/lib/hrTypes";
 import { Alert, Empty, Field, Loading, PageHeader, Tabs } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 type Tab = "register" | "movement" | "tax";
 
@@ -30,7 +31,8 @@ export default function AssetReports() {
       <PageHeader title="Asset reports" subtitle="Book values come from posted asset entries. Tax depreciation is calculated separately and posts nothing." />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === "register" && <>
-        <div className="filters"><Field label="As at"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>{category}</div>
+        <div className="filters"><Field label="As at"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>{category}
+          <ExportButtons path={`${c.base}/reports/asset-register${qs({ asOf, categoryId })}`} name="asset-register" /></div>
         <Register path={`${c.base}/reports/asset-register${qs({ asOf, categoryId })}`} />
       </>}
       {tab === "movement" && <>

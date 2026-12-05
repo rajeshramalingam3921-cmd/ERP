@@ -114,8 +114,15 @@ public class SalaryController(SalaryService svc) : PurchasingControllerBase
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}")]
-public class PayrollController(PayrollService svc) : PurchasingControllerBase
+public class PayrollController(PayrollService svc, Rajex.Infrastructure.Documents.DocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("payroll-runs/{id:guid}/payslips/{employeeId:guid}/pdf")]
+    public async Task<IActionResult> PayslipPdf(Guid companyId, Guid id, Guid employeeId, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.PayslipAsync(Actor, id, employeeId, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet("payroll-settings")] public Task<PayrollSettingsView> Settings(Guid companyId, CancellationToken ct) => svc.SettingsAsync(Actor, ct);
     [HttpPut("payroll-settings")]
     public Task<PayrollSettingsView> UpdateSettings(Guid companyId, PayrollSettingsInput b, CancellationToken ct) => svc.UpdateSettingsAsync(Actor, b, ct);
@@ -187,5 +194,14 @@ public class PayrollController(PayrollService svc) : PurchasingControllerBase
     [HttpGet("employees/{id:guid}/payslips")]
     public Task<List<EmployeePayslipItem>> EmployeePayslips(Guid companyId, Guid id, CancellationToken ct) => svc.EmployeePayslipsAsync(Actor, id, ct);
     [HttpGet("reports/payroll-summary")]
-    public Task<PayrollSummaryView> Summary(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) => svc.SummaryAsync(Actor, from, to, ct);
+    public async Task<IActionResult> Summary(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await svc.SummaryAsync(Actor, from, to, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"payroll-summary_{from:yyyyMM}_{to:yyyyMM}", "Payroll summary", $"{from:MMM yyyy} to {to:MMM yyyy} · {r.Runs} posted run(s)",
+            ["Month", "Kind", "Code", "Component", "Amount"],
+            r.Rows.Select(x => new object?[] { x.Month.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), x.Kind.ToString(), x.Code, x.Name, x.Amount })
+             .Append(["", "", "", "Gross", r.Gross]).Append(["", "", "", "Deductions", r.Deductions]).Append(["", "", "", "Advance recovery", r.AdvanceRecovery])
+             .Append(["", "", "", "Reimbursements", r.Reimbursements]).Append(["", "", "", "Net pay", r.Net]).Append(["", "", "", "Employer contributions", r.EmployerContributions]));
+    }
 }

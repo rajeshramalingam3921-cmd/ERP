@@ -43,8 +43,8 @@ public class BudgetsController(BudgetService svc) : ControllerBase
     public async Task<IActionResult> VersusActual(Guid companyId, Guid financialYearId, DateOnly? from, DateOnly? to, Guid? branchId, string? format, CancellationToken ct)
     {
         var r = await svc.VersusActualAsync(Actor, financialYearId, from, to, branchId, ct);
-        if (!string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase)) return Ok(r);
-        return CsvExport.File(this, $"budget-vs-actual_{r.FinancialYear}_{r.From:yyyyMM}_{r.To:yyyyMM}.csv",
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"budget-vs-actual_{r.FinancialYear}_{r.From:yyyyMM}_{r.To:yyyyMM}", "Budget vs actual", $"{r.FinancialYear} · {r.From:MMM yyyy} to {r.To:MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId),
             ["Type", "Code", "Account", "Budget", "Actual", "Variance", "Variance %", "Favourable"],
             r.Rows.Select(x => new object[] { x.Type, x.Code, x.Name, x.Budget, x.Actual, x.Variance, x.VariancePercent?.ToString() ?? "", x.Favourable ? "Yes" : "No" })
              .Append(["", "", "Total income", r.IncomeBudget, r.IncomeActual, r.IncomeActual - r.IncomeBudget, "", ""])

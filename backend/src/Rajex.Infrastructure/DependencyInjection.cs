@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<BudgetService>();
         services.AddScoped<YearEndService>();
         services.AddScoped<CashFlowService>();
+        services.AddScoped<Rajex.Infrastructure.Documents.DocumentPdfService>();
         services.AddScoped<Services.Banking.BankReconciliationService>();
         services.AddScoped<UserAdminService>();
         services.AddScoped<PurchasingSupport>();

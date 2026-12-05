@@ -184,8 +184,16 @@ public class SupplierPaymentsController(SupplierPaymentService svc) : Purchasing
 public class PurchaseReportsController(PurchaseReportService reports) : PurchasingControllerBase
 {
     [HttpGet("supplier-aging")]
-    public Task<SupplierAging> Aging(Guid companyId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
-        reports.SupplierAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+    public async Task<IActionResult> Aging(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.SupplierAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"payables-aging_{r.AsOf:yyyyMMdd}", "Payables aging", $"As of {r.AsOf:dd MMM yyyy}",
+            ["Code", "Supplier", "Not due", "1-30 days", "31-60 days", "61-90 days", "Over 90 days", "Open invoices", "Unallocated", "Ledger balance"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.NotDue, x.Days1To30, x.Days31To60, x.Days61To90, x.Over90, x.OpenInvoices, x.Unallocated, x.LedgerBalance })
+             .Append(["", "TOTAL", r.TotalNotDue, r.TotalDays1To30, r.TotalDays31To60, r.TotalDays61To90, r.TotalOver90, r.TotalOpenInvoices, r.TotalUnallocated, r.TotalLedgerBalance])
+             .Append(["", "Payables control account", null, null, null, null, null, null, null, r.ControlAccountBalance]));
+    }
 
     [HttpGet("supplier-ledger/{supplierId:guid}")]
     public Task<SupplierLedger> Ledger(Guid companyId, Guid supplierId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>

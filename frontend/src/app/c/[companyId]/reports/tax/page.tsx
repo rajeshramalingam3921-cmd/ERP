@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { download, qs } from "@/lib/api";
+import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, money } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -10,6 +10,7 @@ import { useReportParams } from "@/lib/useReportParams";
 import type { GstComponent, GstSummary, HsnSummary, InwardRegister, OutwardRegister, TaxTotals, TdsReceivableRegister, TdsRegister } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader, Tabs } from "@/components/ui";
 import { DEDUCTEE_LABEL } from "@/components/tax";
+import { ExportButtons } from "@/components/ExportButtons";
 
 type Report = "gst-outward" | "hsn-summary" | "gst-inward" | "gst-summary" | "tds-register" | "tds-receivable";
 const REPORTS: { id: Report; label: string; branch: boolean; note: string }[] = [
@@ -50,7 +51,6 @@ function TaxReports() {
   const sp = useSearchParams();
   const p = useReportParams();
   const [report, setReport] = useState<Report>((REPORTS.find((r) => r.id === sp.get("r"))?.id) ?? "gst-outward");
-  const [err, setErr] = useState<string | null>(null);
   const meta = REPORTS.find((r) => r.id === report)!;
   const params = { from: p.from, to: p.to, branchId: meta.branch ? p.branchId : undefined };
   const path = `${c.base}/reports/tax/${report}`;
@@ -69,12 +69,11 @@ function TaxReports() {
           </select>
         </Field>}
         <div className="row gap-sm">
-          <Button onClick={() => { setErr(null); download(`${path}${qs({ ...params, format: "csv" })}`, `${report}.csv`).catch((e) => setErr(e.message)); }}>Export CSV</Button>
-          <Button onClick={() => window.print()}>Print / PDF</Button>
+          <ExportButtons path={`${path}${qs(params)}`} name={report} />
+          <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
       <p className="muted small">{meta.note}</p>
-      <Alert>{err}</Alert>
       {report === "gst-outward" && <Outward url={`${path}${qs(params)}`} />}
       {report === "hsn-summary" && <Hsn url={`${path}${qs(params)}`} />}
       {report === "gst-inward" && <Inward url={`${path}${qs(params)}`} />}

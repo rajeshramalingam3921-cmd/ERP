@@ -1,16 +1,14 @@
 "use client";
-import { useState } from "react";
-import { download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { Alert, Button, Field } from "./ui";
+import { ExportButtons } from "./ExportButtons";
+import { Button, Field } from "./ui";
 
-/** Shared report filters: date range (or as-of date), branch, CSV export and print. */
+/** Shared report filters: date range (or as-of date), branch, CSV / Excel / PDF export and print. */
 export function ReportToolbar({ from, to, asOf, branchId, onChange, csvPath, csvName, children }: {
   from?: string; to?: string; asOf?: string; branchId: string; onChange: (p: { from?: string; to?: string; asOf?: string; branchId?: string }) => void;
   csvPath: string; csvName: string; children?: React.ReactNode;
 }) {
   const c = useCompany();
-  const [err, setErr] = useState<string | null>(null);
   return (
     <>
       <div className="filters">
@@ -28,11 +26,10 @@ export function ReportToolbar({ from, to, asOf, branchId, onChange, csvPath, csv
           </select>
         </Field>
         <div className="row gap-sm">
-          <Button onClick={() => download(csvPath, csvName).catch((e) => setErr(e.message))}>Export CSV</Button>
-          <Button onClick={() => window.print()}>Print / PDF</Button>
+          <ExportButtons path={csvPath} name={csvName} />
+          <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
-      <Alert>{err}</Alert>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 // Requires a stack started with a bootstrap admin (E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD) on an EMPTY test database.
@@ -71,6 +72,17 @@ test.describe.serial("Phase 1 accounting flow", () => {
     await expect(page.getByText("✓ Balanced")).toBeVisible();
     await expect(page.locator("tfoot")).toContainText("2,85,000.50");
     if (shots) await page.screenshot({ path: `${shots}/trial-balance.png`, fullPage: true });
+
+    // Excel and PDF are built by the server from the same rows as the screen.
+    for (const [label, ext, magic] of [["Export Excel", "xlsx", "PK"], ["Export PDF", "pdf", "%PDF-"]] as const) {
+      const pending = page.waitForEvent("download");
+      await page.getByRole("button", { name: label }).click();
+      const file = await pending;
+      expect(file.suggestedFilename()).toMatch(new RegExp(`^trial-balance_\\d{8}_\\d{8}\\.${ext}$`));
+      const bytes = await readFile((await file.path())!);
+      expect(bytes.subarray(0, magic.length).toString("latin1")).toBe(magic);
+      if (shots && ext === "pdf") await file.saveAs(`${shots}/trial-balance.pdf`);
+    }
 
     await nav(page, "Balance sheet").click();
     await expect(page.getByText("✓ Assets = Liabilities + Equity")).toBeVisible();

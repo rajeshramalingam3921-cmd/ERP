@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import { useReportParams } from "@/lib/useReportParams";
 import type { SupplierAging } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 function Aging() {
   const c = useCompany();
@@ -18,7 +19,8 @@ function Aging() {
       <PageHeader title="Payables aging" subtitle={`Open supplier invoices by days past due, as of ${date(p.asOf)}.`} />
       <div className="filters no-print">
         <Field label="As of"><input type="date" value={p.asOf} onChange={(e) => p.set({ asOf: e.target.value })} /></Field>
-        <Button onClick={() => window.print()}>Print / PDF</Button>
+        <ExportButtons path={`${c.base}/reports/purchasing/supplier-aging${qs({ asOf: p.asOf })}`} name="payables-aging" />
+        <Button onClick={() => window.print()}>Print</Button>
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>

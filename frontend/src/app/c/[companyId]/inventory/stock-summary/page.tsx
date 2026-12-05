@@ -7,6 +7,7 @@ import { money, qtyFmt, rupees, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { StockSummary } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 import { useCategories, useWarehouses, WarehouseSelect } from "@/components/inventory";
 
 export default function StockSummaryPage() {
@@ -26,6 +27,7 @@ export default function StockSummaryPage() {
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} allowAll />
         <Field label="Category"><select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">All</option>
           {categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+        <ExportButtons path={`${c.base}/inventory/stock-summary${qs({ asOf, warehouseId, categoryId })}`} name="stock-valuation" />
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>

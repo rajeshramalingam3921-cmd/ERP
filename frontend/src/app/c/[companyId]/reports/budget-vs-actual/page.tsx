@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { download, qs } from "@/lib/api";
+import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { money, rupees } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -11,6 +11,7 @@ import { shortMonth, useYears, YearSelect } from "@/components/budgets";
 import { MonthField } from "@/components/hr";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { TrendChart } from "@/components/TrendChart";
+import { ExportButtons } from "@/components/ExportButtons";
 
 function Report() {
   const c = useCompany();
@@ -19,7 +20,6 @@ function Report() {
   const [fy, setFy] = useState(sp.get("fy") ?? "");
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [branchId, setBranchId] = useState(sp.get("branchId") ?? "");
-  const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (!fy && current) setFy(current.id); }, [fy, current]);
   const year = years.find((y) => y.id === fy);
   useEffect(() => { if (year) setRange({ from: year.startDate.slice(0, 8) + "01", to: year.endDate.slice(0, 8) + "01" }); }, [year]);
@@ -59,11 +59,11 @@ function Report() {
           </select>
         </Field>
         <div className="row gap-sm">
-          <Button disabled={!query} onClick={() => download(`${c.base}/reports/budget-vs-actual${query}&format=csv`, "budget-vs-actual.csv").catch((e) => setErr(e.message))}>Export CSV</Button>
-          <Button onClick={() => window.print()}>Print / PDF</Button>
+          <ExportButtons disabled={!query} path={`${c.base}/reports/budget-vs-actual${query}`} name="budget-vs-actual" />
+          <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
-      <Alert>{error ?? err}</Alert>
+      <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && (
         <div className="stack">
           <Alert kind={data.budgets.length ? "info" : "warning"}>{data.basis}{data.budgets.length > 0 && <> {data.budgets.map((b) => (
