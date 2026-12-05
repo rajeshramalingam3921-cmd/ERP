@@ -44,6 +44,9 @@ public static class Permissions
     public const string TaxView = "tax.view";
     public const string TaxManage = "tax.manage";
     public const string TdsDeposit = "tds.deposit";
+    public const string HrView = "hr.view";
+    public const string HrManage = "hr.manage";
+    public const string HrPersonal = "hr.personal";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -88,6 +91,9 @@ public static class Permissions
         [TaxView] = "View tax configuration, GST and TDS registers and reports",
         [TaxManage] = "Configure GST rate slabs, TDS sections and tax settings",
         [TdsDeposit] = "Record TDS challans (deposits of tax deducted)",
+        [HrView] = "View the employee directory, designations and employment history",
+        [HrManage] = "Create and edit employees and designations; record exits and reinstatements",
+        [HrPersonal] = "View and edit employees' personal, statutory-ID and bank details",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -104,5 +110,6 @@ public static class Permissions
         ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer],
         ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],
         ["Dispatcher"] = [CompanyView, CustomersView, SalesView, SalesDeliver, InventoryView],
+        ["HR"] = [CompanyView, HrView, HrManage, HrPersonal],
     };
 }

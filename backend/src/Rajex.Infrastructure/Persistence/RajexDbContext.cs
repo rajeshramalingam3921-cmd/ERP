@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Accounting;
 using Rajex.Domain.Audit;
 using Rajex.Domain.Common;
+using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
 using Rajex.Domain.Organization;
@@ -81,6 +82,9 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<TdsChallan> TdsChallans => Set<TdsChallan>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
     public DbSet<GstPortalRequest> GstPortalRequests => Set<GstPortalRequest>();
+    public DbSet<Designation> Designations => Set<Designation>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<EmploymentEvent> EmploymentEvents => Set<EmploymentEvent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -699,6 +703,56 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_tds_challans", "amount > 0 AND extract(day from period_month) = 1"));
         });
+        m.Entity<Designation>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+        });
+        m.Entity<Employee>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Pan }).IsUnique().HasFilter("pan IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.BranchId, x.Status });
+            e.HasIndex(x => new { x.CompanyId, x.Name });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Department>().WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Designation>().WithMany().HasForeignKey(x => x.DesignationId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ManagerId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.EmploymentType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ExitReason).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Gender).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.WorkEmail).HasMaxLength(254);
+            e.Property(x => x.WorkPhone).HasMaxLength(30);
+            e.Property(x => x.PersonalEmail).HasMaxLength(254);
+            e.Property(x => x.PersonalPhone).HasMaxLength(30);
+            e.Property(x => x.Address).HasMaxLength(1000);
+            e.Property(x => x.EmergencyContact).HasMaxLength(300);
+            e.Property(x => x.Pan).HasMaxLength(10);
+            e.Property(x => x.Uan).HasMaxLength(12);
+            e.Property(x => x.EsiNumber).HasMaxLength(17);
+            e.Property(x => x.BankName).HasMaxLength(100);
+            e.Property(x => x.BankAccountNumber).HasMaxLength(20);
+            e.Property(x => x.BankIfsc).HasMaxLength(11);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_employees_exit",
+                "(status = 'Active' AND exit_date IS NULL AND exit_reason IS NULL) OR (status = 'Exited' AND exit_date IS NOT NULL AND exit_reason IS NOT NULL AND exit_date >= date_of_joining)"));
+        });
+        m.Entity<EmploymentEvent>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.EmployeeId, x.EffectiveDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Details).HasMaxLength(1000);
+            e.Property(x => x.Notes).HasMaxLength(500);
+        });
+
         m.Entity<GstPortalRequest>(e =>
         {
             e.HasIndex(x => new { x.CompanyId, x.SalesInvoiceId, x.CreatedAt });
