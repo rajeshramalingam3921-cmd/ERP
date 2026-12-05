@@ -14,6 +14,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
   { section: "Accounting", items: [
     { href: "journals", label: "Journals", icon: "≡", perm: "journal.view" },
     { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },
+    { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view" },
   ] },
   { section: "Purchasing", items: [
     { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },
@@ -62,6 +63,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
     { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
     { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
+    { href: "reports/budget-vs-actual", label: "Budget vs actual", icon: "◩", perm: "budget.view" },
     { href: "reports/supplier-aging", label: "Payables aging", icon: "⧗", perm: "purchase.view" },
     { href: "reports/supplier-ledger", label: "Supplier ledger", icon: "▤", perm: "purchase.view" },
     { href: "reports/grni", label: "Received not invoiced", icon: "⇄", perm: "purchase.view" },

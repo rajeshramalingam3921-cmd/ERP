@@ -282,7 +282,23 @@ export type ExecutiveDashboard = {
   trade: { month: string; sales: number | null; purchases: number | null }[] | null;
   inventory: { asOf: string; stockValue: number; itemsInStock: number; belowReorder: number; lowStock: { itemId: string; code: string; name: string; onHand: number; reorderLevel: number; reorderQuantity: number }[] } | null;
   tax: { asOf: string; outputGst: number; inputGst: number; netGst: number; tdsPayable: number; tdsReceivable: number } | null;
+  budget: { financialYearId: string; financialYear: string; from: string; to: string; basis: string; incomeBudget: number; incomeActual: number; expenseBudget: number; expenseActual: number; netBudget: number; netActual: number } | null;
   approvals: { kind: string; label: string; count: number }[];
   branches: { branchId: string; code: string; name: string; income: number; expenses: number; netProfit: number; netSales: number | null }[] | null;
   notes: string[];
+};
+
+export type BudgetStatus = "Draft" | "PendingApproval" | "Approved" | "Superseded";
+export type BudgetSummary = {
+  id: string; financialYearId: string; financialYear: string; branchId: string | null; branchName: string | null; name: string; revision: number;
+  supersedesId: string | null; status: BudgetStatus; income: number; expenses: number; net: number; createdAt: string; createdBy: string | null;
+  submittedBy: string | null; approvedBy: string | null; approvedAt: string | null; rejectionReason: string | null;
+};
+export type BudgetRow = { accountId: string; code: string; name: string; type: AccountType; months: number[]; total: number };
+export type BudgetView = { summary: BudgetSummary; notes: string | null; months: string[]; rows: BudgetRow[] };
+export type BudgetVarianceRow = { accountId: string; code: string; name: string; type: AccountType; budget: number; actual: number; variance: number; variancePercent: number | null; favourable: boolean };
+export type BudgetVsActual = {
+  financialYearId: string; financialYear: string; from: string; to: string; branchId: string | null; budgets: { id: string; name: string; revision: number; branchId: string | null }[];
+  basis: string; rows: BudgetVarianceRow[]; months: { month: string; incomeBudget: number; incomeActual: number; expenseBudget: number; expenseActual: number }[];
+  incomeBudget: number; incomeActual: number; expenseBudget: number; expenseActual: number; netBudget: number; netActual: number;
 };

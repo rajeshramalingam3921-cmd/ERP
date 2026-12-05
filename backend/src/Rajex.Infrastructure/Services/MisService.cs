@@ -29,10 +29,12 @@ public record LowStockItem(Guid ItemId, string Code, string Name, decimal OnHand
 public record InventorySection(DateOnly AsOf, decimal StockValue, int ItemsInStock, int BelowReorder, IReadOnlyList<LowStockItem> LowStock);
 public record TaxSection(DateOnly AsOf, decimal OutputGst, decimal InputGst, decimal NetGst, decimal TdsPayable, decimal TdsReceivable);
 public record ApprovalCount(string Kind, string Label, int Count);
+public record BudgetSection(Guid FinancialYearId, string FinancialYear, DateOnly From, DateOnly To, string Basis, decimal IncomeBudget, decimal IncomeActual,
+    decimal ExpenseBudget, decimal ExpenseActual, decimal NetBudget, decimal NetActual);
 public record BranchPerformance(Guid BranchId, string Code, string Name, decimal Income, decimal Expenses, decimal NetProfit, decimal? NetSales);
 public record ExecutiveDashboard(DateOnly From, DateOnly To, Guid? BranchId, DateOnly PreviousFrom, DateOnly PreviousTo,
     FinanceSection? Finance, SalesSection? Sales, PurchaseSection? Purchases, IReadOnlyList<MonthlyTrade>? Trade, InventorySection? Inventory,
-    TaxSection? Tax, IReadOnlyList<ApprovalCount> Approvals, IReadOnlyList<BranchPerformance>? Branches, IReadOnlyList<string> Notes);
+    TaxSection? Tax, BudgetSection? Budget, IReadOnlyList<ApprovalCount> Approvals, IReadOnlyList<BranchPerformance>? Branches, IReadOnlyList<string> Notes);
 
 /// <summary>
 /// Executive dashboard. Each section is computed only when the user holds the permission that guards its source report, from the
@@ -40,7 +42,8 @@ public record ExecutiveDashboard(DateOnly From, DateOnly To, Guid? BranchId, Dat
 /// sales register (posted invoices and notes by document date), purchases from posted supplier bills by posting date, stock value from
 /// stock movements, aging from the aging reports.
 /// </summary>
-public class MisService(RajexDbContext db, ReportService reports, SalesReportService salesReports, PurchaseReportService purchaseReports)
+public class MisService(RajexDbContext db, ReportService reports, SalesReportService salesReports, PurchaseReportService purchaseReports,
+    BudgetService budgets)
 {
     private const int MaxDays = 732;
 
@@ -116,6 +119,23 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         var tax = actor.Has(Permissions.TaxView) ? await TaxAsync(actor, to, branchId, ct) : null;
         var approvals = await ApprovalsAsync(actor, branches, branchId, ct);
 
+        // Budget versus actual, where an approved budget covers the period: whole months of the financial year that contains 'to'.
+        BudgetSection? budget = null;
+        if (actor.Has(Permissions.BudgetView) && actor.Has(Permissions.ReportsView))
+        {
+            var fy = await db.FinancialYears.AsNoTracking().FirstOrDefaultAsync(f => f.CompanyId == actor.CompanyId && f.StartDate <= to && f.EndDate >= to, ct);
+            if (fy is not null)
+            {
+                var start = from > fy.StartDate ? new DateOnly(from.Year, from.Month, 1) : new DateOnly(fy.StartDate.Year, fy.StartDate.Month, 1);
+                var r = await budgets.VersusActualAsync(actor, fy.Id, start, new DateOnly(to.Year, to.Month, 1), branchId, ct);
+                if (r.Budgets.Count > 0)
+                {
+                    budget = new BudgetSection(fy.Id, fy.Code, r.From, r.To, r.Basis, r.IncomeBudget, r.IncomeActual, r.ExpenseBudget, r.ExpenseActual, r.NetBudget, r.NetActual);
+                    if (r.From != from || r.To != to) notes.Add($"Budget figures compare whole months: {r.From:dd MMM yyyy} to {r.To:dd MMM yyyy}.");
+                }
+            }
+        }
+
         List<BranchPerformance>? perf = null;
         if (actor.Has(Permissions.ReportsView) && branchId is null)
         {
@@ -134,7 +154,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             }
         }
 
-        return new ExecutiveDashboard(from, to, branchId, prevFrom, prevTo, finance, sales, purchases, trade, inventory, tax, approvals, perf, notes);
+        return new ExecutiveDashboard(from, to, branchId, prevFrom, prevTo, finance, sales, purchases, trade, inventory, tax, budget, approvals, perf, notes);
     }
 
     /// <summary>Null means every branch of the company.</summary>
@@ -280,6 +300,9 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         await Add(Permissions.AssetsApprove, "asset-transactions", "Asset transactions", () =>
             (from t in db.AssetTransactions join a in db.FixedAssets on t.AssetId equals a.Id
              where t.CompanyId == c && t.Status == AssetTransactionStatus.Pending && (br == null || br.Contains(a.BranchId)) select t).CountAsync(ct));
+        await Add(Permissions.BudgetApprove, "budgets", "Budgets", () =>
+            db.Budgets.CountAsync(x => x.CompanyId == c && x.Status == Rajex.Domain.Planning.BudgetStatus.PendingApproval
+                                       && (br == null || (x.BranchId != null && br.Contains(x.BranchId.Value))), ct));
         if (branchId is null && actor.BranchScope is null)
         {
             await Add(Permissions.PayrollApprove, "payroll", "Payroll runs", () =>

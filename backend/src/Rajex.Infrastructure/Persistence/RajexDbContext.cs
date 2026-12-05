@@ -7,6 +7,7 @@ using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
 using Rajex.Domain.Organization;
+using Rajex.Domain.Planning;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Domain.Tax;
@@ -81,6 +82,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<TdsSection> TdsSections => Set<TdsSection>();
     public DbSet<TdsSectionRate> TdsSectionRates => Set<TdsSectionRate>();
     public DbSet<TdsChallan> TdsChallans => Set<TdsChallan>();
+    public DbSet<Budget> Budgets => Set<Budget>();
+    public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
     public DbSet<TdsChallanLine> TdsChallanLines => Set<TdsChallanLine>();
     public DbSet<GstPortalRequest> GstPortalRequests => Set<GstPortalRequest>();
     public DbSet<Designation> Designations => Set<Designation>();
@@ -1077,6 +1080,32 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_depreciation_runs",
                 "extract(day from month) = 1 AND total >= 0 AND ((status = 'Draft') = (posted_at IS NULL))"));
+        });
+        m.Entity<Budget>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.FinancialYearId, x.BranchId, x.Status });
+            // One open draft/pending budget per year and scope (company-wide or one branch). The migration adds the matching
+            // ux_budgets_approved_scope index (at most one approved budget per scope), which EF cannot model on the same columns.
+            e.HasIndex(x => new { x.CompanyId, x.FinancialYearId, x.BranchId }).IsUnique().HasFilter("status IN ('Draft', 'PendingApproval')").AreNullsDistinct(false)
+                .HasDatabaseName("ux_budgets_open_scope");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FinancialYear>().WithMany().HasForeignKey(x => x.FinancialYearId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Budget>().WithMany().HasForeignKey(x => x.SupersedesId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.BudgetId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_budgets", "revision >= 1 AND ((status = 'Approved' OR status = 'Superseded') = (approved_at IS NOT NULL))"));
+        });
+        m.Entity<BudgetLine>(e =>
+        {
+            e.HasIndex(x => new { x.BudgetId, x.AccountId, x.Month }).IsUnique();
+            e.HasIndex(x => x.AccountId);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_budget_lines", "extract(day from month) = 1 AND amount <> 0"));
         });
         m.Entity<DepreciationLine>(e =>
         {

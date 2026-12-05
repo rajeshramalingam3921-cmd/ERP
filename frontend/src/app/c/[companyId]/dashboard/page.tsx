@@ -14,7 +14,7 @@ const APPROVAL_PATH: Record<string, string> = {
   journals: "journals?status=PendingApproval", "purchase-requisitions": "purchase-requisitions", "purchase-orders": "purchase-orders",
   "supplier-invoices": "supplier-invoices", "supplier-payments": "supplier-payments", "tds-challans": "tds-challans", "sales-orders": "sales-orders",
   "sales-invoices": "sales-invoices", "customer-notes": "customer-notes", "stock-adjustments": "stock-adjustments", leave: "attendance",
-  advances: "payroll", reimbursements: "payroll", payroll: "payroll", "asset-transactions": "assets", depreciation: "depreciation",
+  advances: "payroll", reimbursements: "payroll", payroll: "payroll", "asset-transactions": "assets", depreciation: "depreciation", budgets: "budgets",
 };
 
 function change(cur: number, prev: number) {
@@ -70,7 +70,7 @@ export default function DashboardPage() {
   const ledger = (id: string) => `${c.path}/reports/ledger?account=${id}&${range}`;
   const f = data?.finance, s = data?.sales, p = data?.purchases, inv = data?.inventory, tax = data?.tax;
   const pending = data?.approvals.reduce((n, a) => n + a.count, 0) ?? 0;
-  const nothing = data && !f && !s && !p && !inv && !tax && data.approvals.length === 0;
+  const nothing = data && !f && !s && !p && !inv && !tax && !data.budget && data.approvals.length === 0;
 
   return (
     <>
@@ -181,6 +181,25 @@ export default function DashboardPage() {
                   <div className="card-body small muted">Ledger balances as at {date(tax.asOf)}. Check them against the returns before paying.</div>
                 </div>
               )}
+            </div>
+          )}
+
+          {data.budget && (
+            <div className="card">
+              <div className="card-head"><h2>Budget vs actual · {data.budget.financialYear}</h2>
+                <Link href={`${c.path}/reports/budget-vs-actual?fy=${data.budget.financialYearId}${branchId ? `&branchId=${branchId}` : ""}`}>Full report</Link></div>
+              <div className="table-wrap"><table>
+                <thead><tr><th /><th className="num">Budget</th><th className="num">Actual</th><th className="num">Variance</th></tr></thead>
+                <tbody>
+                  <tr><td>Income</td><td className="num">{money(data.budget.incomeBudget)}</td><td className="num">{money(data.budget.incomeActual)}</td>
+                    <td className={`num ${data.budget.incomeActual >= data.budget.incomeBudget ? "pos" : "neg"}`}>{money(data.budget.incomeActual - data.budget.incomeBudget)}</td></tr>
+                  <tr><td>Expenses</td><td className="num">{money(data.budget.expenseBudget)}</td><td className="num">{money(data.budget.expenseActual)}</td>
+                    <td className={`num ${data.budget.expenseActual <= data.budget.expenseBudget ? "pos" : "neg"}`}>{money(data.budget.expenseActual - data.budget.expenseBudget)}</td></tr>
+                  <tr><td><strong>Net profit</strong></td><td className="num"><strong>{money(data.budget.netBudget)}</strong></td><td className="num"><strong>{money(data.budget.netActual)}</strong></td>
+                    <td className={`num ${data.budget.netActual >= data.budget.netBudget ? "pos" : "neg"}`}><strong>{money(data.budget.netActual - data.budget.netBudget)}</strong></td></tr>
+                </tbody>
+              </table></div>
+              <div className="card-body small muted">{data.budget.basis} Whole months {date(data.budget.from)} to {date(data.budget.to)}.</div>
             </div>
           )}
 

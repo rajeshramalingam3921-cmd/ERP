@@ -143,7 +143,7 @@ public class MisTests(ApiFixture fx)
         var c = (await viewer.GetAsync($"{co.Base}/reports/executive?{q}")).Body!;
         Assert.NotNull(c["finance"]);
         Assert.NotNull(c["tax"]);
-        Assert.Empty(c["approvals"]!.AsArray());
+        Assert.Empty(c["approvals"]!.AsArray()); // viewers decide nothing
     }
 
     [PgFact]

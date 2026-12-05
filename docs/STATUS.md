@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-05 — Phase 7 in progress (step 1 of 7: executive dashboard)._
+_Last updated: 2026-12-05 — Phase 7 in progress (steps 1–2 of 7: executive dashboard, budgets)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -179,7 +179,7 @@ must be entered — and checked against the law in force — before use.
 
 Plan (each step is built, tested and pushed before the next):
 1. **Executive dashboard (MIS)** — delivered, see below
-2. Budgets and budget-versus-actual reporting
+2. **Budgets and budget-versus-actual reporting** — delivered, see below
 3. Cash-flow statement and year-end closing to retained earnings
 4. Bank reconciliation (statement import and matching) and a banking/payment provider interface
 5. Excel (.xlsx) exports for tabular reports and server-generated PDF for invoices and statements
@@ -192,8 +192,19 @@ Plan (each step is built, tested and pushed before the next):
 | Drill-down | Every tile and table row links to its source: P&L, sales register, aging reports, account ledger, customer/supplier ledger, stock summary and availability, GST reconciliation and TDS reports, and the approval queues |
 | Web UI | The dashboard page now uses the executive endpoint and is open to every role (sections depend on permissions); the income/expense chart component also draws sales against purchases |
 
-Not in step 1: budget versus actual (step 2); Excel/PDF export of the dashboard (step 5). Aging is company-wide and is not shown when one
+Not in step 1: Excel/PDF export of the dashboard (step 5). Aging is company-wide and is not shown when one
 branch is selected; payroll and depreciation runs are company-wide approval queues and are counted only without a branch filter.
+
+| Area | Delivered in step 2 |
+|---|---|
+| Budgets | Per financial year, for the whole company or one branch: monthly amounts on income and expense ledgers (positive, at most two decimals, months inside the year). Draft → submitted → **approved by a different user** (or returned with a reason). One budget in preparation and one approved budget per year and scope (database unique indexes). A change to an approved budget is a **new revision** that replaces it only when approved; the old one becomes superseded and is kept. Company-wide budgets need access to every branch; branch users see and prepare only their branches' budgets. Every action audited |
+| Integrity | Database triggers (migration `Budgets`): lines change only while the budget is a draft; an approved budget can only become superseded; superseded budgets never change; only drafts can be deleted |
+| Budget vs actual | Whole months of one year, company or branch: budget, posted ledger actual, variance, variance % and favourable/adverse per ledger, income/expense/net totals and a monthly series; unbudgeted ledgers with postings are listed with a zero budget. Without a branch filter it uses the company-wide budget, or the branches' budgets added together. CSV export, print |
+| Dashboard | A budget-vs-actual card (whole months of the year containing the period end) where an approved budget applies; budgets awaiting approval appear in the approval queue |
+| Permissions | 3 new (`budget.view`, `budget.manage`, `budget.approve`) — 55 in total. Administrator (existing roles back-filled) gets all; for new companies Accountant gets view+manage, Approver view+approve, Viewer view |
+| Web UI | **Budgets** (list by year, new budget by scope) and the budget editor (ledger × month grid, spread a yearly amount evenly, totals, submit/approve/return/revise/discard), **Budget vs actual** report |
+
+Not in step 2: budgets by cost centre, copying last year's actuals into a new budget, and budgets for balance-sheet items or cash flow.
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 

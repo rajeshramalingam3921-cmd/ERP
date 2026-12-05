@@ -55,6 +55,9 @@ public static class Permissions
     public const string AssetsView = "assets.view";
     public const string AssetsManage = "assets.manage";
     public const string AssetsApprove = "assets.approve";
+    public const string BudgetView = "budget.view";
+    public const string BudgetManage = "budget.manage";
+    public const string BudgetApprove = "budget.approve";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -110,6 +113,9 @@ public static class Permissions
         [AssetsView] = "View fixed assets, categories, depreciation and asset reports",
         [AssetsManage] = "Register assets and categories; request capitalisation, transfers, impairment, disposal and revisions; prepare depreciation",
         [AssetsApprove] = "Approve asset transactions and post or reverse depreciation",
+        [BudgetView] = "View budgets and budget-versus-actual reports",
+        [BudgetManage] = "Prepare budgets and their revisions and submit them for approval",
+        [BudgetApprove] = "Approve or reject submitted budgets",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -118,10 +124,10 @@ public static class Permissions
         ["Administrator"] = All.Keys.ToArray(),
         ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView,
             SuppliersView, SuppliersManage, PurchaseView, PurchaseInvoice, PaymentsCreate,
-            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit],
+            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit, BudgetView, BudgetManage],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
-            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView],
+            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView, BudgetView, BudgetApprove],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView],
         ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate, InventoryView],
         ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer],
         ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],

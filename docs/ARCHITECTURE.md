@@ -228,6 +228,14 @@ actor has the permission of its source report; approval counts only for queues t
 to the actor's branch scope or the chosen branch. Nothing is cached, so every figure reconciles with its report (covered by
 `MisTests`).
 
+## Budgets (Phase 7)
+`BudgetService` keeps budgets (`budgets`, `budget_lines`) per financial year and scope (company or branch) with revisions:
+a revision is a new row pointing at the one it replaces (`supersedes_id`), so approved figures are never overwritten. Scope
+operations take an advisory lock; partial unique indexes allow one open and one approved budget per scope (the approved one
+with `NULLS NOT DISTINCT`, created in SQL because EF cannot model two filtered indexes on the same columns). Triggers freeze
+submitted budgets. `VersusActualAsync` compares approved budget lines with posted journal lines grouped by ledger and month,
+in each ledger's natural sign; budgets post nothing.
+
 ## Reports
 Purchasing reports (payables aging, supplier ledger, GRNI, PO variance) and sales reports (receivables
 aging, customer ledger, sales register, pending orders) are computed the same way. Inventory reports (stock
