@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-05 — Phase 7 delivered (all 7 steps); Phase 8 not started._
+_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (step 1 of 7: backup and restore verification)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -284,6 +284,30 @@ record). Backups of the storage directory must be arranged with the database bac
 | `npm audit` | 0 vulnerabilities |
 | Docker images / Compose stack, GitHub Actions | **Not run in Phase 7** |
 
+## 7b. Phase 8 — Mobile, deployment and production readiness: in progress
+
+Plan (each step is built, tested and pushed before the next):
+1. **Backup and restore verification** — delivered, see below
+2. Monitoring and recovery: readiness checks, metrics, runbook
+3. Deployment automation: staging/production configuration, deploy with pre-deploy backup, health check and rollback, CI
+4. API support for mobile clients: native sign-in and device sessions
+5. Flutter app: sign-in, dashboard, approvals, notifications, attachments
+6. Mobile security and testing
+7. Production release checklist and final verification
+
+| Area | Delivered in step 1 |
+|---|---|
+| Backup set | `backup.sh` writes the database dump, an archive of the attachment folder, a manifest and `SHA256SUMS`. The manifest (row counts of all tables, posted-ledger totals per company, every trigger, last migration) is read in the **same snapshot** as the dump. Optional retention removes only this database's old sets |
+| Restore | `restore.sh` restores into a new database and an empty folder only; checksums verified first; bare `.dump` files from older backups still accepted |
+| Verification | `verify-restore.sh`: balanced posted journals, journal totals, ledger balance per company, stock balances equal to the stock ledger, core triggers, attachment files present and matching SHA-256, and against the manifest: row counts, ledger totals, the full trigger list, last migration |
+| Drill | `backup-drill.sh`: backup → restore into a scratch database and folder → verify → remove the scratch copy (`--keep` to inspect) |
+| Tests | `scripts/tests/backup-scripts-test.sh` (28 checks): the drill passes; restore refuses an existing database, a non-empty folder, a missing folder, an invalid name, a damaged dump and an edited manifest; verify catches an altered file, a missing file, an extra row, an unbalanced ledger and a dropped trigger; a backup taken **during concurrent writes** matches its manifest exactly; retention removes only the right directories. Added to CI after the browser tests (CI now also gives the API a storage folder) |
+
+Verified here: the test passed 28/28 against the Phase 7 browser-test database (103 tables, 60 triggers, 2 attachment files), and again
+after the environment restarted. Not done in step 1: scheduling (cron/systemd timers or the hosting provider's jobs), off-site copies
+and encryption of backup sets, and point-in-time recovery (WAL archiving). These depend on the hosting choice and are listed in the
+release checklist.
+
 ## 8. Verification actually performed (this session, end of Phase 6)
 
 | Check | Result |
@@ -499,13 +523,13 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 
 ## 10. Remaining phases
 7. Advanced reporting and integrations — **delivered** (see 7a)
-8. Flutter mobile apps, deployment automation, monitoring, production readiness review
+8. Mobile, deployment and production readiness — **in progress** (see 7b)
 
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
 ## 11. Production readiness checklist (open items)
-- [ ] Managed PostgreSQL with automated backups and a scheduled restore drill (include the attachment storage directory)
+- [ ] Managed PostgreSQL (or a server) with scheduled `backup.sh`, weekly `backup-drill.sh`, off-site encrypted copies of backup sets, and point-in-time recovery decided
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
 - [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)

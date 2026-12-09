@@ -40,7 +40,7 @@ backend/
   src/Rajex.Api/             controllers, auth, middleware, Program.cs
   tests/Rajex.Tests/         unit + PostgreSQL integration tests
 frontend/                    Next.js web app + Playwright e2e tests (frontend/e2e)
-scripts/                     backup.sh, restore.sh, verify-restore.sh
+scripts/                     backup.sh, restore.sh, verify-restore.sh, backup-drill.sh, tests/
 docs/                        ARCHITECTURE.md, STATUS.md
 docker-compose.yml           PostgreSQL + API + web
 ```
@@ -122,8 +122,17 @@ maintenance window after taking a backup — do not rely on `MigrateOnStartup`.
 ## Backup and restore
 ```bash
 export PGHOST=... PGUSER=... PGPASSWORD=...
-scripts/backup.sh rajex ./backups                       # pg_dump custom format + SHA-256
-scripts/restore.sh ./backups/rajex_<ts>.dump rajex_restored   # only ever into a NEW database
-scripts/verify-restore.sh rajex_restored                # ledger balance + integrity trigger checks
+export RAJEX_STORAGE_PATH=/data/attachments              # the API's Storage__LocalPath, so files are backed up too
+scripts/backup.sh rajex ./backups                        # backup set: dump + files + manifest + SHA256SUMS
+scripts/restore.sh ./backups/rajex_<ts> rajex_restored /data/attachments-restored   # only into a NEW database and empty folder
+scripts/verify-restore.sh rajex_restored --manifest ./backups/rajex_<ts>/manifest.txt --storage /data/attachments-restored
+scripts/backup-drill.sh rajex ./backups                  # all three into a scratch copy, then removes the copy
 ```
-`restore.sh` refuses to overwrite an existing database. Schedule backups and **regularly test restores**.
+- The manifest (row counts per table, ledger totals per company, triggers, last migration) is taken from the **same
+  database snapshot** as the dump, so a restore is checked against exactly what was backed up, even while users work.
+- `verify-restore.sh` also checks that every posted journal balances, stock balances equal the stock ledger, integrity
+  triggers exist, and every attachment file is present with its recorded SHA-256.
+- `restore.sh` refuses an existing database, a non-empty folder, or a set whose checksums do not match.
+- `RAJEX_BACKUP_KEEP_DAYS=N` makes `backup.sh` remove this database's backup sets older than N days (off by default).
+- Schedule `backup.sh` (e.g. nightly) and `backup-drill.sh` (e.g. weekly); copy backup sets off the server.
+  `scripts/tests/backup-scripts-test.sh <database>` tests the scripts themselves (CI runs it on the e2e database).

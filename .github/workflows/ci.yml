@@ -75,6 +75,7 @@ jobs:
           Database__MigrateOnStartup: "true"
           Bootstrap__AdminEmail: e2e-admin@ci.test
           Bootstrap__AdminPassword: E2e-Admin-Pass-1
+          Storage__LocalPath: ${{ runner.temp }}/rajex-files
       - name: Build and start web
         working-directory: frontend
         run: |
@@ -87,5 +88,14 @@ jobs:
       - name: Run end-to-end tests
         working-directory: frontend
         run: npm run e2e
+      - name: Backup, restore and verify drill on the e2e database
+        run: |
+          sudo apt-get install -y postgresql-client-16 > /dev/null
+          scripts/tests/backup-scripts-test.sh rajex_e2e
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: ci-only-password
+          RAJEX_STORAGE_PATH: ${{ runner.temp }}/rajex-files
       - if: failure()
         run: tail -100 api.log web.log
