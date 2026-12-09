@@ -45,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: AutofillGroup(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('RAJEX ERP', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
+                  Text('VANTERIQ', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
                   const SizedBox(height: 4),
                   const Text('Sign in with the account your administrator created for you.', textAlign: TextAlign.center),
                   const SizedBox(height: 24),

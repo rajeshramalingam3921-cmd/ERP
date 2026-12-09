@@ -30,7 +30,7 @@ export default function LoginPage() {
     <main className="auth-page">
       <div className="card auth-card">
         <div className="card-body">
-          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">R</span>RAJEX ERP</div>
+          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">V</span>VANTERIQ</div>
           <h1 style={{ marginBottom: 4 }}>Sign in</h1>
           <p className="muted" style={{ marginTop: 0 }}>Use the account your administrator created for you.</p>
           <form onSubmit={submit} className="stack" noValidate>

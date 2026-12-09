@@ -70,7 +70,7 @@ public sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
         if (!string.IsNullOrEmpty(options.Username)) client.Credentials = new NetworkCredential(options.Username, options.Password);
         using var mail = new MailMessage
         {
-            From = new MailAddress(options.From!, options.FromName ?? "Rajex ERP"),
+            From = new MailAddress(options.From!, options.FromName ?? "VANTERIQ"),
             Subject = message.Subject,
             Body = message.Body,
             IsBodyHtml = false,

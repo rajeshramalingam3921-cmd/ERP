@@ -1,4 +1,4 @@
-# RAJEX ERP — operations runbook
+# VANTERIQ — operations runbook
 
 What to watch, what each alert means, and how to recover. Commands assume the PG* variables (`PGHOST`, `PGUSER`,
 `PGPASSWORD`) point at the database server and `RAJEX_STORAGE_PATH` at the attachment folder (`Storage__LocalPath`).

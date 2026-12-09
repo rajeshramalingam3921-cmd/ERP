@@ -1,4 +1,4 @@
-# RAJEX ERP — deployment
+# VANTERIQ — deployment
 
 One Linux server per environment (staging, production) running Docker Engine with the Compose plugin. Everything an
 environment needs is in `deploy/`; secrets live only in its environment file on the server. Nothing in this repository

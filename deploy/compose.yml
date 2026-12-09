@@ -27,7 +27,7 @@ x-api-env: &api-env
   Email__Smtp__Host: ${SMTP_HOST:-}
   Email__Smtp__Port: ${SMTP_PORT:-587}
   Email__Smtp__From: ${SMTP_FROM:-}
-  Email__Smtp__FromName: ${SMTP_FROM_NAME:-RAJEX ERP}
+  Email__Smtp__FromName: ${SMTP_FROM_NAME:-VANTERIQ}
   Email__Smtp__Username: ${SMTP_USERNAME:-}
   Email__Smtp__Password: ${SMTP_PASSWORD:-}
   Monitoring__MetricsToken: ${METRICS_TOKEN:-}

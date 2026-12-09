@@ -65,7 +65,7 @@ function CreateCompany({ open, onClose, onCreated }: { open: boolean; onClose: (
       <Alert>{error}</Alert>
       <p className="muted" style={{ marginTop: 0 }}>Creates a head office branch, standard roles, a starter Indian chart of accounts and the current financial year with monthly periods.</p>
       <div className="form-grid">
-        <Field label="Code" hint="2–20 letters/digits, e.g. RAJEX"><input value={f.code} onChange={set("code")} maxLength={20} /></Field>
+        <Field label="Code" hint="2–20 letters/digits, e.g. ACME"><input value={f.code} onChange={set("code")} maxLength={20} /></Field>
         <Field label="Display name"><input value={f.name} onChange={set("name")} /></Field>
         <Field label="Legal name"><input value={f.legalName} onChange={set("legalName")} /></Field>
         <Field label="GSTIN" hint="15 characters"><input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={15} /></Field>

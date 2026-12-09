@@ -1,4 +1,4 @@
-# RAJEX ERP — production release checklist
+# VANTERIQ — production release checklist
 
 This is the checklist for the first production release. Part A records what was verified in the build environment
 (2026-12-09, end of Phase 8). Part B lists what only the owner can do: hosting, keys, accounts, and professional

@@ -15,7 +15,7 @@ let k = 0;
 const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "" });
 
 const HELP: Record<Kind, string> = {
-  Opening: "Stock on hand when you start using RAJEX. Enter quantity and unit cost; the value is posted against the opening-balance account.",
+  Opening: "Stock on hand when you start using VANTERIQ. Enter quantity and unit cost; the value is posted against the opening-balance account.",
   Receipt: "Stock received without a purchase (samples, found stock, production). Enter quantity and unit cost; choose the ledger to credit.",
   Issue: "Stock issued without a sale (scrap, damage, own use). It is valued at the current weighted average / FIFO cost.",
   Count: "Physical count: enter the counted quantity. The difference from book stock (when posted) is adjusted against Inventory Adjustments.",

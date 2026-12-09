@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "RAJEX ERP", description: "Integrated business management" };
+export const metadata: Metadata = { title: "VANTERIQ", description: "Integrated business management" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 // Applies the saved theme before first paint to avoid a flash.

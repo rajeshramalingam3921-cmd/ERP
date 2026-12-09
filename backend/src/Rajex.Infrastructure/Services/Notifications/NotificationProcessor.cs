@@ -243,13 +243,13 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
         foreach (var n in created)
         {
             if (!optedIn.TryGetValue(n.UserId, out var to)) continue;
-            var company = names.GetValueOrDefault(n.CompanyId, "Rajex");
+            var company = names.GetValueOrDefault(n.CompanyId, "VANTERIQ");
             var body = string.Join("\n", new[]
             {
                 n.Title, n.Body, "",
                 baseUrl is not null && n.Link is not null ? $"Open: {baseUrl}/c/{n.CompanyId}/{n.Link}" : null,
                 $"Company: {company}", "",
-                "You receive this because e-mail notifications are on for your Rajex ERP account. Turn them off on the Notifications page.",
+                "You receive this because e-mail notifications are on for your VANTERIQ account. Turn them off on the Notifications page.",
             }.Where(l => l is not null));
             db.EmailMessages.Add(new EmailMessage
             {
