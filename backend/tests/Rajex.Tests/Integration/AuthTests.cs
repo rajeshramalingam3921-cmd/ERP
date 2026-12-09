@@ -1,4 +1,8 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Rajex.Api.Auth;
+using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Tests.Integration;
 
@@ -48,9 +52,62 @@ public class AuthTests(ApiFixture fx)
         var rt2 = r2.Body!["refreshToken"]!.GetValue<string>();
         Assert.NotEqual(rt1, rt2);
 
-        // Replaying the old token (as a thief would) fails and revokes the newer token too.
+        // Replaying the old token after the grace window (as a thief would) fails and revokes the newer token too.
+        await AgeRotationAsync(rt1, TimeSpan.FromMinutes(5));
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt1 })).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt2 })).Status);
+    }
+
+    /// <summary>Moves a rotated token's rotation time into the past, to test behaviour after the grace window.</summary>
+    private async Task AgeRotationAsync(string token, TimeSpan by)
+    {
+        using var scope = fx.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<RajexDbContext>();
+        var hash = AuthService.Hash(token);
+        var n = await db.RefreshTokens.Where(t => t.TokenHash == hash && t.RevokedReason == "rotated")
+            .ExecuteUpdateAsync(x => x.SetProperty(t => t.RevokedAt, t => t.RevokedAt!.Value - by));
+        Assert.Equal(1, n);
+    }
+
+    private async Task<string> LoginTokenAsync(Api anon)
+    {
+        var login = await anon.PostAsync("/api/v1/auth/login", new { email = ApiFixture.AdminEmail, password = ApiFixture.AdminPassword, returnRefreshToken = true });
+        login.EnsureOk();
+        return login.Body!["refreshToken"]!.GetValue<string>();
+    }
+
+    [PgFact]
+    public async Task A_refresh_racing_a_rotation_keeps_the_session()
+    {
+        var anon = fx.Anonymous();
+        var rt1 = await LoginTokenAsync(anon);
+        var r2 = await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt1 });
+        r2.EnsureOk();
+        var rt2 = r2.Body!["refreshToken"]!.GetValue<string>();
+
+        // A reload that lost the response of the first refresh sends the old token again within the window: it gets a new
+        // token in the same session, and the token the first refresh issued keeps working.
+        var replay = await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt1 });
+        replay.EnsureOk();
+        Assert.NotEqual(rt2, replay.Body!["refreshToken"]!.GetValue<string>());
+        (await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt2 })).EnsureOk();
+
+        // Two tabs refreshing with the same token at the same moment both stay signed in.
+        var rt3 = await LoginTokenAsync(anon);
+        var both = await Task.WhenAll(anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt3 }), anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt3 }));
+        Assert.All(both, r => Assert.Equal(HttpStatusCode.OK, r.Status));
+    }
+
+    [PgFact]
+    public async Task No_grace_after_logout_or_revocation()
+    {
+        var anon = fx.Anonymous();
+        var rt1 = await LoginTokenAsync(anon);
+        var r2 = await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt1 });
+        r2.EnsureOk();
+        Assert.Equal(HttpStatusCode.NoContent, (await anon.PostAsync("/api/v1/auth/logout", new { refreshToken = r2.Body!["refreshToken"]!.GetValue<string>() })).Status);
+        // The session was ended: the recently rotated token must not bring it back.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync("/api/v1/auth/refresh", new { refreshToken = rt1 })).Status);
     }
 
     [PgFact]

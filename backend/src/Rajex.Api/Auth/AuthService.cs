@@ -23,6 +23,12 @@ public class JwtOptions
     public int RefreshTokenDays { get; set; } = 7;
     public int MaxFailedLogins { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 15;
+    /// <summary>
+    /// A refresh token replaced by normal rotation less than this many seconds ago may still be refreshed once more, so a
+    /// page reload or a second tab that races a refresh does not sign the user out. Not after logout, session revocation or
+    /// detected reuse (the session then has no active token). 0 disables it.
+    /// </summary>
+    public int RefreshReuseGraceSeconds { get; set; } = 30;
 }
 
 public record TokenPair(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt, User User, Guid RefreshTokenId);
@@ -79,6 +85,7 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         var now = DateTimeOffset.UtcNow;
         if (token.RevokedAt is not null)
         {
+            if (await InGraceAsync(token, now, ct)) return await GraceRefreshAsync(token, ip, ct);
             if (token.ReplacedById is not null)
             {
                 await db.RefreshTokens.Where(t => t.FamilyId == token.FamilyId && t.RevokedAt == null)
@@ -97,7 +104,29 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         var rotated = await db.RefreshTokens.Where(t => t.Id == token.Id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now).SetProperty(t => t.RevokedReason, "rotated")
                                       .SetProperty(t => t.ReplacedById, pair.RefreshTokenId), ct);
-        if (rotated == 0) throw Unauthorized();
+        if (rotated == 0)
+        {
+            // A concurrent refresh with the same token won the rotation a moment ago: within the grace window this request
+            // gets its own token in the same session instead of a 401.
+            await db.Entry(token).ReloadAsync(ct);
+            if (!await InGraceAsync(token, now, ct)) throw Unauthorized();
+            audit.Add(null, "auth.refresh_grace", nameof(User), token.UserId, null, token.UserId);
+        }
+        await db.SaveChangesAsync(ct);
+        return pair;
+    }
+
+    private async Task<bool> InGraceAsync(RefreshToken token, DateTimeOffset now, CancellationToken ct) =>
+        _o.RefreshReuseGraceSeconds > 0 && token.RevokedReason == "rotated" && token.RevokedAt is { } at
+        && now - at <= TimeSpan.FromSeconds(_o.RefreshReuseGraceSeconds) && token.ExpiresAt > now
+        && await db.RefreshTokens.AnyAsync(t => t.FamilyId == token.FamilyId && t.RevokedAt == null && t.ExpiresAt > now, ct);
+
+    private async Task<TokenPair> GraceRefreshAsync(RefreshToken token, string? ip, CancellationToken ct)
+    {
+        var user = await db.Users.FirstAsync(u => u.Id == token.UserId, ct);
+        if (!user.IsActive) throw Unauthorized();
+        var pair = Issue(user, token.FamilyId, ip);
+        audit.Add(null, "auth.refresh_grace", nameof(User), token.UserId, null, token.UserId);
         await db.SaveChangesAsync(ct);
         return pair;
     }

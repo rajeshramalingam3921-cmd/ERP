@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (steps 1–2 of 7: backup and restore verification, monitoring and recovery)._
+_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (steps 1–3 of 7: backups, monitoring, deployment automation)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -319,6 +319,18 @@ release checklist.
 Not in step 2: an alerting system or dashboards (Prometheus/Grafana, an uptime service) — the endpoints and suggested rules are
 ready for whichever the hosting provides; distributed tracing; log shipping.
 
+| Area | Delivered in step 3 |
+|---|---|
+| Stack | `deploy/compose.yml`: Caddy TLS proxy (automatic certificates, HSTS) → web → api → PostgreSQL 16, plus a backup sidecar (nightly backup set, weekly restore drill, health check on backup age). Per-environment files `deploy/env/{staging,production}.env.example`; real env files and deploy state are git-ignored |
+| Hardening | Read-only root filesystems, all capabilities dropped, `no-new-privileges`, non-root users, only the proxy publishes ports, rotated JSON logs, health checks on every service, attachment volume owned by the API user |
+| Deploy | `scripts/build-images.sh <tag>` (git commit recorded; optional registry push; optional build-only CA for proxied networks) and `scripts/deploy.sh <env> <tag>`: preflight (refuses `change-me` values, short secrets, `internal` TLS in production, missing images) → pre-deployment backup set → migrations by a one-shot `--migrate-only` container → start and wait for health → smoke test through TLS → **automatic rollback** to the previous version on failure, with the backup set named |
+| API changes | `--migrate-only` mode; `X-Forwarded-*` trusted only from configured networks/proxies (previously from any sender, which let clients spoof the IP used for rate limits and the audit log); configurable rate limits in the stack |
+| Fix found by testing in containers | A page reload that interrupted a token refresh, or two tabs refreshing at once, was treated as token theft and signed the user out. A token replaced by rotation less than 30 s ago (`Jwt__RefreshReuseGraceSeconds`) may now refresh once more, only while its session is still active (not after logout, revocation or detected reuse). 2 new tests; the replay-after-window test now ages the token explicitly |
+| Tests | `scripts/tests/deploy-test.sh` (29 checks: refusals, first deployment, sign-in and data through TLS, upgrade with backup, broken release rolled back with data intact, drill inside the stack, hardening). The **full browser suite (17) passed against the containerised stack over HTTPS**. Added to CI as a `deploy` job. Backend tests: 276 passed |
+
+Not in step 3: deployment to real servers (needs your hosting, DNS and approval), a secret manager, a container registry,
+high availability, managed PostgreSQL with point-in-time recovery, zero-downtime upgrades. See `docs/DEPLOYMENT.md` §6.
+
 ## 8. Verification actually performed (this session, end of Phase 6)
 
 | Check | Result |
@@ -542,9 +554,9 @@ API → UI → integration + e2e tests → docs.
 ## 11. Production readiness checklist (open items)
 - [ ] Managed PostgreSQL (or a server) with scheduled `backup.sh`, weekly `backup-drill.sh`, off-site encrypted copies of backup sets, and point-in-time recovery decided
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
-- [ ] TLS termination + `KnownProxies` configured; HSTS verified
+- [ ] Production host name, DNS and certificate e-mail decided; TLS and HSTS verified on the real domain
 - [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`
-- [ ] CI run green on GitHub; staging environment; release process
+- [ ] CI run green on GitHub; staging server prepared per `docs/DEPLOYMENT.md`; first staging deployment and browser tests against it
 - [ ] Phase 8 complete and verified; GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
 - [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

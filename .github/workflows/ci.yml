@@ -99,3 +99,15 @@ jobs:
           RAJEX_STORAGE_PATH: ${{ runner.temp }}/rajex-files
       - if: failure()
         run: tail -100 api.log web.log
+
+  # Builds the three images and runs the deployment test: preflight refusals, first deployment, upgrade with a
+  # pre-deployment backup, automatic rollback of a broken release, restore drill and container hardening checks.
+  deploy:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: scripts/build-images.sh ci-${{ github.run_id }}
+      - name: Deployment test
+        run: scripts/tests/deploy-test.sh ci-${{ github.run_id }}

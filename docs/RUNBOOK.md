@@ -87,7 +87,8 @@ resent automatically.
    database untouched until the cause is understood.
 
 ### 3.7 Roll back a deployment
-Redeploy the previous image tag with the same configuration. If the release applied migrations, check whether they are
+`scripts/deploy.sh` rolls back by itself when a new version does not become healthy. To roll back later by hand, deploy the
+previous tag again: `scripts/deploy.sh <env> <previous tag>` (it takes a fresh backup first). If the release applied migrations, check whether they are
 backward compatible (they add tables/columns; the older build ignores them). If not, restore the pre-deployment backup
 (§3.6) — the deploy procedure takes one before migrating.
 

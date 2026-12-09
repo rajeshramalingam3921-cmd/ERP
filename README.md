@@ -107,6 +107,8 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Monitoring__MetricsToken` | Bearer token for `GET /metrics` (Prometheus format). **Unset = no metrics endpoint** (404). From the secret store |
 | `Monitoring__SlowRequestMs` / `WorkerStallSeconds` | Slow-request warning threshold (2000 ms); worker reported stalled after this many seconds without a good cycle (120) |
 | `Logging__Format` | `json` = one JSON log object per line (for log collectors); default is plain console text |
+| `ForwardedHeaders__KnownNetworks` / `KnownProxies` / `ForwardLimit` | Proxies whose `X-Forwarded-For/Proto` are trusted (CIDR list / IP list; default loopback only, limit 1). The deploy stack sets its private network and 2 |
+| `Jwt__RefreshReuseGraceSeconds` | Seconds a just-rotated refresh token may still refresh once (default 30, max 120, 0 = off), so reloads and parallel tabs do not sign users out |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |
 | `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |
@@ -121,6 +123,12 @@ RAJEX_DB="<connection string>" dotnet ef database update -p src/Rajex.Infrastruc
 ```
 For production, generate a reviewed SQL script (`dotnet ef migrations script --idempotent`) and apply it in a
 maintenance window after taking a backup — do not rely on `MigrateOnStartup`.
+
+## Deployment
+Staging and production run the Compose stack in `deploy/` (TLS proxy, backups, hardened containers) through
+`scripts/build-images.sh <tag>` and `scripts/deploy.sh <environment> <tag>`, which backs up, migrates, checks health and
+rolls back automatically on failure. Server preparation and the release routine: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The root `docker-compose.yml` is a local trial stack only.
 
 ## Monitoring
 `/health/live` (process up), `/health/ready` (database, pending migrations, attachment storage, notification worker,

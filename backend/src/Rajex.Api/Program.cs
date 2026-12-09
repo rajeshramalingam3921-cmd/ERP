@@ -32,6 +32,7 @@ builder.Services.Configure<JwtOptions>(o =>
 {
     o.Issuer = jwt.Issuer; o.Audience = jwt.Audience; o.SigningKey = jwt.SigningKey; o.AccessTokenMinutes = jwt.AccessTokenMinutes;
     o.RefreshTokenDays = jwt.RefreshTokenDays; o.MaxFailedLogins = jwt.MaxFailedLogins; o.LockoutMinutes = jwt.LockoutMinutes;
+    o.RefreshReuseGraceSeconds = Math.Clamp(jwt.RefreshReuseGraceSeconds, 0, 120);
 });
 
 builder.Services.AddRajexInfrastructure(connectionString);
@@ -106,13 +107,37 @@ builder.Services.AddSwaggerGen(o =>
     o.CustomSchemaIds(t => t.FullName?.Replace("+", "."));
 });
 
+// X-Forwarded-For/Proto are honoured only from the proxies named here (client IPs feed rate limiting and the audit log,
+// so they must not be spoofable). Unset = loopback only. Behind the Compose stack the web container and the TLS proxy are
+// on one private network: ForwardedHeaders__KnownNetworks=<that subnet>, ForwardedHeaders__ForwardLimit=2.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownNetworks.Clear(); o.KnownProxies.Clear(); // set to your proxy's address in production
+    o.ForwardLimit = Math.Clamp(config.GetValue("ForwardedHeaders:ForwardLimit", 1), 1, 5);
+    foreach (var n in (config["ForwardedHeaders:KnownNetworks"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        var parts = n.Split('/');
+        if (parts.Length != 2 || !System.Net.IPAddress.TryParse(parts[0], out var ip) || !int.TryParse(parts[1], out var len))
+            throw new InvalidOperationException($"ForwardedHeaders__KnownNetworks: '{n}' is not a CIDR network.");
+        o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(ip, len));
+    }
+    foreach (var p in (config["ForwardedHeaders:KnownProxies"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        o.KnownProxies.Add(System.Net.IPAddress.TryParse(p, out var ip) ? ip : throw new InvalidOperationException($"ForwardedHeaders__KnownProxies: '{p}' is not an IP address."));
 });
 
 var app = builder.Build();
+
+// `--migrate-only`: apply pending migrations and exit (used by the deploy script before new containers start).
+if (args.Contains("--migrate-only"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<RajexDbContext>();
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    await db.Database.MigrateAsync();
+    app.Logger.LogInformation("Applied {Count} migration(s): {Names}", pending.Count, pending.Count == 0 ? "none" : string.Join(", ", pending));
+    await BootstrapAdmin.EnsureAsync(app.Services, config, app.Logger);
+    return;
+}
 
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();

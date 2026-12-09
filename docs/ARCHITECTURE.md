@@ -315,8 +315,20 @@ longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. 
 - Request logs use route templates, not raw paths, so document ids and query strings are not logged. Operations
   procedures: `docs/RUNBOOK.md`.
 
+## Deployment (Phase 8)
+- One Compose stack per environment (`deploy/compose.yml`): Caddy terminates TLS and is the only service with published
+  ports; web, api, PostgreSQL and a backup sidecar sit on a private network. Containers are read-only, run as non-root
+  users with all capabilities dropped. Details: `docs/DEPLOYMENT.md`.
+- Schema changes are applied by a one-shot `--migrate-only` run of the new image after a backup set is taken; serving
+  instances never migrate. Migrations are additive, so the previous image runs on the new schema and rollback is a
+  container swap (`scripts/deploy.sh` does it automatically when health or the smoke test fails).
+- `X-Forwarded-*` headers are honoured only from configured proxy networks, so the client IP used by rate limiting and the
+  audit log cannot be forged by callers.
+
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login
-errors with timing equalisation, refresh-token rotation with reuse detection (revokes the token family),
+errors with timing equalisation, refresh-token rotation with reuse detection (revokes the token family; a token rotated less than
+`Jwt:RefreshReuseGraceSeconds` ago may refresh once more while its family is active, so a reload or a second tab racing a
+rotation does not sign the user out),
 rate limiting, input validation, parameterised SQL only, CSV formula-injection escaping, security headers,
 HSTS outside development, non-root containers, secrets only from environment.

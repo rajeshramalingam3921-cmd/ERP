@@ -1,5 +1,6 @@
-# Local / staging stack: PostgreSQL + API + web.
-# Copy .env.example to .env and set real secrets first. Do not use the example values in production.
+# Local trial stack: PostgreSQL + API + web on http://localhost:3000.
+# Copy .env.example to .env and set real secrets first. For staging and production use deploy/compose.yml through
+# scripts/deploy.sh (TLS proxy, backups, hardening, rollback) — see docs/DEPLOYMENT.md.
 services:
   db:
     image: postgres:16-alpine
@@ -27,8 +28,11 @@ services:
       Bootstrap__AdminEmail: ${BOOTSTRAP_ADMIN_EMAIL:-}
       Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       Swagger__Enabled: ${SWAGGER_ENABLED:-false}
+      Storage__LocalPath: /data/attachments
+    volumes:
+      - files:/data/attachments
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q ok <&3'"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q \" 200 \"'"]
       interval: 10s
       retries: 10
     restart: unless-stopped
@@ -45,3 +49,4 @@ services:
 
 volumes:
   pgdata:
+  files:

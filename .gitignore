@@ -23,3 +23,7 @@ test-results/
 .idea/
 # Local attachment storage (development)
 App_Data/
+
+# Deployment environment files and state (secrets)
+deploy/env/*.env
+deploy/state/
