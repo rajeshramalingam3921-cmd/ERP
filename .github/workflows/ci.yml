@@ -43,6 +43,17 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.2, channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
   e2e:
     needs: [backend, frontend]
     runs-on: ubuntu-latest

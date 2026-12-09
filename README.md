@@ -29,7 +29,7 @@ Integrated business management for Indian small, medium and large businesses.
 | Database | PostgreSQL 16, EF Core 8 migrations |
 | Auth | JWT access tokens (15 min) + rotating, revocable refresh tokens; RBAC per company/branch |
 | Docs | OpenAPI/Swagger at `/swagger` (when enabled) |
-| Mobile | Flutter — planned (Phase 8) |
+| Mobile | Flutter app for Android and iOS (`mobile/`): dashboard, approvals, notifications, attachments |
 
 ## Repository layout
 
@@ -40,6 +40,7 @@ backend/
   src/Rajex.Api/             controllers, auth, middleware, Program.cs
   tests/Rajex.Tests/         unit + PostgreSQL integration tests
 frontend/                    Next.js web app + Playwright e2e tests (frontend/e2e)
+mobile/                      Flutter app (Android, iOS) + widget tests
 scripts/                     backup.sh, restore.sh, verify-restore.sh, backup-drill.sh, tests/
 docs/                        ARCHITECTURE.md, STATUS.md
 docker-compose.yml           PostgreSQL + API + web
@@ -87,6 +88,9 @@ cd frontend && npm run lint && npm run typecheck && npm run build
 
 # End-to-end (needs a running API + web on an empty test database, see .github/workflows/ci.yml)
 E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... E2E_COMPANY_CODE=E2E1 npm run e2e
+
+# Mobile app (Flutter 3.50, see mobile/README.md)
+cd mobile && flutter analyze && flutter test
 ```
 CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnerability audits.
 

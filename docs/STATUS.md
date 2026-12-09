@@ -291,7 +291,7 @@ Plan (each step is built, tested and pushed before the next):
 2. **Monitoring and recovery: readiness checks, metrics, runbook** — delivered, see below
 3. **Deployment automation: staging/production configuration, deploy with pre-deploy backup, health check and rollback, CI** — delivered, see below
 4. **API support for mobile clients: native sign-in and device sessions** — delivered, see below
-5. Flutter app: sign-in, dashboard, approvals, notifications, attachments
+5. **Flutter app: sign-in, dashboard, approvals, notifications, attachments** — delivered, see below
 6. Mobile security and testing
 7. Production release checklist and final verification
 
@@ -342,7 +342,20 @@ high availability, managed PostgreSQL with point-in-time recovery, zero-downtime
 | Tests | 17 new backend tests (mobile sign-in, validation, revocation stopping access tokens, replacement per installation, sign-out of others, logout vs password change, absolute session end, minimum version, session limit, administrator view and permissions, browser names); the removed-user test now expects the old token to fail at once. 2 new browser tests. API guide for the app: `docs/MOBILE_API.md` |
 
 Not in step 4: push notifications (need a provider such as Firebase Cloud Messaging and its credentials; the app polls
-notifications until then), sign-in with biometrics (an app-side unlock of the stored token, step 5), and single sign-on.
+notifications until then), sign-in with biometrics (an app-side unlock of the stored token, step 6), and single sign-on.
+
+| Area | Delivered in step 5 |
+|---|---|
+| Approval inbox (API) | `GET/POST /companies/{id}/approvals…`: one list of the documents of 15 kinds the user may decide (journals, requisitions, purchase orders, supplier invoices and payments, TDS challans, sales orders and invoices, credit/debit notes, stock adjustments, leave, advances, claims, asset transactions, payroll), a summary of each with its lines, and approve/reject. Every decision is passed to the existing service of that document, so no rule is duplicated or weakened; reject always needs a reason. Budgets, depreciation and year-end closing are counted but decided in the web app |
+| Flutter app (`mobile/`) | Android and iOS project. Sign-in with the device's installation id, model and app version; refresh token in the platform's secure storage (Keychain "this device only", Android Keystore-backed), access token in memory only; one shared refresh when several requests expire together; session ended elsewhere → back to sign-in with a message; `426` → "Update required" screen. Company choice (automatic with one). **Dashboard**: this month or financial year to date (from the company's FY start) — cash and bank, receivables, payables, income, expenses, profit vs the previous period, sales, purchases, stock value, pending approvals. **Approvals**: inbox, document summary with lines and attachments, approve (optional note) and reject (reason required), the server's refusal shown as sent. **Notifications**: list, unread badge, mark read / all read, open the approval a notification points to. **Attachments**: open (download to the app's temporary folder) and add (same extensions and size limit as the server). **Devices**: list and sign out a device |
+| Configuration | API address fixed at build time (`--dart-define=RAJEX_API_URL=https://…`); the app refuses `http` except to a loopback/emulator address in debug builds. Android release: HTTPS only, no app-data backup |
+| Tests | 6 backend tests (inbox contents and details, maker-checker refusal and single posting on a repeated approval, reject reason, visibility and permissions, every kind's query, HR decisions with notes). 21 Flutter tests (`flutter test`): API client (sign-in, token refresh and rotation, single refresh for parallel requests, session ended, update required, error and validation messages with references, downloads and uploads), models, and screen flows (sign-in and sign-out, company choice, reject needs a reason and is sent once, approval refused by the server, notification → approval, session ended, update required). CI job `mobile`: analyze + test |
+
+Not verified in step 5: the app has **not been built or run on an Android or iOS device or emulator** here — the Android SDK
+download is blocked by this environment's network policy and iOS builds need macOS with Xcode. Screens were tested with
+Flutter's widget tests against a scripted server, not against the running API. Not built: push notifications, biometric
+unlock and screen-capture protection (step 6), offline use, creating documents from the phone, store listings and release
+signing (need your developer accounts and signing keys).
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -570,6 +583,7 @@ API → UI → integration + e2e tests → docs.
 - [ ] Production host name, DNS and certificate e-mail decided; TLS and HSTS verified on the real domain
 - [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`
 - [ ] CI run green on GitHub; staging server prepared per `docs/DEPLOYMENT.md`; first staging deployment and browser tests against it
+- [ ] Mobile app: built and tested on real Android and iOS devices against staging; release signing keys and store accounts (yours) set up; `RAJEX_API_URL` of production in the release build
 - [ ] Phase 8 complete and verified; GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
 - [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

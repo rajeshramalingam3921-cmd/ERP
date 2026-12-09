@@ -333,6 +333,15 @@ longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. 
   reuse detection and the grace window work per session. Mobile sign-in is a separate endpoint returning tokens in the
   body; the browser flow keeps its httpOnly cookie. API contract for the app: `docs/MOBILE_API.md`.
 
+## Mobile app (Phase 8)
+- `mobile/` is a Flutter app with no business rules: it shows what the API returns and sends decisions to it. Every
+  permission and approval rule is enforced by the server; buttons the user may not use are refused there even if shown.
+- The approval inbox (`ApprovalInboxService`) is a thin layer over the existing document services: it lists pending ids
+  per kind with the user's access filters and calls each service's own approve/reject, so the mobile and web paths
+  cannot drift apart.
+- Layers: `api/` (HTTP client with token handling, typed models), `state/session.dart` (signed-in state), `screens/`,
+  `widgets/`. The refresh token is the only secret on the device (secure storage); the access token lives in memory.
+
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login
 errors with timing equalisation, refresh-token rotation with reuse detection (revokes the token family; a token rotated less than

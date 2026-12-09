@@ -56,8 +56,28 @@ instance that ended it). Changing a password or removing a user's access ends al
 - With `Mobile:MinimumAppVersion` set, sign-in and refresh from an older app (or one that reports no version) answer
   `426 app.update_required`. Versions compare numerically (`1.10.0` > `1.9.0`); `-beta`/`+build` suffixes are ignored.
 
-## What the app uses
-Everything else is the web app's API, with the same permissions: `GET /api/v1/auth/me` (companies and permissions),
-the company dashboard, approval queues and approve/reject actions of each document type, notifications, and attachments
-(download and upload). Push notifications are not part of the server yet: notifications are read by polling until a
+## Approvals
+One inbox for everything the signed-in user may decide, under `/api/v1/companies/{companyId}/approvals`:
+
+| Call | Answer |
+|---|---|
+| `GET ?kind=` | `{ items, webOnly, truncated }`. `items`: documents waiting for a decision that this user may approve, newest first, at most 50 per kind (`truncated` when more exist), each with `kind`, `kindLabel`, `id`, `reference`, `date`, `title`, `subtitle`, `amount`, `status`, `branchCode`, `createdByName`, `createdAt`, `createdByMe` and `attachmentType` (the attachment `entityType`, or null). `webOnly`: counts of approvals that are decided in the web app only (budgets, depreciation runs, year-end closing) |
+| `GET {kind}/{id}` | `{ item, fields: [{label, value}], lines: [{description, detail, amount}] }`: the summary the app shows before a decision. Values are already formatted text |
+| `POST {kind}/{id}/approve` | Optional body `{ "note": "..." }` (kept for leave, advances, claims and asset transactions). Answers the detail after the decision |
+| `POST {kind}/{id}/reject` | Body `{ "reason": "..." }`, required for every kind (400 `validation` without it). Answers the detail |
+
+Kinds: `journals`, `purchase-requisitions`, `purchase-orders`, `supplier-invoices`, `supplier-payments`, `tds-challans`,
+`sales-orders`, `sales-invoices`, `customer-notes`, `stock-adjustments`, `leave`, `advances`, `reimbursements`,
+`asset-transactions`, `payroll`.
+
+The inbox adds no rules of its own: each decision goes through the same service as the web app's button, so permissions,
+branch access, maker-checker (for example `403` when the person who prepared a journal tries to approve it), period locks and
+posting all behave the same. A repeated approval (a retry after a lost answer) does not post twice. An unknown kind, or an id
+that is not a document of that kind in this company, answers 404.
+
+## What else the app uses
+The web app's API, with the same permissions: `GET /api/v1/auth/me` (companies and permissions), `GET /companies/{id}`
+(financial-year start), the executive dashboard `GET /companies/{id}/reports/executive?from=&to=`, notifications
+(`/notifications`, `/notifications/summary`, mark read) and attachments (`/attachments?entityType=&entityId=`, download,
+upload). Push notifications are not part of the server yet: the app reads notifications when opened and on refresh until a
 push provider (with its own credentials) is chosen.
