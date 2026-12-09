@@ -61,13 +61,20 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
     private static (int, string, string) Map(Exception ex) => ex switch
     {
         BusinessRuleException b => (422, b.Code, b.Message),
+        Rajex.Infrastructure.Services.Tax.GstPortalException g => (g.Code == Rajex.Infrastructure.Services.Tax.UnconfiguredGstPortalProvider.NotConfiguredCode ? 503
+            : g.Rejected ? 422 : 502, g.Code, g.Message),
+        Rajex.Infrastructure.Services.Banking.BankingProviderException bp => (bp.Code == Rajex.Infrastructure.Services.Banking.UnconfiguredBankingProvider.NotConfiguredCode ? 503 : 502,
+            bp.Code, bp.Message),
         NotFoundException n => (404, "not_found", n.Message),
         UnauthorizedAccessException u => (401, "unauthorized", u.Message),
+        Rajex.Api.Auth.UpdateRequiredException up => (426, "app.update_required", up.Message),
         ForbiddenException f => (403, "forbidden", f.Message),
         ConflictException c => (409, c.Code, c.Message),
         DbUpdateConcurrencyException => (409, "concurrency", "The record was changed by someone else. Reload and try again."),
         DbUpdateException { InnerException: PostgresException pg } => MapPg(pg),
         PostgresException pg => MapPg(pg),
+        Rajex.Infrastructure.Services.Attachments.StorageNotConfiguredException => (503, "storage.not_configured", "File storage is not configured on this server, so attachments are unavailable."),
+        BadHttpRequestException { StatusCode: 413 } => (413, "attachment.too_large", "The upload is larger than the server accepts."),
         BadHttpRequestException => (400, "bad_request", "The request was malformed."),
         OperationCanceledException => (499, "cancelled", "The request was cancelled."),
         _ => (500, "server_error", "An unexpected error occurred."),

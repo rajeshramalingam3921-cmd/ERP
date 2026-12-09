@@ -1,0 +1,167 @@
+"use client";
+import { useRef, useState } from "react";
+import { api, newIdempotencyKey } from "@/lib/api";
+import { useCompany } from "@/lib/company";
+import { lineAmount, money, parseDecimal, sumPaise, todayIso } from "@/lib/format";
+import { useAction } from "@/lib/hooks";
+import type { Quotation, SalesOrder } from "@/lib/types";
+import { Alert, Button, Field } from "./ui";
+import { AccountSelect, BranchSelect, defaultBranchId } from "./purchasing";
+import { GST_RATES, gstPreview } from "./PurchaseOrderForm";
+import { CustomerSelect, incomeAccounts, SalespersonSelect, useCustomers, useSalespersons } from "./sales";
+import { ItemSelect, useItems } from "./inventory";
+import type { Item } from "@/lib/types";
+
+type Row = { key: number; itemId: string; sourceLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
+let k = 0;
+const blank = (accountId = ""): Row => ({ key: ++k, itemId: "", sourceLineId: null, description: "", hsnCode: "", accountId, quantity: "", uom: "NOS", rate: "", discount: "", gstRate: "18", incl: false });
+
+/**
+ * Mirrors the server: discount on gross rounded to paise, GST on the discounted (taxable) value. When the rate includes tax, the
+ * net inclusive amount is kept and the tax backed out of it (equal CGST/SGST halves); discount is then shown tax-exclusive.
+ */
+export function priceLine(qty: number, rate: number, discountPct: number, gst: number, inter: boolean, inclusive = false) {
+  const gross = lineAmount(qty, rate);
+  const discount = lineAmount(gross, discountPct / 100);
+  const net = sumPaise([gross, -discount]);
+  if (!inclusive) return { gross, discount, taxable: net, tax: gstPreview(net, gst, inter) };
+  const backedOut = sumPaise([net, -lineAmount(net * 100, 1 / (100 + gst))]);
+  const tax = inter ? backedOut : 2 * lineAmount(backedOut, 0.5);
+  const discountExcl = lineAmount(discount * 100, 1 / (100 + gst));
+  return { gross: sumPaise([net, -tax, discountExcl]), discount: discountExcl, taxable: sumPaise([net, -tax]), tax };
+}
+
+type Kind = "quotation" | "order";
+
+/** Draft form for quotations and sales orders (an order may start from a quotation). */
+export function SalesDocForm({ kind, existing, quotation, onSaved }: {
+  kind: Kind; existing?: Quotation | SalesOrder; quotation?: Quotation; onSaved: (id: string) => void;
+}) {
+  const c = useCompany();
+  const { customers } = useCustomers();
+  const { salespersons } = useSalespersons();
+  const accounts = incomeAccounts(c.accounts);
+  const defaultIncome = accounts[0]?.id ?? "";
+  const src = existing ?? quotation;
+  const so = kind === "order" ? (existing as SalesOrder | undefined) : undefined;
+  const qt = kind === "quotation" ? (existing as Quotation | undefined) : undefined;
+  const [branchId, setBranchId] = useState(src?.branchId ?? defaultBranchId(c.branches));
+  const [customerId, setCustomerId] = useState(src?.customerId ?? "");
+  const [salespersonId, setSalespersonId] = useState(src?.salespersonId ?? "");
+  const [pos, setPos] = useState(src?.placeOfSupply ?? "");
+  const [docDate, setDocDate] = useState(qt?.quoteDate ?? so?.orderDate ?? todayIso());
+  const [secondDate, setSecondDate] = useState(qt?.validUntil ?? so?.expectedDeliveryDate ?? "");
+  const [poNumber, setPoNumber] = useState(so?.customerPoNumber ?? "");
+  const [terms, setTerms] = useState(src?.terms ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? (quotation ? `From quotation ${quotation.number}` : ""));
+  const [rows, setRows] = useState<Row[]>(() => src
+    ? src.lines.map((l) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: existing ? l.sourceLineId : l.id, description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId,
+        quantity: String(l.quantity), uom: l.uom, rate: String(l.rate), discount: l.discountPercent ? String(l.discountPercent) : "", gstRate: String(l.gstRate), incl: l.priceIncludesTax }))
+    : [blank(defaultIncome)]);
+  const act = useAction();
+  const key = useRef(newIdempotencyKey());
+  const upd = (key: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const { items } = useItems();
+  const itemOf = (r: Row) => items.find((i) => i.id === r.itemId);
+  const pickItem = (r: Row, it: Item | null) => upd(r.key, it ? {
+    itemId: it.id, description: r.description.trim() ? r.description : it.name, hsnCode: it.hsnCode ?? r.hsnCode, uom: it.unitCode,
+    rate: it.salesRate !== null && !r.rate ? String(it.salesRate) : r.rate, gstRate: String(it.gstRate), accountId: it.incomeAccountId ?? r.accountId,
+  } : { itemId: "" });
+  const fromQuotation = kind === "order" && !!(quotation ?? so?.quotationId);
+
+  const customer = customers.find((x) => x.id === customerId);
+  const ourState = c.branches.find((b) => b.id === branchId)?.stateCode || c.company.stateCode;
+  const supply = pos || customer?.stateCode || "";
+  const inter = !!supply && !!ourState && supply !== ourState;
+  const parsed = rows.map((r) => ({ q: parseDecimal(r.quantity, 3), rate: parseDecimal(r.rate, 4), disc: r.discount === "" ? 0 : parseDecimal(r.discount, 2), gst: Number(r.gstRate) }));
+  const priced = parsed.map((p, i) => (p.q && p.rate !== null && p.disc !== null && p.disc <= 100 ? priceLine(p.q, p.rate, p.disc, p.gst, inter, rows[i].incl) : null));
+  const taxable = sumPaise(priced.map((x) => x?.taxable ?? 0));
+  const tax = sumPaise(priced.map((x) => x?.tax ?? 0));
+  const discount = sumPaise(priced.map((x) => x?.discount ?? 0));
+
+  const chooseCustomer = (id: string) => {
+    setCustomerId(id);
+    const cu = customers.find((x) => x.id === id);
+    if (cu?.salespersonId && !salespersonId) setSalespersonId(cu.salespersonId);
+  };
+
+  const save = () => {
+    if (!customerId) return act.setError("Choose a customer.");
+    if (pos && !/^\d{2}$/.test(pos)) return act.setError("Place of supply must be a two-digit state code.");
+    for (const [i, r] of rows.entries()) {
+      if (!r.description.trim()) return act.setError(`Line ${i + 1}: description is required.`);
+      if (!r.accountId) return act.setError(`Line ${i + 1}: choose the income account.`);
+      if (!parsed[i].q) return act.setError(`Line ${i + 1}: quantity must be positive (max 3 decimals).`);
+      const it = itemOf(r);
+      if (it && !it.allowsFraction && parsed[i].q !== Math.trunc(parsed[i].q!)) return act.setError(`Line ${i + 1}: ${it.unitCode} takes whole numbers only.`);
+      if (parsed[i].rate === null) return act.setError(`Line ${i + 1}: rate is required (max 4 decimals).`);
+      if (parsed[i].disc === null || (parsed[i].disc ?? 0) > 100) return act.setError(`Line ${i + 1}: discount must be 0–100% (max 2 decimals).`);
+    }
+    void act.run(async () => {
+      const lines = rows.map((r, i) => ({ sourceLineId: r.sourceLineId, accountId: r.accountId, description: r.description.trim(), hsnCode: r.hsnCode.trim() || null,
+        quantity: parsed[i].q, uom: r.uom || "NOS", rate: parsed[i].rate, discountPercent: parsed[i].disc ?? 0, gstRate: parsed[i].gst, itemId: r.itemId || null, priceIncludesTax: r.incl }));
+      const common = { branchId, customerId, salespersonId: salespersonId || null, placeOfSupply: pos || null, terms: terms || null, notes: notes || null, lines };
+      const body = kind === "quotation"
+        ? { ...common, quoteDate: docDate, validUntil: secondDate || null }
+        : { ...common, quotationId: quotation?.id ?? so?.quotationId ?? null, orderDate: docDate, expectedDeliveryDate: secondDate || null, customerPoNumber: poNumber || null };
+      const path = kind === "quotation" ? "quotations" : "sales-orders";
+      const saved = existing
+        ? await api<{ id: string }>(`${c.base}/${path}/${existing.id}`, { method: "PUT", body })
+        : await api<{ id: string }>(`${c.base}/${path}`, { method: "POST", body, headers: { "Idempotency-Key": key.current } });
+      onSaved(saved.id);
+    });
+  };
+
+  return (
+    <div className="stack">
+      <Alert>{act.error}</Alert>
+      <div className="card"><div className="card-body"><div className="form-grid">
+        <CustomerSelect value={customerId} onChange={chooseCustomer} customers={customers} disabled={fromQuotation} />
+        <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing || fromQuotation} />
+        <SalespersonSelect value={salespersonId} onChange={setSalespersonId} salespersons={salespersons} />
+        <Field label="Place of supply" hint={`State code; defaults to the customer's${customer?.stateCode ? ` (${customer.stateCode})` : ""}.`}>
+          <input value={pos} onChange={(e) => setPos(e.target.value.replace(/\D/g, ""))} maxLength={2} inputMode="numeric" placeholder={customer?.stateCode ?? ""} />
+        </Field>
+        <Field label={kind === "quotation" ? "Quote date" : "Order date"}><input type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} /></Field>
+        <Field label={kind === "quotation" ? "Valid until" : "Expected delivery"}><input type="date" value={secondDate} min={docDate} onChange={(e) => setSecondDate(e.target.value)} /></Field>
+        {kind === "order" && <Field label="Customer PO number"><input value={poNumber} onChange={(e) => setPoNumber(e.target.value)} maxLength={50} /></Field>}
+        <Field label="Terms" wide><textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={2000} placeholder="Delivery, payment and warranty terms" /></Field>
+        <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
+      </div>
+        {customer && <p className="muted small">GST: {inter ? `inter-state supply to state ${supply} (IGST)` : "intra-state supply (CGST + SGST)"}.
+          {customer.creditLimit !== null && ` Credit limit ${money(customer.creditLimit)}.`}</p>}
+      </div></div>
+      <div className="card"><div className="table-wrap"><table className="lines-table">
+        <thead><tr><th>#</th><th style={{ minWidth: 170 }}>Item</th><th style={{ minWidth: 180 }}>Description</th><th style={{ width: 90 }}>HSN/SAC</th><th style={{ minWidth: 170 }}>Income account</th><th className="num">Qty</th><th>UoM</th>
+          <th className="num">Rate</th><th title="Rate includes GST">Incl.</th><th className="num" style={{ width: 80 }}>Disc %</th><th>GST %</th><th className="num">Taxable</th><th /></tr></thead>
+        <tbody>{rows.map((r, i) => (
+          <tr key={r.key}>
+            <td className="muted">{i + 1}</td>
+            <td><ItemSelect ariaLabel={`Line ${i + 1} item`} value={r.itemId} items={items} allowNone onChange={(it) => pickItem(r, it)} /></td>
+            <td><input aria-label={`Line ${i + 1} description`} value={r.description} onChange={(e) => upd(r.key, { description: e.target.value })} maxLength={500} /></td>
+            <td><input aria-label={`Line ${i + 1} HSN`} value={r.hsnCode} onChange={(e) => upd(r.key, { hsnCode: e.target.value })} maxLength={10} /></td>
+            <td><AccountSelect ariaLabel={`Line ${i + 1} account`} value={r.accountId} onChange={(v) => upd(r.key, { accountId: v })} accounts={accounts} /></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && !parsed[i].q} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
+            <td style={{ width: 80 }}><input aria-label={`Line ${i + 1} unit`} value={r.uom} disabled={!!r.itemId} onChange={(e) => upd(r.key, { uom: e.target.value.toUpperCase() })} maxLength={20} /></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} rate`} inputMode="decimal" value={r.rate} aria-invalid={r.rate !== "" && parsed[i].rate === null} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
+            <td><input type="checkbox" aria-label={`Line ${i + 1} price includes GST`} checked={r.incl} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} discount`} inputMode="decimal" value={r.discount} aria-invalid={parsed[i].disc === null} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
+            <td style={{ width: 90 }}><select aria-label={`Line ${i + 1} GST rate`} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
+            <td className="num">{priced[i] ? money(priced[i]!.taxable) : ""}</td>
+            <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
+          </tr>
+        ))}</tbody>
+        <tfoot>
+          {discount > 0 && <tr><td colSpan={11}>Discount</td><td className="num">{money(discount)}</td><td /></tr>}
+          <tr><td colSpan={11}>Taxable value</td><td className="num">{money(taxable)}</td><td /></tr>
+          <tr><td colSpan={11}>GST (estimate)</td><td className="num">{money(tax)}</td><td /></tr>
+          <tr><td colSpan={11}>Total</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td><td /></tr>
+        </tfoot>
+      </table></div>
+        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank(defaultIncome)])}>+ Add line</Button></div>
+      </div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
+        <span className="muted small">Totals are calculated by the server when saved.</span></div>
+    </div>
+  );
+}

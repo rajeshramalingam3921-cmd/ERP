@@ -79,6 +79,8 @@ public class FinancialYearService(RajexDbContext db, AuditWriter audit)
             ?? throw new NotFoundException("Financial year not found.");
         if (fy.Periods.Any(p => p.Status != PeriodStatus.Closed))
             throw new BusinessRuleException("fy.open_periods", "Close every period before closing the financial year.");
+        if (await YearEndService.HasUnclosedProfitAsync(db, actor.CompanyId, fy, ct))
+            throw new BusinessRuleException("fy.unclosed_profit", "Income and expense ledgers still carry balances for this year. Post the year-end closing to retained earnings first.");
         fy.Status = FinancialYearStatus.Closed;
         audit.Add(actor.CompanyId, "fy.closed", nameof(FinancialYear), fy.Id, new { fy.Code });
         await db.SaveChangesAsync(ct);

@@ -4,8 +4,27 @@ namespace Rajex.Domain.Accounting;
 
 public enum AccountType { Asset, Liability, Equity, Income, Expense }
 
+/// <summary>Cash-flow statement section of a balance-sheet account.</summary>
+public enum CashFlowCategory { Operating, Investing, Financing }
+
 /// <summary>Functional sub-classification used by reports and later modules (receivables, bank reconciliation, …).</summary>
-public enum AccountSubtype { None, Cash, Bank, Receivable, Payable, Inventory, TaxInput, TaxOutput, RetainedEarnings, OpeningBalance }
+public enum AccountSubtype
+{
+    None, Cash, Bank, Receivable, Payable, Inventory, TaxInput, TaxOutput, RetainedEarnings, OpeningBalance,
+    InputCgst, InputSgst, InputIgst, OutputCgst, OutputSgst, OutputIgst,
+    /// <summary>Goods received not invoiced: accrued at receipt, cleared by the supplier invoice.</summary>
+    GrniClearing,
+    /// <summary>Difference between invoice price and purchase-order price.</summary>
+    PurchasePriceVariance,
+    /// <summary>Cost of stock items dispatched to customers.</summary>
+    CostOfGoodsSold,
+    /// <summary>Stock count differences, write-offs and other inventory adjustments.</summary>
+    InventoryAdjustment,
+    /// <summary>Tax deducted at source from suppliers, payable to the government.</summary>
+    TdsPayable,
+    /// <summary>Tax deducted at source by customers, claimable against our income tax.</summary>
+    TdsReceivable,
+}
 
 public class Account : Entity, ICompanyOwned
 {
@@ -21,6 +40,8 @@ public class Account : Entity, ICompanyOwned
     public bool IsSystem { get; set; }
     public bool IsActive { get; set; } = true;
     public string? Description { get; set; }
+    /// <summary>Section of the cash-flow statement for a balance-sheet account; null means the default rule (see CashFlowRules).</summary>
+    public CashFlowCategory? CashFlowCategory { get; set; }
 
     public static bool IsDebitNormal(AccountType t) => t is AccountType.Asset or AccountType.Expense;
     public static bool IsBalanceSheet(AccountType t) => t is AccountType.Asset or AccountType.Liability or AccountType.Equity;

@@ -15,3 +15,10 @@ public interface ICompanyOwned
 {
     Guid CompanyId { get; }
 }
+
+/// <summary>A company-owned document that belongs to one branch; used where access follows the document's branch.</summary>
+public interface IBranchDocument : ICompanyOwned
+{
+    Guid Id { get; }
+    Guid BranchId { get; }
+}

@@ -1,0 +1,212 @@
+// The app's own API code against a running RAJEX API (not a scripted server): checks that every model the screens use
+// parses what the real server sends, and that the server's rules reach the app as the screens expect.
+//
+// Runs only with a server and its administrator; use an empty test database, never production:
+//   RAJEX_LIVE_API=http://localhost:5080 RAJEX_LIVE_ADMIN_EMAIL=... RAJEX_LIVE_ADMIN_PASSWORD=... flutter test test/live
+// Optional: RAJEX_LIVE_MIN_VERSION when the server runs with Mobile__MinimumAppVersion.
+//
+// Plain test() only: widget tests replace HTTP with a stub.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:rajex_mobile/api/api_client.dart';
+import 'package:rajex_mobile/api/rajex_api.dart';
+import 'package:rajex_mobile/api/token_store.dart';
+
+final env = Platform.environment;
+final base = env['RAJEX_LIVE_API'];
+final skip = base == null || env['RAJEX_LIVE_ADMIN_EMAIL'] == null ? 'RAJEX_LIVE_API and RAJEX_LIVE_ADMIN_* not set' : null;
+const password = 'Live-Test-Pass-1';
+
+RajexApi app(String name, {String version = '9.0.0', TokenStore? store}) => RajexApi(ApiClient(
+      baseUrl: Uri.parse(base!),
+      store: store ?? MemoryTokenStore(),
+      device: DeviceDescription(deviceName: name, platform: 'android', appVersion: version),
+      httpClient: http.Client(),
+    ));
+
+String d(DateTime t) => '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+
+void main() {
+  late RajexApi admin, accountant, approver;
+  late String co, approverId, branch, j1, j2;
+  late Map<String, String> accounts, roles;
+  final today = DateTime.now();
+  final fyStart = DateTime(today.month >= 4 ? today.year : today.year - 1, 4, 1);
+  final run = DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase();
+  final approverStore = MemoryTokenStore();
+  var approverEnded = 0;
+
+  Future<String> journal(RajexApi maker, double amount, String narration) async {
+    final j = await maker.client.post('/api/v1/companies/$co/journals', {
+      'branchId': branch, 'journalDate': d(today), 'narration': narration, 'type': 'Manual',
+      'lines': [
+        {'accountId': accounts['1121'], 'debit': amount, 'credit': 0},
+        {'accountId': accounts['3100'], 'debit': 0, 'credit': amount},
+      ],
+    }) as Map<String, dynamic>;
+    await maker.client.post('/api/v1/companies/$co/journals/${j['id']}/submit');
+    return j['id'] as String;
+  }
+
+  group('live API', skip: skip, () {
+    test('reads the app policy before signing in, then signs in as a device', () async {
+      admin = app('Live test admin');
+      final p = await admin.policy();
+      expect(p.appLockMinutes, inInclusiveRange(1, 60));
+      await admin.client.signIn(env['RAJEX_LIVE_ADMIN_EMAIL']!, env['RAJEX_LIVE_ADMIN_PASSWORD']!);
+      final me = await admin.me();
+      expect(me.email.toLowerCase(), env['RAJEX_LIVE_ADMIN_EMAIL']!.toLowerCase());
+    });
+
+    test('wrong password: a readable message, no session', () async {
+      final a = app('Live test wrong password');
+      await expectLater(a.client.signIn(env['RAJEX_LIVE_ADMIN_EMAIL']!, 'not-the-password'),
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', 'auth.invalid_credentials').having((e) => e.message, 'message', 'Invalid email or password.')));
+      expect(await a.client.store.readRefreshToken(), isNull);
+    });
+
+    test('sets up a company with an accountant and an approver', () async {
+      final c = await admin.client.post('/api/v1/companies', {
+        'code': 'M$run', 'name': 'Mobile live $run', 'stateCode': '33', 'requireJournalApproval': true, 'firstFinancialYearStart': d(fyStart),
+      }) as Map<String, dynamic>;
+      co = c['id'] as String;
+      branch = ((await admin.client.get('/api/v1/companies/$co/branches')) as List).first['id'] as String;
+      accounts = {for (final a in (await admin.client.get('/api/v1/companies/$co/accounts')) as List) a['code'] as String: a['id'] as String};
+      roles = {for (final r in (await admin.client.get('/api/v1/companies/$co/roles')) as List) r['name'] as String: r['id'] as String};
+      Future<String> user(String role) async {
+        final email = '${role.toLowerCase()}.$run@live.test'.toLowerCase();
+        await admin.client.post('/api/v1/companies/$co/users', {
+          'email': email, 'fullName': 'Live $role', 'initialPassword': password, 'roles': [{'roleId': roles[role]}],
+        });
+        return email;
+      }
+      final accEmail = await user('Accountant');
+      final appEmail = await user('Approver');
+      accountant = app('Live accountant phone');
+      await accountant.client.signIn(accEmail, password);
+      approver = app('Live approver phone', store: approverStore);
+      approver.client.onSessionEnded = () => approverEnded++;
+      approverId = (await approver.client.signIn(appEmail, password)).id;
+      expect((await approver.me()).companies.single.id, co);
+    });
+
+    test('the approver sees the submitted journal with its details', () async {
+      j1 = await journal(accountant, 5000, 'Live capital $run');
+      final inbox = await approver.approvals(co);
+      final item = inbox.items.singleWhere((i) => i.id == j1);
+      expect(item.kind, 'journals');
+      expect(item.isPending, isTrue);
+      expect(item.createdByMe, isFalse);
+      expect(item.amount, 5000);
+      final detail = await approver.approval(co, 'journals', j1);
+      expect(detail.lines, hasLength(2));
+      expect(detail.lines.first.amount, 5000);
+      expect(detail.fields.any((f) => f.value == '₹5,000.00'), isTrue);
+      // The accountant may not approve journals: nothing to decide.
+      expect((await accountant.approvals(co)).items.where((i) => i.id == j1), isEmpty);
+    });
+
+    test('attachments: one added by the office is opened on the phone', () async {
+      final list = await admin.attachments(co, 'Journal', j1);
+      if (!list.storageConfigured) {
+        markTestSkipped('The server has no file storage configured.');
+        return;
+      }
+      final bytes = Uint8List.fromList(utf8.encode('%PDF-1.4\n% live test $run\n'));
+      await admin.uploadAttachment(co, 'Journal', j1, 'voucher-$run.pdf', bytes, description: 'Bank voucher');
+      final seen = await approver.attachments(co, 'Journal', j1);
+      final a = seen.items.singleWhere((x) => x.fileName == 'voucher-$run.pdf');
+      final file = await approver.downloadAttachment(co, a.id);
+      expect(file.bytes, bytes);
+      expect(file.fileName, 'voucher-$run.pdf');
+    });
+
+    test('the server refuses a decision the rules do not allow, with its own message', () async {
+      j2 = await journal(admin, 750, 'Live own entry $run');
+      await expectLater(admin.approve(co, 'journals', j2),
+          throwsA(isA<ApiException>().having((e) => e.status, 'status', 403).having((e) => e.message, 'message', isNotEmpty)));
+      await expectLater(approver.reject(co, 'journals', j2, '  '),
+          throwsA(isA<ApiException>().having((e) => e.status, 'status', 400).having((e) => e.code, 'code', 'validation')));
+      final rejected = await approver.reject(co, 'journals', j2, 'Wrong ledger');
+      expect(rejected.item.status, 'Draft'); // a rejected journal goes back to its preparer
+      expect(rejected.item.isPending, isFalse);
+      expect(rejected.fields.where((f) => f.label == 'Rejection reason').single.value, 'Wrong ledger');
+    });
+
+    test('approving posts once, also when the answer is lost and the app retries', () async {
+      final first = await approver.approve(co, 'journals', j1, note: 'Checked with the bank');
+      expect(first.item.status, 'Posted');
+      final retry = await approver.approve(co, 'journals', j1);
+      expect(retry.item.status, 'Posted');
+      expect((await approver.approvals(co)).items.where((i) => i.id == j1), isEmpty);
+      final tb = await admin.client.get('/api/v1/companies/$co/reports/trial-balance', query: {'from': d(fyStart), 'to': d(today)}) as Map<String, dynamic>;
+      final bank = (tb['rows'] as List).cast<Map<String, dynamic>>().where((r) => r['code'] == '1121').toList();
+      expect(bank, hasLength(1));
+      expect(bank.single['periodDebit'], 5000); // once, not twice
+    });
+
+    test('the dashboard parses and includes the posted entry', () async {
+      final s = await admin.dashboard(co, fyStart, today);
+      expect(s.finance, isNotNull);
+      expect(s.finance!['cashAndBankTotal'], 5000);
+    });
+
+    test('the approver is notified and can mark it read', () async {
+      // The worker reads each document as it is when it runs (every 15 s by default), so the request must still be open.
+      final j3 = await journal(accountant, 300, 'Live pending $run');
+      final deadline = DateTime.now().add(const Duration(seconds: 45));
+      while (true) {
+        final page = await approver.notifications(co);
+        final n = page.items.where((x) => x.approvalTarget(RajexApi.approvalKinds)?.id == j3).firstOrNull;
+        if (n != null) {
+          final before = await approver.unreadCount(co);
+          if (n.readAt == null) {
+            await approver.markRead(co, n.id);
+            expect(await approver.unreadCount(co), before - 1);
+          }
+          break;
+        }
+        if (DateTime.now().isAfter(deadline)) fail('No notification for the journal within 45 s');
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }, timeout: const Timeout(Duration(seconds: 90)));
+
+    test('an administrator signing the approver out ends the app session within seconds', () async {
+      final sessions = await approver.sessions();
+      expect(sessions.where((s) => s['deviceName'] == 'Live approver phone' && s['current'] == true), hasLength(1));
+      await admin.client.post('/api/v1/companies/$co/users/$approverId/sessions/revoke');
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      while (true) {
+        try {
+          await approver.me();
+        } on SessionEndedException {
+          break;
+        }
+        if (DateTime.now().isAfter(deadline)) fail('The app could still call the API 20 s after the sign-out');
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      expect(approverEnded, 1);
+      expect(await approverStore.readRefreshToken(), isNull);
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('an outdated app is asked to update', () async {
+      final min = env['RAJEX_LIVE_MIN_VERSION'];
+      if (min == null) {
+        markTestSkipped('RAJEX_LIVE_MIN_VERSION not set');
+        return;
+      }
+      await expectLater(app('Live old app', version: '0.0.1').client.signIn(env['RAJEX_LIVE_ADMIN_EMAIL']!, env['RAJEX_LIVE_ADMIN_PASSWORD']!),
+          throwsA(isA<UpdateRequiredException>().having((e) => e.message, 'message', contains(min))));
+    });
+
+    tearDownAll(() async {
+      try {
+        await admin.client.signOut();
+      } catch (_) {}
+    });
+  });
+}

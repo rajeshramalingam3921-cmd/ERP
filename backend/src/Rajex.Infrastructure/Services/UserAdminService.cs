@@ -12,7 +12,7 @@ public record RoleGrantView(Guid RoleId, string RoleName, Guid? BranchId);
 public record CreateCompanyUserRequest(string Email, string FullName, string? InitialPassword, IReadOnlyList<RoleGrant> Roles);
 public record RoleInput(string Name, string? Description, decimal? ApprovalLimit, IReadOnlyList<string> Permissions);
 
-public class UserAdminService(RajexDbContext db, AuditWriter audit, PasswordService passwords)
+public class UserAdminService(RajexDbContext db, AuditWriter audit, PasswordService passwords, SessionService sessions)
 {
     public static string Normalize(string email) => email.Trim().ToUpperInvariant();
 
@@ -86,11 +86,32 @@ public class UserAdminService(RajexDbContext db, AuditWriter audit, PasswordServ
         await tx.CommitAsync(ct);
     }
 
-    public async Task RevokeSessionsAsync(Guid userId, string reason, CancellationToken ct)
+    /// <summary>Signs the user out everywhere: every session and refresh token is revoked and access tokens stop working.</summary>
+    public Task<int> RevokeSessionsAsync(Guid userId, string reason, CancellationToken ct) => sessions.RevokeAllAsync(userId, null, reason, ct);
+
+    /// <summary>A company member's signed-in devices, for administrators of that company.</summary>
+    public async Task<List<SessionView>> SessionsAsync(Actor actor, Guid userId, CancellationToken ct = default)
     {
-        var now = DateTimeOffset.UtcNow;
-        await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now).SetProperty(t => t.RevokedReason, reason), ct);
+        actor.Require(Permissions.UsersView);
+        await EnsureMemberAsync(actor, userId, ct);
+        return await sessions.ListAsync(userId, null, ct);
+    }
+
+    /// <summary>Signs a company member out of every device (e.g. a lost phone or a suspected compromise).</summary>
+    public async Task<int> RevokeMemberSessionsAsync(Actor actor, Guid userId, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.UsersManage);
+        await EnsureMemberAsync(actor, userId, ct);
+        var n = await sessions.RevokeAllAsync(userId, null, "revoked by administrator", ct);
+        audit.Add(actor.CompanyId, "user.sessions_revoked", nameof(User), userId, new { sessions = n });
+        await db.SaveChangesAsync(ct);
+        return n;
+    }
+
+    private async Task EnsureMemberAsync(Actor actor, Guid userId, CancellationToken ct)
+    {
+        if (!await db.UserCompanyRoles.AnyAsync(g => g.UserId == userId && g.CompanyId == actor.CompanyId, ct))
+            throw new NotFoundException("User not found in this company.");
     }
 
     private async Task AddGrantsAsync(Actor actor, Guid userId, IReadOnlyList<RoleGrant> roles, CancellationToken ct)

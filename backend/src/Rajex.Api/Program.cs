@@ -32,9 +32,41 @@ builder.Services.Configure<JwtOptions>(o =>
 {
     o.Issuer = jwt.Issuer; o.Audience = jwt.Audience; o.SigningKey = jwt.SigningKey; o.AccessTokenMinutes = jwt.AccessTokenMinutes;
     o.RefreshTokenDays = jwt.RefreshTokenDays; o.MaxFailedLogins = jwt.MaxFailedLogins; o.LockoutMinutes = jwt.LockoutMinutes;
+    o.RefreshReuseGraceSeconds = Math.Clamp(jwt.RefreshReuseGraceSeconds, 0, 120);
+    // Session settings are read when first used (not at startup) so they follow configuration added by the host.
+    var j = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+    o.MobileRefreshTokenDays = Math.Clamp(j.MobileRefreshTokenDays, 1, 365);
+    o.WebSessionDays = Math.Clamp(j.WebSessionDays, 1, 365);
+    o.MobileSessionDays = Math.Clamp(j.MobileSessionDays, 1, 365);
+    o.MaxSessionsPerUser = Math.Clamp(j.MaxSessionsPerUser, 0, 1000);
 });
+builder.Services.Configure<MobileOptions>(config.GetSection("Mobile"));
 
 builder.Services.AddRajexInfrastructure(connectionString);
+builder.Services.AddRajexMonitoring(config);
+// Logging:Format=json writes one JSON object per line (with the correlation-id scope) for log collectors.
+if (string.Equals(config["Logging:Format"], "json", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o => { o.IncludeScopes = true; o.UseUtcTimestamp = true; o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ"; });
+}
+builder.Services.Configure<Rajex.Infrastructure.Services.Notifications.NotificationOptions>(config.GetSection("Notifications"));
+var smtp = config.GetSection("Email:Smtp").Get<Rajex.Infrastructure.Services.Notifications.SmtpOptions>() ?? new();
+smtp.Validate();
+if (smtp.IsSet)
+    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Notifications.IEmailSender>(new Rajex.Infrastructure.Services.Notifications.SmtpEmailSender(smtp));
+if (config.GetValue("Notifications:WorkerEnabled", true)) builder.Services.AddHostedService<NotificationWorker>();
+builder.Services.Configure<Rajex.Infrastructure.Services.Attachments.AttachmentOptions>(config.GetSection("Attachments"));
+var attachmentMax = config.GetValue("Attachments:MaxBytes", 10L * 1024 * 1024);
+if (attachmentMax < 1024 || attachmentMax > Rajex.Api.Controllers.AttachmentsController.BodyCeiling - 1024 * 1024)
+    throw new InvalidOperationException("Attachments__MaxBytes must be between 1 KB and 31 MB.");
+// Attachments are stored only where a directory is configured. Development and Testing fall back to a folder under the content
+// root; any other environment without Storage:LocalPath runs with uploads disabled (503 storage.not_configured).
+var storagePath = config["Storage:LocalPath"];
+if (string.IsNullOrWhiteSpace(storagePath) && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
+    storagePath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "attachments");
+if (!string.IsNullOrWhiteSpace(storagePath))
+    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Attachments.IFileStorage>(new Rajex.Infrastructure.Services.Attachments.LocalFileStorage(storagePath));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<AuthService>();
@@ -48,6 +80,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)), ValidateIssuerSigningKey = true,
         ClockSkew = TimeSpan.FromSeconds(30), NameClaimType = "name",
     };
+    // An access token works only while its session does: revoking a device (or signing a user out everywhere) stops its
+    // access tokens within SessionService.CheckCacheTime instead of at token expiry.
+    o.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async ctx =>
+        {
+            var sid = ctx.Principal?.FindFirst("sid")?.Value;
+            if (!Guid.TryParse(sid, out var sessionId)) { ctx.Fail("Session missing."); return; }
+            var sessions = ctx.HttpContext.RequestServices.GetRequiredService<Rajex.Infrastructure.Services.SessionService>();
+            if (!await sessions.IsActiveAsync(sessionId, ctx.HttpContext.RequestAborted)) ctx.Fail("Session ended.");
+        },
+    };
 });
 builder.Services.AddAuthorization();
 
@@ -56,6 +100,9 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = 429;
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:AuthPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+    // Refresh runs on every page load; it needs a valid 384-bit token, so it gets a larger budget than login.
+    o.AddPolicy("refresh", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:RefreshPerMinute", 120), Window = TimeSpan.FromMinutes(1) }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.UserId()?.ToString() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
@@ -79,16 +126,41 @@ builder.Services.AddSwaggerGen(o =>
     o.CustomSchemaIds(t => t.FullName?.Replace("+", "."));
 });
 
+// X-Forwarded-For/Proto are honoured only from the proxies named here (client IPs feed rate limiting and the audit log,
+// so they must not be spoofable). Unset = loopback only. Behind the Compose stack the web container and the TLS proxy are
+// on one private network: ForwardedHeaders__KnownNetworks=<that subnet>, ForwardedHeaders__ForwardLimit=2.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownNetworks.Clear(); o.KnownProxies.Clear(); // set to your proxy's address in production
+    o.ForwardLimit = Math.Clamp(config.GetValue("ForwardedHeaders:ForwardLimit", 1), 1, 5);
+    foreach (var n in (config["ForwardedHeaders:KnownNetworks"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        var parts = n.Split('/');
+        if (parts.Length != 2 || !System.Net.IPAddress.TryParse(parts[0], out var ip) || !int.TryParse(parts[1], out var len))
+            throw new InvalidOperationException($"ForwardedHeaders__KnownNetworks: '{n}' is not a CIDR network.");
+        o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(ip, len));
+    }
+    foreach (var p in (config["ForwardedHeaders:KnownProxies"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        o.KnownProxies.Add(System.Net.IPAddress.TryParse(p, out var ip) ? ip : throw new InvalidOperationException($"ForwardedHeaders__KnownProxies: '{p}' is not an IP address."));
 });
 
 var app = builder.Build();
 
+// `--migrate-only`: apply pending migrations and exit (used by the deploy script before new containers start).
+if (args.Contains("--migrate-only"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<RajexDbContext>();
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    await db.Database.MigrateAsync();
+    app.Logger.LogInformation("Applied {Count} migration(s): {Names}", pending.Count, pending.Count == 0 ? "none" : string.Join(", ", pending));
+    await BootstrapAdmin.EnsureAsync(app.Services, config, app.Logger);
+    return;
+}
+
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ErrorHandlingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing")) app.UseHsts();
@@ -101,7 +173,9 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
+// Kept for existing probes (database only); new deployments use /health/live and /health/ready.
 app.MapGet("/health", async (RajexDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503));
+app.MapRajexMonitoring();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {

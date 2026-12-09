@@ -57,3 +57,29 @@ public class RefreshToken
     public Guid? ReplacedById { get; set; }
     public string? CreatedByIp { get; set; }
 }
+
+public enum SessionClient { Web, Mobile }
+
+/// <summary>
+/// One signed-in device or browser. Its refresh tokens form one rotation family (<see cref="RefreshToken.FamilyId"/> = Id),
+/// so revoking the session ends every token of that device. Access tokens carry its id ("sid") and stop working within
+/// seconds of revocation.
+/// </summary>
+public class UserSession
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public SessionClient Client { get; set; }
+    /// <summary>Random id the app generates once per installation; a new sign-in on the same installation replaces the old session.</summary>
+    public string? InstallationId { get; set; }
+    public string DeviceName { get; set; } = "";
+    public string? Platform { get; set; }
+    public string? AppVersion { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset LastSeenAt { get; set; }
+    public string? LastIp { get; set; }
+    /// <summary>Absolute end of the session; refreshing never extends past it.</summary>
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public string? RevokedReason { get; set; }
+}

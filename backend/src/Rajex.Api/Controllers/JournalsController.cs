@@ -62,7 +62,7 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
     public async Task<JournalView> Reverse(Guid companyId, Guid id, ReverseBody b, CancellationToken ct) => await ViewAsync(await journals.ReverseAsync(Actor, id, b.ReversalDate, b.Reason, ct), ct);
 
     private static JournalInput Map(JournalBody b) => new(b.BranchId, b.JournalDate, b.Narration, b.Reference, b.Type,
-        b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId)).ToList());
+        b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId)).ToList());
 
     private async Task<JournalView> ViewAsync(Journal j, CancellationToken ct)
     {
@@ -72,10 +72,15 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
         var names = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
         var branch = await db.Branches.AsNoTracking().Where(b => b.Id == j.BranchId).Select(b => b.Code).FirstAsync(ct);
         string? N(Guid? id) => id is { } v ? names.GetValueOrDefault(v) : null;
+        var partyIds = j.Lines.Where(l => l.PartyId is not null).Select(l => l.PartyId!.Value).Distinct().ToList();
+        var parties = await db.Suppliers.AsNoTracking().Where(s => partyIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+        foreach (var c in await db.Customers.AsNoTracking().Where(c => partyIds.Contains(c.Id)).Select(c => new { c.Id, c.Name }).ToListAsync(ct)) parties[c.Id] = c.Name;
+        foreach (var e in await db.Employees.AsNoTracking().Where(e => partyIds.Contains(e.Id)).Select(e => new { e.Id, e.Name }).ToListAsync(ct)) parties[e.Id] = e.Name;
         return new JournalView(j.Id, j.Number, j.BranchId, branch, j.JournalDate, j.Type, j.Status, j.Narration, j.Reference, j.SourceType, j.SourceId,
             j.TotalDebit, j.TotalCredit, j.ReversalOfId, j.ReversedById, j.RejectionReason, j.CreatedBy, N(j.CreatedBy), j.CreatedAt,
             j.SubmittedBy, j.SubmittedAt, j.ApprovedBy, N(j.ApprovedBy), j.ApprovedAt, j.PostedBy, N(j.PostedBy), j.PostedAt,
             j.Lines.OrderBy(l => l.LineNo).Select(l => new JournalLineView(l.Id, l.LineNo, l.AccountId, accounts[l.AccountId].Code, accounts[l.AccountId].Name,
-                l.CostCentreId, l.Debit, l.Credit, l.Description)).ToList());
+                l.CostCentreId, l.Debit, l.Credit, l.Description, l.PartyType, l.PartyId,
+                l.PartyId is { } pid ? parties.GetValueOrDefault(pid) : null)).ToList());
     }
 }

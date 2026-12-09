@@ -5,6 +5,13 @@ namespace Rajex.Api.Contracts;
 
 public record LoginRequest([Required, EmailAddress, MaxLength(254)] string Email, [Required, MaxLength(128)] string Password, bool ReturnRefreshToken = false);
 public record RefreshRequest([MaxLength(200)] string? RefreshToken);
+public record DeviceBody(
+    [Required, MinLength(8), MaxLength(64), RegularExpression("^[A-Za-z0-9_-]+$")] string InstallationId,
+    [Required, MaxLength(100)] string DeviceName,
+    [Required, RegularExpression("^(android|ios)$")] string Platform,
+    [Required, MaxLength(20), RegularExpression(@"^\d+(\.\d+){0,2}([+-][0-9A-Za-z.-]*)?$")] string AppVersion);
+public record MobileLoginRequest([Required, EmailAddress, MaxLength(254)] string Email, [Required, MaxLength(128)] string Password, [Required] DeviceBody Device);
+public record MobileRefreshRequest([Required, MaxLength(200)] string RefreshToken, [MaxLength(20)] string? AppVersion);
 public record ChangePasswordRequest([Required, MaxLength(128)] string CurrentPassword, [Required, MaxLength(128)] string NewPassword);
 
 public record CreateCompanyBody(
@@ -23,7 +30,9 @@ public record UpdateCompanyBody(
     [Required, MaxLength(200)] string Name, [MaxLength(200)] string? LegalName,
     [RegularExpression("^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$", ErrorMessage = "GSTIN must be 15 characters.")] string? Gstin,
     [RegularExpression("^[A-Z]{5}[0-9]{4}[A-Z]$", ErrorMessage = "PAN must be 10 characters (AAAAA9999A).")] string? Pan,
-    [RegularExpression("^[0-9]{2}$")] string? StateCode, [MaxLength(1000)] string? Address, bool RequireJournalApproval);
+    [RegularExpression("^[0-9]{2}$")] string? StateCode, [MaxLength(1000)] string? Address, bool RequireJournalApproval,
+    bool? RequirePurchaseApproval = null, bool? RequirePaymentApproval = null, [Range(0, 100)] decimal? PurchasePriceTolerancePercent = null,
+    bool? RequireSalesOrderApproval = null, Rajex.Domain.Inventory.ValuationMethod? InventoryValuationMethod = null, bool? RequireStockAdjustmentApproval = null);
 
 public record BranchBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,10}$")] string Code, [Required, MaxLength(200)] string Name,
     [RegularExpression("^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$", ErrorMessage = "GSTIN must be 15 characters.")] string? Gstin,
@@ -33,12 +42,13 @@ public record CodeNameBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")
 public record CostCentreBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name, bool IsProfitCentre = false, bool IsActive = true);
 
 public record AccountBody([Required, RegularExpression("^[A-Za-z0-9._-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name,
-    AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, [MaxLength(500)] string? Description, bool IsActive = true);
+    AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, [MaxLength(500)] string? Description, bool IsActive = true,
+    CashFlowCategory? CashFlowCategory = null);
 
 public record FinancialYearBody(DateOnly StartDate, DateOnly EndDate);
 
 public record JournalLineBody(Guid AccountId, [Range(0, 9_999_999_999_999.99)] decimal Debit, [Range(0, 9_999_999_999_999.99)] decimal Credit,
-    [MaxLength(500)] string? Description, Guid? CostCentreId);
+    [MaxLength(500)] string? Description, Guid? CostCentreId, Rajex.Domain.Purchasing.PartyType? PartyType = null, Guid? PartyId = null);
 public record JournalBody(Guid BranchId, DateOnly JournalDate, [Required, MaxLength(1000)] string Narration, [MaxLength(200)] string? Reference,
     JournalType Type, [Required, MinLength(2), MaxLength(500)] List<JournalLineBody> Lines);
 public record ReasonBody([Required, MaxLength(500)] string Reason);

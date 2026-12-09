@@ -1,0 +1,208 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Rajex.Api.Contracts;
+using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
+using Rajex.Domain.Purchasing;
+using Rajex.Infrastructure.Services;
+using Rajex.Infrastructure.Services.Purchasing;
+
+namespace Rajex.Api.Controllers;
+
+public record CancelBody(DateOnly? ReversalDate, [System.ComponentModel.DataAnnotations.MaxLength(500)] string? Reason);
+
+/// <summary>Shared helpers: idempotent create responses.</summary>
+public abstract class PurchasingControllerBase : ControllerBase
+{
+    protected Actor Actor => HttpContext.GetActor();
+
+    protected static string? Key(string? idempotencyKey)
+    {
+        if (idempotencyKey is { Length: > 100 }) throw new BusinessRuleException("idempotency.key_too_long", "Idempotency-Key must be at most 100 characters.");
+        return string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey;
+    }
+
+    protected ActionResult<T> Created<T>(string action, Guid companyId, Guid id, T view, bool replayed)
+    {
+        if (replayed) { Response.Headers["Idempotent-Replayed"] = "true"; return Ok(view); }
+        return CreatedAtAction(action, new { companyId, id }, view);
+    }
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/suppliers")]
+public class SuppliersController(SupplierService suppliers) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<SupplierView>> List(Guid companyId, [FromQuery] string? search, [FromQuery] bool? active, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        suppliers.ListAsync(Actor, search, active, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<SupplierView> Get(Guid companyId, Guid id, CancellationToken ct) => suppliers.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<SupplierView>> Create(Guid companyId, SupplierInput b, CancellationToken ct)
+    {
+        var v = await suppliers.SaveAsync(Actor, null, b, ct);
+        return CreatedAtAction(nameof(Get), new { companyId, id = v.Id }, v);
+    }
+
+    [HttpPut("{id:guid}")]
+    public Task<SupplierView> Update(Guid companyId, Guid id, SupplierInput b, CancellationToken ct) => suppliers.SaveAsync(Actor, id, b, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/purchase-requisitions")]
+public class PurchaseRequisitionsController(RequisitionService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<RequisitionView>> List(Guid companyId, [FromQuery] RequisitionStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<RequisitionView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<RequisitionView>> Create(Guid companyId, RequisitionInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<RequisitionView> Update(Guid companyId, Guid id, RequisitionInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<RequisitionView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<RequisitionView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<RequisitionView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<RequisitionView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/purchase-orders")]
+public class PurchaseOrdersController(PurchaseOrderService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<PurchaseOrderView>> List(Guid companyId, [FromQuery] PurchaseOrderStatus? status, [FromQuery] Guid? supplierId, [FromQuery] string? search,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, supplierId, search, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<PurchaseOrderView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<PurchaseOrderView>> Create(Guid companyId, PurchaseOrderInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<PurchaseOrderView> Update(Guid companyId, Guid id, PurchaseOrderInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<PurchaseOrderView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<PurchaseOrderView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<PurchaseOrderView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    /// <summary>Cancels (no receipts) or short-closes (has receipts) the order.</summary>
+    [HttpPost("{id:guid}/cancel")] public Task<PurchaseOrderView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/goods-receipts")]
+public class GoodsReceiptsController(GoodsReceiptService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<GoodsReceiptView>> List(Guid companyId, [FromQuery] ReceiptStatus? status, [FromQuery] Guid? supplierId, [FromQuery] Guid? purchaseOrderId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, supplierId, purchaseOrderId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<GoodsReceiptView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<GoodsReceiptView>> Create(Guid companyId, GoodsReceiptInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPost("{id:guid}/post")] public Task<GoodsReceiptView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<GoodsReceiptView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/supplier-invoices")]
+public class SupplierInvoicesController(SupplierInvoiceService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<SupplierInvoiceView>> List(Guid companyId, [FromQuery] SupplierInvoiceStatus? status, [FromQuery] Guid? supplierId, [FromQuery] MatchStatus? match,
+        [FromQuery] bool? openOnly, [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, new InvoiceFilter(status, supplierId, match, openOnly, search), new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<SupplierInvoiceView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<SupplierInvoiceView>> Create(Guid companyId, SupplierInvoiceInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<SupplierInvoiceView> Update(Guid companyId, Guid id, SupplierInvoiceInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    /// <summary>Posts a matched invoice, or routes a match exception for approval.</summary>
+    [HttpPost("{id:guid}/post")] public Task<SupplierInvoiceView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<SupplierInvoiceView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<SupplierInvoiceView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<SupplierInvoiceView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/supplier-payments")]
+public class SupplierPaymentsController(SupplierPaymentService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<SupplierPaymentView>> List(Guid companyId, [FromQuery] PaymentStatus? status, [FromQuery] Guid? supplierId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, supplierId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<SupplierPaymentView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<SupplierPaymentView>> Create(Guid companyId, SupplierPaymentInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<SupplierPaymentView> Update(Guid companyId, Guid id, SupplierPaymentInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<SupplierPaymentView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<SupplierPaymentView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<SupplierPaymentView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<SupplierPaymentView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/reports/purchasing")]
+public class PurchaseReportsController(PurchaseReportService reports) : PurchasingControllerBase
+{
+    [HttpGet("supplier-aging")]
+    public async Task<IActionResult> Aging(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.SupplierAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"payables-aging_{r.AsOf:yyyyMMdd}", "Payables aging", $"As of {r.AsOf:dd MMM yyyy}",
+            ["Code", "Supplier", "Not due", "1-30 days", "31-60 days", "61-90 days", "Over 90 days", "Open invoices", "Unallocated", "Ledger balance"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.NotDue, x.Days1To30, x.Days31To60, x.Days61To90, x.Over90, x.OpenInvoices, x.Unallocated, x.LedgerBalance })
+             .Append(["", "TOTAL", r.TotalNotDue, r.TotalDays1To30, r.TotalDays31To60, r.TotalDays61To90, r.TotalOver90, r.TotalOpenInvoices, r.TotalUnallocated, r.TotalLedgerBalance])
+             .Append(["", "Payables control account", null, null, null, null, null, null, null, r.ControlAccountBalance]));
+    }
+
+    [HttpGet("supplier-ledger/{supplierId:guid}")]
+    public Task<SupplierLedger> Ledger(Guid companyId, Guid supplierId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        reports.SupplierLedgerAsync(Actor, supplierId, from, to, ct);
+
+    [HttpGet("po-variance")]
+    public Task<PoVariance> PoVariance(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? supplierId, CancellationToken ct) =>
+        reports.PoVarianceAsync(Actor, from, to, supplierId, ct);
+
+    [HttpGet("grni")]
+    public Task<GrniReport> Grni(Guid companyId, CancellationToken ct) => reports.GrniAsync(Actor, ct);
+}

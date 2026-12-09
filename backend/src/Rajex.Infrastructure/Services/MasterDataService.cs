@@ -10,7 +10,8 @@ namespace Rajex.Infrastructure.Services;
 public record BranchInput(string Code, string Name, string? Gstin, string? StateCode, string? Address, bool IsActive = true);
 public record DepartmentInput(string Code, string Name, bool IsActive = true);
 public record CostCentreInput(string Code, string Name, bool IsProfitCentre, bool IsActive = true);
-public record AccountInput(string Code, string Name, AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, string? Description, bool IsActive = true);
+public record AccountInput(string Code, string Name, AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, string? Description, bool IsActive = true,
+    CashFlowCategory? CashFlowCategory = null);
 
 /// <summary>Branches, departments, cost centres and the chart of accounts.</summary>
 public class MasterDataService(RajexDbContext db, AuditWriter audit)
@@ -102,6 +103,10 @@ public class MasterDataService(RajexDbContext db, AuditWriter audit)
                 throw new BusinessRuleException("account.cycle", "An account cannot be placed under itself or one of its children.");
         }
 
+        if (input.CashFlowCategory is not null && (input.Type is AccountType.Income or AccountType.Expense || input.IsGroup
+                                                   || input.Subtype is AccountSubtype.Cash or AccountSubtype.Bank))
+            throw new BusinessRuleException("account.cash_flow", "A cash-flow section applies only to balance-sheet ledgers other than cash and bank.");
+
         Account a;
         if (id is null) { a = new Account { CompanyId = actor.CompanyId }; db.Accounts.Add(a); }
         else
@@ -115,7 +120,7 @@ public class MasterDataService(RajexDbContext db, AuditWriter audit)
         }
         var before = id is null ? null : new { a.Code, a.Name, a.Type, a.IsActive };
         a.Code = code; a.Name = input.Name.Trim(); a.Type = input.Type; a.Subtype = input.Subtype; a.ParentId = input.ParentId;
-        a.IsGroup = input.IsGroup; a.Description = input.Description; a.IsActive = input.IsActive;
+        a.IsGroup = input.IsGroup; a.Description = input.Description; a.IsActive = input.IsActive; a.CashFlowCategory = input.CashFlowCategory;
         audit.Add(actor.CompanyId, id is null ? "account.created" : "account.updated", nameof(Account), a.Id, new { before, after = input });
         await db.SaveChangesAsync(ct);
         return a;

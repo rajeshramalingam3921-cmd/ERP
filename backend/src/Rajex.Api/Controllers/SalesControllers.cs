@@ -1,0 +1,233 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Rajex.Api.Contracts;
+using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
+using Rajex.Domain.Sales;
+using Rajex.Infrastructure.Services;
+using Rajex.Infrastructure.Services.Sales;
+
+namespace Rajex.Api.Controllers;
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/customers")]
+public class CustomersController(CustomerService customers) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<CustomerView>> List(Guid companyId, [FromQuery] string? search, [FromQuery] bool? active, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        customers.ListAsync(Actor, search, active, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<CustomerView> Get(Guid companyId, Guid id, CancellationToken ct) => customers.GetAsync(Actor, id, ct);
+    [HttpGet("{id:guid}/credit")] public Task<CustomerCredit> Credit(Guid companyId, Guid id, CancellationToken ct) => customers.CreditAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<CustomerView>> Create(Guid companyId, CustomerInput b, CancellationToken ct)
+    {
+        var v = await customers.SaveAsync(Actor, null, b, ct);
+        return CreatedAtAction(nameof(Get), new { companyId, id = v.Id }, v);
+    }
+
+    [HttpPut("{id:guid}")] public Task<CustomerView> Update(Guid companyId, Guid id, CustomerInput b, CancellationToken ct) => customers.SaveAsync(Actor, id, b, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/salespersons")]
+public class SalespersonsController(CustomerService customers) : PurchasingControllerBase
+{
+    [HttpGet] public Task<List<SalespersonView>> List(Guid companyId, CancellationToken ct) => customers.SalespersonsAsync(Actor, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<SalespersonView>> Create(Guid companyId, SalespersonInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await customers.SaveSalespersonAsync(Actor, null, b, ct));
+
+    [HttpPut("{id:guid}")] public Task<SalespersonView> Update(Guid companyId, Guid id, SalespersonInput b, CancellationToken ct) => customers.SaveSalespersonAsync(Actor, id, b, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/quotations")]
+public class QuotationsController(QuotationService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<QuotationView>> List(Guid companyId, [FromQuery] QuotationStatus? status, [FromQuery] Guid? customerId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, customerId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<QuotationView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<QuotationView>> Create(Guid companyId, QuotationInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<QuotationView> Update(Guid companyId, Guid id, QuotationInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/send")] public Task<QuotationView> Send(Guid companyId, Guid id, CancellationToken ct) => svc.SendAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/lost")] public Task<QuotationView> Lost(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.LostAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<QuotationView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/sales-orders")]
+public class SalesOrdersController(SalesOrderService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<SalesOrderView>> List(Guid companyId, [FromQuery] SalesOrderStatus? status, [FromQuery] Guid? customerId, [FromQuery] bool? openOnly,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, customerId, openOnly, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<SalesOrderView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<SalesOrderView>> Create(Guid companyId, SalesOrderInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<SalesOrderView> Update(Guid companyId, Guid id, SalesOrderInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<SalesOrderView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<SalesOrderView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<SalesOrderView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<SalesOrderView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/deliveries")]
+public class DeliveriesController(DeliveryService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<DeliveryView>> List(Guid companyId, [FromQuery] DeliveryStatus? status, [FromQuery] Guid? customerId, [FromQuery] Guid? salesOrderId,
+        [FromQuery] bool? uninvoiced, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, customerId, salesOrderId, uninvoiced, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<DeliveryView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<DeliveryView>> Create(Guid companyId, DeliveryInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<DeliveryView> Update(Guid companyId, Guid id, DeliveryInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/dispatch")] public Task<DeliveryView> Dispatch(Guid companyId, Guid id, CancellationToken ct) => svc.DispatchAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/confirm")] public Task<DeliveryView> Confirm(Guid companyId, Guid id, ConfirmDeliveryBody b, CancellationToken ct) => svc.ConfirmAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<DeliveryView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/sales-invoices")]
+public class SalesInvoicesController(SalesInvoiceService svc, Rajex.Infrastructure.Documents.DocumentPdfService pdfs) : PurchasingControllerBase
+{
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.SalesInvoiceAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
+    [HttpGet]
+    public Task<Paged<SalesInvoiceView>> List(Guid companyId, [FromQuery] SalesInvoiceStatus? status, [FromQuery] Guid? customerId, [FromQuery] bool? openOnly,
+        [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, new SalesInvoiceFilter(status, customerId, openOnly, search), new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<SalesInvoiceView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<SalesInvoiceView>> Create(Guid companyId, SalesInvoiceInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<SalesInvoiceView> Update(Guid companyId, Guid id, SalesInvoiceInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/post")] public Task<SalesInvoiceView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<SalesInvoiceView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<SalesInvoiceView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<SalesInvoiceView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/customer-receipts")]
+public class CustomerReceiptsController(CustomerReceiptService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<CustomerReceiptView>> List(Guid companyId, [FromQuery] CustomerReceiptStatus? status, [FromQuery] Guid? customerId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, customerId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<CustomerReceiptView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<CustomerReceiptView>> Create(Guid companyId, CustomerReceiptInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<CustomerReceiptView> Update(Guid companyId, Guid id, CustomerReceiptInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/post")] public Task<CustomerReceiptView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<CustomerReceiptView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/customer-notes")]
+public class CustomerNotesController(CustomerNoteService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<CustomerNoteView>> List(Guid companyId, [FromQuery] NoteKind? kind, [FromQuery] NoteStatus? status, [FromQuery] Guid? customerId,
+        [FromQuery] Guid? invoiceId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, kind, status, customerId, invoiceId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<CustomerNoteView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<CustomerNoteView>> Create(Guid companyId, CustomerNoteInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<CustomerNoteView> Update(Guid companyId, Guid id, CustomerNoteInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<CustomerNoteView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<CustomerNoteView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<CustomerNoteView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<CustomerNoteView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/reports/sales")]
+public class SalesReportsController(SalesReportService reports) : PurchasingControllerBase
+{
+    [HttpGet("customer-aging")]
+    public async Task<IActionResult> Aging(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.CustomerAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"receivables-aging_{r.AsOf:yyyyMMdd}", "Receivables aging", $"As of {r.AsOf:dd MMM yyyy}",
+            ["Code", "Customer", "Credit limit", "Not due", "1-30 days", "31-60 days", "61-90 days", "Over 90 days", "Open invoices", "Unapplied", "Ledger balance"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.CreditLimit, x.NotDue, x.Days1To30, x.Days31To60, x.Days61To90, x.Over90, x.OpenInvoices, x.Unapplied, x.LedgerBalance })
+             .Append(["", "TOTAL", null, r.TotalNotDue, r.TotalDays1To30, r.TotalDays31To60, r.TotalDays61To90, r.TotalOver90, r.TotalOpenInvoices, r.TotalUnapplied, r.TotalLedgerBalance])
+             .Append(["", "Receivables control account", null, null, null, null, null, null, null, null, r.ControlAccountBalance]));
+    }
+
+    [HttpGet("customer-ledger/{customerId:guid}")]
+    public Task<CustomerLedger> Ledger(Guid companyId, Guid customerId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        reports.CustomerLedgerAsync(Actor, customerId, from, to, ct);
+
+    [HttpGet("register")]
+    public async Task<IActionResult> Register(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? groupBy, [FromQuery] string? format,
+        CancellationToken ct)
+    {
+        var r = await reports.SalesRegisterAsync(Actor, from, to, groupBy, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"sales-register_{from:yyyyMMdd}_{to:yyyyMMdd}", "Sales register", $"{from:dd MMM yyyy} to {to:dd MMM yyyy}",
+            ["Document", "Number", "Date", "Branch", "Customer", "GSTIN", "Salesperson", "Taxable", "CGST", "SGST", "IGST", "Total"],
+            r.Rows.Select(x => new object?[] { x.DocumentType, x.Number, x.Date, x.BranchName, x.CustomerName, x.CustomerGstin, x.SalespersonName, x.TaxableAmount, x.Cgst, x.Sgst,
+                x.Igst, x.TotalAmount })
+             .Append(["TOTAL", "", null, "", "", "", "", r.TotalTaxable, r.TotalCgst, r.TotalSgst, r.TotalIgst, r.TotalAmount]));
+    }
+
+    [HttpGet("pending-orders")]
+    public Task<PendingOrders> Pending(Guid companyId, [FromQuery] Guid? customerId, CancellationToken ct) => reports.PendingOrdersAsync(Actor, customerId, ct);
+}

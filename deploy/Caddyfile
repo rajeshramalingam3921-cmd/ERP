@@ -1,0 +1,30 @@
+# TLS-terminating reverse proxy for the Compose stack.
+# RAJEX_DOMAIN: the public host name (e.g. erp.example.com). RAJEX_TLS: an e-mail address for automatic certificates
+# (Let's Encrypt, needs ports 80/443 reachable from the internet) or "internal" for a private CA (staging/tests only).
+{
+	admin off
+}
+
+{$RAJEX_DOMAIN} {
+	tls {$RAJEX_TLS}
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	request_body {
+		max_size 40MB
+	}
+	# Readiness for external uptime monitors. Metrics and liveness stay internal (scraped on the private network).
+	handle /health/ready {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Container health check only (not published).
+:8081 {
+	respond /healthz 200
+}

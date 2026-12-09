@@ -1,0 +1,121 @@
+# RAJEX ERP — operations runbook
+
+What to watch, what each alert means, and how to recover. Commands assume the PG* variables (`PGHOST`, `PGUSER`,
+`PGPASSWORD`) point at the database server and `RAJEX_STORAGE_PATH` at the attachment folder (`Storage__LocalPath`).
+Nothing here deletes data: restores go into **new** databases and folders, and switching over is a configuration change.
+
+## 1. Health endpoints
+
+| Endpoint | Use | Answers |
+|---|---|---|
+| `GET /health/live` | Liveness probe (restart the container only when this fails) | 200 while the process answers; checks nothing else, so a database outage does not cause restart loops |
+| `GET /health/ready` | Readiness probe, load balancer, uptime monitor | 200 `Healthy` or `Degraded` (keep serving, a part is impaired), 503 `Unhealthy` (take out of rotation). JSON lists each check |
+| `GET /health` | Older probe kept for compatibility | 200 `{"status":"ok"}` when the database answers |
+| `GET /metrics` | Prometheus scrape | Only when `Monitoring__MetricsToken` is set; send `Authorization: Bearer <token>`. 404 otherwise |
+
+Readiness checks (descriptions are fixed texts; error details are only in the log):
+
+| Check | Unhealthy / Degraded means | First action |
+|---|---|---|
+| `database` | **Unhealthy**: the database does not answer within 5 s | §3.1 |
+| `migrations` | **Unhealthy**: this API build expects migrations the database does not have | §3.2 |
+| `storage` | **Degraded**: attachment folder not configured or not writable — uploads/downloads fail, everything else works | §3.3 |
+| `notification_worker` | **Degraded**: no good worker cycle for 2 min (or 5 polls), or 3 failures in a row — notifications and e-mail are delayed | §3.4 |
+| `email_outbox` | **Degraded**: an e-mail failed in the last 24 h, or one is overdue by 30 min | §3.5 |
+
+## 2. Metrics and suggested alerts
+
+| Metric | Meaning | Suggested alert |
+|---|---|---|
+| `rajex_database_up` | 1 when the database answered the scrape | `== 0` for 2 min → page |
+| `rajex_http_requests_total{method,code}` | Requests by status class | `rate(code="5xx") / rate(all) > 2%` for 10 min |
+| `rajex_http_request_duration_seconds` | Latency histogram | p95 > 2 s for 15 min |
+| `rajex_worker_last_success_age_seconds` | Seconds since the worker's last good cycle | `> 300` (on instances with `rajex_worker_enabled 1`) |
+| `rajex_worker_consecutive_failures` | Failed cycles in a row | `>= 3` |
+| `rajex_notification_backlog` | Recent audit entries not yet turned into notifications | `> 500` for 10 min |
+| `rajex_email_outbox{state="failed_24h"}` | E-mails that gave up after 5 attempts | `> 0` |
+| `rajex_email_outbox{state="pending"}` | E-mails waiting | growing for 30 min |
+| `rajex_storage_configured` | 1 when attachments are on | `== 0` in production |
+| `rajex_process_working_set_bytes`, `rajex_dotnet_gc_heap_bytes`, `rajex_threadpool_queue_length`, `rajex_uptime_seconds` | Process health; uptime resetting means restarts | restarts > 3 in 30 min |
+
+Also alert on: the backup job not producing a set in 26 h, the weekly drill not printing `DRILL PASSED`, disk usage of the
+database volume and the attachment volume above 80%, and TLS certificate expiry within 14 days.
+
+## 3. Recovery procedures
+
+### 3.1 Database not reachable
+1. `pg_isready -h $PGHOST` and the database server's own status/logs. Check disk space on the database volume
+   (PostgreSQL stops accepting writes when full) and connection limits (`SELECT count(*) FROM pg_stat_activity`).
+2. API instances keep running and report 503 on `/health/ready`; they recover by themselves once the database answers.
+   An API started while the database is down also starts and waits, unless `Database__MigrateOnStartup` is on (then it
+   exits and the container restart policy retries).
+3. If the database is lost or corrupted, restore (§3.6).
+
+### 3.2 Migrations pending
+The API was deployed before its migrations were applied. Either apply them (reviewed script:
+`dotnet ef migrations script --idempotent`, after a backup — see README) or roll back to the previous image (§3.7).
+Never edit the migration history table by hand.
+
+### 3.3 Attachment storage
+Check that `Storage__LocalPath` is set, the volume is mounted, writable by the API user, and not full. Files are never
+overwritten or deleted by the application, so a full disk is the usual cause. After fixing, the check turns Healthy on
+the next probe. A download that fails with `attachment.integrity` means a stored file no longer matches its SHA-256:
+restore that file from the latest backup set (`files.tar.gz`, path = the attachment's storage key) — never re-upload
+over it.
+
+### 3.4 Notification worker stalled
+1. Search the log for `Notification worker cycle failed` (each has the exception and correlation scope).
+2. Only one instance processes at a time (database lock); if every instance shows the check Degraded, the cause is shared
+   (database, SMTP). Restarting the API is safe: processing is idempotent and resumes from the audit log; entries older
+   than `Notifications__LookbackMinutes` (15) are not picked up after a long outage — approvals are still visible in the
+   approval queues, only the notification is missed.
+
+### 3.5 E-mail failures
+`Notifications` page → channel status shows sent/waiting/failed counts; the outbox row keeps the last error. Fix the SMTP
+settings or credentials (secret store), then the waiting messages go out on the next cycles. Failed messages are not
+resent automatically.
+
+### 3.6 Restore from backup
+1. Pick the backup set (`<db>_<UTC timestamp>/`), copy it to the restore host, and confirm `SHA256SUMS` passes (the restore
+   script checks it again).
+2. `scripts/restore.sh <set> rajex_restored_<date> /data/attachments-restored_<date>` — new database and empty folder only.
+3. `scripts/verify-restore.sh rajex_restored_<date> --manifest <set>/manifest.txt --storage /data/attachments-restored_<date>`
+   must print only `OK` lines.
+4. Stop the API, point `ConnectionStrings__Default` and `Storage__LocalPath` at the restored copies, start it, check
+   `/health/ready`, sign in and open the trial balance.
+5. Tell users the recovery point (the set's timestamp): anything entered after it must be re-entered. Keep the damaged
+   database untouched until the cause is understood.
+
+### 3.7 Roll back a deployment
+`scripts/deploy.sh` rolls back by itself when a new version does not become healthy. To roll back later by hand, deploy the
+previous tag again: `scripts/deploy.sh <env> <previous tag>` (it takes a fresh backup first). If the release applied migrations, check whether they are
+backward compatible (they add tables/columns; the older build ignores them). If not, restore the pre-deployment backup
+(§3.6) — the deploy procedure takes one before migrating.
+
+### 3.8 Accounts and keys
+- A user locked out after repeated failures is unlocked automatically after `Jwt__LockoutMinutes` (15).
+- Rotating `Jwt__SigningKey` signs everyone out (access tokens become invalid; sessions refresh into new tokens only after
+  signing in again). Change it in the secret store and restart all instances together.
+- Lost or stolen phone: the user signs it out under **Account → Signed-in devices** (or an administrator uses
+  **Users → Devices → Sign out of all devices**); its tokens stop working within seconds. Ask the user to change their
+  password if the device was unlocked. Audit entries: `auth.session_revoked`, `user.sessions_revoked`.
+- Forcing an app update: set `Mobile__MinimumAppVersion` and restart; older apps are told to update at their next refresh.
+- Requiring the app lock: set `Mobile__RequireAppLock=true` (and `Mobile__AppLockMinutes`) and restart; apps apply it the next
+  time they start with a connection. Phones without a screen lock then cannot open the app until one is set. This is a
+  device-side measure: if a phone may be in the wrong hands, sign its session out (above) — that is enforced by the server.
+- Suspected credential leak: rotate the key, deactivate the affected users in Users & roles, review `Audit log`.
+
+## 4. Logs
+One line per request: method, route template (not the raw path — ids and query strings are not logged), status and
+duration, inside the `CorrelationId` scope; the same id is returned in `X-Correlation-Id`, in every error response
+(`correlationId`), and shown in the web app as "Reference: …" on server errors, so a support report can be traced. Requests slower than `Monitoring__SlowRequestMs` (2000) are warnings.
+`Logging__Format=json` writes one JSON object per line for a log collector. Passwords, tokens and request bodies are never
+logged.
+
+## 5. Routine
+| When | What |
+|---|---|
+| Nightly | `scripts/backup.sh` (with `RAJEX_STORAGE_PATH`), copy the set off the server |
+| Weekly | `scripts/backup-drill.sh`, keep the output |
+| Monthly | Review alerts and failed e-mails; check disk growth; apply OS and image updates |
+| Before each release | Backup, apply migrations, deploy, check `/health/ready`, smoke test; keep the previous image tag |

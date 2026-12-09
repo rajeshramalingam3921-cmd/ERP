@@ -1,7 +1,11 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Security;
 using Rajex.Infrastructure.Services;
+using Rajex.Infrastructure.Services.Inventory;
+using Rajex.Infrastructure.Services.Purchasing;
+using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure;
 
@@ -19,7 +23,60 @@ public static class DependencyInjection
         services.AddScoped<MasterDataService>();
         services.AddScoped<JournalService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<MisService>();
+        services.AddScoped<BudgetService>();
+        services.AddScoped<YearEndService>();
+        services.AddScoped<CashFlowService>();
+        services.AddScoped<Rajex.Infrastructure.Documents.DocumentPdfService>();
+        services.AddScoped<Services.Banking.BankReconciliationService>();
         services.AddScoped<UserAdminService>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<ApprovalInboxService>();
+        services.AddMemoryCache();
+        services.AddScoped<PurchasingSupport>();
+        services.AddScoped<SupplierService>();
+        services.AddScoped<RequisitionService>();
+        services.AddScoped<PurchaseOrderService>();
+        services.AddScoped<GoodsReceiptService>();
+        services.AddScoped<SupplierInvoiceService>();
+        services.AddScoped<SupplierPaymentService>();
+        services.AddScoped<PurchaseReportService>();
+        services.AddScoped<SalesSupport>();
+        services.AddScoped<CustomerService>();
+        services.AddScoped<QuotationService>();
+        services.AddScoped<SalesOrderService>();
+        services.AddScoped<DeliveryService>();
+        services.AddScoped<SalesInvoiceService>();
+        services.AddScoped<CustomerReceiptService>();
+        services.AddScoped<CustomerNoteService>();
+        services.AddScoped<SalesReportService>();
+        services.AddScoped<InventorySupport>();
+        services.AddScoped<StockEngine>();
+        services.AddScoped<ItemService>();
+        services.AddScoped<StockAdjustmentService>();
+        services.AddScoped<StockTransferService>();
+        services.AddScoped<InventoryReportService>();
+        services.AddScoped<Services.Tax.TaxPolicy>();
+        services.AddScoped<Services.Tax.TaxConfigService>();
+        services.AddScoped<Services.Tax.TdsService>();
+        services.AddScoped<Services.Tax.TaxReportService>();
+        services.AddScoped<Services.Tax.EInvoiceService>();
+        services.AddScoped<Services.Hr.EmployeeService>();
+        services.AddScoped<Services.Hr.AttendanceService>();
+        services.AddScoped<Services.Hr.SalaryService>();
+        services.AddScoped<Services.Hr.PayrollService>();
+        services.AddScoped<Services.Assets.AssetService>();
+        services.AddScoped<Services.Assets.DepreciationService>();
+        // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
+        services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
+        services.TryAddSingleton<Services.Banking.IBankingProvider, Services.Banking.UnconfiguredBankingProvider>();
+        // Default: no e-mail provider. Program registers SmtpEmailSender when Email:Smtp:Host is set; nothing is sent otherwise.
+        services.TryAddSingleton<Services.Notifications.IEmailSender, Services.Notifications.UnconfiguredEmailSender>();
+        services.AddScoped<Services.Notifications.NotificationProcessor>();
+        services.AddScoped<Services.Notifications.NotificationService>();
+        services.AddScoped<Services.Notifications.EmailDispatcher>();
+        services.TryAddSingleton<Services.Attachments.IFileStorage, Services.Attachments.UnconfiguredFileStorage>();
+        services.AddScoped<Services.Attachments.AttachmentService>();
         return services;
     }
 }

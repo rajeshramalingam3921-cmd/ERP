@@ -1,0 +1,140 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Rajex.Api.Contracts;
+using Rajex.Api.Infrastructure;
+using Rajex.Domain.Inventory;
+using Rajex.Infrastructure.Services;
+using Rajex.Infrastructure.Services.Inventory;
+
+namespace Rajex.Api.Controllers;
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/items")]
+public class ItemsController(ItemService items) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<ItemView>> List(Guid companyId, [FromQuery] string? search, [FromQuery] ItemType? type, [FromQuery] Guid? categoryId, [FromQuery] bool? active,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        items.ListAsync(Actor, search, type, categoryId, active, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<ItemView> Get(Guid companyId, Guid id, CancellationToken ct) => items.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<ItemView>> Create(Guid companyId, ItemInput b, CancellationToken ct)
+    {
+        var v = await items.SaveAsync(Actor, null, b, ct);
+        return CreatedAtAction(nameof(Get), new { companyId, id = v.Id }, v);
+    }
+
+    [HttpPut("{id:guid}")] public Task<ItemView> Update(Guid companyId, Guid id, ItemInput b, CancellationToken ct) => items.SaveAsync(Actor, id, b, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}")]
+public class InventoryMastersController(ItemService items) : PurchasingControllerBase
+{
+    [HttpGet("units")] public Task<List<UnitView>> Units(Guid companyId, CancellationToken ct) => items.UnitsAsync(Actor, ct);
+    [HttpPost("units")] public async Task<ActionResult<UnitView>> CreateUnit(Guid companyId, UnitInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await items.SaveUnitAsync(Actor, null, b, ct));
+    [HttpPut("units/{id:guid}")] public Task<UnitView> UpdateUnit(Guid companyId, Guid id, UnitInput b, CancellationToken ct) => items.SaveUnitAsync(Actor, id, b, ct);
+
+    [HttpGet("item-categories")] public Task<List<CategoryView>> Categories(Guid companyId, CancellationToken ct) => items.CategoriesAsync(Actor, ct);
+    [HttpPost("item-categories")] public async Task<ActionResult<CategoryView>> CreateCategory(Guid companyId, CategoryInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await items.SaveCategoryAsync(Actor, null, b, ct));
+    [HttpPut("item-categories/{id:guid}")] public Task<CategoryView> UpdateCategory(Guid companyId, Guid id, CategoryInput b, CancellationToken ct) => items.SaveCategoryAsync(Actor, id, b, ct);
+
+    [HttpGet("warehouses")] public Task<List<WarehouseView>> Warehouses(Guid companyId, CancellationToken ct) => items.WarehousesAsync(Actor, ct);
+    [HttpPost("warehouses")] public async Task<ActionResult<WarehouseView>> CreateWarehouse(Guid companyId, WarehouseInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await items.SaveWarehouseAsync(Actor, null, b, ct));
+    [HttpPut("warehouses/{id:guid}")] public Task<WarehouseView> UpdateWarehouse(Guid companyId, Guid id, WarehouseInput b, CancellationToken ct) => items.SaveWarehouseAsync(Actor, id, b, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/stock-adjustments")]
+public class StockAdjustmentsController(StockAdjustmentService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<StockAdjustmentView>> List(Guid companyId, [FromQuery] StockAdjustmentStatus? status, [FromQuery] StockAdjustmentKind? kind, [FromQuery] Guid? warehouseId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, kind, warehouseId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<StockAdjustmentView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<StockAdjustmentView>> Create(Guid companyId, StockAdjustmentInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<StockAdjustmentView> Update(Guid companyId, Guid id, StockAdjustmentInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<StockAdjustmentView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<StockAdjustmentView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<StockAdjustmentView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<StockAdjustmentView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/stock-transfers")]
+public class StockTransfersController(StockTransferService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<StockTransferView>> List(Guid companyId, [FromQuery] StockTransferStatus? status, [FromQuery] Guid? warehouseId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, warehouseId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<StockTransferView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<StockTransferView>> Create(Guid companyId, StockTransferInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<StockTransferView> Update(Guid companyId, Guid id, StockTransferInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/post")] public Task<StockTransferView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<StockTransferView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/inventory")]
+public class InventoryReportsController(InventoryReportService reports) : PurchasingControllerBase
+{
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    [HttpGet("stock-summary")]
+    public async Task<IActionResult> StockSummary(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] Guid? warehouseId, [FromQuery] Guid? categoryId,
+        [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.StockSummaryAsync(Actor, asOf ?? Today, warehouseId, categoryId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"stock-valuation_{r.AsOf:yyyyMMdd}", "Stock valuation", $"As of {r.AsOf:dd MMM yyyy}",
+            ["Item code", "Item", "Category", "Warehouse", "Unit", "Quantity", "Average cost", "Value"],
+            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Category, x.WarehouseCode, x.Unit, x.Quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                x.AverageCost, x.Value })
+             .Append(["", "TOTAL", "", "", "", "", null, r.TotalValue]));
+    }
+
+    [HttpGet("movements")]
+    public Task<MovementLedger> Movements(Guid companyId, [FromQuery] Guid itemId, [FromQuery] Guid? warehouseId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        reports.MovementLedgerAsync(Actor, itemId, warehouseId, from, to, ct);
+
+    [HttpGet("availability")]
+    public Task<List<AvailabilityRow>> Availability(Guid companyId, [FromQuery] Guid? warehouseId, [FromQuery] bool belowReorderOnly = false, CancellationToken ct = default) =>
+        reports.AvailabilityAsync(Actor, warehouseId, belowReorderOnly, ct);
+
+    [HttpGet("slow-moving")]
+    public Task<SlowMovingReport> SlowMoving(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int days = 90, [FromQuery] Guid? warehouseId = null,
+        [FromQuery] bool includeMoving = false, CancellationToken ct = default) =>
+        reports.SlowMovingAsync(Actor, asOf ?? Today, days, warehouseId, includeMoving, ct);
+
+    [HttpGet("batch-expiry")]
+    public Task<List<BatchExpiryRow>> BatchExpiry(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int withinDays = 90, [FromQuery] Guid? warehouseId = null, CancellationToken ct = default) =>
+        reports.BatchExpiryAsync(Actor, asOf ?? Today, withinDays, warehouseId, ct);
+
+    /// <summary>Stock movements caused by one document, e.g. sourceType=Delivery.</summary>
+    [HttpGet("document-movements")]
+    public Task<List<MovementRow>> DocumentMovements(Guid companyId, [FromQuery] string sourceType, [FromQuery] Guid sourceId, CancellationToken ct) =>
+        reports.DocumentMovementsAsync(Actor, sourceType, sourceId, ct);
+}

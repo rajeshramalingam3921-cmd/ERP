@@ -1,0 +1,100 @@
+"use client";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { useCompany } from "@/lib/company";
+import { date, dateTime, money, qtyFmt } from "@/lib/format";
+import { useAction, useApi } from "@/lib/hooks";
+import type { SupplierInvoice } from "@/lib/types";
+import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { CancelModal, docAction, JournalLink, MatchBadge, ReasonModal } from "@/components/purchasing";
+import { Attachments } from "@/components/Attachments";
+
+export default function SupplierInvoiceDetail() {
+  const { id } = useParams<{ id: string }>();
+  const c = useCompany();
+  const router = useRouter();
+  const { me } = useAuth();
+  const { data: inv, error, loading, setData } = useApi<SupplierInvoice>(`${c.base}/supplier-invoices/${id}`);
+  const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const act = useAction();
+  if (loading && !inv) return <Loading />;
+  if (error || !inv) return <Alert>{error ?? "Invoice not found."}</Alert>;
+  const call = (action: string, body?: unknown, msg?: (x: SupplierInvoice) => string) => act.run(async () => {
+    const x = await docAction<SupplierInvoice>(`${c.base}/supplier-invoices/${inv.id}/${action}`, body);
+    setData(x); setDialog(null); setNotice(msg?.(x) ?? null);
+  });
+  const isMaker = inv.createdBy === me?.user.id;
+  const posted = inv.status === "Posted";
+  const accName = (aid: string) => { const a = c.accounts.find((x) => x.id === aid); return a ? `${a.code} · ${a.name}` : ""; };
+  return (
+    <>
+      <PageHeader title={inv.number ?? "Supplier invoice"}
+        subtitle={<><StatusBadge status={inv.status} /> <MatchBadge status={inv.matchStatus} /> &nbsp;{inv.supplierName} · bill {inv.supplierInvoiceNumber} dated {date(inv.invoiceDate)}</>}
+        actions={<>
+          {inv.status === "Draft" && c.has("purchase.invoice") && <Button variant="primary" busy={act.busy}
+            onClick={() => void call("post", undefined, (x) => (x.status === "Posted" ? "Invoice posted." : "Match exception: sent for approval."))}>Post invoice</Button>}
+          {inv.status === "PendingApproval" && c.has("purchase.approve") && !isMaker && <>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Exception approved; invoice posted.")}>Approve &amp; post</Button>
+            <Button variant="danger" onClick={() => setDialog("reject")}>Reject</Button>
+          </>}
+          {posted && inv.outstanding > 0 && c.has("payments.create") && <Button onClick={() => router.push(`${c.path}/supplier-payments/new?supplier=${inv.supplierId}&invoice=${inv.id}`)}>Pay</Button>}
+          {((inv.status !== "Posted" && inv.status !== "Cancelled" && c.has("purchase.invoice")) || (posted && c.has("purchase.approve"))) &&
+            <Button variant="ghost" onClick={() => setDialog("cancel")}>Cancel invoice</Button>}
+        </>} />
+      <Alert kind="success">{notice}</Alert>
+      <Alert>{act.error}</Alert>
+      {inv.matchStatus === "Exception" && inv.matchNotes && <Alert kind="warning"><strong>Three-way match exceptions</strong><ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{inv.matchNotes.split("\n").map((n) => <li key={n}>{n}</li>)}</ul></Alert>}
+      {inv.status === "PendingApproval" && isMaker && <Alert kind="info">Awaiting approval by another user with purchase approval rights.</Alert>}
+      {inv.rejectionReason && inv.status === "Draft" && <Alert kind="warning">Returned by approver: {inv.rejectionReason}</Alert>}
+      <div className="grid grid-3">
+        <div className="card">
+          <div className="table-wrap"><table>
+            <thead><tr><th>#</th><th>Description</th><th>Account</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">PO rate</th><th className="num">GST %</th><th className="num">Taxable</th></tr></thead>
+            <tbody>{inv.lines.map((l) => (
+              <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}{l.goodsReceiptLineId && <div className="muted small">Matched to receipt</div>}</td>
+                <td className="small">{accName(l.accountId)}</td><td className="num">{qtyFmt(l.quantity)}</td><td className="num">{money(l.rate)}</td>
+                <td className={`num ${l.poRate !== null && l.poRate !== l.rate ? "neg" : ""}`}>{l.poRate !== null ? money(l.poRate) : "—"}</td>
+                <td className="num">{l.gstRate}</td><td className="num">{money(l.taxableAmount)}</td></tr>
+            ))}</tbody>
+            <tfoot>
+              <tr><td colSpan={7}>Taxable value</td><td className="num">{money(inv.taxableAmount)}</td></tr>
+              {inv.isInterState ? <tr><td colSpan={7}>IGST</td><td className="num">{money(inv.igst)}</td></tr> : <>
+                <tr><td colSpan={7}>CGST</td><td className="num">{money(inv.cgst)}</td></tr>
+                <tr><td colSpan={7}>SGST</td><td className="num">{money(inv.sgst)}</td></tr></>}
+              <tr><td colSpan={7}>Invoice total</td><td className="num"><strong>{money(inv.totalAmount)}</strong></td></tr>
+              {inv.tdsAmount > 0 && <>
+                <tr><td colSpan={7}>Less TDS {inv.tdsSectionCode} @ {inv.tdsRate}% on {money(inv.tdsBase)}</td><td className="num">−{money(inv.tdsAmount)}</td></tr>
+                <tr><td colSpan={7}>Payable to supplier</td><td className="num"><strong>{money(inv.payableAmount)}</strong></td></tr>
+              </>}
+            </tfoot>
+          </table></div>
+          {inv.notes && <div className="card-body"><strong>Notes:</strong> {inv.notes}</div>}
+        </div>
+        <div className="card"><div className="card-body">
+          <h2>Summary</h2>
+          <dl className="meta-list">
+            <dt>Posting date</dt><dd>{date(inv.postingDate)}</dd>
+            <dt>Due date</dt><dd>{date(inv.dueDate)}</dd>
+            {(inv.tdsSectionCode || inv.tdsNote || inv.tdsWaiverReason) && <><dt>TDS</dt><dd className="small">
+              {inv.tdsSectionCode && <>{inv.tdsSectionCode}{inv.tdsAmount > 0 ? ` · ${money(inv.tdsAmount)}` : " · nothing to deduct"}</>}
+              {inv.tdsNote && <div className="muted">{inv.tdsNote}</div>}
+              {inv.tdsWaiverReason && <div>Not deducted: {inv.tdsWaiverReason}</div>}
+            </dd></>}
+            {posted && <><dt>Paid</dt><dd>{money(inv.paidAmount)}</dd><dt>Outstanding</dt><dd><strong>{money(inv.outstanding)}</strong></dd></>}
+            <dt>Created</dt><dd className="small">{dateTime(inv.createdAt)}</dd>
+            {inv.approvedAt && <><dt>Exception approved</dt><dd className="small">{dateTime(inv.approvedAt)}</dd></>}
+          </dl>
+          <p><JournalLink id={inv.journalId} /></p>
+          <p><Link href={`${c.path}/reports/supplier-ledger?supplier=${inv.supplierId}`}>Supplier ledger</Link></p>
+        </div></div>
+      </div>
+      <ReasonModal title="Reject invoice" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+      <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={inv.postingDate} what="invoice"
+        onConfirm={(body) => void call("cancel", body, () => "Invoice cancelled.")} />
+      <div className="no-print"><Attachments entityType="SupplierInvoice" entityId={id} /></div>
+    </>
+  );
+}
