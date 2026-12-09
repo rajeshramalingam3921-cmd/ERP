@@ -5,7 +5,8 @@ import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
 import { dateTime, money } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import type { CompanyUser, PermissionInfo, Role } from "@/lib/types";
+import type { CompanyUser, PermissionInfo, Role, UserSession } from "@/lib/types";
+import { SessionTable } from "@/components/sessions";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
 
 type Grant = { roleId: string; branchId: string };
@@ -49,6 +50,7 @@ function UsersTab() {
   const [add, setAdd] = useState<{ email: string; fullName: string; initialPassword: string; grants: Grant[] } | null>(null);
   const [editRoles, setEditRoles] = useState<{ user: CompanyUser; grants: Grant[] } | null>(null);
   const [remove, setRemove] = useState<CompanyUser | null>(null);
+  const [devices, setDevices] = useState<CompanyUser | null>(null);
   const act = useAction();
   const can = c.has("users.manage");
   const toBody = (g: Grant[]) => g.filter((x) => x.roleId).map((x) => ({ roleId: x.roleId, branchId: x.branchId || null }));
@@ -67,7 +69,7 @@ function UsersTab() {
               <td>{u.fullName} {!u.isActive && <Badge tone="bad">Inactive</Badge>}</td><td>{u.email}</td>
               <td>{u.roles.map((r, i) => <span key={i}><Badge tone="info">{r.roleName}{branch(r.branchId) ? ` · ${branch(r.branchId)}` : ""}</Badge> </span>)}</td>
               <td className="muted small">{dateTime(u.lastLoginAt) || "Never"}</td>
-              <td className="num">{can && <>
+              <td className="num"><Button variant="ghost" onClick={() => setDevices(u)}>Devices</Button>{can && <>
                 <Button variant="ghost" onClick={() => { act.setError(null); setEditRoles({ user: u, grants: u.roles.map((r) => ({ roleId: r.roleId, branchId: r.branchId ?? "" })) }); }}>Roles</Button>
                 {u.id !== me?.user.id && <Button variant="ghost" onClick={() => { act.setError(null); setRemove(u); }}>Remove</Button>}
               </>}</td>
@@ -95,6 +97,7 @@ function UsersTab() {
         })}>Save</Button></>}>
         {editRoles && <><Alert>{act.error}</Alert><GrantsEditor grants={editRoles.grants} setGrants={(g) => setEditRoles({ ...editRoles, grants: g })} roles={roles.data ?? []} /></>}
       </Modal>
+      {devices && <DevicesModal user={devices} canManage={can && devices.id !== me?.user.id} onClose={() => setDevices(null)} />}
       <Modal title="Remove access" open={!!remove} onClose={() => setRemove(null)}
         footer={<><Button onClick={() => setRemove(null)}>Cancel</Button><Button variant="danger" busy={act.busy} onClick={() => void act.run(async () => {
           await api(`${c.base}/users/${remove!.id}`, { method: "DELETE" }); await users.reload(); setRemove(null);
@@ -152,5 +155,27 @@ function RolesTab() {
         </div></>}
       </Modal>
     </div>
+  );
+}
+
+function DevicesModal({ user, canManage, onClose }: { user: CompanyUser; canManage: boolean; onClose: () => void }) {
+  const c = useCompany();
+  const sessions = useApi<UserSession[]>(`${c.base}/users/${user.id}/sessions`);
+  const act = useAction();
+  const [done, setDone] = useState<string | null>(null);
+  const revokeAll = () => void act.run(async () => {
+    const r = await api<{ revoked: number }>(`${c.base}/users/${user.id}/sessions/revoke`, { method: "POST" });
+    setDone(`Signed ${user.fullName} out of ${r.revoked} ${r.revoked === 1 ? "device" : "devices"}.`);
+    await sessions.reload();
+  });
+  return (
+    <Modal title={`Signed-in devices: ${user.fullName}`} open onClose={onClose} size="lg"
+      footer={<><Button onClick={onClose}>Close</Button>
+        {canManage && (sessions.data?.length ?? 0) > 0 && <Button variant="danger" busy={act.busy} onClick={revokeAll}>Sign out of all devices</Button>}</>}>
+      <p className="muted small">Signing out ends every browser and app session of this user at once (in all companies they use). Use it for a lost phone or a suspected compromise; their access and roles stay as they are.</p>
+      <Alert>{sessions.error ?? act.error}</Alert>
+      {done && <Alert kind="success">{done}</Alert>}
+      {sessions.loading && !sessions.data ? <Loading /> : <SessionTable sessions={sessions.data ?? []} />}
+    </Modal>
   );
 }

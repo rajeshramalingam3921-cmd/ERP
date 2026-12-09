@@ -33,7 +33,14 @@ builder.Services.Configure<JwtOptions>(o =>
     o.Issuer = jwt.Issuer; o.Audience = jwt.Audience; o.SigningKey = jwt.SigningKey; o.AccessTokenMinutes = jwt.AccessTokenMinutes;
     o.RefreshTokenDays = jwt.RefreshTokenDays; o.MaxFailedLogins = jwt.MaxFailedLogins; o.LockoutMinutes = jwt.LockoutMinutes;
     o.RefreshReuseGraceSeconds = Math.Clamp(jwt.RefreshReuseGraceSeconds, 0, 120);
+    // Session settings are read when first used (not at startup) so they follow configuration added by the host.
+    var j = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+    o.MobileRefreshTokenDays = Math.Clamp(j.MobileRefreshTokenDays, 1, 365);
+    o.WebSessionDays = Math.Clamp(j.WebSessionDays, 1, 365);
+    o.MobileSessionDays = Math.Clamp(j.MobileSessionDays, 1, 365);
+    o.MaxSessionsPerUser = Math.Clamp(j.MaxSessionsPerUser, 0, 1000);
 });
+builder.Services.Configure<MobileOptions>(config.GetSection("Mobile"));
 
 builder.Services.AddRajexInfrastructure(connectionString);
 builder.Services.AddRajexMonitoring(config);
@@ -72,6 +79,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidIssuer = jwt.Issuer, ValidAudience = jwt.Audience, ValidateIssuer = true, ValidateAudience = true, ValidateLifetime = true,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)), ValidateIssuerSigningKey = true,
         ClockSkew = TimeSpan.FromSeconds(30), NameClaimType = "name",
+    };
+    // An access token works only while its session does: revoking a device (or signing a user out everywhere) stops its
+    // access tokens within SessionService.CheckCacheTime instead of at token expiry.
+    o.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async ctx =>
+        {
+            var sid = ctx.Principal?.FindFirst("sid")?.Value;
+            if (!Guid.TryParse(sid, out var sessionId)) { ctx.Fail("Session missing."); return; }
+            var sessions = ctx.HttpContext.RequestServices.GetRequiredService<Rajex.Infrastructure.Services.SessionService>();
+            if (!await sessions.IsActiveAsync(sessionId, ctx.HttpContext.RequestAborted)) ctx.Fail("Session ended.");
+        },
     };
 });
 builder.Services.AddAuthorization();

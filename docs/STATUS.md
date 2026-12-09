@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (steps 1–3 of 7: backups, monitoring, deployment automation)._
+_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (steps 1–4 of 7: backups, monitoring, deployment automation, mobile API support)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -289,8 +289,8 @@ record). Backups of the storage directory must be arranged with the database bac
 Plan (each step is built, tested and pushed before the next):
 1. **Backup and restore verification** — delivered, see below
 2. **Monitoring and recovery: readiness checks, metrics, runbook** — delivered, see below
-3. Deployment automation: staging/production configuration, deploy with pre-deploy backup, health check and rollback, CI
-4. API support for mobile clients: native sign-in and device sessions
+3. **Deployment automation: staging/production configuration, deploy with pre-deploy backup, health check and rollback, CI** — delivered, see below
+4. **API support for mobile clients: native sign-in and device sessions** — delivered, see below
 5. Flutter app: sign-in, dashboard, approvals, notifications, attachments
 6. Mobile security and testing
 7. Production release checklist and final verification
@@ -330,6 +330,19 @@ ready for whichever the hosting provides; distributed tracing; log shipping.
 
 Not in step 3: deployment to real servers (needs your hosting, DNS and approval), a secret manager, a container registry,
 high availability, managed PostgreSQL with point-in-time recovery, zero-downtime upgrades. See `docs/DEPLOYMENT.md` §6.
+
+| Area | Delivered in step 4 |
+|---|---|
+| Sessions | Every sign-in is now a **session** (browser or device) holding its refresh-token family: device name (from the app, or e.g. "Chrome on Windows" from the browser), platform, app version, created, last active, last address, absolute end (30 days for browsers, 90 for the app). Access tokens carry the session id and **stop working within 10 s of the session ending** (at once on the instance that ended it) instead of running to their 15-minute expiry |
+| Mobile sign-in | `POST /auth/mobile/login` with a device description (installation id, name, platform android/ios, version) and `POST /auth/mobile/refresh`: tokens in the body only, no cookie; 30-day refresh tokens rotating on every use, with the existing reuse detection and grace window. Signing in again on the same installation replaces its session (unique index) |
+| Devices | Users list their sessions and end one, or all others; administrators with `users.view`/`users.manage` see a member's sessions and sign them out everywhere. Logout ends that session only; password change, access removal, detected token reuse and an administrator's sign-out end sessions with their tokens. At most 20 live sessions per user (least recently used ends). All audited |
+| App versions | `Mobile__MinimumAppVersion`: older apps get `426 app.update_required` at sign-in and refresh; `GET /api/v1/mobile/config` tells the app the minimum before it signs in. Browsers are not affected |
+| Upgrade | Migration `DeviceSessions` turns every existing refresh-token family into a session (checked on copies of the Phase 5 and Phase 7 test databases: 214 of 214 live sign-ins kept, ended ones recorded as ended, every token linked). Access tokens issued before the upgrade are refused once; the web app refreshes silently |
+| Web UI | **Account** page (from the user name in the top bar, or "Account & devices"): signed-in devices with "sign out device", "sign out all other devices", and change password. **Users → Devices**: a member's sessions and "Sign out of all devices" |
+| Tests | 17 new backend tests (mobile sign-in, validation, revocation stopping access tokens, replacement per installation, sign-out of others, logout vs password change, absolute session end, minimum version, session limit, administrator view and permissions, browser names); the removed-user test now expects the old token to fail at once. 2 new browser tests. API guide for the app: `docs/MOBILE_API.md` |
+
+Not in step 4: push notifications (need a provider such as Firebase Cloud Messaging and its credentials; the app polls
+notifications until then), sign-in with biometrics (an app-side unlock of the stored token, step 5), and single sign-on.
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 

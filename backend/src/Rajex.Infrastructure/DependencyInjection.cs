@@ -30,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<Rajex.Infrastructure.Documents.DocumentPdfService>();
         services.AddScoped<Services.Banking.BankReconciliationService>();
         services.AddScoped<UserAdminService>();
+        services.AddScoped<SessionService>();
+        services.AddMemoryCache();
         services.AddScoped<PurchasingSupport>();
         services.AddScoped<SupplierService>();
         services.AddScoped<RequisitionService>();

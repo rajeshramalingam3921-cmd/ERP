@@ -96,6 +96,10 @@ backward compatible (they add tables/columns; the older build ignores them). If 
 - A user locked out after repeated failures is unlocked automatically after `Jwt__LockoutMinutes` (15).
 - Rotating `Jwt__SigningKey` signs everyone out (access tokens become invalid; sessions refresh into new tokens only after
   signing in again). Change it in the secret store and restart all instances together.
+- Lost or stolen phone: the user signs it out under **Account → Signed-in devices** (or an administrator uses
+  **Users → Devices → Sign out of all devices**); its tokens stop working within seconds. Ask the user to change their
+  password if the device was unlocked. Audit entries: `auth.session_revoked`, `user.sessions_revoked`.
+- Forcing an app update: set `Mobile__MinimumAppVersion` and restart; older apps are told to update at their next refresh.
 - Suspected credential leak: rotate the key, deactivate the affected users in Users & roles, review `Audit log`.
 
 ## 4. Logs

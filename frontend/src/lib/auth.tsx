@@ -9,8 +9,12 @@ type AuthState = {
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Clears local sign-in state after the server has already ended this session (e.g. password changed). */
+  signedOut: (reason?: "password" | "session") => void;
   reload: () => Promise<void>;
 };
+
+export const SIGNED_OUT_KEY = "rajex.signedOutReason";
 
 const Ctx = createContext<AuthState | null>(null);
 
@@ -40,7 +44,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
-  return <Ctx.Provider value={{ me, ready, login, logout, reload }}>{children}</Ctx.Provider>;
+  const signedOut = useCallback((reason?: "password" | "session") => {
+    // Kept for the sign-in page, which shows why the user was signed out. Not in the URL: a page's own "not signed in"
+    // redirect can run first and would drop it.
+    if (reason) sessionStorage.setItem(SIGNED_OUT_KEY, reason);
+    setAccessToken(null); setMe(null); router.replace("/login");
+  }, [router]);
+
+  return <Ctx.Provider value={{ me, ready, login, logout, signedOut, reload }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

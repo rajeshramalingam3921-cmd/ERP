@@ -63,8 +63,13 @@ public class AccessControlTests(ApiFixture fx)
         var co = await fx.NewCompanyAsync();
         var (acct, uid) = await co.UserAsync("Accountant");
         Assert.Equal(HttpStatusCode.OK, (await acct.GetAsync($"{co.Base}/journals")).Status);
+        var email = (await acct.GetAsync("/api/v1/auth/me")).Body!["user"]!["email"]!.GetValue<string>();
         Assert.Equal(HttpStatusCode.NoContent, (await co.Admin.DeleteAsync($"{co.Base}/users/{uid}")).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await acct.GetAsync($"{co.Base}/journals")).Status);
+        // Removal ends the user's sessions, so the access token already held stops working at once...
+        Assert.Equal(HttpStatusCode.Unauthorized, (await acct.GetAsync($"{co.Base}/journals")).Status);
+        // ...and a new sign-in no longer reaches the company.
+        var again = await fx.LoginAsync(email, ApiFixture.UserPassword);
+        Assert.Equal(HttpStatusCode.NotFound, (await again.GetAsync($"{co.Base}/journals")).Status);
     }
 
     [PgFact]

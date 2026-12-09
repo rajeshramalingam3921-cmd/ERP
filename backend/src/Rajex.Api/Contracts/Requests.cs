@@ -5,6 +5,13 @@ namespace Rajex.Api.Contracts;
 
 public record LoginRequest([Required, EmailAddress, MaxLength(254)] string Email, [Required, MaxLength(128)] string Password, bool ReturnRefreshToken = false);
 public record RefreshRequest([MaxLength(200)] string? RefreshToken);
+public record DeviceBody(
+    [Required, MinLength(8), MaxLength(64), RegularExpression("^[A-Za-z0-9_-]+$")] string InstallationId,
+    [Required, MaxLength(100)] string DeviceName,
+    [Required, RegularExpression("^(android|ios)$")] string Platform,
+    [Required, MaxLength(20), RegularExpression(@"^\d+(\.\d+){0,2}([+-][0-9A-Za-z.-]*)?$")] string AppVersion);
+public record MobileLoginRequest([Required, EmailAddress, MaxLength(254)] string Email, [Required, MaxLength(128)] string Password, [Required] DeviceBody Device);
+public record MobileRefreshRequest([Required, MaxLength(200)] string RefreshToken, [MaxLength(20)] string? AppVersion);
 public record ChangePasswordRequest([Required, MaxLength(128)] string CurrentPassword, [Required, MaxLength(128)] string NewPassword);
 
 public record CreateCompanyBody(

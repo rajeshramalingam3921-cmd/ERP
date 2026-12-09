@@ -67,6 +67,7 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             bp.Code, bp.Message),
         NotFoundException n => (404, "not_found", n.Message),
         UnauthorizedAccessException u => (401, "unauthorized", u.Message),
+        Rajex.Api.Auth.UpdateRequiredException up => (426, "app.update_required", up.Message),
         ForbiddenException f => (403, "forbidden", f.Message),
         ConflictException c => (409, c.Code, c.Message),
         DbUpdateConcurrencyException => (409, "concurrency", "The record was changed by someone else. Reload and try again."),

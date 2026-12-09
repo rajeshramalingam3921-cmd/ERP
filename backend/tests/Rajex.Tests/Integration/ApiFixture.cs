@@ -60,6 +60,8 @@ public sealed class ApiFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Jwt__SigningKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)));
         Environment.SetEnvironmentVariable("RateLimits__AuthPerMinute", "100000");
         Environment.SetEnvironmentVariable("RateLimits__GlobalPerMinute", "100000");
+        // Every test company signs the administrator in again; the per-user session limit is tested separately.
+        Environment.SetEnvironmentVariable("Jwt__MaxSessionsPerUser", "0");
         // Tests drive the notification processor and e-mail dispatcher directly, so the background worker is off.
         Environment.SetEnvironmentVariable("Notifications__WorkerEnabled", "false");
         StoragePath = Path.Combine(Path.GetTempPath(), "rajex-test-files-" + Guid.NewGuid().ToString("N"));

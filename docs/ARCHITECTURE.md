@@ -3,7 +3,7 @@
 ## Overview
 ```
 Browser ──► Next.js (web, :3000) ──/api/*──► ASP.NET Core API (:8080) ──► PostgreSQL
-Flutter app (planned) ───────────────────────► same API (refresh token in request body)
+Flutter app (planned) ───────────────────────► same API (/auth/mobile/*: tokens in the body, device sessions)
 ```
 The browser only talks to the web origin; `/api/*` is proxied to the API. This keeps the refresh-token cookie
 same-origin (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`). The access token is held in memory only.
@@ -324,6 +324,14 @@ longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. 
   container swap (`scripts/deploy.sh` does it automatically when health or the smoke test fails).
 - `X-Forwarded-*` headers are honoured only from configured proxy networks, so the client IP used by rate limiting and the
   audit log cannot be forged by callers.
+
+## Sessions and devices (Phase 8)
+- `user_sessions` holds one row per signed-in browser or app installation; its id is the refresh-token family id and the
+  `sid` claim of every access token. The JWT handler checks the session on each request through a 10-second cache that
+  the revoking instance clears, so ending a session ends its access tokens almost at once without a token blacklist.
+- Refresh tokens are short-lived per issue (7 days web, 30 days app) and capped by the session's absolute end; rotation,
+  reuse detection and the grace window work per session. Mobile sign-in is a separate endpoint returning tokens in the
+  body; the browser flow keeps its httpOnly cookie. API contract for the app: `docs/MOBILE_API.md`.
 
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login

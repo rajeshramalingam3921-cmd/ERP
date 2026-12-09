@@ -167,7 +167,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
             <select id="theme-select" className="hide-sm" style={{ width: "auto" }} value={theme} onChange={(e) => changeTheme(e.target.value)}>
               <option value="system">System theme</option><option value="light">Light</option><option value="dark">Dark</option>
             </select>
-            <span className="muted hide-sm">{me.user.fullName}</span>
+            <Link className="muted hide-sm" href="/account" title="Account and signed-in devices">{me.user.fullName}</Link>
             <button className="btn btn-ghost" onClick={() => void logout()}>Sign out</button>
           </header>
           <main className="content" id="main">{children}</main>

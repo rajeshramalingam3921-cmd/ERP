@@ -31,6 +31,8 @@ x-api-env: &api-env
   Email__Smtp__Username: ${SMTP_USERNAME:-}
   Email__Smtp__Password: ${SMTP_PASSWORD:-}
   Monitoring__MetricsToken: ${METRICS_TOKEN:-}
+  # Oldest mobile app version allowed to sign in or refresh (empty = any); raise it when an app release is mandatory.
+  Mobile__MinimumAppVersion: ${MOBILE_MIN_APP_VERSION:-}
   Logging__Format: json
   ForwardedHeaders__KnownNetworks: ${RAJEX_SUBNET:-172.28.0.0/24}
   ForwardedHeaders__ForwardLimit: "2"

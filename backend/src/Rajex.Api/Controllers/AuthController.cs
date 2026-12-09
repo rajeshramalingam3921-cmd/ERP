@@ -12,17 +12,61 @@ namespace Rajex.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(AuthService auth, RajexDbContext db, PermissionService permissions, IWebHostEnvironment env) : ControllerBase
+public class AuthController(AuthService auth, SessionService sessions, RajexDbContext db, PermissionService permissions, IWebHostEnvironment env) : ControllerBase
 {
     public const string RefreshCookie = "rajex_rt";
 
     [HttpPost("login"), AllowAnonymous, EnableRateLimiting("auth")]
     public async Task<AuthResponse> Login(LoginRequest req, CancellationToken ct)
     {
-        var pair = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct);
+        var pair = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct, userAgent: Request.Headers.UserAgent.ToString());
         SetCookie(pair);
         return ToResponse(pair, req.ReturnRefreshToken);
     }
+
+    /// <summary>
+    /// Sign-in for the mobile app: tokens are returned in the body only (no cookie) and the session is named after the device.
+    /// Signing in again on the same installation replaces its previous session.
+    /// </summary>
+    [HttpPost("mobile/login"), AllowAnonymous, EnableRateLimiting("auth")]
+    public async Task<MobileAuthResponse> MobileLogin(MobileLoginRequest req, CancellationToken ct)
+    {
+        var d = req.Device;
+        var pair = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct, new DeviceInfo(d.InstallationId, d.DeviceName, d.Platform, d.AppVersion));
+        return ToMobile(pair);
+    }
+
+    [HttpPost("mobile/refresh"), AllowAnonymous, EnableRateLimiting("refresh")]
+    public async Task<MobileAuthResponse> MobileRefresh(MobileRefreshRequest req, CancellationToken ct) =>
+        ToMobile(await auth.RefreshAsync(req.RefreshToken, HttpContext.ClientIp(), ct, req.AppVersion));
+
+    /// <summary>The caller's signed-in browsers and devices.</summary>
+    [HttpGet("sessions"), Authorize]
+    public Task<List<SessionView>> Sessions(CancellationToken ct) => sessions.ListAsync(User.UserId()!.Value, CurrentSession, ct);
+
+    [HttpDelete("sessions/{sessionId:guid}"), Authorize]
+    public async Task<IActionResult> EndSession(Guid sessionId, CancellationToken ct)
+    {
+        await sessions.RevokeOwnAsync(User.UserId()!.Value, sessionId, ct);
+        if (sessionId == CurrentSession) Response.Cookies.Delete(RefreshCookie, CookieOptions(DateTimeOffset.UnixEpoch));
+        return NoContent();
+    }
+
+    /// <summary>Signs out every other browser and device, keeping the one making the request.</summary>
+    [HttpPost("sessions/revoke-others"), Authorize]
+    public async Task<object> EndOtherSessions(CancellationToken ct)
+    {
+        var uid = User.UserId()!.Value;
+        var n = await sessions.RevokeAllAsync(uid, CurrentSession, "revoked by user", ct);
+        HttpContext.RequestServices.GetRequiredService<AuditWriter>().Add(null, "auth.sessions_revoked", nameof(Rajex.Domain.Identity.User), uid, new { sessions = n }, uid);
+        await db.SaveChangesAsync(ct);
+        return new { revoked = n };
+    }
+
+    private Guid? CurrentSession => Guid.TryParse(User.FindFirst("sid")?.Value, out var g) ? g : null;
+
+    private static MobileAuthResponse ToMobile(TokenPair p) =>
+        new(p.AccessToken, p.AccessTokenExpiresAt, p.RefreshToken, p.RefreshTokenExpiresAt, p.SessionId, new UserInfo(p.User.Id, p.User.Email, p.User.FullName, p.User.IsSystemAdmin));
 
     /// <summary>Web clients use the httpOnly cookie; mobile clients send the token in the body.</summary>
     [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting("refresh")]

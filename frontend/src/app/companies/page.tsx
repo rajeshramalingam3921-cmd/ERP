@@ -22,6 +22,7 @@ export default function CompaniesPage() {
       <PageHeader title="Select a company" subtitle={`Signed in as ${me.user.fullName} (${me.user.email})`}
         actions={<>
           {me.user.isSystemAdmin && <Button variant="primary" onClick={() => setOpen(true)}>New company</Button>}
+          <Link className="btn btn-ghost" href="/account">Account &amp; devices</Link>
           <Button variant="ghost" onClick={() => void logout()}>Sign out</Button>
         </>} />
       <div className="card">

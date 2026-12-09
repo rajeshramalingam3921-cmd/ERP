@@ -36,6 +36,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserCompanyRole> UserCompanyRoles => Set<UserCompanyRole>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<CostCentre> CostCentres => Set<CostCentre>();
     public DbSet<Journal> Journals => Set<Journal>();
@@ -244,6 +245,22 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.TokenHash).HasMaxLength(64);
             e.Property(x => x.CreatedByIp).HasMaxLength(64);
+            e.HasOne<UserSession>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        m.Entity<UserSession>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.RevokedAt });
+            // One live session per app installation and user.
+            e.HasIndex(x => new { x.UserId, x.InstallationId }).IsUnique().HasFilter("revoked_at IS NULL AND installation_id IS NOT NULL");
+            e.Property(x => x.Client).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.InstallationId).HasMaxLength(64);
+            e.Property(x => x.DeviceName).HasMaxLength(100);
+            e.Property(x => x.Platform).HasMaxLength(20);
+            e.Property(x => x.AppVersion).HasMaxLength(20);
+            e.Property(x => x.LastIp).HasMaxLength(64);
+            e.Property(x => x.RevokedReason).HasMaxLength(40);
         });
 
         m.Entity<Account>(e =>

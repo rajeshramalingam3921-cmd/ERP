@@ -30,6 +30,13 @@ public class AdminController(UserAdminService users, RajexDbContext db) : Contro
         return NoContent();
     }
 
+    [HttpGet("users/{userId:guid}/sessions")]
+    public Task<List<SessionView>> UserSessions(Guid companyId, Guid userId, CancellationToken ct) => users.SessionsAsync(Actor, userId, ct);
+
+    /// <summary>Signs the member out of every browser and device.</summary>
+    [HttpPost("users/{userId:guid}/sessions/revoke")]
+    public async Task<object> RevokeUserSessions(Guid companyId, Guid userId, CancellationToken ct) => new { revoked = await users.RevokeMemberSessionsAsync(Actor, userId, ct) };
+
     [HttpDelete("users/{userId:guid}")]
     public async Task<IActionResult> RemoveUser(Guid companyId, Guid userId, CancellationToken ct)
     {

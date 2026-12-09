@@ -386,3 +386,7 @@ export type Attachment = {
 };
 
 export type AttachmentList = { items: Attachment[]; canAttach: boolean; storageConfigured: boolean; maxBytes: number; allowedExtensions: string[] };
+export type UserSession = {
+  id: string; client: "web" | "mobile"; deviceName: string; platform: string | null; appVersion: string | null;
+  createdAt: string; lastSeenAt: string; lastIp: string | null; expiresAt: string; current: boolean;
+};
