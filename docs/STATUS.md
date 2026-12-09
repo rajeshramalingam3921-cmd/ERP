@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (steps 1–4 of 7: backups, monitoring, deployment automation, mobile API support)._
+_Last updated: 2026-12-09 — Phases 1–8 delivered and verified in the build environment. Not yet deployed: go-live needs the owner actions in `docs/RELEASE_CHECKLIST.md`._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -284,7 +284,7 @@ record). Backups of the storage directory must be arranged with the database bac
 | `npm audit` | 0 vulnerabilities |
 | Docker images / Compose stack, GitHub Actions | **Not run in Phase 7** |
 
-## 7b. Phase 8 — Mobile, deployment and production readiness: in progress
+## 7b. Phase 8 — Mobile, deployment and production readiness: delivered
 
 Plan (each step is built, tested and pushed before the next):
 1. **Backup and restore verification** — delivered, see below
@@ -293,7 +293,7 @@ Plan (each step is built, tested and pushed before the next):
 4. **API support for mobile clients: native sign-in and device sessions** — delivered, see below
 5. **Flutter app: sign-in, dashboard, approvals, notifications, attachments** — delivered, see below
 6. **Mobile security and testing** — delivered, see below
-7. Production release checklist and final verification
+7. **Production release checklist and final verification** — delivered, see below and `docs/RELEASE_CHECKLIST.md`
 
 | Area | Delivered in step 1 |
 |---|---|
@@ -374,6 +374,21 @@ needs macOS), so the native parts — `FlutterFragmentActivity`, `FLAG_SECURE`, 
 are written to the plugins' instructions but unproven; checking them on real Android and iOS phones is in the release
 checklist. Not built: certificate pinning (by decision, see `mobile/README.md`), root/jailbreak detection, push
 notifications.
+
+| Area | Delivered in step 7 |
+|---|---|
+| Release checklist | `docs/RELEASE_CHECKLIST.md`: what was verified here (with results), and the owner's go-live items — CI and merge, hosting/DNS/secrets, staging with device tests of the app, tax/payroll/depreciation review, integrations, operations, store release — plus the go-live day and first-week steps |
+| CI on GitHub was failing (now fixed) | The e2e job failed on GitHub for several pushes: (1) `ubuntu-latest` became 26.04 without `postgresql-client-16` (backup drill step) — the job is pinned to 24.04; (2) the browser suite, one administrator on one machine, ran into the rate limits (600 requests/min per user) ("Too many requests", seen as intermittent sales/accounting failures; reproduced here) — the test stack raises its limits, production keeps the defaults; (3) the log step on failure used a `tail` form the new runner rejects — fixed (also in the deployment test), and failure screenshots and logs are now uploaded |
+| Checked for production | Through Caddy → web → API the API sees the real client address (rate limits, audit, sessions are per user, not per proxy). Git history scanned for secrets: none |
+
+### Phase 8 verification (this session, end of Phase 8)
+All on the final code, on a separate development PostgreSQL 16 with fresh databases dropped afterwards:
+backend 300 passed (build with warnings as errors clean, no vulnerable NuGet packages); web lint, type check and build
+clean, npm audit 0; browser suite 19 passed on an empty database; Flutter analyze clean, 42 tests passed, live API tests
+11 passed; backup/restore drill 28 passed; deployment test in containers 29 passed (images built from this branch).
+On GitHub, the run of the previous commit had backend, frontend, mobile, deploy green and the browser suite and the
+mobile live tests passing in the e2e job (it then failed at the backup-drill package install, fixed here). The run of
+this commit has to be checked green before release (release checklist B1).
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -554,8 +569,9 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
   large accounts.
 - **PostCSS override:** Next.js 15 bundles a PostCSS with published advisories; we pin `postcss@^8.5.34`
   through npm `overrides` instead of a breaking upgrade to Next 16. Revisit when upgrading Next.js.
-- **Forwarded headers:** `KnownProxies` is cleared so the API trusts `X-Forwarded-*` from any source; restrict
-  it to the real reverse proxy before production (it affects rate limiting by IP and audit IPs).
+- **Forwarded headers:** trusted only from `ForwardedHeaders__KnownNetworks`/`KnownProxies` (the stack's private
+  network in `deploy/compose.yml`). Behind another proxy, set these to it, or rate limits and audit addresses will name
+  the proxy instead of the user.
 - **Password reset by email** is not implemented (needs an email provider); administrators can re-add users.
 - **Multi-factor authentication** is not implemented.
 - **Tax rules must be verified before use.** Rates, thresholds, sections, the B2CL limit and HSN length are entered
@@ -590,18 +606,20 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 
 ## 10. Remaining phases
 7. Advanced reporting and integrations — **delivered** (see 7a)
-8. Mobile, deployment and production readiness — **in progress** (see 7b)
+8. Mobile, deployment and production readiness — **delivered** (see 7b)
 
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.
 
 ## 11. Production readiness checklist (open items)
+The full list, with go-live steps, is `docs/RELEASE_CHECKLIST.md`. Summary:
 - [ ] Managed PostgreSQL (or a server) with scheduled `backup.sh`, weekly `backup-drill.sh`, off-site encrypted copies of backup sets, and point-in-time recovery decided
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] Production host name, DNS and certificate e-mail decided; TLS and HSTS verified on the real domain
 - [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`
 - [ ] CI run green on GitHub; staging server prepared per `docs/DEPLOYMENT.md`; first staging deployment and browser tests against it
 - [ ] Mobile app: built and tested on real Android and iOS devices against staging (including app lock, biometric prompt, screenshot blocking and the app-switcher cover); release signing keys and store accounts (yours) set up; `RAJEX_API_URL` of production in the release build
-- [ ] Phase 8 complete and verified; GST/TDS rules verified against current official requirements
+- [x] Phase 8 complete and verified in the build environment (see 7b and `docs/RELEASE_CHECKLIST.md` part A)
+- [ ] GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
 - [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

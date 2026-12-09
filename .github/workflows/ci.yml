@@ -56,7 +56,8 @@ jobs:
 
   e2e:
     needs: [backend, frontend]
-    runs-on: ubuntu-latest
+    # 24.04: its packages include postgresql-client-16, matching the PostgreSQL 16 server (26.04 has no -16 client).
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
@@ -88,6 +89,11 @@ jobs:
           Bootstrap__AdminPassword: E2e-Admin-Pass-1
           Storage__LocalPath: ${{ runner.temp }}/rajex-files
           Mobile__MinimumAppVersion: "0.1.0"
+          # The whole suite signs in as one administrator from this one machine; production keeps the defaults
+          # (600 requests a minute per signed-in user; 20 sign-ins and 120 refreshes per client address).
+          RateLimits__GlobalPerMinute: "10000"
+          RateLimits__AuthPerMinute: "500"
+          RateLimits__RefreshPerMinute: "2000"
       - name: Build and start web
         working-directory: frontend
         run: |
@@ -120,7 +126,16 @@ jobs:
           PGPASSWORD: ci-only-password
           RAJEX_STORAGE_PATH: ${{ runner.temp }}/rajex-files
       - if: failure()
-        run: tail -100 api.log web.log
+        run: tail -n 150 api.log web.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure
+          path: |
+            frontend/test-results
+            api.log
+            web.log
+          retention-days: 7
 
   # Builds the three images and runs the deployment test: preflight refusals, first deployment, upgrade with a
   # pre-deployment backup, automatic rollback of a broken release, restore drill and container hardening checks.

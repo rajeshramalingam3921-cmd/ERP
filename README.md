@@ -120,7 +120,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Mobile__AppLockMinutes` | Longest time the app stays unlocked while away or untouched, 1–60 (default 5); users may choose less |
 | `Mobile__AllowScreenshots` | `true` allows screenshots and screen recording of the app on Android (default `false`) |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
-| `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |
+| `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits: 20 sign-ins and 120 refreshes per client address, 600 requests per signed-in user (per address before sign-in), per minute. Test stacks that run the whole browser suite as one user raise them (see CI) |
 | `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |
 
 Secrets are only ever read from the environment / secret store. Nothing secret is committed.
@@ -138,6 +138,7 @@ maintenance window after taking a backup — do not rely on `MigrateOnStartup`.
 Staging and production run the Compose stack in `deploy/` (TLS proxy, backups, hardened containers) through
 `scripts/build-images.sh <tag>` and `scripts/deploy.sh <environment> <tag>`, which backs up, migrates, checks health and
 rolls back automatically on failure. Server preparation and the release routine: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Before the first production release, work through [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) (what is verified, and what only you can do).
 The mobile app's sign-in, sessions and version checks: [docs/MOBILE_API.md](docs/MOBILE_API.md).
 The root `docker-compose.yml` is a local trial stack only.
 

@@ -58,7 +58,7 @@ write_env "$(openssl rand -hex 16)"
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=rajex-$name")" ]] && pass "preflight failures started nothing" || fail "preflight failures started containers"
 
 # 2. First deployment: no backup (empty database), migrations, all healthy.
-if "$root/scripts/deploy.sh" "$name" "$A" > "$work/out" 2>&1 && grep -q "DEPLOYED $A" "$work/out"; then pass "first deployment"; else fail "first deployment"; tail -30 "$work/out"; fi
+if "$root/scripts/deploy.sh" "$name" "$A" > "$work/out" 2>&1 && grep -q "DEPLOYED $A" "$work/out"; then pass "first deployment"; else fail "first deployment"; tail -n 30 "$work/out"; fi
 grep -q "Empty database: first deployment" "$work/out" && pass "first deployment skips the backup" || fail "first deployment backup handling"
 token="$(api -H 'content-type: application/json' -d "{\"email\":\"deploy-admin@local.test\",\"password\":\"$admin_pass\"}" "$B_URL/api/v1/auth/login" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
 [[ -n "$token" ]] && pass "sign-in through the TLS proxy" || fail "sign-in through the TLS proxy"
@@ -69,7 +69,7 @@ api -o /dev/null -w '%{http_code}' -H "authorization: Bearer $token" -H 'content
 before="$(companies)"
 
 # 3. Upgrade: pre-deployment backup set, new version serving.
-if "$root/scripts/deploy.sh" "$name" "$B" > "$work/out" 2>&1 && grep -q "DEPLOYED $B" "$work/out"; then pass "upgrade deployment"; else fail "upgrade deployment"; tail -30 "$work/out"; fi
+if "$root/scripts/deploy.sh" "$name" "$B" > "$work/out" 2>&1 && grep -q "DEPLOYED $B" "$work/out"; then pass "upgrade deployment"; else fail "upgrade deployment"; tail -n 30 "$work/out"; fi
 set_dir="$(sed -n 's/.*Pre-deployment backup: //p' "$work/out")"
 [[ -n "$set_dir" && -f "$set_dir/manifest.txt" ]] && pass "upgrade took a backup set first" || fail "upgrade took a backup set first"
 [[ "$(cat "$root/deploy/state/$name.tag")" == "$B" ]] && pass "state records the deployed version" || fail "state records the deployed version"
@@ -79,7 +79,7 @@ set_dir="$(sed -n 's/.*Pre-deployment backup: //p' "$work/out")"
 RAJEX_WAIT_SECONDS=60 "$root/scripts/deploy.sh" "$name" "$BAD" > "$work/out" 2>&1
 status=$?
 [[ $status -ne 0 ]] && pass "broken release reported as failed" || fail "broken release reported as failed"
-grep -q "ROLLED BACK to $B" "$work/out" && pass "rolled back to the previous version" || { fail "rolled back to the previous version"; tail -30 "$work/out"; }
+grep -q "ROLLED BACK to $B" "$work/out" && pass "rolled back to the previous version" || { fail "rolled back to the previous version"; tail -n 30 "$work/out"; }
 [[ "$(docker inspect --format '{{.Config.Image}}' "rajex-$name-api-1")" == "rajex-api:$B" ]] && pass "api runs the previous image again" || fail "api runs the previous image again"
 [[ "$(cat "$root/deploy/state/$name.tag")" == "$B" ]] && pass "state still names the previous version" || fail "state still names the previous version"
 api "$B_URL/health/ready" | grep -Eq '"status":"(Healthy|Degraded)"' && pass "service ready after rollback" || fail "service ready after rollback"
@@ -88,7 +88,7 @@ grep -q " $BAD failed " "$root/deploy/state/$name.history" && pass "history reco
 
 # 5. Backups inside the stack: restore drill, and the sidecar's health check.
 compose "$B" exec -T backup /opt/rajex/run.sh drill-now > "$work/out" 2>&1
-grep -q "DRILL PASSED" "$work/out" && pass "restore drill inside the stack" || { fail "restore drill inside the stack"; tail -20 "$work/out"; }
+grep -q "DRILL PASSED" "$work/out" && pass "restore drill inside the stack" || { fail "restore drill inside the stack"; tail -n 20 "$work/out"; }
 compose "$B" exec -T backup /opt/rajex/run.sh health && pass "backup sidecar healthy" || fail "backup sidecar healthy"
 
 # 6. Hardening as deployed.
