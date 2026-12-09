@@ -28,4 +28,11 @@ void main() {
     expect(n('budgets/$id').approvalTarget(RajexApi.approvalKinds), isNull);
     expect(n(null).approvalTarget(RajexApi.approvalKinds), isNull);
   });
+
+  test('status names read as words', () {
+    expect(statusLabel('PendingApproval'), 'Pending approval');
+    expect(statusLabel('Draft'), 'Draft');
+    expect(statusLabel('PartiallyPaid'), 'Partially paid');
+    expect(statusLabel(''), '');
+  });
 }

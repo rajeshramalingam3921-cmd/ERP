@@ -341,6 +341,9 @@ longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. 
   cannot drift apart.
 - Layers: `api/` (HTTP client with token handling, typed models), `state/session.dart` (signed-in state), `screens/`,
   `widgets/`. The refresh token is the only secret on the device (secure storage); the access token lives in memory.
+- `security/`: the app lock (`AppLock`: rules with an injectable clock; `LockGate`: lifecycle, cover and lock screens above
+  the navigator), the device authentication behind an interface (local_auth in the app, fakes in tests) and the Android
+  screen guard (a method channel to `FLAG_SECURE`). The deployment's policy comes from `GET /mobile/config`.
 
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login

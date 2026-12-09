@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:device_info_plus/device_info_plus.dart';
@@ -9,9 +10,15 @@ import 'api/rajex_api.dart';
 import 'api/token_store.dart';
 import 'config.dart';
 import 'screens/company_screen.dart';
+import 'security/app_lock.dart';
+import 'security/device_auth.dart';
+import 'security/lock_gate.dart';
+import 'security/screen_guard.dart';
+import 'security/settings_store.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'state/session.dart';
+import 'util/file_cache.dart';
 import 'widgets/common.dart';
 
 Future<void> main() async {
@@ -22,9 +29,27 @@ Future<void> main() async {
     return;
   }
   final client = ApiClient(baseUrl: config.uri!, store: SecureTokenStore(), device: await describeDevice());
-  final session = AppSession(RajexApi(client));
+  final api = RajexApi(client);
+  final lock = AppLock(auth: LocalDeviceAuth(), settings: SecureSettingsStore());
+  // Start with the policy seen last time (secure by default), then take the server's current one.
+  final cached = await lock.cachedPolicy();
+  await ScreenGuard.apply(allowScreenshots: cached.allowScreenshots);
+  await lock.load(cached);
+  final session = AppSession(api, onSignedOut: AttachmentCache.clear, lock: lock);
   runApp(RajexApp(session: session));
+  unawaited(refreshPolicy(api, lock));
   await session.start();
+}
+
+/// Reads the deployment's app protection settings; offline, the last known ones stay in force.
+Future<void> refreshPolicy(RajexApi api, AppLock lock) async {
+  try {
+    final p = await api.policy();
+    await lock.applyPolicy(p);
+    await ScreenGuard.apply(allowScreenshots: p.allowScreenshots);
+  } on ApiException {
+    // Keep the cached policy.
+  }
 }
 
 /// How this device is named in the user's list of signed-in devices.
@@ -54,6 +79,7 @@ class RajexApp extends StatelessWidget {
         title: 'RAJEX ERP',
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
+        builder: (context, child) => LockGate(child: child!),
         home: const _Root(),
       ),
     );

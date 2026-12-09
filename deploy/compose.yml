@@ -33,6 +33,9 @@ x-api-env: &api-env
   Monitoring__MetricsToken: ${METRICS_TOKEN:-}
   # Oldest mobile app version allowed to sign in or refresh (empty = any); raise it when an app release is mandatory.
   Mobile__MinimumAppVersion: ${MOBILE_MIN_APP_VERSION:-}
+  Mobile__RequireAppLock: ${MOBILE_REQUIRE_APP_LOCK:-false}
+  Mobile__AppLockMinutes: ${MOBILE_APP_LOCK_MINUTES:-5}
+  Mobile__AllowScreenshots: ${MOBILE_ALLOW_SCREENSHOTS:-false}
   Logging__Format: json
   ForwardedHeaders__KnownNetworks: ${RAJEX_SUBNET:-172.28.0.0/24}
   ForwardedHeaders__ForwardLimit: "2"

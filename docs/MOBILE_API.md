@@ -52,7 +52,11 @@ instance that ended it). Changing a password or removing a user's access ends al
 
 ## App versions
 - `GET /api/v1/mobile/config` (no sign-in) → `{ "minimumAppVersion": "1.2.0" | null, "accessTokenMinutes": 15,
-  "sessionDays": 90, "serverTime": "..." }`. Check it at start-up and ask the user to update when the app is older.
+  "sessionDays": 90, "serverTime": "...", "requireAppLock": false, "appLockMinutes": 5, "allowScreenshots": false }`.
+  Check it at start-up and ask the user to update when the app is older.
+- App protection (`Mobile:RequireAppLock`, `Mobile:AppLockMinutes` 1–60, `Mobile:AllowScreenshots`) is applied by the app:
+  the server cannot see the device, so these are device-side measures on top of the server's access control, never instead
+  of it.
 - With `Mobile:MinimumAppVersion` set, sign-in and refresh from an older app (or one that reports no version) answer
   `426 app.update_required`. Versions compare numerically (`1.10.0` > `1.9.0`); `-beta`/`+build` suffixes are ignored.
 

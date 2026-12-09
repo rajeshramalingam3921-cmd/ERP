@@ -3,16 +3,24 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../api/rajex_api.dart';
+import '../security/app_lock.dart';
+import '../security/device_auth.dart';
+import '../security/settings_store.dart';
 
 enum SessionStatus { starting, signedOut, signedIn, updateRequired }
 
 /// Who is signed in and which company they are working in.
 class AppSession extends ChangeNotifier {
-  AppSession(this.api) {
+  AppSession(this.api, {this.onSignedOut, AppLock? lock})
+      : lock = lock ?? AppLock(auth: NoDeviceAuth(), settings: MemorySettingsStore()) {
     api.client.onSessionEnded = _ended;
   }
 
   final RajexApi api;
+  /// The app lock in front of the signed-in screens.
+  final AppLock lock;
+  /// Removes what the signed-in user left on the device (opened attachments). Also run at start.
+  final Future<void> Function()? onSignedOut;
   SessionStatus status = SessionStatus.starting;
   Me? me;
   Membership? company;
@@ -21,6 +29,7 @@ class AppSession extends ChangeNotifier {
   String? updateMessage;
 
   Future<void> start() async {
+    await onSignedOut?.call(); // leftovers from a previous run that ended without signing out
     try {
       if (await api.client.restore()) {
         await _loadMe();
@@ -43,6 +52,7 @@ class AppSession extends ChangeNotifier {
       await api.client.signIn(email, password);
       await _loadMe();
       notice = null;
+      lock.signedIn();
       status = SessionStatus.signedIn;
       notifyListeners();
     } on UpdateRequiredException catch (e) {
@@ -76,6 +86,8 @@ class AppSession extends ChangeNotifier {
   void _ended() => _reset('Your session has ended. Please sign in again.');
 
   void _reset(String message) {
+    onSignedOut?.call();
+    lock.signedOut();
     me = null;
     company = null;
     notice = message;

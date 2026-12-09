@@ -217,7 +217,24 @@ public class DeviceSessionTests(ApiFixture fx)
 
         // Browser sign-in is not affected.
         Assert.Equal(HttpStatusCode.OK, (await api.PostAsync("/api/v1/auth/login", new { email, password = ApiFixture.UserPassword })).Status);
-        Assert.False((await fx.Anonymous().GetAsync("/api/v1/mobile/config")).Body!["minimumAppVersion"] is JsonValue);
+        var defaults = (await fx.Anonymous().GetAsync("/api/v1/mobile/config")).Body!;
+        Assert.False(defaults["minimumAppVersion"] is JsonValue);
+        // App protection defaults: lock offered but not required, 5 minutes, no screenshots.
+        Assert.False(defaults["requireAppLock"]!.GetValue<bool>());
+        Assert.Equal(5, defaults["appLockMinutes"]!.GetValue<int>());
+        Assert.False(defaults["allowScreenshots"]!.GetValue<bool>());
+        Assert.True(cfg.Body!["requireAppLock"] is JsonValue);
+    }
+
+    [PgFact]
+    public async Task App_protection_settings_are_published_to_the_app()
+    {
+        await using var f = With(new() { ["Mobile:RequireAppLock"] = "true", ["Mobile:AppLockMinutes"] = "500", ["Mobile:AllowScreenshots"] = "true" });
+        var cfg = await Client(f).GetAsync("/api/v1/mobile/config");
+        cfg.EnsureOk();
+        Assert.True(cfg.Body!["requireAppLock"]!.GetValue<bool>());
+        Assert.Equal(60, cfg.Body!["appLockMinutes"]!.GetValue<int>()); // capped
+        Assert.True(cfg.Body!["allowScreenshots"]!.GetValue<bool>());
     }
 
     [PgFact]

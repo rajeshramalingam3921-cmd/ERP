@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The launch and normal themes use AppCompat (required by the biometric prompt on Android 8 and older).
+    implementation("androidx.appcompat:appcompat:1.7.1")
+}

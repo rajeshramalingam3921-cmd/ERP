@@ -88,6 +88,16 @@ class ApiClient {
 
   Map<String, String> get _jsonHeaders => {'content-type': 'application/json', 'accept': 'application/json'};
 
+  /// Every request goes through here. Redirects are never followed: a redirect could carry the bearer token or the
+  /// refresh token to another address, and the API never redirects its own calls.
+  Future<http.Response> _send(String method, Uri uri, Map<String, String> headers, [String? body]) async {
+    final req = http.Request(method, uri)
+      ..followRedirects = false
+      ..headers.addAll(headers);
+    if (body != null) req.body = body;
+    return http.Response.fromStream(await _http.send(req));
+  }
+
   Future<http.Response> _raw(Future<http.Response> Function() send) async {
     try {
       return await send().timeout(timeout);
@@ -104,18 +114,21 @@ class ApiClient {
       final d = jsonDecode(utf8.decode(r.bodyBytes));
       if (d is Map<String, dynamic>) body = d;
     } catch (_) {}
-    final code = body?['code'] as String? ?? (r.statusCode == 429 ? 'rate_limited' : 'http_${r.statusCode}');
-    var message = body?['title'] as String? ?? body?['message'] as String? ?? _defaultMessage(r.statusCode);
+    final c = body?['code'];
+    final code = c is String ? c : (r.statusCode == 429 ? 'rate_limited' : 'http_${r.statusCode}');
+    final title = body?['title'], text = body?['message'];
+    var message = title is String ? title : text is String ? text : _defaultMessage(r.statusCode);
     final errors = <String, List<String>>{};
     final raw = body?['errors'];
     if (raw is Map) {
       for (final e in raw.entries) {
-        errors[e.key.toString()] = (e.value as List).map((x) => x.toString()).toList();
+        final v = e.value;
+        errors[e.key.toString()] = v is List ? v.map((x) => x.toString()).toList() : [v.toString()];
       }
       if (errors.isNotEmpty) message = '$message ${errors.values.expand((x) => x).join(' ')}';
     }
     if (r.statusCode == 426) return UpdateRequiredException(message);
-    return ApiException(r.statusCode, code, message, correlationId: body?['correlationId'] as String?, fieldErrors: errors);
+    return ApiException(r.statusCode, code, message, correlationId: body?['correlationId'] is String ? body!['correlationId'] as String : null, fieldErrors: errors);
   }
 
   static String _defaultMessage(int status) => switch (status) {
@@ -131,7 +144,7 @@ class ApiClient {
 
   Future<SignedInUser> signIn(String email, String password) async {
     final installationId = await store.installationId();
-    final r = await _raw(() => _http.post(_uri('/api/v1/auth/mobile/login'), headers: _jsonHeaders, body: jsonEncode({
+    final r = await _raw(() => _send('POST', _uri('/api/v1/auth/mobile/login'), _jsonHeaders, jsonEncode({
           'email': email.trim(),
           'password': password,
           'device': {
@@ -161,8 +174,8 @@ class ApiClient {
       try {
         final token = await store.readRefreshToken();
         if (token == null) return false;
-        final r = await _raw(() => _http.post(_uri('/api/v1/auth/mobile/refresh'), headers: _jsonHeaders,
-            body: jsonEncode({'refreshToken': token, 'appVersion': device.appVersion})));
+        final r = await _raw(() => _send('POST', _uri('/api/v1/auth/mobile/refresh'), _jsonHeaders,
+            jsonEncode({'refreshToken': token, 'appVersion': device.appVersion})));
         if (r.statusCode == 200) {
           await _accept(r);
           return true;
@@ -190,7 +203,7 @@ class ApiClient {
     await _clear();
     if (token == null) return;
     try {
-      await _raw(() => _http.post(_uri('/api/v1/auth/logout'), headers: _jsonHeaders, body: jsonEncode({'refreshToken': token})));
+      await _raw(() => _send('POST', _uri('/api/v1/auth/logout'), _jsonHeaders, jsonEncode({'refreshToken': token})));
     } on ApiException {
       // Offline: the session will end at its expiry; the tokens are already gone from this device.
     }
@@ -209,8 +222,15 @@ class ApiClient {
         throw _ended();
       }
     }
-    if (r.statusCode >= 400) throw errorOf(r);
+    if (r.statusCode < 200 || r.statusCode >= 300) throw errorOf(r); // including redirects, which are not followed
     return r;
+  }
+
+  /// A call that needs no sign-in (the app's settings published by the server).
+  Future<dynamic> getPublic(String path) async {
+    final r = await _raw(() => _send('GET', _uri(path), _jsonHeaders));
+    if (r.statusCode != 200) throw errorOf(r);
+    return _json(r);
   }
 
   SessionEndedException _ended() {
@@ -221,15 +241,15 @@ class ApiClient {
   static dynamic _json(http.Response r) => r.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
 
   Future<dynamic> get(String path, {Map<String, String?>? query}) async =>
-      _json(await _authorized((a) => _http.get(_uri(path, query), headers: {..._jsonHeaders, ...a})));
+      _json(await _authorized((a) => _send('GET', _uri(path, query), {..._jsonHeaders, ...a})));
 
   Future<dynamic> post(String path, [Object? body]) async =>
-      _json(await _authorized((a) => _http.post(_uri(path), headers: {..._jsonHeaders, ...a}, body: jsonEncode(body ?? {}))));
+      _json(await _authorized((a) => _send('POST', _uri(path), {..._jsonHeaders, ...a}, jsonEncode(body ?? {}))));
 
-  Future<dynamic> delete(String path) async => _json(await _authorized((a) => _http.delete(_uri(path), headers: {..._jsonHeaders, ...a})));
+  Future<dynamic> delete(String path) async => _json(await _authorized((a) => _send('DELETE', _uri(path), {..._jsonHeaders, ...a})));
 
   Future<Download> download(String path) async {
-    final r = await _authorized((a) => _http.get(_uri(path), headers: a));
+    final r = await _authorized((a) => _send('GET', _uri(path), a));
     return Download(r.bodyBytes, _fileName(r.headers['content-disposition']) ?? 'download', r.headers['content-type'] ?? 'application/octet-stream');
   }
 
@@ -237,6 +257,7 @@ class ApiClient {
   Future<dynamic> upload(String path, Map<String, String> fields, String fileName, Uint8List bytes) async {
     final r = await _authorized((a) async {
       final req = http.MultipartRequest('POST', _uri(path))
+        ..followRedirects = false
         ..headers.addAll({'accept': 'application/json', ...a})
         ..fields.addAll(fields)
         ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));

@@ -100,6 +100,9 @@ backward compatible (they add tables/columns; the older build ignores them). If 
   **Users → Devices → Sign out of all devices**); its tokens stop working within seconds. Ask the user to change their
   password if the device was unlocked. Audit entries: `auth.session_revoked`, `user.sessions_revoked`.
 - Forcing an app update: set `Mobile__MinimumAppVersion` and restart; older apps are told to update at their next refresh.
+- Requiring the app lock: set `Mobile__RequireAppLock=true` (and `Mobile__AppLockMinutes`) and restart; apps apply it the next
+  time they start with a connection. Phones without a screen lock then cannot open the app until one is set. This is a
+  device-side measure: if a phone may be in the wrong hands, sign its session out (above) — that is enforced by the server.
 - Suspected credential leak: rotate the key, deactivate the affected users in Users & roles, review `Audit log`.
 
 ## 4. Logs

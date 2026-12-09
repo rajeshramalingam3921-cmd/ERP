@@ -42,6 +42,16 @@ public class MobileOptions
 {
     /// <summary>Oldest app version (e.g. "1.2.0") allowed to sign in or refresh; older apps get 426 app.update_required. Empty = any.</summary>
     public string? MinimumAppVersion { get; set; }
+
+    /// <summary>The app must be unlocked with the device's biometrics or screen lock; users cannot turn the app lock off.
+    /// Enforced by the app (the server cannot see the device); access control stays on the server.</summary>
+    public bool RequireAppLock { get; set; }
+
+    /// <summary>Longest time (minutes) the app may stay unlocked while in the background or unused; users may choose less. 1–60.</summary>
+    public int AppLockMinutes { get; set; } = 5;
+
+    /// <summary>Allow screenshots and screen recording of the app (Android). Off by default: financial data stays off shared screens.</summary>
+    public bool AllowScreenshots { get; set; }
 }
 
 /// <summary>The app's own description of the device, sent when it signs in.</summary>

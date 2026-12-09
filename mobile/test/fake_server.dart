@@ -50,7 +50,7 @@ class FakeServer {
         requests.add(r);
         final h = handlers['${r.method} ${r.url.path}'];
         if (h == null) return problem(404, 'not_found', 'Not found.');
-        if (!r.url.path.startsWith('/api/v1/auth/mobile/') && !r.url.path.endsWith('/logout') && !authorized(r)) return http.Response('', 401);
+        if (!r.url.path.startsWith('/api/v1/auth/mobile/') && r.url.path != '/api/v1/mobile/config' && !r.url.path.endsWith('/logout') && !authorized(r)) return http.Response('', 401);
         return h(r);
       });
 }

@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../api/models.dart';
+import '../util/file_cache.dart';
 import '../util/format.dart';
 import 'common.dart';
 
@@ -37,13 +37,12 @@ class _AttachmentsSectionState extends State<AttachmentsSection> {
     }
   }
 
-  /// Downloads into the app's private cache (removed with the app, not visible to other apps) and opens it.
+  /// Downloads into the app's private temporary folder (cleared at sign-out, see [AttachmentCache]) and opens it.
   Future<void> _open(AttachmentItem a) async {
     setState(() => _busy = a.id);
     try {
       final d = await context.api.downloadAttachment(context.companyId, a.id);
-      final dir = Directory('${(await getTemporaryDirectory()).path}/attachments');
-      await dir.create(recursive: true);
+      final dir = await AttachmentCache.directory();
       final safe = a.fileName.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
       final file = File('${dir.path}/${a.id.substring(0, 8)}_$safe');
       await file.writeAsBytes(d.bytes, flush: true);

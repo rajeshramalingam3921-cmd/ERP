@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'api_client.dart';
+import '../security/app_lock.dart';
 import 'models.dart';
 
 /// The calls the app makes. Every permission is decided by the server; the app only hides what it cannot use.
@@ -14,6 +15,9 @@ class RajexApi {
   };
 
   String _c(String companyId) => '/api/v1/companies/$companyId';
+
+  /// App protection settings of the deployment (app lock, screenshots); readable before signing in.
+  Future<MobilePolicy> policy() async => MobilePolicy.fromJson(await client.getPublic('/api/v1/mobile/config') as Map<String, dynamic>);
 
   Future<Me> me() async => Me.fromJson(await client.get('/api/v1/auth/me') as Map<String, dynamic>);
 

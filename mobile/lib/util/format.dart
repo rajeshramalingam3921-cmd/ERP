@@ -3,6 +3,12 @@ import 'package:intl/intl.dart';
 final _inr = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
 final _compact = NumberFormat.compactCurrency(locale: 'en_IN', symbol: '₹', decimalDigits: 1);
 
+/// "PendingApproval" → "Pending approval": the server's status names, readable.
+String statusLabel(String status) {
+  final words = status.replaceAllMapped(RegExp(r'(?<=[a-z])(?=[A-Z])'), (_) => ' ').toLowerCase();
+  return words.isEmpty ? status : '${words[0].toUpperCase()}${words.substring(1)}';
+}
+
 String money(num? v) => v == null ? '' : (v < 0 ? '−${_inr.format(-v)}' : _inr.format(v));
 String moneyCompact(num? v) => v == null ? '' : _compact.format(v);
 String day(DateTime d) => DateFormat('d MMM yyyy').format(d);

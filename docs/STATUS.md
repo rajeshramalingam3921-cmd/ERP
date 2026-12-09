@@ -292,7 +292,7 @@ Plan (each step is built, tested and pushed before the next):
 3. **Deployment automation: staging/production configuration, deploy with pre-deploy backup, health check and rollback, CI** — delivered, see below
 4. **API support for mobile clients: native sign-in and device sessions** — delivered, see below
 5. **Flutter app: sign-in, dashboard, approvals, notifications, attachments** — delivered, see below
-6. Mobile security and testing
+6. **Mobile security and testing** — delivered, see below
 7. Production release checklist and final verification
 
 | Area | Delivered in step 1 |
@@ -356,6 +356,24 @@ download is blocked by this environment's network policy and iOS builds need mac
 Flutter's widget tests against a scripted server, not against the running API. Not built: push notifications, biometric
 unlock and screen-capture protection (step 6), offline use, creating documents from the phone, store listings and release
 signing (need your developer accounts and signing keys).
+
+| Area | Delivered in step 6 |
+|---|---|
+| App lock | Fingerprint, face or device screen lock (PIN/pattern/password accepted, so a failed fingerprint never locks the user out). On by default where the phone has a screen lock; asks at start with a stored session, after the chosen time away (immediately, 1, 5 … minutes) and after that time without a touch while open. Turning it off needs the device authentication. The system prompt pausing the app does not lock it again; a first start without a session never asks. Lock screen keeps the app's state underneath (not visible, not touchable) and offers sign-out |
+| Server policy | `Mobile__RequireAppLock` (users cannot turn the lock off; phones without a screen lock cannot open the app), `Mobile__AppLockMinutes` (maximum, 1–60, default 5), `Mobile__AllowScreenshots` (default off), published in `GET /mobile/config` and cached for offline starts. In the deployment env files (production example: lock required) |
+| Screen protection | Android `FLAG_SECURE` from the first frame (screenshots, recording, app-switcher preview) unless allowed; both platforms show a cover instead of figures when the app leaves the foreground |
+| Security review fixes | Redirects are no longer followed (one could have forwarded the bearer or refresh token), and a redirect answer is an error instead of an empty success; error bodies of an unexpected shape no longer break error handling; opened attachments are deleted at sign-out, session end and start; statuses shown as words ("Pending approval") |
+| Live tests | `mobile/test/live` (11): the app's own API code against the running API — policy before sign-in, device sign-in, wrong password message, company/user setup, inbox and details, attachment uploaded in the office and opened on the phone, maker-checker refusal with the server's message, reject needs a reason (a rejected journal returns to Draft with its reason), approval posts once on retry (trial balance checked), dashboard figures, notification reaches the approver and is marked read, administrator sign-out ends the app's session within seconds, outdated app asked to update. **Passed 11/11 here** against the published API on a fresh database; added to the CI e2e job |
+| Tests | Flutter: 42 (was 21): lock rules with a controlled clock, lock and blocked screens, app-switcher cover, security settings, policy from the server and offline, redirects against a real local HTTP server, error parsing, file clean-up. Backend: 1 new (policy settings and the 60-minute cap) plus the config defaults |
+
+Found by the live tests (the scripted server had it wrong): the request notification is created only while the document is
+still waiting when the worker runs, and a rejected journal goes back to Draft. Neither was a server defect.
+
+Not verified in step 6: the app still has **not been built or run on a device** (Android SDK download blocked here; iOS
+needs macOS), so the native parts — `FlutterFragmentActivity`, `FLAG_SECURE`, the AppCompat themes and the biometric prompt —
+are written to the plugins' instructions but unproven; checking them on real Android and iOS phones is in the release
+checklist. Not built: certificate pinning (by decision, see `mobile/README.md`), root/jailbreak detection, push
+notifications.
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -583,7 +601,7 @@ API → UI → integration + e2e tests → docs.
 - [ ] Production host name, DNS and certificate e-mail decided; TLS and HSTS verified on the real domain
 - [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`
 - [ ] CI run green on GitHub; staging server prepared per `docs/DEPLOYMENT.md`; first staging deployment and browser tests against it
-- [ ] Mobile app: built and tested on real Android and iOS devices against staging; release signing keys and store accounts (yours) set up; `RAJEX_API_URL` of production in the release build
+- [ ] Mobile app: built and tested on real Android and iOS devices against staging (including app lock, biometric prompt, screenshot blocking and the app-switcher cover); release signing keys and store accounts (yours) set up; `RAJEX_API_URL` of production in the release build
 - [ ] Phase 8 complete and verified; GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional
 - [ ] E-invoice / e-way bill: authorised provider chosen, adapter built to the current schema, credentials in the secret store, sandbox end-to-end tests passed — until then the feature stays non-operational

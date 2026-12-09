@@ -84,7 +84,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
       if (i.subtitle != null) Text(i.subtitle!),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 4, children: [
-        Chip(label: Text(i.status), key: const Key('status')),
+        Chip(label: Text(statusLabel(i.status)), key: const Key('status')),
         if (i.branchCode != null) Chip(label: Text(i.branchCode!)),
         Chip(label: Text(day(i.date))),
       ]),

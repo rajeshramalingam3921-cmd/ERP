@@ -5,6 +5,7 @@ import 'approvals_screen.dart';
 import 'dashboard_screen.dart';
 import 'devices_screen.dart';
 import 'notifications_screen.dart';
+import 'security_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -44,12 +45,14 @@ class _HomeScreenState extends State<HomeScreen> {
               switch (v) {
                 case 'company': s.selectCompany(null);
                 case 'devices': await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevicesScreen()));
+                case 'security': await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SecurityScreen()));
                 case 'signout': await s.signOut();
               }
             },
             itemBuilder: (_) => [
               if (companies > 1) const PopupMenuItem(value: 'company', child: Text('Switch company')),
               const PopupMenuItem(value: 'devices', child: Text('Signed-in devices')),
+              const PopupMenuItem(value: 'security', child: Text('Security')),
               const PopupMenuItem(value: 'signout', child: Text('Sign out')),
             ],
           ),

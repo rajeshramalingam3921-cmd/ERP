@@ -87,6 +87,7 @@ jobs:
           Bootstrap__AdminEmail: e2e-admin@ci.test
           Bootstrap__AdminPassword: E2e-Admin-Pass-1
           Storage__LocalPath: ${{ runner.temp }}/rajex-files
+          Mobile__MinimumAppVersion: "0.1.0"
       - name: Build and start web
         working-directory: frontend
         run: |
@@ -99,6 +100,16 @@ jobs:
       - name: Run end-to-end tests
         working-directory: frontend
         run: npm run e2e
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.2, channel: stable, cache: true }
+      - name: Mobile app API code against the running API
+        working-directory: mobile
+        run: flutter pub get && flutter test test/live
+        env:
+          RAJEX_LIVE_API: http://localhost:5080
+          RAJEX_LIVE_ADMIN_EMAIL: e2e-admin@ci.test
+          RAJEX_LIVE_ADMIN_PASSWORD: E2e-Admin-Pass-1
+          RAJEX_LIVE_MIN_VERSION: "0.1.0"
       - name: Backup, restore and verify drill on the e2e database
         run: |
           sudo apt-get install -y postgresql-client-16 > /dev/null

@@ -61,9 +61,9 @@ FakeServer server({int companies = 1}) {
   return s;
 }
 
-Future<AppSession> pumpApp(WidgetTester tester, FakeServer s, {String? refreshToken}) async {
+Future<AppSession> pumpApp(WidgetTester tester, FakeServer s, {String? refreshToken, Future<void> Function()? onSignedOut}) async {
   final client = ApiClient(baseUrl: Uri.parse('https://erp.example.com'), store: MemoryTokenStore(refreshToken: refreshToken), device: device, httpClient: s.client);
-  final session = AppSession(RajexApi(client));
+  final session = AppSession(RajexApi(client), onSignedOut: onSignedOut);
   await tester.pumpWidget(RajexApp(session: session));
   await session.start();
   await tester.pumpAndSettle();
@@ -162,7 +162,7 @@ void main() {
     await tester.tap(find.byKey(const Key('confirm')));
     await tester.pumpAndSettle();
     expect(find.text('The maker of a journal cannot approve it.'), findsOneWidget);
-    expect(find.text('PendingApproval'), findsOneWidget);
+    expect(find.text('Pending approval'), findsOneWidget);
   });
 
   testWidgets('a notification opens its approval and is marked read', (tester) async {
@@ -195,5 +195,26 @@ void main() {
     await pumpApp(tester, s, refreshToken: 'refresh-1');
     expect(find.text('Update required'), findsOneWidget);
     expect(find.text('Update to 2.0.0 or later.'), findsOneWidget);
+  });
+
+  testWidgets('opened files are removed at start, at sign-out and when the session ends', (tester) async {
+    var cleared = 0;
+    Future<void> clear() async => cleared++;
+    final s = server();
+    await pumpApp(tester, s, refreshToken: 'refresh-1', onSignedOut: clear);
+    expect(cleared, 1); // at start
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(cleared, 2);
+    await signIn(tester);
+    s.accessToken = 'revoked';
+    s.handlers['POST /api/v1/auth/mobile/refresh'] = (_) => FakeServer.problem(401, 'unauthorized', 'Session expired.');
+    await tester.tap(find.text('Approvals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Owner capital'));
+    await tester.pumpAndSettle();
+    expect(cleared, 3);
   });
 }

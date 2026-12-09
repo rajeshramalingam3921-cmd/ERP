@@ -13,5 +13,6 @@ public class MobileController(IOptions<MobileOptions> mobile, IOptions<JwtOption
 {
     [HttpGet("config")]
     public MobileConfigResponse Config() => new(string.IsNullOrWhiteSpace(mobile.Value.MinimumAppVersion) ? null : mobile.Value.MinimumAppVersion.Trim(),
-        jwt.Value.AccessTokenMinutes, jwt.Value.MobileSessionDays, DateTimeOffset.UtcNow);
+        jwt.Value.AccessTokenMinutes, jwt.Value.MobileSessionDays, DateTimeOffset.UtcNow,
+        mobile.Value.RequireAppLock, Math.Clamp(mobile.Value.AppLockMinutes, 1, 60), mobile.Value.AllowScreenshots);
 }

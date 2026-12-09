@@ -116,6 +116,9 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Jwt__WebSessionDays` / `Jwt__MobileSessionDays` / `Jwt__MobileRefreshTokenDays` | Absolute session lifetime for browsers (30) and the app (90); lifetime of each app refresh token (30) |
 | `Jwt__MaxSessionsPerUser` | Live sessions (browsers + devices) per user, default 20; beyond it the least recently used ends. 0 = no limit |
 | `Mobile__MinimumAppVersion` | Oldest mobile app version allowed to sign in or refresh (e.g. `1.2.0`); older apps get 426. Empty = any |
+| `Mobile__RequireAppLock` | `true`: the app must be unlocked with the phone's fingerprint, face or screen lock, and users cannot turn the lock off (default `false`: on by default, user may turn it off) |
+| `Mobile__AppLockMinutes` | Longest time the app stays unlocked while away or untouched, 1–60 (default 5); users may choose less |
+| `Mobile__AllowScreenshots` | `true` allows screenshots and screen recording of the app on Android (default `false`) |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |
 | `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |
