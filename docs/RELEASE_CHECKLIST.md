@@ -37,7 +37,9 @@ Found and fixed during this verification:
   3. The step that prints logs on failure used a `tail` form the newer runner rejects. It now works, and failure
      screenshots and logs are uploaded as an artifact.
 
-- **The CI run after this commit** is the proof that GitHub is green again. Check it before release (item B1).
+- **GitHub CI is green again:** run 48350087409 on commit `9c424ad` passed every job (backend, frontend, mobile, e2e
+  with the browser suite, mobile live tests and backup drill, and deploy). Check the run of the release commit too
+  (item B1).
 
 Not verifiable here:
 

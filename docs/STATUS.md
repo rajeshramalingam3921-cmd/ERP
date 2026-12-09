@@ -387,8 +387,8 @@ backend 300 passed (build with warnings as errors clean, no vulnerable NuGet pac
 clean, npm audit 0; browser suite 19 passed on an empty database; Flutter analyze clean, 42 tests passed, live API tests
 11 passed; backup/restore drill 28 passed; deployment test in containers 29 passed (images built from this branch).
 On GitHub, the run of the previous commit had backend, frontend, mobile, deploy green and the browser suite and the
-mobile live tests passing in the e2e job (it then failed at the backup-drill package install, fixed here). The run of
-this commit has to be checked green before release (release checklist B1).
+mobile live tests passing in the e2e job (it then failed at the backup-drill package install, fixed here). With the
+fixes, GitHub run 48350087409 on `9c424ad` passed all five jobs (backend, frontend, mobile, e2e, deploy).
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -617,7 +617,8 @@ The full list, with go-live steps, is `docs/RELEASE_CHECKLIST.md`. Summary:
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] Production host name, DNS and certificate e-mail decided; TLS and HSTS verified on the real domain
 - [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`
-- [ ] CI run green on GitHub; staging server prepared per `docs/DEPLOYMENT.md`; first staging deployment and browser tests against it
+- [x] CI run green on GitHub (run 48350087409, all jobs)
+- [ ] Staging server prepared per `docs/DEPLOYMENT.md`; first staging deployment and browser tests against it
 - [ ] Mobile app: built and tested on real Android and iOS devices against staging (including app lock, biometric prompt, screenshot blocking and the app-switcher cover); release signing keys and store accounts (yours) set up; `RAJEX_API_URL` of production in the release build
 - [x] Phase 8 complete and verified in the build environment (see 7b and `docs/RELEASE_CHECKLIST.md` part A)
 - [ ] GST/TDS rules verified against current official requirements
