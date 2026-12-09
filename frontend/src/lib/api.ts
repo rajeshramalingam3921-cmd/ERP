@@ -13,7 +13,9 @@ export class ApiError extends Error {
       if (first.length) return first.slice(0, 3).join(" ");
     }
     if (status === 429) return "Too many requests. Please wait a moment and try again.";
-    return p.title ?? `Request failed (${status}).`;
+    const text = p.title ?? `Request failed (${status}).`;
+    // Server faults carry the correlation id so a support report can be matched to the log line.
+    return status >= 500 && p.correlationId ? `${text} Reference: ${p.correlationId}.` : text;
   }
 }
 

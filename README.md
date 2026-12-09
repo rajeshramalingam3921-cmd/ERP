@@ -104,6 +104,9 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Email__Smtp__Username` / `Email__Smtp__Password` | SMTP credentials — from the secret store only, never committed |
 | `Storage__LocalPath` | Directory for document attachments (a mounted, backed-up volume in production). **Unset outside Development/Testing = attachments off** (uploads answer 503 `storage.not_configured`); Development and Testing default to `App_Data/attachments` under the API's content root |
 | `Attachments__MaxBytes` | Largest attachment accepted, in bytes (default 10 MB; 1 KB–31 MB) |
+| `Monitoring__MetricsToken` | Bearer token for `GET /metrics` (Prometheus format). **Unset = no metrics endpoint** (404). From the secret store |
+| `Monitoring__SlowRequestMs` / `WorkerStallSeconds` | Slow-request warning threshold (2000 ms); worker reported stalled after this many seconds without a good cycle (120) |
+| `Logging__Format` | `json` = one JSON log object per line (for log collectors); default is plain console text |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
 | `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits (per IP for auth/refresh, per user otherwise) |
 | `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |
@@ -118,6 +121,11 @@ RAJEX_DB="<connection string>" dotnet ef database update -p src/Rajex.Infrastruc
 ```
 For production, generate a reviewed SQL script (`dotnet ef migrations script --idempotent`) and apply it in a
 maintenance window after taking a backup — do not rely on `MigrateOnStartup`.
+
+## Monitoring
+`/health/live` (process up), `/health/ready` (database, pending migrations, attachment storage, notification worker,
+e-mail outbox; 200 Healthy/Degraded, 503 Unhealthy) and `/metrics` (with `Monitoring__MetricsToken`). What each check and
+metric means, suggested alerts and recovery steps: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Backup and restore
 ```bash

@@ -35,6 +35,13 @@ builder.Services.Configure<JwtOptions>(o =>
 });
 
 builder.Services.AddRajexInfrastructure(connectionString);
+builder.Services.AddRajexMonitoring(config);
+// Logging:Format=json writes one JSON object per line (with the correlation-id scope) for log collectors.
+if (string.Equals(config["Logging:Format"], "json", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o => { o.IncludeScopes = true; o.UseUtcTimestamp = true; o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ"; });
+}
 builder.Services.Configure<Rajex.Infrastructure.Services.Notifications.NotificationOptions>(config.GetSection("Notifications"));
 var smtp = config.GetSection("Email:Smtp").Get<Rajex.Infrastructure.Services.Notifications.SmtpOptions>() ?? new();
 smtp.Validate();
@@ -109,6 +116,7 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ErrorHandlingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing")) app.UseHsts();
@@ -121,7 +129,9 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
+// Kept for existing probes (database only); new deployments use /health/live and /health/ready.
 app.MapGet("/health", async (RajexDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503));
+app.MapRajexMonitoring();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {

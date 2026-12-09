@@ -11,6 +11,8 @@ public interface IFileStorage
     bool IsConfigured { get; }
     Task SaveAsync(string key, Stream content, CancellationToken ct);
     Task<Stream> OpenReadAsync(string key, CancellationToken ct);
+    /// <summary>Health probe: throws when the store cannot be written and read back right now.</summary>
+    Task CheckAsync(CancellationToken ct);
 }
 
 public sealed class StorageNotConfiguredException() : Exception("No file storage is configured on this server.");
@@ -21,6 +23,7 @@ public sealed class UnconfiguredFileStorage : IFileStorage
     public bool IsConfigured => false;
     public Task SaveAsync(string key, Stream content, CancellationToken ct) => throw new StorageNotConfiguredException();
     public Task<Stream> OpenReadAsync(string key, CancellationToken ct) => throw new StorageNotConfiguredException();
+    public Task CheckAsync(CancellationToken ct) => throw new StorageNotConfiguredException();
 }
 
 /// <summary>Files under one root directory. Writes go to a temporary file first and are moved into place, so a half-written file is never visible.</summary>
@@ -66,4 +69,20 @@ public sealed class LocalFileStorage : IFileStorage
 
     public Task<Stream> OpenReadAsync(string key, CancellationToken ct) =>
         Task.FromResult<Stream>(new FileStream(PathFor(key), FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true));
+
+    /// <summary>Writes, reads back and deletes a small probe file in the root (outside the key space, which has no dots).</summary>
+    public async Task CheckAsync(CancellationToken ct)
+    {
+        var probe = Path.Combine(root, $".health-{Guid.NewGuid():N}");
+        try
+        {
+            await File.WriteAllBytesAsync(probe, [1, 2, 3], ct);
+            var back = await File.ReadAllBytesAsync(probe, ct);
+            if (back.Length != 3) throw new IOException("Storage probe read back the wrong content.");
+        }
+        finally
+        {
+            if (File.Exists(probe)) File.Delete(probe);
+        }
+    }
 }

@@ -306,6 +306,15 @@ longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. 
   is soft (who, when, reason) and audited with uploads (`attachment.added` / `attachment.removed`); a database trigger
   rejects deletes and any change except setting the removal fields once. Downloads are sent as `attachment` with `nosniff`.
 
+## Monitoring (Phase 8)
+- Liveness (`/health/live`) never touches dependencies; readiness (`/health/ready`) runs the database, migrations,
+  storage, worker-heartbeat and e-mail-outbox checks. Impaired optional parts (attachments, notifications, e-mail) are
+  Degraded and keep the instance in service; only the database and schema make it Unhealthy.
+- Request metrics are counted in process (`AppMetrics`) and exported with database-derived gauges on `/metrics`
+  behind a bearer token; nothing is exposed without configuration. The worker records a heartbeat each cycle.
+- Request logs use route templates, not raw paths, so document ids and query strings are not logged. Operations
+  procedures: `docs/RUNBOOK.md`.
+
 ## Security controls (implemented)
 PBKDF2 password hashing (ASP.NET Core Identity hasher), password policy, account lockout, generic login
 errors with timing equalisation, refresh-token rotation with reuse detection (revokes the token family),

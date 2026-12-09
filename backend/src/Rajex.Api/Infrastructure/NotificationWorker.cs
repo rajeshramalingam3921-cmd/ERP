@@ -4,7 +4,7 @@ using Rajex.Infrastructure.Services.Notifications;
 namespace Rajex.Api.Infrastructure;
 
 /// <summary>Background loop: turn new audit entries into notifications, run the hourly condition checks and send due e-mails.</summary>
-public sealed class NotificationWorker(IServiceScopeFactory scopes, IOptions<NotificationOptions> options, ILogger<NotificationWorker> log) : BackgroundService
+public sealed class NotificationWorker(IServiceScopeFactory scopes, IOptions<NotificationOptions> options, WorkerHeartbeat beat, ILogger<NotificationWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -23,9 +23,10 @@ public sealed class NotificationWorker(IServiceScopeFactory scopes, IOptions<Not
                     nextScan = DateTimeOffset.UtcNow.AddMinutes(Math.Max(1, o.ConditionScanMinutes));
                 }
                 await sp.GetRequiredService<EmailDispatcher>().SendDueAsync(stop);
+                beat.Success();
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
-            catch (Exception ex) { log.LogError(ex, "Notification worker cycle failed"); }
+            catch (Exception ex) { beat.Failure(); log.LogError(ex, "Notification worker cycle failed"); }
             try { await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, o.PollSeconds)), stop); }
             catch (OperationCanceledException) { break; }
         }

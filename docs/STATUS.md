@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (step 1 of 7: backup and restore verification)._
+_Last updated: 2026-12-09 — Phase 7 delivered; Phase 8 in progress (steps 1–2 of 7: backup and restore verification, monitoring and recovery)._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -288,7 +288,7 @@ record). Backups of the storage directory must be arranged with the database bac
 
 Plan (each step is built, tested and pushed before the next):
 1. **Backup and restore verification** — delivered, see below
-2. Monitoring and recovery: readiness checks, metrics, runbook
+2. **Monitoring and recovery: readiness checks, metrics, runbook** — delivered, see below
 3. Deployment automation: staging/production configuration, deploy with pre-deploy backup, health check and rollback, CI
 4. API support for mobile clients: native sign-in and device sessions
 5. Flutter app: sign-in, dashboard, approvals, notifications, attachments
@@ -307,6 +307,17 @@ Verified here: the test passed 28/28 against the Phase 7 browser-test database (
 after the environment restarted. Not done in step 1: scheduling (cron/systemd timers or the hosting provider's jobs), off-site copies
 and encryption of backup sets, and point-in-time recovery (WAL archiving). These depend on the hosting choice and are listed in the
 release checklist.
+
+| Area | Delivered in step 2 |
+|---|---|
+| Health | `/health/live` (no dependencies, so a database outage does not restart containers in a loop) and `/health/ready` with five checks: database (5 s timeout), migrations not yet applied (Unhealthy), attachment storage writable (write/read/delete probe; Degraded), notification worker heartbeat (Degraded when stalled or failing 3 times), e-mail outbox (Degraded on a failure in 24 h or a message 30 min overdue). Degraded answers 200 and names the impaired part; Unhealthy answers 503. Descriptions are fixed texts; error details go only to the log. `/health` kept for existing probes |
+| Metrics | `/metrics` in Prometheus text format, only with `Monitoring__MetricsToken` (constant-time comparison; 404 when unset, 401 on a wrong token): requests by method and status class, latency histogram, uptime, memory, thread-pool queue, worker heartbeat and failures, notification backlog, e-mail outbox, storage and database status |
+| Logging | One line per request with the route template (no ids or query strings), status and duration in the correlation scope; slow requests as warnings; `Logging__Format=json` for one JSON object per line. Server-error messages in the web app now show the correlation id as "Reference: …" |
+| Recovery | An API started while the database is down now starts and reports not-ready instead of exiting (first-administrator setup touches the database only when configured). `docs/RUNBOOK.md`: meaning of every check and metric, suggested alert rules, and procedures for database outage, pending migrations, storage, stalled worker, e-mail failures, restore from backup, deployment rollback, lockouts and key rotation |
+| Tests | 6 new (live/ready, broken and unconfigured storage without leaking details, unreachable database → 503 while live stays 200, stalled and failing worker, failed e-mail, metrics token and content, storage probe cleanup). Checked by hand on the published API: readiness all Healthy with the worker running, metrics 401 without the token, JSON log lines with correlation ids and no secrets |
+
+Not in step 2: an alerting system or dashboards (Prometheus/Grafana, an uptime service) — the endpoints and suggested rules are
+ready for whichever the hosting provides; distributed tracing; log shipping.
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 
@@ -532,7 +543,7 @@ API → UI → integration + e2e tests → docs.
 - [ ] Managed PostgreSQL (or a server) with scheduled `backup.sh`, weekly `backup-drill.sh`, off-site encrypted copies of backup sets, and point-in-time recovery decided
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] TLS termination + `KnownProxies` configured; HSTS verified
-- [ ] Central logging/monitoring and alerting (health endpoint exists at `/health`)
+- [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`
 - [ ] CI run green on GitHub; staging environment; release process
 - [ ] Phase 8 complete and verified; GST/TDS rules verified against current official requirements
 - [ ] Each company's tax setup (rate slabs, TDS sections and thresholds, B2CL limit, HSN digits, LUT) entered and reviewed by a tax professional

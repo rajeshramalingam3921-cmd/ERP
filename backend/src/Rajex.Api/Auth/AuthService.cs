@@ -150,6 +150,11 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
 
 public static class BootstrapAdmin
 {
+    private static async Task<bool> CanCheckAsync(RajexDbContext db)
+    {
+        try { return await db.Database.CanConnectAsync(); } catch { return false; }
+    }
+
     /// <summary>Creates the first system administrator from configuration when the database has no users.</summary>
     public static async Task EnsureAsync(IServiceProvider sp, IConfiguration config, ILogger logger)
     {
@@ -157,12 +162,15 @@ public static class BootstrapAdmin
         var password = config["Bootstrap:AdminPassword"];
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RajexDbContext>();
-        if (await db.Users.AnyAsync()) return;
+        // Without bootstrap settings there is nothing to do, so the database is not touched: an instance whose database
+        // is briefly unavailable still starts and reports "not ready" on /health/ready instead of crashing.
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            logger.LogWarning("No users exist. Set Bootstrap__AdminEmail and Bootstrap__AdminPassword to create the first administrator.");
+            if (await CanCheckAsync(db) && !await db.Users.AnyAsync())
+                logger.LogWarning("No users exist. Set Bootstrap__AdminEmail and Bootstrap__AdminPassword to create the first administrator.");
             return;
         }
+        if (await db.Users.AnyAsync()) return;
         PasswordService.EnsureStrong(password);
         var hasher = scope.ServiceProvider.GetRequiredService<PasswordService>();
         var user = new User
