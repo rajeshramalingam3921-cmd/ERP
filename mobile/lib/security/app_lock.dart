@@ -137,7 +137,7 @@ class AppLock extends ChangeNotifier {
     busy = true;
     message = null;
     notifyListeners();
-    final r = await auth.authenticate('Unlock VANTERIQ');
+    final r = await auth.authenticate('Unlock Pro ERP');
     busy = false;
     switch (r) {
       case UnlockResult.success:

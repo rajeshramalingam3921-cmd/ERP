@@ -133,7 +133,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
       <div className="shell">
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
         <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
-          <div className="brand"><span className="brand-mark">V</span>VANTERIQ</div>
+          <div className="brand"><span className="brand-mark">P</span>Pro ERP</div>
           <nav className="nav">
             {NAV.map((s) => {
               const items = s.items.filter((i) => !i.perm || (Array.isArray(i.perm) ? i.perm.some(ctx.has) : ctx.has(i.perm)));

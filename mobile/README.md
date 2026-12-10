@@ -1,11 +1,11 @@
-# VANTERIQ mobile app
+# Pro ERP mobile app
 
 Flutter app for Android and iOS: dashboard, approvals (approve/reject with attachments), notifications and signed-in
-devices. It uses the VANTERIQ API with the same permissions as the web app; the API contract is in `../docs/MOBILE_API.md`.
+devices. It uses the Pro ERP API with the same permissions as the web app; the API contract is in `../docs/MOBILE_API.md`.
 
 ## Requirements
 - Flutter 3.50 (Dart 3.14). Android builds need the Android SDK; iOS builds need macOS with Xcode.
-- A running VANTERIQ API.
+- A running Pro ERP API.
 
 ## Build and run
 The API address is fixed at build time:
@@ -32,7 +32,7 @@ flutter test
 ```
 The tests run the API client and the screens against a scripted server (`test/fake_server.dart`); they do not need a device.
 
-`test/live/` runs the app's API code against a real VANTERIQ API (skipped unless configured). Use an empty test database, never
+`test/live/` runs the app's API code against a real Pro ERP API (skipped unless configured). Use an empty test database, never
 production — it creates a company, users and journals:
 ```bash
 RAJEX_LIVE_API=http://localhost:5080 RAJEX_LIVE_ADMIN_EMAIL=... RAJEX_LIVE_ADMIN_PASSWORD=... \

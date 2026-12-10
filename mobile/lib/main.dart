@@ -76,7 +76,7 @@ class RajexApp extends StatelessWidget {
     return SessionScope(
       session: session,
       child: MaterialApp(
-        title: 'VANTERIQ',
+        title: 'Pro ERP',
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         builder: (context, child) => LockGate(child: child!),

@@ -120,7 +120,7 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
-    o.SwaggerDoc("v1", new OpenApiInfo { Title = "VANTERIQ API", Version = "v1", Description = "Company-scoped REST API. Authenticate via /api/v1/auth/login." });
+    o.SwaggerDoc("v1", new OpenApiInfo { Title = "Pro ERP API", Version = "v1", Description = "Company-scoped REST API. Authenticate via /api/v1/auth/login." });
     o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT", In = ParameterLocation.Header });
     o.AddSecurityRequirement(new OpenApiSecurityRequirement { [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }] = [] });
     o.CustomSchemaIds(t => t.FullName?.Replace("+", "."));
@@ -167,7 +167,7 @@ if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"
 if (config.GetValue("Swagger:Enabled", app.Environment.IsDevelopment()))
 {
     app.UseSwagger();
-    app.UseSwaggerUI(o => o.DocumentTitle = "VANTERIQ API");
+    app.UseSwaggerUI(o => o.DocumentTitle = "Pro ERP API");
 }
 app.UseAuthentication();
 app.UseRateLimiter();

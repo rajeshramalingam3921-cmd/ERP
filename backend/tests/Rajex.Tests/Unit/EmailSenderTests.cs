@@ -44,7 +44,7 @@ public class EmailSenderTests
     public async Task Smtp_sender_submits_the_message()
     {
         var (port, received) = FakeSmtp();
-        var sender = new SmtpEmailSender(new SmtpOptions { Host = "127.0.0.1", Port = port, EnableSsl = false, From = "erp@example.test", FromName = "VANTERIQ" });
+        var sender = new SmtpEmailSender(new SmtpOptions { Host = "127.0.0.1", Port = port, EnableSsl = false, From = "erp@example.test", FromName = "Pro ERP" });
         Assert.True(sender.IsConfigured);
         await sender.SendAsync(new OutgoingEmail("approver@example.test", "Journal JV/1 awaits your approval", "Amount ₹1,000.00"), CancellationToken.None);
         var log = await received.WaitAsync(TimeSpan.FromSeconds(10));

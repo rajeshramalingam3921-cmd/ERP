@@ -1,4 +1,4 @@
-# VANTERIQ — API for the mobile app
+# Pro ERP — API for the mobile app
 
 The mobile app uses the same REST API as the web app (`/api/v1/...`) with a bearer access token. Every permission is
 enforced by the server exactly as for the browser; the app only decides what to show. This page covers what differs
