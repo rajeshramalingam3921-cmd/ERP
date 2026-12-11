@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import type { PendingOrders } from "@/lib/types";
 import { Alert, Button, Empty, Loading, PageHeader } from "@/components/ui";
 import { CustomerSelect, useCustomers } from "@/components/sales";
+import { ExportButtons } from "@/components/ExportButtons";
 
 export default function PendingOrdersPage() {
   const c = useCompany();
@@ -20,6 +21,7 @@ export default function PendingOrdersPage() {
       <PageHeader title="Pending sales orders" subtitle="Approved order lines still to be delivered or invoiced." />
       <div className="filters no-print">
         <CustomerSelect value={customerId} onChange={setCustomerId} customers={customers} allowAll />
+        <ExportButtons path={`${c.base}/reports/sales/pending-orders${qs({ customerId })}`} name="pending-sales-orders" />
         <Button onClick={() => window.print()}>Print / PDF</Button>
       </div>
       <Alert>{error}</Alert>

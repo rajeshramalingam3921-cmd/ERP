@@ -39,11 +39,13 @@ export default function AssetReports() {
         <div className="filters">
           <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>{category}
+          <ExportButtons path={`${c.base}/reports/asset-depreciation${qs({ from, to, categoryId })}`} name="asset-movement" />
         </div>
         <Movement path={`${c.base}/reports/asset-depreciation${qs({ from, to, categoryId })}`} />
       </>}
       {tab === "tax" && <>
-        <div className="filters"><Field label="Tax year starting"><input type="date" value={yearStart} onChange={(e) => setYearStart(e.target.value)} /></Field></div>
+        <div className="filters"><Field label="Tax year starting"><input type="date" value={yearStart} onChange={(e) => setYearStart(e.target.value)} /></Field>
+          <ExportButtons path={`${c.base}/reports/tax-depreciation${qs({ yearStart })}`} name="tax-depreciation" /></div>
         <Tax path={`${c.base}/reports/tax-depreciation${qs({ yearStart })}`} />
       </>}
     </>

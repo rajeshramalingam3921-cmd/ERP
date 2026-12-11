@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import type { MovementLedger } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { ItemSelect, SourceLink, useItems, useWarehouses, WarehouseSelect } from "@/components/inventory";
+import { ExportButtons } from "@/components/ExportButtons";
 
 function Movements() {
   const c = useCompany();
@@ -23,7 +24,7 @@ function Movements() {
   return (
     <>
       <PageHeader title="Inventory movement ledger" subtitle="Every stock movement of an item with its source document, running quantity and value."
-        actions={<Button onClick={() => window.print()}>Print / PDF</Button>} />
+        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/inventory/movements${qs({ itemId, warehouseId, from, to })}`} name="stock-movements" disabled={!itemId} /><Button onClick={() => window.print()}>Print / PDF</Button></div>} />
       <div className="filters">
         <Field label="Item"><ItemSelect ariaLabel="Item" value={itemId} items={items} filter={(i) => i.type === "Stock"} onChange={(i) => setItemId(i?.id ?? "")} /></Field>
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} allowAll />

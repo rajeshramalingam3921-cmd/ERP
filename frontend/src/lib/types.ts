@@ -42,7 +42,9 @@ export type Paged<T> = { items: T[]; page: number; pageSize: number; total: numb
 export type TrialBalanceRow = { accountId: string; code: string; name: string; type: AccountType; openingDebit: number; openingCredit: number; periodDebit: number; periodCredit: number; closingDebit: number; closingCredit: number };
 export type TrialBalance = { from: string; to: string; rows: TrialBalanceRow[]; totalOpeningDebit: number; totalOpeningCredit: number; totalPeriodDebit: number; totalPeriodCredit: number; totalClosingDebit: number; totalClosingCredit: number; isBalanced: boolean };
 export type LedgerEntry = { journalId: string; number: string | null; date: string; narration: string; description: string | null; sourceType: string; debit: number; credit: number; balance: number };
-export type AccountLedger = { accountId: string; code: string; name: string; type: AccountType; from: string; to: string; openingBalance: number; entries: LedgerEntry[]; totalDebit: number; totalCredit: number; closingBalance: number };
+/** One page of an account ledger; totals and closing balance cover the whole period, pageOpeningBalance is the balance brought forward. */
+export type AccountLedger = { accountId: string; code: string; name: string; type: AccountType; from: string; to: string; openingBalance: number; entries: LedgerEntry[]; totalDebit: number; totalCredit: number; closingBalance: number;
+  page: number; pageSize: number; totalLines: number; totalPages: number; pageOpeningBalance: number; pageClosingBalance: number };
 export type StatementLine = { accountId: string; code: string; name: string; groupName: string | null; amount: number };
 export type ProfitAndLoss = { from: string; to: string; income: StatementLine[]; expenses: StatementLine[]; totalIncome: number; totalExpenses: number; netProfit: number };
 export type BalanceSheet = { asOf: string; assets: StatementLine[]; liabilities: StatementLine[]; equity: StatementLine[]; retainedProfitPriorYears: number; profitCurrentYear: number; totalAssets: number; totalLiabilities: number; totalEquity: number; isBalanced: boolean };

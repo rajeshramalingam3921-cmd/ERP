@@ -27,7 +27,8 @@ public class EmailDispatcher(RajexDbContext db, IEmailSender sender, ILogger<Ema
             m.Attempts++;
             try
             {
-                await sender.SendAsync(new OutgoingEmail(m.ToAddress, m.Subject, m.Body), ct);
+                await sender.SendAsync(new OutgoingEmail(m.ToAddress, m.Subject, m.Body,
+                    m.AttachmentContent is { } bytes ? new EmailAttachment(m.AttachmentFileName ?? "attachment", m.AttachmentContentType ?? "application/octet-stream", bytes) : null), ct);
                 m.Status = EmailStatus.Sent;
                 m.SentAt = DateTimeOffset.UtcNow;
                 m.LastError = null;

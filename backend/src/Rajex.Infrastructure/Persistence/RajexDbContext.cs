@@ -121,6 +121,12 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<Payslip> Payslips => Set<Payslip>();
     public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
     public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
+    public DbSet<ProvisionRule> ProvisionRules => Set<ProvisionRule>();
+    public DbSet<ProvisionRun> ProvisionRuns => Set<ProvisionRun>();
+    public DbSet<ProvisionLine> ProvisionLines => Set<ProvisionLine>();
+    public DbSet<FinalSettlement> FinalSettlements => Set<FinalSettlement>();
+    public DbSet<FinalSettlementLine> FinalSettlementLines => Set<FinalSettlementLine>();
+    public DbSet<PayslipEmail> PayslipEmails => Set<PayslipEmail>();
     public DbSet<AssetCategory> AssetCategories => Set<AssetCategory>();
     public DbSet<AssetCategoryTaxRate> AssetCategoryTaxRates => Set<AssetCategoryTaxRate>();
     public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
@@ -1461,6 +1467,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.BatchNo).HasMaxLength(40);
             e.ToTable(t => t.HasCheckConstraint("ck_stock_transfer_lines", "quantity > 0"));
         });
+
+        HrSettlementModel.Configure(m);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)

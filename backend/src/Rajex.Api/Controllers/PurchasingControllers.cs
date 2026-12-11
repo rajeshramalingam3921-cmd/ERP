@@ -196,13 +196,46 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
     }
 
     [HttpGet("supplier-ledger/{supplierId:guid}")]
-    public Task<SupplierLedger> Ledger(Guid companyId, Guid supplierId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
-        reports.SupplierLedgerAsync(Actor, supplierId, from, to, ct);
+    public async Task<IActionResult> Ledger(Guid companyId, Guid supplierId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? format, CancellationToken ct)
+    {
+        var l = await reports.SupplierLedgerAsync(Actor, supplierId, from, to, ct);
+        if (!ReportExport.IsExport(format)) return Ok(l);
+        return await ReportExport.FileAsync(this, format, $"supplier-ledger_{l.Code}_{from:yyyyMMdd}_{to:yyyyMMdd}", $"Supplier ledger {l.Code} {l.Name}",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · balance owed to the supplier (credit positive)",
+            ["Date", "Number", "Narration", "Description", "Source", "Debit", "Credit", "Balance"],
+            new[] { new object?[] { from, "", "Opening balance", "", "", null, null, l.OpeningBalance } }
+                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance }))
+                .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
+    }
 
     [HttpGet("po-variance")]
-    public Task<PoVariance> PoVariance(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? supplierId, CancellationToken ct) =>
-        reports.PoVarianceAsync(Actor, from, to, supplierId, ct);
+    public async Task<IActionResult> PoVariance(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? supplierId, [FromQuery] string? format,
+        CancellationToken ct)
+    {
+        var r = await reports.PoVarianceAsync(Actor, from, to, supplierId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        static string Q(decimal v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        return await ReportExport.FileAsync(this, format, $"po-variance_{from:yyyyMMdd}_{to:yyyyMMdd}", "Purchase order vs receipt vs invoice",
+            $"Orders dated {from:dd MMM yyyy} to {to:dd MMM yyyy}" + (supplierId is null ? "" : " · one supplier"),
+            ["PO", "Order date", "Status", "Supplier", "Line", "Description", "Unit", "Ordered", "Received", "Invoiced", "PO rate", "Received value", "Invoiced value",
+             "Cleared at PO rate", "Price variance", "Pending receipt", "Pending invoice"],
+            r.Rows.Select(x => new object?[] { x.PoNumber ?? "", x.OrderDate, x.Status.ToString(), x.SupplierName, x.LineNo.ToString(), x.Description, x.Uom,
+                Q(x.OrderedQuantity), Q(x.ReceivedQuantity), Q(x.InvoicedQuantity), x.PoRate, x.ReceivedValue, x.InvoicedValue, x.ClearedValue, x.PriceVariance,
+                Q(x.PendingReceipt), Q(x.PendingInvoice) })
+             .Append(["", null, "", "TOTAL", "", "", "", "", "", "", null, null, null, null, r.TotalPriceVariance, "", ""]));
+    }
 
     [HttpGet("grni")]
-    public Task<GrniReport> Grni(Guid companyId, CancellationToken ct) => reports.GrniAsync(Actor, ct);
+    public async Task<IActionResult> Grni(Guid companyId, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.GrniAsync(Actor, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"grni_{r.AsOf:yyyyMMdd}", "Goods received not invoiced", $"As of {r.AsOf:dd MMM yyyy}",
+            ["GRN", "Receipt date", "Supplier", "PO", "Line", "Description", "Uninvoiced quantity", "Uninvoiced amount", "Age (days)"],
+            r.Rows.Select(x => new object?[] { x.GrnNumber ?? "", x.ReceiptDate, x.SupplierName, x.PoNumber ?? "", x.LineNo.ToString(), x.Description,
+                x.UninvoicedQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), x.UninvoicedAmount, x.AgeDays.ToString() })
+             .Append(["", null, "TOTAL", "", "", "", "", r.TotalUninvoiced, ""])
+             .Append(["", null, "GRNI ledger balance", "", "", "", "", r.LedgerBalance, ""])
+             .Append(["", null, "Difference", "", "", "", "", r.Difference, ""]));
+    }
 }

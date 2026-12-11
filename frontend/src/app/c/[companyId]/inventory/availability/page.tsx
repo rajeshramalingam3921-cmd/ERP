@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import type { AvailabilityRow } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Loading, PageHeader } from "@/components/ui";
 import { useWarehouses, WarehouseSelect } from "@/components/inventory";
+import { ExportButtons } from "@/components/ExportButtons";
 
 export default function AvailabilityPage() {
   const c = useCompany();
@@ -18,7 +19,7 @@ export default function AvailabilityPage() {
   return (
     <>
       <PageHeader title="Stock availability" subtitle="On hand by warehouse, quantities reserved by approved sales orders, open purchase orders and reorder status."
-        actions={<Button onClick={() => window.print()}>Print / PDF</Button>} />
+        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/inventory/availability${qs({ warehouseId, belowReorderOnly: below || undefined })}`} name="stock-availability" /><Button onClick={() => window.print()}>Print / PDF</Button></div>} />
       <div className="filters">
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} allowAll />
         <label className="check field"><input type="checkbox" checked={below} onChange={(e) => setBelow(e.target.checked)} /> At or below reorder level only</label>
