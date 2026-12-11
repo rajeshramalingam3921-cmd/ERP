@@ -70,7 +70,7 @@ export const itemTypeBadge = (i: { type: string }) => i.type === "Stock" ? <Badg
 /** Link to the source document of a stock movement. */
 export function SourceLink({ type, id, number }: { type: string; id: string; number: string | null }) {
   const c = useCompany();
-  const path = { GoodsReceipt: "goods-receipts", Delivery: "deliveries", CustomerNote: "customer-notes", StockAdjustment: "stock-adjustments", StockTransfer: "stock-transfers" }[type];
+  const path = { GoodsReceipt: "goods-receipts", Delivery: "deliveries", CustomerNote: "customer-notes", StockAdjustment: "stock-adjustments", StockTransfer: "stock-transfers", SupplierDebitNote: "supplier-debit-notes" }[type];
   const label = number ?? SOURCE_LABEL[type] ?? type;
   return path ? <Link href={`${c.path}/${path}/${id}`}>{label}</Link> : <>{label}</>;
 }

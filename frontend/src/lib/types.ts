@@ -101,7 +101,7 @@ export type SupplierInvoice = DocAudit & {
   taxableAmount: number; cgst: number; sgst: number; igst: number; totalAmount: number; paidAmount: number; outstanding: number; journalId: string | null;
   notes: string | null; lines: SupplierInvoiceLine[];
   tdsSectionId: string | null; tdsSectionCode: string | null; tdsRate: number; tdsBase: number; tdsAmount: number; tdsNote: string | null;
-  tdsWaiverReason: string | null; payableAmount: number;
+  tdsWaiverReason: string | null; payableAmount: number; debitNoteAmount: number;
 };
 
 export const PAYMENT_MODES = ["BankTransfer", "Cheque", "Upi", "Cash", "Other"] as const;

@@ -46,6 +46,7 @@ export default function RequisitionDetail() {
             <Button variant="danger" onClick={() => setDialog("reject")}>Reject</Button>
           </>}
           {r.status === "Approved" && c.has("purchase.create") && <Button variant="primary" onClick={() => router.push(`${c.path}/purchase-orders/new?requisition=${r.id}`)}>Create purchase order</Button>}
+          {["Approved", "Closed"].includes(r.status) && <Button onClick={() => router.push(`${c.path}/supplier-quotations/compare/${r.id}`)}>Supplier quotations</Button>}
           {!["Cancelled", "Closed"].includes(r.status) && c.has("purchase.create") && <Button variant="ghost" onClick={() => setDialog("cancel")}>{ordered ? "Close" : "Cancel"}</Button>}
         </>} />
       <Alert kind="success">{notice}</Alert>

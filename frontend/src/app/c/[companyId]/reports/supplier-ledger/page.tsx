@@ -11,7 +11,7 @@ import type { SupplierLedger } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { SupplierSelect, useSuppliers } from "@/components/purchasing";
 
-const SOURCE_PATH: Record<string, string> = { SupplierInvoice: "supplier-invoices", SupplierPayment: "supplier-payments", GoodsReceipt: "goods-receipts" };
+const SOURCE_PATH: Record<string, string> = { SupplierInvoice: "supplier-invoices", SupplierPayment: "supplier-payments", GoodsReceipt: "goods-receipts", SupplierDebitNote: "supplier-debit-notes" };
 
 function Ledger() {
   const c = useCompany();

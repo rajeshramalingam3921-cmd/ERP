@@ -36,6 +36,7 @@ public class CashFlowService(RajexDbContext db)
         ["SalesInvoice"] = "Cash sales",
         ["SupplierInvoice"] = "Supplier bills settled in cash",
         ["CustomerNote"] = "Customer credit and debit notes",
+        ["CustomerRefund"] = "Refunds to customers",
         ["PayrollRun"] = "Payroll",
         ["ManualJournal"] = "Manual journals",
     };
