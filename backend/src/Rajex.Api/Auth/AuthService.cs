@@ -252,6 +252,9 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         Touch(session, ip, appVersion, now);
 
         var pair = Issue(user, session, ip);
+        // Rotation and the new token commit together: a request aborted in between (a page reload) must not leave the old
+        // token rotated to a token that was never stored, which the next refresh would take for reuse and end the session.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Conditional update: only one of two concurrent refreshes with the same token can win.
         var rotated = await db.RefreshTokens.Where(t => t.Id == token.Id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now).SetProperty(t => t.RevokedReason, "rotated")
@@ -265,6 +268,7 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
             audit.Add(null, "auth.refresh_grace", nameof(User), token.UserId, null, token.UserId);
         }
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return pair;
     }
 

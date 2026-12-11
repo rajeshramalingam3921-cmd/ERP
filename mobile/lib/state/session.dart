@@ -27,6 +27,8 @@ class AppSession extends ChangeNotifier {
   /// Shown on the sign-in screen (why the user is there).
   String? notice;
   String? updateMessage;
+  /// Set while a sign-in waits for its two-factor code.
+  TwoFactorChallenge? pendingChallenge;
 
   Future<void> start() async {
     await onSignedOut?.call(); // leftovers from a previous run that ended without signing out
@@ -49,16 +51,52 @@ class AppSession extends ChangeNotifier {
 
   Future<void> signIn(String email, String password) async {
     try {
-      await api.client.signIn(email, password);
-      await _loadMe();
-      notice = null;
-      lock.signedIn();
-      status = SessionStatus.signedIn;
-      notifyListeners();
+      final challenge = (await api.client.signIn(email, password)).challenge;
+      if (challenge != null) {
+        pendingChallenge = challenge;
+        notice = null;
+        notifyListeners();
+        return;
+      }
+      await _signedIn();
     } on UpdateRequiredException catch (e) {
       _update(e);
       notifyListeners();
     }
+  }
+
+  /// Answers the pending two-factor challenge. A wrong code throws (the challenge stays, up to the server's limit); an expired
+  /// or exhausted challenge returns to the password with the server's message.
+  Future<void> verifyTwoFactor({String? code, String? recoveryCode}) async {
+    final c = pendingChallenge;
+    if (c == null) return;
+    try {
+      await api.client.verifyTwoFactor(c, code: code, recoveryCode: recoveryCode);
+      pendingChallenge = null;
+      await _signedIn();
+    } on UpdateRequiredException catch (e) {
+      pendingChallenge = null;
+      _update(e);
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.code != 'auth.challenge_expired') rethrow;
+      cancelTwoFactor(e.message);
+    }
+  }
+
+  /// Back to the password (the user cancelled, or the challenge ended).
+  void cancelTwoFactor([String? message]) {
+    pendingChallenge = null;
+    notice = message;
+    notifyListeners();
+  }
+
+  Future<void> _signedIn() async {
+    await _loadMe();
+    notice = null;
+    lock.signedIn();
+    status = SessionStatus.signedIn;
+    notifyListeners();
   }
 
   Future<void> _loadMe() async {
@@ -87,6 +125,7 @@ class AppSession extends ChangeNotifier {
 
   void _reset(String message) {
     onSignedOut?.call();
+    pendingChallenge = null;
     lock.signedOut();
     me = null;
     company = null;

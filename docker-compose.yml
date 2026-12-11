@@ -29,6 +29,7 @@ services:
       Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       Swagger__Enabled: ${SWAGGER_ENABLED:-false}
       Storage__LocalPath: /data/attachments
+      DataProtection__KeysPath: /data/attachments/.dataprotection-keys
     volumes:
       - files:/data/attachments
     healthcheck:

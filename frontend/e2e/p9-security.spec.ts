@@ -118,7 +118,7 @@ test("forgot password answers the same for any address and a bad reset code is r
 
   await page.getByRole("link", { name: "I have a reset code" }).click();
   await page.getByLabel("Reset code").fill("not-a-real-code-000000000000000000000000000");
-  await page.getByLabel("New password", { exact: true }).fill("Another-Pass-2026");
+  await page.getByLabel(/^New password/).fill("Another-Pass-2026");
   await page.getByLabel("Confirm new password").fill("Another-Pass-2026");
   await page.getByRole("button", { name: "Set new password" }).click();
   await expect(page.getByText(/This reset link is invalid, already used or expired/)).toBeVisible();
@@ -151,14 +151,17 @@ test("password reset through the e-mailed link", async ({ page, request }) => {
     await page.getByLabel("Email").fill(memberEmail);
     await page.getByRole("button", { name: "Send reset link" }).click();
     await expect(page.getByText("If an account exists for that address")).toBeVisible();
-    // The e-mail worker sends within its polling interval.
-    await expect.poll(() => mails.find((m) => m.includes(memberEmail)) ?? "", { timeout: 60_000 }).toContain("reset-password#token=");
-    // Quoted-printable soft breaks are removed before reading the link.
-    const body = mails.find((m) => m.includes(memberEmail))!.replace(/=\n/g, "").replace(/=3D/g, "=");
-    const token = /#token=([A-Za-z0-9_-]+)/.exec(body)![1];
+    // The e-mail worker sends within its polling interval. The body is base64 (UTF-8) after the headers.
+    const decoded = () => mails.map((m) => {
+      const [head, ...rest] = m.split("\n\n");
+      const body = rest.join("\n\n");
+      return /base64/i.test(head) ? head + "\n" + Buffer.from(body.replace(/\s/g, ""), "base64").toString("utf8") : m.replace(/=\n/g, "").replace(/=3D/g, "=");
+    });
+    await expect.poll(() => decoded().find((m) => m.includes("reset-password#token=") && m.includes(memberEmail)) ?? "", { timeout: 60_000 }).toContain("#token=");
+    const token = /#token=([A-Za-z0-9_-]+)/.exec(decoded().find((m) => m.includes(memberEmail) && m.includes("#token="))!)![1];
     await page.goto(`/reset-password#token=${token}`);
     await expect(page.getByLabel("Reset code")).toHaveCount(0);
-    await page.getByLabel("New password", { exact: true }).fill("Reset-Pass-2026x");
+    await page.getByLabel(/^New password/).fill("Reset-Pass-2026x");
     await page.getByLabel("Confirm new password").fill("Reset-Pass-2026x");
     await page.getByRole("button", { name: "Set new password" }).click();
     await expect(page.getByText("Your password was reset. Sign in with the new password.")).toBeVisible();
@@ -167,7 +170,7 @@ test("password reset through the e-mailed link", async ({ page, request }) => {
     // The link worked once.
     await signOut(page);
     await page.goto(`/reset-password#token=${token}`);
-    await page.getByLabel("New password", { exact: true }).fill("Reset-Pass-2026y");
+    await page.getByLabel(/^New password/).fill("Reset-Pass-2026y");
     await page.getByLabel("Confirm new password").fill("Reset-Pass-2026y");
     await page.getByRole("button", { name: "Set new password" }).click();
     await expect(page.getByText(/This reset link is invalid, already used or expired/)).toBeVisible();
