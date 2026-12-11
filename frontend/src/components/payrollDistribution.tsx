@@ -62,7 +62,7 @@ export function PayslipEmailPanel({ runId }: { runId: string }) {
         {data && canManage && <div className="row gap-sm">
           <Button variant="primary" busy={act.busy} disabled={data.notQueued === 0}
             onClick={() => void act.run(async () => { const d = await api<PayslipEmailStatus>(path, { method: "POST", body: {} }); setData(d); setNotice("Payslips queued for e-mail."); })}>
-            Send payslips by e-mail</Button>
+            Send by e-mail</Button>
           {data.failed > 0 && <Button busy={act.busy}
             onClick={() => void act.run(async () => { setData(await api<PayslipEmailStatus>(`${path}/retry-failed`, { method: "POST", body: {} })); setNotice("Failed messages queued again."); })}>
             Retry failed</Button>}
