@@ -127,6 +127,8 @@ public class CustomerReceiptService(RajexDbContext db, SalesSupport support, Jou
         {
             actor.Require(Permissions.SalesApprove);
             if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("receipt.reason_required", "A reason is required to cancel a posted receipt.");
+            if (await db.CustomerRefunds.AnyAsync(x => x.CustomerReceiptId == r.Id && x.Status != RefundStatus.Cancelled && x.Status != RefundStatus.Draft, ct))
+                throw new BusinessRuleException("receipt.refunded", "Refunds are recorded against this receipt; cancel those refunds first.");
             if (r.JournalId is { } jid)
                 await journals.ReverseSystemJournalAsync(actor, jid, reversalDate ?? r.ReceiptDate, $"Receipt {r.Number} cancelled: {reason.Trim()}", ct);
             r.Status = CustomerReceiptStatus.Cancelled;

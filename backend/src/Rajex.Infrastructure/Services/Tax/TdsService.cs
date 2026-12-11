@@ -50,8 +50,15 @@ public class TdsService(RajexDbContext db, PurchasingSupport support, JournalSer
             .Where(i => i.CompanyId == companyId && i.SupplierId == supplier.Id && i.TdsSectionId == sectionId && i.Status == SupplierInvoiceStatus.Posted
                 && i.PostingDate >= fy.StartDate && i.PostingDate <= fy.EndDate && i.Id != excludeInvoiceId)
             .GroupBy(_ => 1).Select(g => new { Aggregate = g.Sum(i => i.TaxableAmount), Deducted = g.Sum(i => i.TdsBase) }).FirstOrDefaultAsync(ct);
-        var aggregate = prior?.Aggregate ?? 0;
-        var undeducted = Math.Max(0, aggregate - (prior?.Deducted ?? 0));
+        // Posted debit notes on those bills reduce the year's aggregate and the base already deducted on.
+        var returned = await (from n in db.SupplierDebitNotes
+                              join i in db.SupplierInvoices on n.SupplierInvoiceId equals i.Id
+                              where i.CompanyId == companyId && i.SupplierId == supplier.Id && i.TdsSectionId == sectionId && i.Status == SupplierInvoiceStatus.Posted
+                                    && i.PostingDate >= fy.StartDate && i.PostingDate <= fy.EndDate && i.Id != excludeInvoiceId && n.Status == DebitNoteStatus.Posted
+                              group n by 1 into g
+                              select new { Taxable = g.Sum(n => n.TaxableAmount), Base = g.Sum(n => n.TdsBase) }).FirstOrDefaultAsync(ct);
+        var aggregate = (prior?.Aggregate ?? 0) - (returned?.Taxable ?? 0);
+        var undeducted = Math.Max(0, aggregate - ((prior?.Deducted ?? 0) - (returned?.Base ?? 0)));
         var comp = TaxRules.Compute(section.ThresholdMode, rate, supplier.DeducteeType, supplier.Pan is not null, amount, aggregate, undeducted, roundToRupee);
         return new TdsResult(section, comp);
     }
@@ -93,6 +100,14 @@ public class TdsService(RajexDbContext db, PurchasingSupport support, JournalSer
         var deducted = await db.SupplierInvoices.AsNoTracking()
             .Where(i => i.CompanyId == companyId && i.Status == SupplierInvoiceStatus.Posted && i.TdsSectionId != null && i.TdsAmount > 0 && i.PostingDate <= end)
             .GroupBy(i => i.TdsSectionId!.Value).Select(g => new { Id = g.Key, Amount = g.Sum(i => i.TdsAmount) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
+        // TDS reversed by posted debit notes counts against the month of the bill it came from.
+        var reversed = await (from n in db.SupplierDebitNotes
+                              join i in db.SupplierInvoices on n.SupplierInvoiceId equals i.Id
+                              where i.CompanyId == companyId && i.Status == SupplierInvoiceStatus.Posted && i.TdsSectionId != null && n.Status == DebitNoteStatus.Posted
+                                    && n.TdsAmount > 0 && i.PostingDate <= end
+                              group n by i.TdsSectionId!.Value into g
+                              select new { Id = g.Key, Amount = g.Sum(n => n.TdsAmount) }).ToListAsync(ct);
+        foreach (var r in reversed) deducted[r.Id] = deducted.GetValueOrDefault(r.Id) - r.Amount;
         var deposited = await (from l in db.TdsChallanLines
                                join c in db.TdsChallans on l.ChallanId equals c.Id
                                where c.CompanyId == companyId && c.Id != excludeChallanId

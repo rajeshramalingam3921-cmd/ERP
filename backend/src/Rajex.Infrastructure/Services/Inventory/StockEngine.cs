@@ -150,6 +150,52 @@ public class StockEngine(RajexDbContext db)
         return result;
     }
 
+    /// <summary>
+    /// Sends stock back out at the cost it came in on <paramref name="receipt"/> (purchase returns). One batch at most: the receipt's.
+    /// Weighted average: the receipt's cost (<paramref name="value"/>) leaves, except that the last units take exactly the remaining value.
+    /// FIFO: the receipt's own layer is consumed first at its cost, then the oldest layers. Never below zero, like any issue.
+    /// </summary>
+    public async Task<StockMovement> ReturnOutAsync(StockSource s, StockOut o, StockMovement receipt, decimal value, Guid? relatedLineId, CancellationToken ct)
+    {
+        var item = items[o.ItemId];
+        var b = Balance(o.ItemId, o.WarehouseId);
+        if (o.Quantity <= 0) throw new BusinessRuleException("stock.quantity", "Quantity returned must be positive.");
+        if (o.Quantity > b.Quantity)
+            throw new BusinessRuleException("stock.insufficient", $"Not enough stock of {Label(o.ItemId, o.WarehouseId)}: {b.Quantity:0.###} available, {o.Quantity:0.###} needed.");
+        string? batchNo = null; DateOnly? expiry = null;
+        if (item.TrackBatch)
+        {
+            batchNo = Clean(o.BatchNo) ?? throw new BusinessRuleException("stock.batch_required", $"{item.Code} is batch-tracked; name the batch returned.");
+            var batch = db.StockBatches.Local.FirstOrDefault(x => x.ItemId == o.ItemId && x.WarehouseId == o.WarehouseId && x.BatchNo == batchNo)
+                ?? await db.StockBatches.FirstOrDefaultAsync(x => x.ItemId == o.ItemId && x.WarehouseId == o.WarehouseId && x.BatchNo == batchNo, ct);
+            if (batch is null || batch.Quantity < o.Quantity)
+                throw new BusinessRuleException("stock.insufficient", $"Batch {batchNo} of {Label(o.ItemId, o.WarehouseId)} has only {batch?.Quantity ?? 0:0.###} in stock.");
+            batch.Quantity -= o.Quantity;
+            expiry = batch.ExpiryDate;
+        }
+        var consumptions = new List<LayerTake>();
+        decimal outValue;
+        if (method == ValuationMethod.Fifo)
+        {
+            var layers = (await db.StockLayers.Where(l => l.ItemId == o.ItemId && l.WarehouseId == o.WarehouseId && l.RemainingQuantity > 0).ToListAsync(ct))
+                .Union(db.StockLayers.Local.Where(l => l.ItemId == o.ItemId && l.WarehouseId == o.WarehouseId && l.RemainingQuantity > 0)).Distinct()
+                .OrderBy(l => l.MovementId == receipt.Id ? 0 : 1).ThenBy(l => l.LayerDate).ThenBy(l => l.Sequence).ToList();
+            consumptions = InventoryRules.FifoTake(layers.Select(l => new LayerState(l.Id, l.RemainingQuantity, l.RemainingValue)), o.Quantity);
+            var byId = layers.ToDictionary(l => l.Id);
+            foreach (var t in consumptions) { byId[t.LayerId].RemainingQuantity -= t.Quantity; byId[t.LayerId].RemainingValue -= t.Value; }
+            outValue = consumptions.Sum(t => t.Value);
+        }
+        else outValue = o.Quantity == b.Quantity ? b.Value : Math.Min(PurchaseRules.Money(value), b.Value);
+        if (!InventoryRules.IsCoherent(b.Quantity - o.Quantity, b.Value - outValue))
+            throw new BusinessRuleException("stock.insufficient", $"Stock of {Label(o.ItemId, o.WarehouseId)} cannot give up {o.Quantity:0.###} worth {outValue:0.00}.");
+        b.Quantity -= o.Quantity; b.Value -= outValue; b.UpdatedAt = DateTimeOffset.UtcNow;
+        var m = Movement(s, o.ItemId, o.WarehouseId, -o.Quantity, -outValue, batchNo, expiry, o.SourceLineId, b);
+        m.RelatedLineId = relatedLineId;
+        db.StockMovements.Add(m);
+        foreach (var t in consumptions) db.StockLayerConsumptions.Add(new StockLayerConsumption { MovementId = m.Id, LayerId = t.LayerId, Quantity = t.Quantity, Value = t.Value });
+        return m;
+    }
+
     /// <summary>Appends an opposite movement for each original (cancellation). A receipt whose stock has since been used cannot be reversed.</summary>
     public async Task<List<StockMovement>> ReverseAsync(IReadOnlyList<StockMovement> originals, DateOnly date, CancellationToken ct)
     {

@@ -159,6 +159,8 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         {
             actor.Require(Permissions.SalesApprove);
             if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("note.reason_required", "A reason is required to cancel a posted note.");
+            if (await db.CustomerRefunds.AnyAsync(x => x.CustomerNoteId == n.Id && x.Status != RefundStatus.Cancelled && x.Status != RefundStatus.Draft, ct))
+                throw new BusinessRuleException("note.refunded", "Refunds are recorded against this credit note; cancel those refunds first.");
             await support.LockAsync("sales_invoices", n.SalesInvoiceId, ct);
             if (n.Kind == NoteKind.DebitNote)
             {
