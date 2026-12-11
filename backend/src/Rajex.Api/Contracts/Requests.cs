@@ -32,7 +32,8 @@ public record UpdateCompanyBody(
     [RegularExpression("^[A-Z]{5}[0-9]{4}[A-Z]$", ErrorMessage = "PAN must be 10 characters (AAAAA9999A).")] string? Pan,
     [RegularExpression("^[0-9]{2}$")] string? StateCode, [MaxLength(1000)] string? Address, bool RequireJournalApproval,
     bool? RequirePurchaseApproval = null, bool? RequirePaymentApproval = null, [Range(0, 100)] decimal? PurchasePriceTolerancePercent = null,
-    bool? RequireSalesOrderApproval = null, Rajex.Domain.Inventory.ValuationMethod? InventoryValuationMethod = null, bool? RequireStockAdjustmentApproval = null);
+    bool? RequireSalesOrderApproval = null, Rajex.Domain.Inventory.ValuationMethod? InventoryValuationMethod = null, bool? RequireStockAdjustmentApproval = null,
+    bool? HardStockReservations = null);
 
 public record BranchBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,10}$")] string Code, [Required, MaxLength(200)] string Name,
     [RegularExpression("^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$", ErrorMessage = "GSTIN must be 15 characters.")] string? Gstin,

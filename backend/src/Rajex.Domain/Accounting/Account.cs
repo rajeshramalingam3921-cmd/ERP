@@ -24,6 +24,10 @@ public enum AccountSubtype
     TdsPayable,
     /// <summary>Tax deducted at source by customers, claimable against our income tax.</summary>
     TdsReceivable,
+    /// <summary>Stock dispatched on a two-step transfer and not yet received.</summary>
+    GoodsInTransit,
+    /// <summary>Freight, duty and similar charges booked from bills, waiting to be apportioned to stock by landed-cost vouchers.</summary>
+    LandedCostClearing,
 }
 
 public class Account : Entity, ICompanyOwned

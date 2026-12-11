@@ -9,13 +9,15 @@ using Rajex.Infrastructure.Services.Inventory;
 
 namespace Rajex.Infrastructure.Services.Purchasing;
 
-public record GoodsReceiptLineInput(Guid PurchaseOrderLineId, decimal Quantity, [MaxLength(40)] string? BatchNo = null, DateOnly? ExpiryDate = null);
+public record GoodsReceiptLineInput(Guid PurchaseOrderLineId, decimal Quantity, [MaxLength(40)] string? BatchNo = null, DateOnly? ExpiryDate = null,
+    [MaxLength(10000)] List<string>? SerialNos = null);
 /// <summary>WarehouseId is required when the order has stock items: that is where the goods are put away.</summary>
 public record GoodsReceiptInput(Guid PurchaseOrderId, DateOnly ReceiptDate, [MaxLength(100)] string? SupplierDeliveryNote, [MaxLength(1000)] string? Notes,
     [Required, MinLength(1), MaxLength(200)] List<GoodsReceiptLineInput> Lines, Guid? WarehouseId = null);
 
 public record GoodsReceiptLineView(Guid Id, int LineNo, Guid PurchaseOrderLineId, string Description, string Uom, decimal Quantity, decimal Rate, decimal Amount,
-    decimal InvoicedQuantity, decimal InvoicedAmount, decimal GstRate, Guid? ItemId, string? BatchNo, DateOnly? ExpiryDate);
+    decimal InvoicedQuantity, decimal InvoicedAmount, decimal GstRate, Guid? ItemId, string? BatchNo, DateOnly? ExpiryDate,
+    decimal UnitFactor = 1, decimal StockQuantity = 0, IReadOnlyList<string>? SerialNos = null);
 public record GoodsReceiptView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, Guid PurchaseOrderId, string? PurchaseOrderNumber,
     DateOnly ReceiptDate, string? SupplierDeliveryNote, ReceiptStatus Status, decimal TotalAmount, Guid? JournalId, string? Notes, Guid? CreatedBy,
     DateTimeOffset CreatedAt, Guid? WarehouseId, string? WarehouseCode, IReadOnlyList<GoodsReceiptLineView> Lines);
@@ -82,9 +84,11 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
             PurchaseRules.ValidateQuantity(l.Quantity, n);
             var item = pl.ItemId is { } iid ? items[iid] : null;
             string? batch = null; DateOnly? expiry = null;
+            var serials = InventorySupport.Serials(item, l.SerialNos, n);
             if (item is { IsStock: true })
             {
-                Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(l.Quantity, item.AllowsFraction, n);
+                var stockQty = item.StockQuantity(l.Quantity, pl.Uom, pl.UnitFactor, n);
+                if (item.Item.TrackSerial) Rajex.Domain.Inventory.InventoryRules.RequireSerialCount(serials, stockQty, item.Item.Code, n);
                 if (item.Item.TrackBatch)
                 {
                     batch = InventorySupport.Batch(l.BatchNo) ?? throw new BusinessRuleException("grn.batch", $"Line {n}: {item.Item.Code} is batch-tracked; enter the batch number.");
@@ -94,9 +98,11 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
             g.Lines.Add(new GoodsReceiptLine
             {
                 GoodsReceiptId = g.Id, PurchaseOrderLineId = pl.Id, LineNo = n, Quantity = l.Quantity, Rate = pl.Rate, Amount = PurchaseRules.LineAmount(l.Quantity, pl.Rate),
-                BatchNo = batch, ExpiryDate = expiry,
+                BatchNo = batch, ExpiryDate = expiry, SerialNos = serials,
             });
         }
+        if (g.Lines.SelectMany(x => x.SerialNos.Select(sn => (poLines[x.PurchaseOrderLineId].ItemId, sn))).GroupBy(x => x).FirstOrDefault(x => x.Count() > 1) is { } dup)
+            throw new BusinessRuleException("serial.duplicate", $"Serial {dup.Key.sn} is entered on two lines of the same item.");
         CheckOpenQuantities(g, poLines);
         g.TotalAmount = g.Lines.Sum(x => x.Amount);
         g.Number = await support.NumberAsync(actor.CompanyId, g.BranchId, g.ReceiptDate, DocType, Prefix, ct);
@@ -170,6 +176,8 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
             if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("grn.reason_required", "A reason is required to cancel a posted receipt.");
             if (g.Lines.Any(l => l.InvoicedQuantity > 0))
                 throw new BusinessRuleException("grn.invoiced", "This receipt has been invoiced; cancel the supplier invoice first.");
+            if (await db.LandedCostReceipts.AnyAsync(r => r.GoodsReceiptId == g.Id && db.LandedCostVouchers.Any(v => v.Id == r.VoucherId && v.Status != Rajex.Domain.Inventory.LandedCostStatus.Cancelled), ct))
+                throw new BusinessRuleException("grn.landed_cost", "A landed cost voucher includes this receipt; cancel the voucher first.");
             await support.LockAsync("purchase_orders", g.PurchaseOrderId, ct);
             var poLines = await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == g.PurchaseOrderId).ToDictionaryAsync(l => l.Id, ct);
             foreach (var l in g.Lines) poLines[l.PurchaseOrderLineId].ReceivedQuantity -= l.Quantity;
@@ -207,7 +215,8 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
         await stock.LockAsync(actor.CompanyId, actor.UserId, stockLines.Select(x => (x.Po.ItemId!.Value, wh)), ct);
         var source = new StockSource(Source, g.Id, g.Number, g.BranchId, g.ReceiptDate);
         foreach (var (l, pl) in stockLines)
-            await stock.ReceiveAsync(source, new StockIn(pl.ItemId!.Value, wh, l.Quantity, l.Amount, l.BatchNo, l.ExpiryDate, l.Id), ct);
+            await stock.ReceiveAsync(source, new StockIn(pl.ItemId!.Value, wh, Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, pl.UnitFactor), l.Amount,
+                l.BatchNo, l.ExpiryDate, l.Id, Serials: l.SerialNos), ct);
     }
 
     private static void CheckOpenQuantities(GoodsReceipt g, Dictionary<Guid, PurchaseOrderLine> poLines)
@@ -244,6 +253,7 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
             g.WarehouseId, g.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null,
             g.Lines.OrderBy(l => l.LineNo).Select(l => new GoodsReceiptLineView(l.Id, l.LineNo, l.PurchaseOrderLineId, pls[l.PurchaseOrderLineId].Description,
                 pls[l.PurchaseOrderLineId].Uom, l.Quantity, l.Rate, l.Amount, l.InvoicedQuantity, l.InvoicedAmount, pls[l.PurchaseOrderLineId].GstRate,
-                pls[l.PurchaseOrderLineId].ItemId, l.BatchNo, l.ExpiryDate)).ToList())).ToList();
+                pls[l.PurchaseOrderLineId].ItemId, l.BatchNo, l.ExpiryDate, pls[l.PurchaseOrderLineId].UnitFactor,
+                Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, pls[l.PurchaseOrderLineId].UnitFactor), l.SerialNos)).ToList())).ToList();
     }
 }

@@ -16,7 +16,10 @@ public record WarehouseInput(Guid BranchId, [Required, MaxLength(20)] string Cod
 public record ItemInput([Required, MaxLength(40)] string Code, [MaxLength(50)] string? Barcode, [Required, MaxLength(200)] string Name, [MaxLength(1000)] string? Description,
     Guid? CategoryId, Guid UnitId, ItemType Type, [MaxLength(10)] string? HsnCode, decimal GstRate, decimal? SalesRate, decimal? PurchaseRate,
     bool TrackBatch, bool TrackExpiry, decimal ReorderLevel, decimal ReorderQuantity, Guid? InventoryAccountId, Guid? CogsAccountId,
-    Guid? IncomeAccountId, Guid? ExpenseAccountId, bool IsActive = true);
+    Guid? IncomeAccountId, Guid? ExpenseAccountId, bool IsActive = true, bool TrackSerial = false, List<ItemUnitInput>? AlternateUnits = null);
+/// <summary>One <c>UnitId</c> = <c>Factor</c> stock units, e.g. BOX = 12 when the item is stocked in NOS.</summary>
+public record ItemUnitInput(Guid UnitId, decimal Factor);
+public record ItemUnitView(Guid UnitId, string UnitCode, decimal Factor, bool AllowsFraction);
 
 public record UnitView(Guid Id, string Code, string Name, bool AllowsFraction, bool IsActive);
 public record CategoryView(Guid Id, string Code, string Name, bool IsActive);
@@ -24,7 +27,8 @@ public record WarehouseView(Guid Id, Guid BranchId, string BranchCode, string Co
 public record ItemView(Guid Id, string Code, string? Barcode, string Name, string? Description, Guid? CategoryId, string? CategoryName, Guid UnitId,
     string UnitCode, bool AllowsFraction, ItemType Type, string? HsnCode, decimal GstRate, decimal? SalesRate, decimal? PurchaseRate, bool TrackBatch,
     bool TrackExpiry, decimal ReorderLevel, decimal ReorderQuantity, Guid? InventoryAccountId, Guid? CogsAccountId, Guid? IncomeAccountId,
-    Guid? ExpenseAccountId, bool IsActive, decimal OnHand, decimal StockValue, bool HasMovements);
+    Guid? ExpenseAccountId, bool IsActive, decimal OnHand, decimal StockValue, bool HasMovements, bool TrackSerial = false,
+    IReadOnlyList<ItemUnitView>? AlternateUnits = null);
 
 /// <summary>Item, unit, category and warehouse masters.</summary>
 public class ItemService(RajexDbContext db, PurchasingSupport purchasing, AuditWriter audit)
@@ -168,6 +172,13 @@ public class ItemService(RajexDbContext db, PurchasingSupport purchasing, AuditW
         if (input.SalesRate < 0 || input.PurchaseRate < 0) throw new BusinessRuleException("item.rate", "Rates cannot be negative.");
         if (input.ReorderLevel < 0 || input.ReorderQuantity < 0) throw new BusinessRuleException("item.reorder", "Reorder level and quantity cannot be negative.");
         if (input.TrackExpiry && !input.TrackBatch) throw new BusinessRuleException("item.expiry", "Expiry dates are tracked per batch; turn on batch tracking too.");
+        if (input.TrackSerial)
+        {
+            if (input.Type != ItemType.Stock) throw new BusinessRuleException("item.serial", "Only stock items can be serial-tracked.");
+            if (input.TrackBatch) throw new BusinessRuleException("item.serial", "An item is tracked either by batch or by serial number, not both.");
+            if (unit.AllowsFraction) throw new BusinessRuleException("item.serial", $"Serial-tracked items need a whole-number stock unit; {unit.Code} allows fractions.");
+        }
+        var altUnits = await AlternateUnitsAsync(actor.CompanyId, unit, input.AlternateUnits, ct);
 
         var stock = input.Type == ItemType.Stock;
         Guid? inventoryAcc = null, cogsAcc = null, expenseAcc = null;
@@ -189,22 +200,49 @@ public class ItemService(RajexDbContext db, PurchasingSupport purchasing, AuditW
         if (input.IncomeAccountId is { } inc)
             await CheckAccountAsync(actor.CompanyId, inc, a => a.Type == AccountType.Income, "Income account must be an active income ledger.", ct);
 
-        if (id is not null && (item.Type != input.Type || item.UnitId != unit.Id || item.TrackBatch != input.TrackBatch || item.InventoryAccountId != inventoryAcc)
+        if (id is not null && (item.Type != input.Type || item.UnitId != unit.Id || item.TrackBatch != input.TrackBatch || item.TrackSerial != input.TrackSerial
+                || item.InventoryAccountId != inventoryAcc)
             && await db.StockMovements.AnyAsync(m => m.ItemId == item.Id, ct))
-            throw new BusinessRuleException("item.locked", "Type, unit, batch tracking and inventory account cannot change once the item has stock movements.");
+            throw new BusinessRuleException("item.locked", "Type, unit, batch/serial tracking and inventory account cannot change once the item has stock movements.");
         if (id is not null && !input.IsActive && item.IsActive && await db.StockBalances.AnyAsync(b => b.ItemId == item.Id && b.Quantity != 0, ct))
             throw new BusinessRuleException("item.has_stock", "Issue or adjust out the remaining stock before deactivating this item.");
 
         item.Code = code; item.Barcode = barcode; item.Name = Required(input.Name, 200, "Name"); item.Description = PurchasingSupport.Clean(input.Description, 1000);
         item.CategoryId = input.CategoryId; item.UnitId = unit.Id; item.Type = input.Type; item.HsnCode = hsn; item.GstRate = input.GstRate;
         item.SalesRate = input.SalesRate; item.PurchaseRate = input.PurchaseRate; item.TrackBatch = stock && input.TrackBatch; item.TrackExpiry = stock && input.TrackExpiry;
+        item.TrackSerial = stock && input.TrackSerial;
         item.ReorderLevel = stock ? input.ReorderLevel : 0; item.ReorderQuantity = stock ? input.ReorderQuantity : 0;
         item.InventoryAccountId = inventoryAcc; item.CogsAccountId = cogsAcc; item.IncomeAccountId = input.IncomeAccountId; item.ExpenseAccountId = expenseAcc;
         item.IsActive = input.IsActive;
-        audit.Add(actor.CompanyId, id is null ? "item.created" : "item.updated", nameof(Item), item.Id, new { item.Code, item.Type, item.TrackBatch, item.IsActive });
+        if (altUnits is not null)
+        {
+            db.ItemUnits.RemoveRange(await db.ItemUnits.Where(x => x.ItemId == item.Id).ToListAsync(ct));
+            foreach (var (uid, factor) in altUnits) db.ItemUnits.Add(new ItemUnit { CompanyId = actor.CompanyId, ItemId = item.Id, UnitId = uid, Factor = factor });
+        }
+        audit.Add(actor.CompanyId, id is null ? "item.created" : "item.updated", nameof(Item), item.Id,
+            new { item.Code, item.Type, item.TrackBatch, item.TrackSerial, item.IsActive, alternateUnits = altUnits?.Select(a => new { a.UnitId, a.Factor }) });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException ex) when (PurchasingSupport.IsUniqueViolation(ex)) { throw new ConflictException("item.duplicate", $"An item with SKU {code} or that barcode already exists."); }
         return (await ViewsAsync(actor, [item], ct))[0];
+    }
+
+    /// <summary>Validates the alternate units of an item (null = leave them unchanged).</summary>
+    private async Task<List<(Guid UnitId, decimal Factor)>?> AlternateUnitsAsync(Guid companyId, Unit stockUnit, List<ItemUnitInput>? input, CancellationToken ct)
+    {
+        if (input is null) return null;
+        if (input.Count > 20) throw new BusinessRuleException("item.unit_factor", "An item can have at most 20 alternate units.");
+        var ids = input.Select(x => x.UnitId).ToList();
+        var units = await db.Units.AsNoTracking().Where(u => u.CompanyId == companyId && ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+        var result = new List<(Guid, decimal)>();
+        foreach (var a in input)
+        {
+            if (!units.TryGetValue(a.UnitId, out var u)) throw new BusinessRuleException("item.unit", "Alternate unit not found.");
+            if (u.Id == stockUnit.Id) throw new BusinessRuleException("item.unit", $"{u.Code} is the stock unit; alternate units must be different.");
+            if (result.Any(r => r.Item1 == u.Id)) throw new BusinessRuleException("item.unit", $"{u.Code} is listed twice.");
+            InventoryRules.ValidateFactor(a.Factor, u.Code);
+            result.Add((u.Id, a.Factor));
+        }
+        return result;
     }
 
     private async Task<Guid> FirstLedgerAsync(Guid companyId, AccountSubtype subtype, CancellationToken ct) =>
@@ -227,10 +265,14 @@ public class ItemService(RajexDbContext db, PurchasingSupport purchasing, AuditW
         if (actor.BranchScope is { } scope) balQ = balQ.Where(b => db.Warehouses.Any(w => w.Id == b.WarehouseId && scope.Contains(w.BranchId)));
         var bal = await balQ.GroupBy(b => b.ItemId).Select(g => new { g.Key, Q = g.Sum(b => b.Quantity), V = g.Sum(b => b.Value) }).ToDictionaryAsync(x => x.Key, ct);
         var moved = await db.StockMovements.AsNoTracking().Where(m => ids.Contains(m.ItemId)).Select(m => m.ItemId).Distinct().ToListAsync(ct);
+        var alts = (await (from a in db.ItemUnits.AsNoTracking() join u in db.Units.AsNoTracking() on a.UnitId equals u.Id
+                           where ids.Contains(a.ItemId) select new { a.ItemId, View = new ItemUnitView(u.Id, u.Code, a.Factor, u.AllowsFraction) }).ToListAsync(ct))
+            .GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.Select(x => x.View).OrderBy(x => x.UnitCode).ToList());
         return items.Select(i => new ItemView(i.Id, i.Code, i.Barcode, i.Name, i.Description, i.CategoryId, i.CategoryId is { } c ? cats.GetValueOrDefault(c) : null,
             i.UnitId, units[i.UnitId].Code, units[i.UnitId].AllowsFraction, i.Type, i.HsnCode, i.GstRate, i.SalesRate, i.PurchaseRate, i.TrackBatch, i.TrackExpiry,
             i.ReorderLevel, i.ReorderQuantity, i.InventoryAccountId, i.CogsAccountId, i.IncomeAccountId, i.ExpenseAccountId, i.IsActive,
-            bal.TryGetValue(i.Id, out var b) ? b.Q : 0, bal.TryGetValue(i.Id, out var b2) ? b2.V : 0, moved.Contains(i.Id))).ToList();
+            bal.TryGetValue(i.Id, out var b) ? b.Q : 0, bal.TryGetValue(i.Id, out var b2) ? b2.V : 0, moved.Contains(i.Id), i.TrackSerial,
+            alts.GetValueOrDefault(i.Id) ?? [])).ToList();
     }
 
     private static string Code(string? s, int max, string what)
