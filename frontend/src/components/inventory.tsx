@@ -4,7 +4,7 @@ import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, money, qtyFmt, SOURCE_LABEL } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import type { Item, ItemCategory, MovementRow, Paged, Unit, Warehouse } from "@/lib/types";
+import type { Item, ItemCategory, MovementRow, Paged, SerialNumber, Unit, Warehouse } from "@/lib/types";
 import { Badge, Field } from "./ui";
 
 const canLookUp = (has: (p: string) => boolean) => has("inventory.view") || has("purchase.view") || has("sales.view");
@@ -70,7 +70,7 @@ export const itemTypeBadge = (i: { type: string }) => i.type === "Stock" ? <Badg
 /** Link to the source document of a stock movement. */
 export function SourceLink({ type, id, number }: { type: string; id: string; number: string | null }) {
   const c = useCompany();
-  const path = { GoodsReceipt: "goods-receipts", Delivery: "deliveries", CustomerNote: "customer-notes", StockAdjustment: "stock-adjustments", StockTransfer: "stock-transfers" }[type];
+  const path = { GoodsReceipt: "goods-receipts", Delivery: "deliveries", CustomerNote: "customer-notes", StockAdjustment: "stock-adjustments", StockTransfer: "stock-transfers", LandedCost: "landed-costs" }[type];
   const label = number ?? SOURCE_LABEL[type] ?? type;
   return path ? <Link href={`${c.path}/${path}/${id}`}>{label}</Link> : <>{label}</>;
 }
@@ -94,4 +94,63 @@ export function DocumentMovements({ sourceType, sourceId, refreshKey }: { source
       </table></div>
     </div>
   );
+}
+
+/**
+ * Unit cell for document lines. Items with alternate units offer the stock unit and each alternate unit (the server converts to the
+ * stock unit); other item lines are always in the stock unit; free-text lines take any unit text.
+ */
+export function LineUnitInput({ item, value, onChange, ariaLabel }: { item: Item | undefined; value: string; onChange: (uom: string) => void; ariaLabel: string }) {
+  const alts = item?.alternateUnits ?? [];
+  if (item && alts.length > 0) {
+    return (
+      <select aria-label={ariaLabel} value={value || item.unitCode} onChange={(e) => onChange(e.target.value)}>
+        <option value={item.unitCode}>{item.unitCode}</option>
+        {alts.map((a) => <option key={a.unitId} value={a.unitCode}>{a.unitCode} (= {qtyFmt(a.factor)} {item.unitCode})</option>)}
+      </select>
+    );
+  }
+  return <input aria-label={ariaLabel} value={value} disabled={!!item} onChange={(e) => onChange(e.target.value.toUpperCase())} maxLength={20} />;
+}
+
+/** "2 BOX = 24 NOS" for a line in an alternate unit; nothing when the line is in the stock unit. */
+export const stockEquivalent = (qty: number, uom: string, factor: number | undefined, stockUnit: string | undefined) =>
+  factor && factor !== 1 && stockUnit ? `= ${qtyFmt(Math.round(qty * factor * 1000) / 1000)} ${stockUnit}` : "";
+
+/** Serial numbers typed one per line or separated by commas. */
+export const parseSerials = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+
+/** In-stock serials of an item in a warehouse, for pickers on issue documents. */
+export function useInStockSerials(itemId: string | null | undefined, warehouseId: string | null | undefined) {
+  const c = useCompany();
+  const { data } = useApi<Paged<SerialNumber>>(itemId && warehouseId && c.has("inventory.view")
+    ? `${c.base}/serial-numbers${qs({ itemId, warehouseId, status: "InStock", pageSize: 500 })}` : null);
+  return data?.items ?? [];
+}
+
+/** Text area for serial numbers with a count check and, on issues, the in-stock serials to pick from. */
+export function SerialInput({ value, onChange, needed, ariaLabel, available }: {
+  value: string; onChange: (v: string) => void; needed: number | null; ariaLabel: string; available?: SerialNumber[];
+}) {
+  const list = parseSerials(value);
+  const add = (sn: string) => { if (!list.includes(sn)) onChange([...list, sn].join("\n")); };
+  return (
+    <div className="serials">
+      <textarea aria-label={ariaLabel} rows={2} value={value} onChange={(e) => onChange(e.target.value)} placeholder="One serial per unit" />
+      <div className={`small ${needed !== null && list.length !== needed ? "text-bad" : "muted"}`}>{list.length}{needed !== null ? ` of ${qtyFmt(needed)}` : ""} serial(s)</div>
+      {available && available.length > 0 && (
+        <div className="small">In stock: {available.filter((s) => !list.includes(s.serialNo)).slice(0, 50).map((s) => (
+          <button key={s.id} type="button" className="link-button" onClick={() => add(s.serialNo)}>{s.serialNo}</button>
+        ))}</div>
+      )}
+    </div>
+  );
+}
+
+/** Serial entry for one line: on issues (warehouseId given) the in-stock serials of the item there are offered to pick. */
+export function SerialPick({ itemId, warehouseId, ariaLabel, value, onChange, needed }: {
+  itemId: string | null; warehouseId: string | null; ariaLabel: string; value: string; onChange: (v: string) => void; needed: number | null;
+}) {
+  const available = useInStockSerials(itemId, warehouseId);
+  return <SerialInput ariaLabel={ariaLabel} value={value} onChange={onChange} needed={needed} available={warehouseId ? available : undefined} />;
 }

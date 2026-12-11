@@ -5,10 +5,10 @@ import { useState } from "react";
 import { qs } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money } from "@/lib/format";
+import { date, dateTime, money, qtyFmt } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Delivery, Paged, SalesInvoice, SalesOrder } from "@/lib/types";
-import { Alert, Button, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { Alert, Badge, Button, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { SalesLinesTable } from "@/components/sales";
 import { SalesDocForm } from "@/components/SalesDocForm";
@@ -55,6 +55,8 @@ export default function SalesOrderDetail() {
           </>}
           {o.status === "Approved" && !o.fullyDelivered && c.has("sales.deliver") && <Button variant="primary" onClick={() => router.push(`${c.path}/deliveries/new?order=${o.id}`)}>Create delivery</Button>}
           {o.status === "Approved" && !o.fullyInvoiced && c.has("sales.invoice") && <Button onClick={() => router.push(`${c.path}/sales-invoices/new?customer=${o.customerId}&order=${o.id}`)}>Create invoice</Button>}
+          {o.status === "Approved" && !o.fullyDelivered && c.company.hardStockReservations && c.has("sales.approve") &&
+            <Button busy={act.busy} onClick={() => void call("reserve-stock", undefined, () => "Free stock reserved for this order.")}>Reserve stock</Button>}
           {canCancel && <Button variant="ghost" onClick={() => setDialog("cancel")}>{progressed ? "Short-close" : "Cancel order"}</Button>}
           <Button variant="ghost" onClick={() => window.print()}>Print</Button>
         </>} />
@@ -66,6 +68,11 @@ export default function SalesOrderDetail() {
       {o.status === "PendingApproval" && isMaker && <Alert kind="info">Awaiting approval by another user with sales approval rights.</Alert>}
       <div className="card">
         <SalesLinesTable lines={o.lines} doc={o} progress="order" />
+        {o.lines.some((l) => (l.reservedQuantity ?? 0) > 0 || (l.unitFactor ?? 1) !== 1) && <div className="card-body small">
+          {o.lines.filter((l) => (l.reservedQuantity ?? 0) > 0 || (l.unitFactor ?? 1) !== 1).map((l) => (
+            <div key={l.id}>Line {l.lineNo}: {(l.unitFactor ?? 1) !== 1 && <>1 {l.uom} = {qtyFmt(l.unitFactor ?? 1)} stock units. </>}
+              {(l.reservedQuantity ?? 0) > 0 && <><Badge tone="info">Reserved</Badge> {qtyFmt(l.reservedQuantity ?? 0)} in stock units</>}</div>
+          ))}</div>}
         {(o.terms || o.notes) && <div className="card-body">{o.terms && <p><strong>Terms:</strong> {o.terms}</p>}{o.notes && <p><strong>Notes:</strong> {o.notes}</p>}</div>}
         <div className="card-body muted small">
           Place of supply {o.placeOfSupply ?? "—"}{o.quotationId && <> · from quotation <Link href={`${c.path}/quotations/${o.quotationId}`}>{o.quotationNumber}</Link></>}

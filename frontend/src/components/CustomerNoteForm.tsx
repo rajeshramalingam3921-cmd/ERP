@@ -7,7 +7,7 @@ import { useAction } from "@/lib/hooks";
 import { NOTE_REASONS, type CustomerNote, type SalesInvoice } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { gstPreview } from "./PurchaseOrderForm";
-import { defaultWarehouseId, useItems, useWarehouses, WarehouseSelect } from "./inventory";
+import { defaultWarehouseId, parseSerials, SerialInput, useItems, useWarehouses, WarehouseSelect } from "./inventory";
 
 /** Net (after-discount) unit rate of an invoice line, to 4 decimals. */
 const netRate = (taxable: number, qty: number) => Number((taxable / qty).toFixed(4));
@@ -25,6 +25,7 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
     return [l.id, e ? { qty: String(e.quantity), rate: String(e.rate) } : { qty: "", rate: String(netRate(l.taxableAmount, l.quantity)) }];
   })));
   const [warehouseId, setWarehouseId] = useState(existing?.warehouseId ?? "");
+  const [serials, setSerials] = useState<Record<string, string>>(() => Object.fromEntries((existing?.lines ?? []).map((l) => [l.salesInvoiceLineId, (l.serialNos ?? []).join("\n")])));
   const { items } = useItems(true);
   const { warehouses } = useWarehouses();
   const wh = warehouseId || defaultWarehouseId(warehouses, invoice.branchId);
@@ -41,6 +42,7 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
   const tax = sumPaise(parsed.map((p) => p.tax));
   const isReturn = kind === "CreditNote" && reason === "SalesReturn";
   const returnsStock = isReturn && parsed.some((p) => (p.q ?? 0) > 0 && items.find((i) => i.id === p.l.itemId)?.type === "Stock");
+  const serialReturn = isReturn && invoice.lines.some((l) => items.find((i) => i.id === l.itemId)?.trackSerial);
   const reasons = NOTE_REASONS.filter((r) => kind === "CreditNote" || r !== "SalesReturn");
 
   const save = () => {
@@ -50,7 +52,14 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
       if ((p.q ?? 0) > 0 && p.rate === null) return act.setError(`Line ${p.l.lineNo}: invalid rate.`);
       if (kind === "CreditNote" && reason === "SalesReturn" && (p.q ?? 0) > p.l.quantity) return act.setError(`Line ${p.l.lineNo}: cannot return more than the ${qtyFmt(p.l.quantity)} billed.`);
     }
-    const lines = parsed.filter((p) => (p.q ?? 0) > 0).map((p) => ({ salesInvoiceLineId: p.l.id, quantity: p.q, rate: p.rate, description: null }));
+    const serialOf = (p: (typeof parsed)[number]) => isReturn && items.find((i) => i.id === p.l.itemId)?.trackSerial;
+    for (const p of parsed) {
+      const units = (p.q ?? 0) * (p.l.unitFactor ?? 1);
+      if ((p.q ?? 0) > 0 && serialOf(p) && parseSerials(serials[p.l.id] ?? "").length !== units)
+        return act.setError(`Line ${p.l.lineNo}: enter the serial of each unit returned (${qtyFmt(units)} needed).`);
+    }
+    const lines = parsed.filter((p) => (p.q ?? 0) > 0).map((p) => ({ salesInvoiceLineId: p.l.id, quantity: p.q, rate: p.rate, description: null,
+      serialNos: serialOf(p) ? parseSerials(serials[p.l.id] ?? "") : null }));
     if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
     if (returnsStock && !wh) return act.setError("Choose the warehouse the returned goods go back into.");
     void act.run(async () => {
@@ -84,7 +93,7 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
         </p>
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th>#</th><th>Invoice line</th><th className="num">Billed</th><th className="num">Net rate billed</th><th className="num">GST %</th><th className="num" style={{ width: 120 }}>Quantity</th><th className="num" style={{ width: 130 }}>Rate</th><th className="num">Taxable</th></tr></thead>
+        <thead><tr><th>#</th><th>Invoice line</th><th className="num">Billed</th><th className="num">Net rate billed</th><th className="num">GST %</th><th className="num" style={{ width: 120 }}>Quantity</th><th className="num" style={{ width: 130 }}>Rate</th><th className="num">Taxable</th>{serialReturn && <th>Serials returned</th>}</tr></thead>
         <tbody>{parsed.map((p) => (
           <tr key={p.l.id}><td className="muted">{p.l.lineNo}</td><td>{p.l.description}</td><td className="num">{qtyFmt(p.l.quantity)} {p.l.uom}</td>
             <td className="num">{money(netRate(p.l.taxableAmount, p.l.quantity))}</td><td className="num">{p.l.gstRate}</td>
@@ -92,7 +101,9 @@ export function CustomerNoteForm({ invoice, existing, onSaved }: { invoice: Sale
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], qty: e.target.value } })} /></td>
             <td className="amount"><input aria-label={`Note rate line ${p.l.lineNo}`} inputMode="decimal" value={rows[p.l.id].rate} aria-invalid={p.rate === null}
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], rate: e.target.value } })} /></td>
-            <td className="num">{p.taxable ? money(p.taxable) : ""}</td></tr>
+            <td className="num">{p.taxable ? money(p.taxable) : ""}</td>
+            {serialReturn && <td>{items.find((i) => i.id === p.l.itemId)?.trackSerial && <SerialInput ariaLabel={`Returned serials line ${p.l.lineNo}`} value={serials[p.l.id] ?? ""}
+              onChange={(v) => setSerials({ ...serials, [p.l.id]: v })} needed={(p.q ?? 0) * (p.l.unitFactor ?? 1)} />}</td>}</tr>
         ))}</tbody>
         <tfoot>
           <tr><td colSpan={7}>Taxable value</td><td className="num">{money(taxable)}</td></tr>

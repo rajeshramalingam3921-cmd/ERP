@@ -9,7 +9,7 @@ import { Alert, Button, Field } from "./ui";
 import { AccountSelect, BranchSelect, defaultBranchId } from "./purchasing";
 import { GST_RATES, gstPreview } from "./PurchaseOrderForm";
 import { CustomerSelect, incomeAccounts, SalespersonSelect, useCustomers, useSalespersons } from "./sales";
-import { ItemSelect, useItems } from "./inventory";
+import { ItemSelect, LineUnitInput, useItems } from "./inventory";
 import type { Item } from "@/lib/types";
 
 type Row = { key: number; itemId: string; sourceLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
@@ -142,7 +142,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
             <td><input aria-label={`Line ${i + 1} HSN`} value={r.hsnCode} onChange={(e) => upd(r.key, { hsnCode: e.target.value })} maxLength={10} /></td>
             <td><AccountSelect ariaLabel={`Line ${i + 1} account`} value={r.accountId} onChange={(v) => upd(r.key, { accountId: v })} accounts={accounts} /></td>
             <td className="amount"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && !parsed[i].q} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
-            <td style={{ width: 80 }}><input aria-label={`Line ${i + 1} unit`} value={r.uom} disabled={!!r.itemId} onChange={(e) => upd(r.key, { uom: e.target.value.toUpperCase() })} maxLength={20} /></td>
+            <td style={{ width: 80 }}><LineUnitInput ariaLabel={`Line ${i + 1} unit`} item={itemOf(r)} value={r.uom} onChange={(uom) => upd(r.key, { uom })} /></td>
             <td className="amount"><input aria-label={`Line ${i + 1} rate`} inputMode="decimal" value={r.rate} aria-invalid={r.rate !== "" && parsed[i].rate === null} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
             <td><input type="checkbox" aria-label={`Line ${i + 1} price includes GST`} checked={r.incl} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
             <td className="amount"><input aria-label={`Line ${i + 1} discount`} inputMode="decimal" value={r.discount} aria-invalid={parsed[i].disc === null} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
