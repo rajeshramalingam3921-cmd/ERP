@@ -23,6 +23,8 @@ x-api-env: &api-env
   Bootstrap__AdminEmail: ${BOOTSTRAP_ADMIN_EMAIL:-}
   Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   Storage__LocalPath: /data/attachments
+  # Key ring that encrypts two-factor secrets: on the attachment volume so it survives upgrades and is in the backups.
+  DataProtection__KeysPath: /data/attachments/.dataprotection-keys
   Notifications__AppBaseUrl: https://${RAJEX_DOMAIN:?set RAJEX_DOMAIN}
   Email__Smtp__Host: ${SMTP_HOST:-}
   Email__Smtp__Port: ${SMTP_PORT:-587}

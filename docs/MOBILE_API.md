@@ -22,6 +22,30 @@ POST /api/v1/auth/mobile/login
   locked after repeated failures, `400 validation` for a malformed device description, `426 app.update_required` when the
   app is older than the server's minimum, `429` when sign-ins from the address are rate-limited.
 
+### Two-factor sign-in (Phase 9)
+When the account has two-factor sign-in (authenticator app, TOTP) turned on, the right password does **not** return
+tokens. Instead:
+```http
+200 { "twoFactorRequired": true, "enrolmentRequired": false, "challengeToken": "...", "challengeExpiresAt": "..." }
+```
+Check for `twoFactorRequired` before reading `accessToken`. Ask for the 6-digit code (or a recovery code) and send:
+```http
+POST /api/v1/auth/mobile/2fa/verify
+{ "challengeToken": "...", "code": "123456" }            // or { "challengeToken": "...", "recoveryCode": "ABCDE-FGHJK" }
+200 same body as sign-in (tokens, session, user)
+```
+- The challenge lasts `TwoFactor:ChallengeMinutes` (5) and works once. Codes: RFC 6238, 30 s, 6 digits, ±1 step; each
+  code is accepted once (a replay is refused). Recovery codes work once.
+- Errors: `422 auth.invalid_code` (wrong or reused code: ask again), `422 auth.challenge_expired` (expired, used, a
+  challenge from another endpoint, or `TwoFactor:MaxAttemptsPerChallenge` (5) wrong codes: go back to the password),
+  `403` when the account is locked after `TwoFactor:MaxFailedCodes` (10) wrong codes in a row, `426` as for sign-in, `429`.
+- A challenge from `mobile/login` is answered only here (`/api/v1/auth/2fa/verify` is the browser's endpoint and refuses it).
+- If a company the user belongs to **requires** two-factor sign-in and the user has not set it up, `mobile/login`
+  answers `422 auth.two_factor_setup_required` with a message telling the user to set it up in the web app (Your account →
+  Two-factor sign-in); setup with a QR code is web-only. Sessions of such users end at their next refresh (`401`).
+- Apps older than this contract read the challenge as a malformed sign-in answer; raise `Mobile__MinimumAppVersion`
+  once two-factor sign-in is in use.
+
 ## Keeping the session
 - Send `Authorization: Bearer <accessToken>` on every request. Access tokens last `Jwt:AccessTokenMinutes` (15).
 - On `401`, refresh once and retry:
@@ -29,8 +53,8 @@ POST /api/v1/auth/mobile/login
   POST /api/v1/auth/mobile/refresh   { "refreshToken": "...", "appVersion": "1.2.0" }
   200 same body as sign-in (a NEW refresh token: replace the stored one)
   ```
-  If the refresh also answers `401`, the session has ended (signed out elsewhere, password changed, access removed,
-  expired): clear stored tokens and show the sign-in screen.
+  If the refresh also answers `401`, the session has ended (signed out elsewhere, password changed or reset, access
+  removed, two-factor reset by an administrator or newly required by a company, expired): clear stored tokens and show the sign-in screen.
 - Refresh tokens rotate on every use and a used one is rejected (with all of that session ended) when replayed after
   `Jwt:RefreshReuseGraceSeconds` (30 s). Allow only one refresh in flight at a time in the app.
 - Lifetimes: a refresh token is valid for `Jwt:MobileRefreshTokenDays` (30) from its issue; the session ends after

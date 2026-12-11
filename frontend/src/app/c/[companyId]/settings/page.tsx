@@ -7,8 +7,9 @@ import { date } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Branch, Company, CostCentre, Department, FinancialYear, Period } from "@/lib/types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { CompanySecurityTab } from "@/components/security";
 
-type Tab = "company" | "branches" | "departments" | "cost-centres" | "years";
+type Tab = "company" | "branches" | "departments" | "cost-centres" | "years" | "security";
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("company");
@@ -17,13 +18,14 @@ export default function SettingsPage() {
       <PageHeader title="Company setup" />
       <Tabs value={tab} onChange={setTab} tabs={[
         { id: "company", label: "Company" }, { id: "branches", label: "Branches" }, { id: "departments", label: "Departments" },
-        { id: "cost-centres", label: "Cost centres" }, { id: "years", label: "Financial years & periods" },
+        { id: "cost-centres", label: "Cost centres" }, { id: "years", label: "Financial years & periods" }, { id: "security", label: "Security" },
       ]} />
       {tab === "company" && <CompanyTab />}
       {tab === "branches" && <BranchesTab />}
       {tab === "departments" && <SimpleTab<Department> kind="departments" perm="company.manage" title="Departments" />}
       {tab === "cost-centres" && <SimpleTab<CostCentre> kind="cost-centres" perm="accounts.manage" title="Cost centres and profit centres" profit />}
       {tab === "years" && <YearsTab />}
+      {tab === "security" && <CompanySecurityTab />}
     </>
   );
 }

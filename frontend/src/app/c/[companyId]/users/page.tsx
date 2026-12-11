@@ -8,6 +8,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { CompanyUser, PermissionInfo, Role, UserSession } from "@/lib/types";
 import { SessionTable } from "@/components/sessions";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { ResetTwoFactorModal, useMemberTwoFactor } from "@/components/security";
 
 type Grant = { roleId: string; branchId: string };
 
@@ -51,6 +52,8 @@ function UsersTab() {
   const [editRoles, setEditRoles] = useState<{ user: CompanyUser; grants: Grant[] } | null>(null);
   const [remove, setRemove] = useState<CompanyUser | null>(null);
   const [devices, setDevices] = useState<CompanyUser | null>(null);
+  const [resetTwoFactor, setResetTwoFactor] = useState<CompanyUser | null>(null);
+  const twoFactor = useMemberTwoFactor();
   const act = useAction();
   const can = c.has("users.manage");
   const toBody = (g: Grant[]) => g.filter((x) => x.roleId).map((x) => ({ roleId: x.roleId, branchId: x.branchId || null }));
@@ -63,14 +66,16 @@ function UsersTab() {
       <Alert>{users.error}</Alert>
       {users.loading && !users.data ? <Loading /> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Last sign-in</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Two-factor</th><th>Last sign-in</th><th /></tr></thead>
           <tbody>{users.data?.map((u) => (
             <tr key={u.id}>
               <td>{u.fullName} {!u.isActive && <Badge tone="bad">Inactive</Badge>}</td><td>{u.email}</td>
               <td>{u.roles.map((r, i) => <span key={i}><Badge tone="info">{r.roleName}{branch(r.branchId) ? ` · ${branch(r.branchId)}` : ""}</Badge> </span>)}</td>
+              <td>{twoFactor.byUser.get(u.id)?.enabled ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>}</td>
               <td className="muted small">{dateTime(u.lastLoginAt) || "Never"}</td>
               <td className="num"><Button variant="ghost" onClick={() => setDevices(u)}>Devices</Button>{can && <>
                 <Button variant="ghost" onClick={() => { act.setError(null); setEditRoles({ user: u, grants: u.roles.map((r) => ({ roleId: r.roleId, branchId: r.branchId ?? "" })) }); }}>Roles</Button>
+                {u.id !== me?.user.id && twoFactor.byUser.get(u.id)?.enabled && <Button variant="ghost" onClick={() => setResetTwoFactor(u)}>Reset two-factor</Button>}
                 {u.id !== me?.user.id && <Button variant="ghost" onClick={() => { act.setError(null); setRemove(u); }}>Remove</Button>}
               </>}</td>
             </tr>
@@ -97,6 +102,7 @@ function UsersTab() {
         })}>Save</Button></>}>
         {editRoles && <><Alert>{act.error}</Alert><GrantsEditor grants={editRoles.grants} setGrants={(g) => setEditRoles({ ...editRoles, grants: g })} roles={roles.data ?? []} /></>}
       </Modal>
+      {resetTwoFactor && <ResetTwoFactorModal user={resetTwoFactor} onClose={() => setResetTwoFactor(null)} onDone={() => { setResetTwoFactor(null); void twoFactor.reload(); }} />}
       {devices && <DevicesModal user={devices} canManage={can && devices.id !== me?.user.id} onClose={() => setDevices(null)} />}
       <Modal title="Remove access" open={!!remove} onClose={() => setRemove(null)}
         footer={<><Button onClick={() => setRemove(null)}>Cancel</Button><Button variant="danger" busy={act.busy} onClick={() => void act.run(async () => {

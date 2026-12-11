@@ -4,10 +4,16 @@ import { useRouter } from "next/navigation";
 import { api, refreshSession, setAccessToken, setSessionLostHandler } from "./api";
 import type { Me } from "./types";
 
+/** A sign-in whose password was right but which needs a second step (two-factor code, or setup required by a company). */
+export type SignInChallenge = { challengeToken: string; challengeExpiresAt: string; enrolmentRequired: boolean };
+
 type AuthState = {
   me: Me | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Signs in; returns the two-factor challenge when the account needs a second step (no tokens yet). */
+  login: (email: string, password: string) => Promise<SignInChallenge | null>;
+  /** Completes a sign-in with the access token from the second step. */
+  finishLogin: (accessToken: string) => Promise<void>;
   logout: () => Promise<void>;
   /** Clears local sign-in state after the server has already ended this session (e.g. password changed). */
   signedOut: (reason?: "password" | "session") => void;
@@ -32,11 +38,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [reload, router]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const r = await api<{ accessToken: string }>("/api/v1/auth/login", { method: "POST", body: { email, password } });
-    setAccessToken(r.accessToken);
+  const finishLogin = useCallback(async (accessToken: string) => {
+    setAccessToken(accessToken);
     await reload();
   }, [reload]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const r = await api<{ accessToken?: string } & Partial<SignInChallenge> & { twoFactorRequired?: boolean }>("/api/v1/auth/login", { method: "POST", body: { email, password } });
+    if (r.challengeToken) return { challengeToken: r.challengeToken, challengeExpiresAt: r.challengeExpiresAt!, enrolmentRequired: !!r.enrolmentRequired };
+    await finishLogin(r.accessToken!);
+    return null;
+  }, [finishLogin]);
 
   const logout = useCallback(async () => {
     try { await api("/api/v1/auth/logout", { method: "POST", body: {} }); } finally {
@@ -51,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(null); setMe(null); router.replace("/login");
   }, [router]);
 
-  return <Ctx.Provider value={{ me, ready, login, logout, signedOut, reload }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ me, ready, login, finishLogin, logout, signedOut, reload }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

@@ -88,6 +88,7 @@ jobs:
           Bootstrap__AdminEmail: e2e-admin@ci.test
           Bootstrap__AdminPassword: E2e-Admin-Pass-1
           Storage__LocalPath: ${{ runner.temp }}/rajex-files
+          DataProtection__KeysPath: ${{ runner.temp }}/rajex-keys
           Mobile__MinimumAppVersion: "0.1.0"
           # The whole suite signs in as one administrator from this one machine; production keeps the defaults
           # (600 requests a minute per signed-in user; 20 sign-ins and 120 refreshes per client address).

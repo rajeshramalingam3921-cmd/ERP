@@ -37,6 +37,11 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<UserCompanyRole> UserCompanyRoles => Set<UserCompanyRole>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<UserTwoFactor> UserTwoFactors => Set<UserTwoFactor>();
+    public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
+    public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
+    public DbSet<CompanySecurityPolicy> CompanySecurityPolicies => Set<CompanySecurityPolicy>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<CostCentre> CostCentres => Set<CostCentre>();
     public DbSet<Journal> Journals => Set<Journal>();
@@ -138,6 +143,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
 
     protected override void OnModelCreating(ModelBuilder m)
     {
+        SecurityModel.Configure(m);
         m.Entity<Company>(e =>
         {
             e.HasIndex(x => x.Code).IsUnique();

@@ -35,12 +35,37 @@ void main() {
     final server = FakeServer();
     final store = MemoryTokenStore(installation: 'install-0001');
     final api = clientFor(server.client, store);
-    final user = await api.signIn(' asha@example.com ', 'Correct-Pass-1');
+    final user = (await api.signIn(' asha@example.com ', 'Correct-Pass-1')).user!;
     expect(user.fullName, 'Asha K');
     expect(store.refreshToken, 'refresh-1');
     final body = jsonDecode(server.requests.single.body) as Map<String, dynamic>;
     expect(body['email'], 'asha@example.com');
     expect(body['device'], {'installationId': 'install-0001', 'deviceName': 'Pixel 8', 'platform': 'android', 'appVersion': '1.0.0'});
+  });
+
+  test('two-factor sign-in: no tokens until the code is accepted', () async {
+    final server = FakeServer();
+    server.handlers['POST /api/v1/auth/mobile/login'] = (_) =>
+        FakeServer.json({'twoFactorRequired': true, 'enrolmentRequired': false, 'challengeToken': 'ch-1', 'challengeExpiresAt': '2026-12-09T10:05:00Z'});
+    server.handlers['POST /api/v1/auth/mobile/2fa/verify'] = (r) {
+      final b = jsonDecode(r.body) as Map<String, dynamic>;
+      if (b['challengeToken'] != 'ch-1' || b['code'] != '123456') return FakeServer.problem(422, 'auth.invalid_code', 'That code is not right.');
+      return FakeServer.json(FakeServer.auth('access-1', 'refresh-1'));
+    };
+    final store = MemoryTokenStore();
+    final api = clientFor(server.client, store);
+    final r = await api.signIn('asha@example.com', 'Correct-Pass-1');
+    expect(r.user, isNull);
+    expect(r.challenge!.token, 'ch-1');
+    expect(store.refreshToken, isNull);
+    expect(api.hasAccessToken, isFalse);
+    await expectLater(api.verifyTwoFactor(r.challenge!, code: '654321'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'auth.invalid_code')));
+    expect(store.refreshToken, isNull);
+    final user = await api.verifyTwoFactor(r.challenge!, code: '123 456');
+    expect(user.fullName, 'Asha K');
+    expect(store.refreshToken, 'refresh-1');
+    expect(api.hasAccessToken, isTrue);
   });
 
   test('a wrong password shows the server message', () async {

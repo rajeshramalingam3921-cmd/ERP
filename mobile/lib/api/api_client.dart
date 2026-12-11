@@ -54,6 +54,22 @@ class SignedInUser {
   final String fullName;
 }
 
+/// The password was right and the account uses two-factor sign-in: answer with a code from the authenticator app (or a
+/// recovery code) before [expiresAt].
+class TwoFactorChallenge {
+  TwoFactorChallenge(this.token, this.expiresAt);
+  final String token;
+  final DateTime? expiresAt;
+}
+
+/// The outcome of a password sign-in: the signed-in [user], or a two-factor [challenge] to answer first.
+class SignInResult {
+  const SignInResult.signedIn(SignedInUser this.user) : challenge = null;
+  const SignInResult.twoFactor(TwoFactorChallenge this.challenge) : user = null;
+  final SignedInUser? user;
+  final TwoFactorChallenge? challenge;
+}
+
 class Download {
   Download(this.bytes, this.fileName, this.contentType);
   final Uint8List bytes;
@@ -142,7 +158,9 @@ class ApiClient {
 
   // ------------------------------------------------------------------ session
 
-  Future<SignedInUser> signIn(String email, String password) async {
+  /// Signs in with the password. Returns the user when signed in, or the challenge to answer with [verifyTwoFactor] when
+  /// the account uses two-factor sign-in (no tokens are issued until then).
+  Future<SignInResult> signIn(String email, String password) async {
     final installationId = await store.installationId();
     final r = await _raw(() => _send('POST', _uri('/api/v1/auth/mobile/login'), _jsonHeaders, jsonEncode({
           'email': email.trim(),
@@ -153,6 +171,21 @@ class ApiClient {
             'platform': device.platform,
             'appVersion': device.appVersion,
           },
+        })));
+    if (r.statusCode != 200) throw errorOf(r);
+    final j = jsonDecode(utf8.decode(r.bodyBytes));
+    if (j is Map<String, dynamic> && j['twoFactorRequired'] == true) {
+      return SignInResult.twoFactor(TwoFactorChallenge(j['challengeToken'] as String, DateTime.tryParse(j['challengeExpiresAt'] as String? ?? '')));
+    }
+    return SignInResult.signedIn(await _accept(r));
+  }
+
+  /// The second step of a sign-in: exactly one of [code] (6 digits from the authenticator app) or [recoveryCode].
+  Future<SignedInUser> verifyTwoFactor(TwoFactorChallenge challenge, {String? code, String? recoveryCode}) async {
+    final r = await _raw(() => _send('POST', _uri('/api/v1/auth/mobile/2fa/verify'), _jsonHeaders, jsonEncode({
+          'challengeToken': challenge.token,
+          'code': code?.replaceAll(' ', ''),
+          'recoveryCode': recoveryCode?.trim(),
         })));
     if (r.statusCode != 200) throw errorOf(r);
     return _accept(r);

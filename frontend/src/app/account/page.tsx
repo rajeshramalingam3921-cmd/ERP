@@ -8,6 +8,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { UserSession } from "@/lib/types";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 import { SessionTable } from "@/components/sessions";
+import { TwoFactorCard } from "@/components/security";
 
 export default function AccountPage() {
   const { me, ready } = useAuth();
@@ -18,6 +19,7 @@ export default function AccountPage() {
     <main className="content" style={{ margin: "0 auto", maxWidth: 1000 }}>
       <PageHeader title="Your account" subtitle={`${me.user.fullName} (${me.user.email})`} actions={<Link className="btn btn-ghost" href="/companies">Back to companies</Link>} />
       <Devices />
+      <TwoFactorCard />
       <ChangePassword />
     </main>
   );

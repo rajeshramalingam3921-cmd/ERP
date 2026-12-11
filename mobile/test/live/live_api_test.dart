@@ -90,7 +90,7 @@ void main() {
       await accountant.client.signIn(accEmail, password);
       approver = app('Live approver phone', store: approverStore);
       approver.client.onSessionEnded = () => approverEnded++;
-      approverId = (await approver.client.signIn(appEmail, password)).id;
+      approverId = (await approver.client.signIn(appEmail, password)).user!.id;
       expect((await approver.me()).companies.single.id, co);
     });
 
@@ -203,10 +203,101 @@ void main() {
           throwsA(isA<UpdateRequiredException>().having((e) => e.message, 'message', contains(min))));
     });
 
+    test('two-factor sign-in: the app answers the challenge with a code from the authenticator', () async {
+      final email = 'twofactor.$run@live.test'.toLowerCase();
+      await admin.client.post('/api/v1/companies/$co/users', {
+        'email': email, 'fullName': 'Live two-factor', 'initialPassword': password, 'roles': [{'roleId': roles['Viewer']}],
+      });
+      // Turned on from the app's own client here; users normally do it on the web account page.
+      final setupApp = app('Live 2FA setup');
+      await setupApp.client.signIn(email, password);
+      final setup = await setupApp.client.post('/api/v1/auth/2fa/setup', {'password': password}) as Map<String, dynamic>;
+      final secret = base32Decode(setup['secret'] as String);
+      final step = DateTime.now().millisecondsSinceEpoch ~/ 30000;
+      await setupApp.client.post('/api/v1/auth/2fa/enable', {'code': totp(secret, step - 1)});
+
+      final phone = app('Live 2FA phone');
+      final first = await phone.client.signIn(email, password);
+      expect(first.user, isNull);
+      expect(await phone.client.store.readRefreshToken(), isNull);
+      await expectLater(phone.client.verifyTwoFactor(first.challenge!, code: totp(secret, step - 1)), // already used: refused
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', 'auth.invalid_code')));
+      final user = await phone.client.verifyTwoFactor(first.challenge!, code: totp(secret, step));
+      expect(user.email, email);
+      expect(await phone.client.store.readRefreshToken(), isNotNull);
+      expect((await phone.me()).companies.single.id, co);
+    });
+
     tearDownAll(() async {
       try {
         await admin.client.signOut();
       } catch (_) {}
     });
   });
+}
+
+// ------------------------------------------------------------------ TOTP (RFC 6238) for the live test, as an authenticator app computes it
+
+List<int> base32Decode(String s) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  var bits = 0, value = 0;
+  final out = <int>[];
+  for (final ch in s.replaceAll(' ', '').toUpperCase().split('')) {
+    value = (value << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out.add((value >> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return out;
+}
+
+String totp(List<int> key, int step) {
+  final counter = List<int>.generate(8, (i) => (step >> (8 * (7 - i))) & 0xff);
+  final h = _hmacSha1(key, counter);
+  final o = h[19] & 0x0f;
+  final v = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return (v % 1000000).toString().padLeft(6, '0');
+}
+
+List<int> _hmacSha1(List<int> key, List<int> message) {
+  var k = key.length > 64 ? _sha1(key) : key;
+  k = [...k, ...List.filled(64 - k.length, 0)];
+  final inner = _sha1([...k.map((b) => b ^ 0x36), ...message]);
+  return _sha1([...k.map((b) => b ^ 0x5c), ...inner]);
+}
+
+List<int> _sha1(List<int> data) {
+  int rotl(int x, int n) => ((x << n) | (x >> (32 - n))) & 0xffffffff;
+  final ml = data.length * 8;
+  final msg = [...data, 0x80];
+  while (msg.length % 64 != 56) {
+    msg.add(0);
+  }
+  for (var i = 7; i >= 0; i--) {
+    msg.add((ml >> (8 * i)) & 0xff);
+  }
+  var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+  for (var c = 0; c < msg.length; c += 64) {
+    final w = List<int>.filled(80, 0);
+    for (var i = 0; i < 16; i++) {
+      w[i] = (msg[c + 4 * i] << 24) | (msg[c + 4 * i + 1] << 16) | (msg[c + 4 * i + 2] << 8) | msg[c + 4 * i + 3];
+    }
+    for (var i = 16; i < 80; i++) {
+      w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    }
+    var a = h0, b = h1, cc = h2, d = h3, e = h4;
+    for (var i = 0; i < 80; i++) {
+      final int f, k;
+      if (i < 20) { f = (b & cc) | ((~b & 0xffffffff) & d); k = 0x5A827999; }
+      else if (i < 40) { f = b ^ cc ^ d; k = 0x6ED9EBA1; }
+      else if (i < 60) { f = (b & cc) | (b & d) | (cc & d); k = 0x8F1BBCDC; }
+      else { f = b ^ cc ^ d; k = 0xCA62C1D6; }
+      final t = (rotl(a, 5) + f + e + k + w[i]) & 0xffffffff;
+      e = d; d = cc; cc = rotl(b, 30); b = a; a = t;
+    }
+    h0 = (h0 + a) & 0xffffffff; h1 = (h1 + b) & 0xffffffff; h2 = (h2 + cc) & 0xffffffff; h3 = (h3 + d) & 0xffffffff; h4 = (h4 + e) & 0xffffffff;
+  }
+  return [for (final h in [h0, h1, h2, h3, h4]) for (var i = 3; i >= 0; i--) (h >> (8 * i)) & 0xff];
 }
