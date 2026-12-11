@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,19 @@ if (!string.IsNullOrWhiteSpace(storagePath))
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<AuthService>();
+// Two-factor secrets are encrypted with ASP.NET Core Data Protection. The key ring must survive restarts and be shared by
+// every API instance: DataProtection__KeysPath (a persistent volume, backed up with the database). Development and Testing
+// fall back to a folder under the content root; elsewhere, without a path, two-factor setup is refused (503).
+var keysPath = config["DataProtection:KeysPath"];
+if (string.IsNullOrWhiteSpace(keysPath) && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
+    keysPath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("rajex-erp");
+if (!string.IsNullOrWhiteSpace(keysPath)) dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+builder.Services.AddSingleton(new TwoFactorKeyStore(!string.IsNullOrWhiteSpace(keysPath), keysPath));
+builder.Services.Configure<TwoFactorOptions>(config.GetSection("TwoFactor"));
+builder.Services.Configure<PasswordResetOptions>(config.GetSection("PasswordReset"));
+builder.Services.AddScoped<TwoFactorService>();
+builder.Services.AddScoped<PasswordResetService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -103,6 +117,9 @@ builder.Services.AddRateLimiter(o =>
     // Refresh runs on every page load; it needs a valid 384-bit token, so it gets a larger budget than login.
     o.AddPolicy("refresh", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:RefreshPerMinute", 120), Window = TimeSpan.FromMinutes(1) }));
+    // "Forgot password" per client address; each account also gets at most PasswordReset:MaxPerAccountPerHour e-mails.
+    o.AddPolicy("password-reset", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:PasswordResetPerHour", 10), Window = TimeSpan.FromHours(1) }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.UserId()?.ToString() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1) }));

@@ -63,10 +63,13 @@ public class UpdateRequiredException(string minimum) : Exception($"This version 
     public string MinimumVersion { get; } = minimum;
 }
 
+/// <summary>Either tokens (signed in) or a two-factor challenge to answer first.</summary>
+public record LoginResult(TokenPair? Tokens, ChallengeIssued? Challenge);
+
 public record TokenPair(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt, User User, Guid RefreshTokenId, Guid SessionId);
 
 public class AuthService(RajexDbContext db, PasswordService passwords, AuditWriter audit, IOptions<JwtOptions> options, IOptions<MobileOptions> mobile,
-    UserAdminService users, SessionService sessions)
+    UserAdminService users, SessionService sessions, TwoFactorService twoFactor)
 {
     private readonly JwtOptions _o = options.Value;
     private static readonly string DummyHash = new PasswordService().Hash(new User(), Guid.NewGuid().ToString());
@@ -91,7 +94,9 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
 
     /// <param name="device">Null for a browser; the app's device description for a mobile sign-in.</param>
     /// <param name="userAgent">Browser user agent, used only to name a web session.</param>
-    public async Task<TokenPair> LoginAsync(string email, string password, string? ip, CancellationToken ct, DeviceInfo? device = null, string? userAgent = null)
+    /// <returns>Tokens, or a challenge when the account uses (or must set up) two-factor sign-in.</returns>
+    public async Task<LoginResult> LoginAsync(string email, string password, string? ip, CancellationToken ct, DeviceInfo? device = null, string? userAgent = null,
+        bool returnRefreshToken = false)
     {
         if (device is not null) EnsureSupportedApp(device.AppVersion);
         var normalized = UserAdminService.Normalize(email);
@@ -124,8 +129,64 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         }
 
         if (rehash) user.PasswordHash = passwords.Hash(user, password);
-        user.FailedLoginCount = 0; user.LockoutEnd = null; user.LastLoginAt = now;
+        user.FailedLoginCount = 0; user.LockoutEnd = null;
 
+        // Two-factor: the password alone is not enough. The client answers the challenge with a code (or sets up an
+        // authenticator app when a company requires it) and only then receives tokens.
+        var need = await twoFactor.NeedAsync(user.Id, ct);
+        if (need == TwoFactorNeed.Enrol && device is not null)
+        {
+            await db.SaveChangesAsync(ct);
+            throw new BusinessRuleException("auth.two_factor_setup_required",
+                "Your company requires two-factor sign-in. Set it up in the web app first (Your account → Two-factor sign-in), then sign in here.");
+        }
+        if (need != TwoFactorNeed.None)
+        {
+            var challenge = twoFactor.CreateChallenge(user, need == TwoFactorNeed.Verify ? TwoFactorChallengeKind.Verify : TwoFactorChallengeKind.Enrol,
+                ip, device, userAgent, returnRefreshToken);
+            audit.Add(null, "auth.password_verified", nameof(User), user.Id, new { next = challenge.Kind.ToString() }, user.Id);
+            await db.SaveChangesAsync(ct);
+            return new LoginResult(null, challenge);
+        }
+        return new LoginResult(await StartSessionAsync(user, ip, device, userAgent, ct), null);
+    }
+
+    /// <summary>The second step of a sign-in: a code from the authenticator app or a recovery code.</summary>
+    public async Task<(TokenPair Tokens, bool ReturnRefreshToken)> CompleteTwoFactorAsync(string challengeToken, string? code, string? recoveryCode, string? ip,
+        SessionClient client, CancellationToken ct)
+    {
+        var (challenge, user) = await twoFactor.OpenChallengeAsync(challengeToken, TwoFactorChallengeKind.Verify, client, ct);
+        if (challenge.Client == SessionClient.Mobile) EnsureSupportedApp(challenge.AppVersion);
+        await twoFactor.VerifySignInAsync(challenge, user, code, recoveryCode, ct);
+        if (!await twoFactor.CompleteChallengeAsync(challenge, ct)) throw TwoFactorService.ChallengeExpired();
+        return (await StartSessionAsync(user, ip, DeviceOf(challenge), challenge.UserAgent, ct), challenge.ReturnRefreshToken);
+    }
+
+    /// <summary>Forced setup during sign-in (a company requires two-factor): returns the secret and QR code.</summary>
+    public async Task<TwoFactorSetup> BeginEnrolmentAsync(string challengeToken, CancellationToken ct)
+    {
+        var (_, user) = await twoFactor.OpenChallengeAsync(challengeToken, TwoFactorChallengeKind.Enrol, SessionClient.Web, ct);
+        return await twoFactor.BeginSetupAsync(user, ct);
+    }
+
+    /// <summary>Confirms forced setup with a code: turns two-factor on, returns the recovery codes and signs the user in.</summary>
+    public async Task<(TokenPair Tokens, List<string> RecoveryCodes, bool ReturnRefreshToken)> CompleteEnrolmentAsync(string challengeToken, string? code, string? ip,
+        CancellationToken ct)
+    {
+        var (challenge, user) = await twoFactor.OpenChallengeAsync(challengeToken, TwoFactorChallengeKind.Enrol, SessionClient.Web, ct);
+        var codes = await twoFactor.EnableAsync(user, code, ct, challenge);
+        if (!await twoFactor.CompleteChallengeAsync(challenge, ct)) throw TwoFactorService.ChallengeExpired();
+        return (await StartSessionAsync(user, ip, null, challenge.UserAgent, ct), codes, challenge.ReturnRefreshToken);
+    }
+
+    private static DeviceInfo? DeviceOf(TwoFactorChallenge c) => c.Client == SessionClient.Mobile
+        ? new DeviceInfo(c.InstallationId ?? "", c.DeviceName ?? "", c.Platform ?? "", c.AppVersion ?? "") : null;
+
+    /// <summary>Creates the session (browser or device) and its first tokens once every sign-in step has passed.</summary>
+    private async Task<TokenPair> StartSessionAsync(User user, string? ip, DeviceInfo? device, string? userAgent, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        user.LastLoginAt = now;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var session = new UserSession
         {
@@ -186,6 +247,7 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         if (token.ExpiresAt <= now || session.RevokedAt is not null || session.ExpiresAt <= now) throw Unauthorized();
         var user = await db.Users.FirstAsync(u => u.Id == token.UserId, ct);
         if (!user.IsActive) throw Unauthorized();
+        await EnsureTwoFactorAsync(session, ct);
         if (session.Client == SessionClient.Mobile) EnsureSupportedApp(appVersion ?? session.AppVersion);
         Touch(session, ip, appVersion, now);
 
@@ -217,12 +279,26 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         if (session.RevokedAt is not null || session.ExpiresAt <= now) throw Unauthorized();
         var user = await db.Users.FirstAsync(u => u.Id == token.UserId, ct);
         if (!user.IsActive) throw Unauthorized();
+        await EnsureTwoFactorAsync(session, ct);
         if (session.Client == SessionClient.Mobile) EnsureSupportedApp(appVersion ?? session.AppVersion);
         Touch(session, ip, appVersion, now);
         var pair = Issue(user, session, ip);
         audit.Add(null, "auth.refresh_grace", nameof(User), token.UserId, null, token.UserId);
         await db.SaveChangesAsync(ct);
         return pair;
+    }
+
+    /// <summary>
+    /// A company the user belongs to now requires two-factor sign-in and the user has not set it up: the session ends, and the
+    /// next sign-in asks for setup.
+    /// </summary>
+    private async Task EnsureTwoFactorAsync(UserSession session, CancellationToken ct)
+    {
+        if (await twoFactor.NeedAsync(session.UserId, ct) != TwoFactorNeed.Enrol) return;
+        await sessions.RevokeAsync(db.UserSessions.Where(s => s.Id == session.Id), "two-factor required", ct);
+        audit.Add(null, "auth.session_ended_two_factor_required", nameof(User), session.UserId, new { session = session.Id }, session.UserId);
+        await db.SaveChangesAsync(ct);
+        throw Unauthorized();
     }
 
     private static void Touch(UserSession s, string? ip, string? appVersion, DateTimeOffset now)
@@ -249,6 +325,7 @@ public class AuthService(RajexDbContext db, PasswordService passwords, AuditWrit
         if (!passwords.Verify(user, current).Valid) throw new BusinessRuleException("password.current_invalid", "Current password is incorrect.");
         PasswordService.EnsureStrong(next);
         user.PasswordHash = passwords.Hash(user, next);
+        await PasswordResetService.EndOpenTokensAsync(db, userId, "password changed", ct);
         await users.RevokeSessionsAsync(userId, "password changed", ct);
         audit.Add(null, "auth.password_changed", nameof(User), userId, null, userId);
         await db.SaveChangesAsync(ct);
