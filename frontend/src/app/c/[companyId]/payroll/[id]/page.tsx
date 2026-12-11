@@ -10,6 +10,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import { monthLabel, type PayrollRun, type Payslip, type SalaryPayment } from "@/lib/hrTypes";
 import { KIND_LABEL } from "@/components/hr";
 import { PdfButton } from "@/components/ExportButtons";
+import { BankTransferPanel, PayslipEmailPanel } from "@/components/payrollDistribution";
 import { AccountSelect, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Alert, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 
@@ -119,6 +120,9 @@ function RunPage() {
           )}
         </div></div>
       </div>
+
+      {r.status === "Approved" && c.has("hr.personal") && <BankTransferPanel runId={r.id} month={r.month} />}
+      {r.status === "Approved" && <PayslipEmailPanel runId={r.id} />}
 
       <ReasonModal title="Return payroll to the preparer" action="Return" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy}
         onConfirm={(reason) => void call("reject", { reason }, "Returned as a draft.")} />

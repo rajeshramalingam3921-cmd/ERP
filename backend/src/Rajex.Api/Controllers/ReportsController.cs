@@ -30,14 +30,21 @@ public class ReportsController(ReportService reports, MisService mis) : Controll
               .Append(["", "TOTAL", "", tb.TotalOpeningDebit, tb.TotalOpeningCredit, tb.TotalPeriodDebit, tb.TotalPeriodCredit, tb.TotalClosingDebit, tb.TotalClosingCredit]));
     }
 
+    /// <summary>Lines in one CSV or Excel download of a ledger; PDF is limited further because every line becomes printed table rows.</summary>
+    public const int LedgerExportMaxLines = 200_000;
+    public const int LedgerPdfMaxLines = 20_000;
+
     [HttpGet("ledger/{accountId:guid}")]
-    public async Task<IActionResult> Ledger(Guid companyId, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, string? format, CancellationToken ct)
+    public async Task<IActionResult> Ledger(Guid companyId, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, string? format,
+        int page = 1, int pageSize = ReportService.LedgerDefaultPageSize, CancellationToken ct = default)
     {
-        var l = await reports.LedgerAsync(Actor, accountId, from, to, branchId, ct);
-        if (!ReportExport.IsExport(format)) return Ok(l);
+        if (!ReportExport.IsExport(format)) return Ok(await reports.LedgerAsync(Actor, accountId, from, to, branchId, page, pageSize, ct));
+        var max = string.Equals(format, "pdf", StringComparison.OrdinalIgnoreCase) ? LedgerPdfMaxLines : LedgerExportMaxLines;
+        var l = await reports.LedgerForExportAsync(Actor, accountId, from, to, branchId, max, ct);
         return await ReportExport.FileAsync(this, format, $"ledger_{l.Code}_{from:yyyyMMdd}_{to:yyyyMMdd}", $"Ledger {l.Code} {l.Name}", $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId), ["Date", "Number", "Narration", "Description", "Source", "Debit", "Credit", "Balance"],
             new[] { new object?[] { from, "", "Opening balance", "", "", null, null, l.OpeningBalance } }
-                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance })));
+                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance }))
+                .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
     }
 
     [HttpGet("profit-and-loss")]

@@ -10,6 +10,7 @@ import { useReportParams } from "@/lib/useReportParams";
 import type { CustomerLedger } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { CustomerSelect, useCustomers } from "@/components/sales";
+import { ExportButtons } from "@/components/ExportButtons";
 
 const SOURCE_PATH: Record<string, string> = { SalesInvoice: "sales-invoices", CustomerReceipt: "customer-receipts", CustomerNote: "customer-notes", CustomerRefund: "customer-refunds" };
 
@@ -26,6 +27,7 @@ function Ledger() {
         <CustomerSelect value={customerId} onChange={setCustomerId} customers={customers} />
         <Field label="From"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
+        <ExportButtons path={`${c.base}/reports/sales/customer-ledger/${customerId}${qs({ from: p.from, to: p.to })}`} name="customer-ledger" disabled={!customerId} />
         <Button onClick={() => window.print()}>Print / PDF</Button>
       </div>
       <Alert>{error}</Alert>

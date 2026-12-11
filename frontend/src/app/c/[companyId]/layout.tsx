@@ -59,6 +59,8 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "employees", label: "Employees", icon: "☻", perm: "hr.view" },
     { href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" },
     { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view" },
+    { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view" },
+    { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
   ] },
   { section: "Fixed assets", items: [
     { href: "assets", label: "Assets", icon: "⌂", perm: "assets.view" },

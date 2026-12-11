@@ -116,22 +116,63 @@ public class InventoryReportsController(InventoryReportService reports) : Purcha
              .Append(["", "TOTAL", "", "", "", "", null, r.TotalValue]));
     }
 
+    private static string Q(decimal v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
     [HttpGet("movements")]
-    public Task<MovementLedger> Movements(Guid companyId, [FromQuery] Guid itemId, [FromQuery] Guid? warehouseId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
-        reports.MovementLedgerAsync(Actor, itemId, warehouseId, from, to, ct);
+    public async Task<IActionResult> Movements(Guid companyId, [FromQuery] Guid itemId, [FromQuery] Guid? warehouseId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.MovementLedgerAsync(Actor, itemId, warehouseId, from, to, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"stock-movements_{r.ItemCode}_{from:yyyyMMdd}_{to:yyyyMMdd}", $"Stock movements {r.ItemCode} {r.ItemName}",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · unit {r.Unit}" + (warehouseId is null ? " · all warehouses" : ""),
+            ["Date", "Warehouse", "Source", "Number", "Batch", "In", "Out", "Unit cost", "Value", "Balance quantity", "Balance value"],
+            new[] { new object?[] { from, "", "Opening balance", "", "", "", "", null, null, Q(r.OpeningQuantity), r.OpeningValue } }
+                .Concat(r.Rows.Select(x => new object?[] { x.Date, x.WarehouseCode, x.SourceType + (x.IsReversal ? " (reversal)" : ""), x.SourceNumber ?? "", x.BatchNo ?? "",
+                    Q(x.InQuantity), Q(x.OutQuantity), x.UnitCost, x.Value, Q(x.BalanceQuantity), x.BalanceValue }))
+                .Append([to, "", "Closing balance", "", "", Q(r.InQuantity), Q(r.OutQuantity), null, null, Q(r.ClosingQuantity), r.ClosingValue]));
+    }
 
     [HttpGet("availability")]
-    public Task<List<AvailabilityRow>> Availability(Guid companyId, [FromQuery] Guid? warehouseId, [FromQuery] bool belowReorderOnly = false, CancellationToken ct = default) =>
-        reports.AvailabilityAsync(Actor, warehouseId, belowReorderOnly, ct);
+    public async Task<IActionResult> Availability(Guid companyId, [FromQuery] Guid? warehouseId, [FromQuery] bool belowReorderOnly = false, [FromQuery] string? format = null,
+        CancellationToken ct = default)
+    {
+        var r = await reports.AvailabilityAsync(Actor, warehouseId, belowReorderOnly, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"stock-availability_{Today:yyyyMMdd}", "Stock availability",
+            $"As of {Today:dd MMM yyyy}" + (warehouseId is null ? " · all warehouses" : "") + (belowReorderOnly ? " · at or below reorder level only" : ""),
+            ["Item code", "Item", "Unit", "By warehouse", "On hand", "Reserved", "Available", "On order", "Reorder level", "Reorder quantity", "At or below reorder"],
+            r.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Unit, string.Join("; ", x.Warehouses.Select(w => $"{w.WarehouseCode} {Q(w.Quantity)}")),
+                Q(x.OnHand), Q(x.Reserved), Q(x.Available), Q(x.OnOrder), Q(x.ReorderLevel), Q(x.ReorderQuantity), x.BelowReorder ? "Yes" : "No" }));
+    }
 
     [HttpGet("slow-moving")]
-    public Task<SlowMovingReport> SlowMoving(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int days = 90, [FromQuery] Guid? warehouseId = null,
-        [FromQuery] bool includeMoving = false, CancellationToken ct = default) =>
-        reports.SlowMovingAsync(Actor, asOf ?? Today, days, warehouseId, includeMoving, ct);
+    public async Task<IActionResult> SlowMoving(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int days = 90, [FromQuery] Guid? warehouseId = null,
+        [FromQuery] bool includeMoving = false, [FromQuery] string? format = null, CancellationToken ct = default)
+    {
+        var r = await reports.SlowMovingAsync(Actor, asOf ?? Today, days, warehouseId, includeMoving, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"slow-moving-stock_{r.AsOf:yyyyMMdd}", "Slow-moving and non-moving stock",
+            $"As of {r.AsOf:dd MMM yyyy} · window {r.Days} days" + (warehouseId is null ? " · all warehouses" : ""),
+            ["Item code", "Item", "Unit", "On hand", "Value", "Last issue", "Days since last issue", "Issued in window", "Class"],
+            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Unit, Q(x.OnHand), x.Value, x.LastIssueDate, x.DaysSinceLastIssue?.ToString() ?? "",
+                Q(x.IssuedInWindow), x.Class switch { MovementClass.NonMoving => "Non-moving", MovementClass.SlowMoving => "Slow-moving", _ => "Moving" } })
+             .Append(["", "Non-moving value", "", "", r.NonMovingValue, null, "", "", ""])
+             .Append(["", "Slow-moving value", "", "", r.SlowMovingValue, null, "", "", ""]));
+    }
 
     [HttpGet("batch-expiry")]
-    public Task<List<BatchExpiryRow>> BatchExpiry(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int withinDays = 90, [FromQuery] Guid? warehouseId = null, CancellationToken ct = default) =>
-        reports.BatchExpiryAsync(Actor, asOf ?? Today, withinDays, warehouseId, ct);
+    public async Task<IActionResult> BatchExpiry(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int withinDays = 90, [FromQuery] Guid? warehouseId = null,
+        [FromQuery] string? format = null, CancellationToken ct = default)
+    {
+        var on = asOf ?? Today;
+        var r = await reports.BatchExpiryAsync(Actor, on, withinDays, warehouseId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"batch-expiry_{on:yyyyMMdd}", "Batch expiry",
+            $"As of {on:dd MMM yyyy} · expired or expiring within {withinDays} days" + (warehouseId is null ? " · all warehouses" : ""),
+            ["Item code", "Item", "Warehouse", "Batch", "Expiry date", "Quantity", "Unit", "Days to expiry", "Expired"],
+            r.Select(x => new object?[] { x.ItemCode, x.ItemName, x.WarehouseCode, x.BatchNo, x.ExpiryDate, Q(x.Quantity), x.Unit, x.DaysToExpiry.ToString(), x.Expired ? "Yes" : "No" }));
+    }
 
     /// <summary>Stock movements caused by one document, e.g. sourceType=Delivery.</summary>
     [HttpGet("document-movements")]

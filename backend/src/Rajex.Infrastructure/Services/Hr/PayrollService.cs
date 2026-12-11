@@ -136,15 +136,26 @@ public class PayrollService(RajexDbContext db, JournalService journals, AuditWri
         a.PaidFromAccountId, a.MonthlyRecovery, a.RecoverFrom, a.Status, recovered, a.Status == AdvanceStatus.Approved ? a.Amount - recovered : 0, a.JournalId,
         a.Notes, a.DecisionNote, a.CreatedBy, a.CreatedAt, a.DecidedBy, a.DecidedAt);
 
-    /// <summary>Recovered so far per advance: approved runs only, or every run that is not cancelled (to reserve amounts in drafts too).</summary>
-    private async Task<Dictionary<Guid, decimal>> RecoveredAsync(List<Guid> advanceIds, Guid? exceptRun, bool approvedOnly, CancellationToken ct) =>
-        await (from l in db.PayslipLines.AsNoTracking()
-               join p in db.Payslips.AsNoTracking() on l.PayslipId equals p.Id
-               join r in db.PayrollRuns.AsNoTracking() on p.PayrollRunId equals r.Id
-               where l.EmployeeAdvanceId != null && advanceIds.Contains(l.EmployeeAdvanceId.Value) && r.Id != exceptRun
-                   && (approvedOnly ? r.Status == PayrollRunStatus.Approved : r.Status != PayrollRunStatus.Cancelled)
-               group l by l.EmployeeAdvanceId!.Value into g
-               select new { g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+    /// <summary>Recovered so far per advance: approved runs only, or every run that is not cancelled (to reserve amounts in drafts too);
+    /// recoveries in full-and-final settlements count the same way (approved or paid, or not cancelled).</summary>
+    private async Task<Dictionary<Guid, decimal>> RecoveredAsync(List<Guid> advanceIds, Guid? exceptRun, bool approvedOnly, CancellationToken ct)
+    {
+        var byPayroll = await (from l in db.PayslipLines.AsNoTracking()
+                               join p in db.Payslips.AsNoTracking() on l.PayslipId equals p.Id
+                               join r in db.PayrollRuns.AsNoTracking() on p.PayrollRunId equals r.Id
+                               where l.EmployeeAdvanceId != null && advanceIds.Contains(l.EmployeeAdvanceId.Value) && r.Id != exceptRun
+                                   && (approvedOnly ? r.Status == PayrollRunStatus.Approved : r.Status != PayrollRunStatus.Cancelled)
+                               group l by l.EmployeeAdvanceId!.Value into g
+                               select new { g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+        var bySettlement = await (from l in db.FinalSettlementLines.AsNoTracking()
+                                  join s in db.FinalSettlements.AsNoTracking() on l.FinalSettlementId equals s.Id
+                                  where l.EmployeeAdvanceId != null && advanceIds.Contains(l.EmployeeAdvanceId.Value)
+                                      && (approvedOnly ? s.Status == SettlementStatus.Approved || s.Status == SettlementStatus.Paid : s.Status != SettlementStatus.Cancelled)
+                                  group l by l.EmployeeAdvanceId!.Value into g
+                                  select new { g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+        foreach (var (k, v) in bySettlement) byPayroll[k] = byPayroll.GetValueOrDefault(k) + v;
+        return byPayroll;
+    }
 
     public async Task<(AdvanceView View, bool Replayed)> CreateAdvanceAsync(Actor actor, AdvanceInput input, string? key, CancellationToken ct = default)
     {
@@ -416,9 +427,18 @@ public class PayrollService(RajexDbContext db, JournalService journals, AuditWri
             .Where(r => empIds.Contains(r.EmployeeId) && r.Status == ReimbursementStatus.Approved && r.PayrollRunId == null && r.ClaimDate <= end).ToListAsync(ct);
 
         var problems = new List<string>();
+        // Salary days a full-and-final settlement already pays must not be paid again.
+        var settled = (await db.FinalSettlements.AsNoTracking()
+            .Where(f => empIds.Contains(f.EmployeeId) && f.Status != SettlementStatus.Cancelled && f.SalaryDays > 0 && f.ExitDate >= month && f.ExitDate <= end)
+            .Select(f => f.EmployeeId).ToListAsync(ct)).ToHashSet();
         foreach (var s in att.Summaries.OrderBy(s => emps[s.EmployeeId].Code))
         {
             var emp = emps[s.EmployeeId];
+            if (settled.Contains(emp.Id))
+            {
+                problems.Add($"{emp.Code}: a full-and-final settlement already pays salary for {month:MMMM yyyy}.");
+                continue;
+            }
             if (!revisions.TryGetValue(emp.Id, out var rev)) continue; // reported as skipped
             PayResult pay;
             try

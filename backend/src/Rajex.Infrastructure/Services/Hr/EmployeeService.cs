@@ -271,6 +271,8 @@ public partial class EmployeeService(RajexDbContext db, AuditWriter audit)
         var e = await LockAsync(actor, id, ct);
         if (e.Status != EmployeeStatus.Exited) throw new BusinessRuleException("employee.not_exited", $"{e.Name} has not exited.");
         if (input.EffectiveDate < e.ExitDate) throw new BusinessRuleException("employee.reinstate_date", "Reinstatement cannot be before the exit date.");
+        if (await db.FinalSettlements.AnyAsync(f => f.EmployeeId == e.Id && f.ExitDate == e.ExitDate && f.Status != SettlementStatus.Cancelled, ct))
+            throw new BusinessRuleException("employee.settled", $"{e.Name} has a full-and-final settlement for this exit; cancel it before reinstating.");
         e.Status = EmployeeStatus.Active; e.ExitDate = null; e.ExitReason = null;
         db.EmploymentEvents.Add(new EmploymentEvent
         {

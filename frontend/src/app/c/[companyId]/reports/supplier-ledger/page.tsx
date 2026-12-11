@@ -10,6 +10,7 @@ import { useReportParams } from "@/lib/useReportParams";
 import type { SupplierLedger } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { SupplierSelect, useSuppliers } from "@/components/purchasing";
+import { ExportButtons } from "@/components/ExportButtons";
 
 const SOURCE_PATH: Record<string, string> = { SupplierInvoice: "supplier-invoices", SupplierPayment: "supplier-payments", GoodsReceipt: "goods-receipts", SupplierDebitNote: "supplier-debit-notes" };
 
@@ -26,6 +27,7 @@ function Ledger() {
         <SupplierSelect value={supplierId} onChange={setSupplierId} suppliers={suppliers} />
         <Field label="From"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
+        <ExportButtons path={`${c.base}/reports/purchasing/supplier-ledger/${supplierId}${qs({ from: p.from, to: p.to })}`} name="supplier-ledger" disabled={!supplierId} />
         <Button onClick={() => window.print()}>Print / PDF</Button>
       </div>
       <Alert>{error}</Alert>

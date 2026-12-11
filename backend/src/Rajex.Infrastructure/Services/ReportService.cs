@@ -14,8 +14,14 @@ public record TrialBalance(DateOnly From, DateOnly To, Guid? BranchId, IReadOnly
 
 public record LedgerEntry(Guid JournalId, string? Number, DateOnly Date, string Narration, string? Description, string SourceType,
     Guid? SourceId, decimal Debit, decimal Credit, decimal Balance);
+/// <summary>
+/// One page of an account ledger. OpeningBalance, TotalDebit, TotalCredit and ClosingBalance cover the whole period; PageOpeningBalance
+/// is the balance before the first line of this page (so running balances continue correctly from page to page) and PageClosingBalance
+/// the balance after its last line. TotalLines counts every line in the period.
+/// </summary>
 public record AccountLedger(Guid AccountId, string Code, string Name, AccountType Type, DateOnly From, DateOnly To,
-    decimal OpeningBalance, IReadOnlyList<LedgerEntry> Entries, decimal TotalDebit, decimal TotalCredit, decimal ClosingBalance);
+    decimal OpeningBalance, IReadOnlyList<LedgerEntry> Entries, decimal TotalDebit, decimal TotalCredit, decimal ClosingBalance,
+    int Page, int PageSize, int TotalLines, int TotalPages, decimal PageOpeningBalance, decimal PageClosingBalance);
 
 public record StatementLine(Guid AccountId, string Code, string Name, string? GroupName, decimal Amount);
 public record ProfitAndLoss(DateOnly From, DateOnly To, Guid? BranchId, IReadOnlyList<StatementLine> Income, IReadOnlyList<StatementLine> Expenses,
@@ -95,9 +101,45 @@ public class ReportService(RajexDbContext db)
         return tb with { IsBalanced = tb.TotalOpeningDebit == tb.TotalOpeningCredit && tb.TotalPeriodDebit == tb.TotalPeriodCredit && tb.TotalClosingDebit == tb.TotalClosingCredit };
     }
 
-    public async Task<AccountLedger> LedgerAsync(Actor actor, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct = default)
+    public const int LedgerDefaultPageSize = 500;
+    public const int LedgerMaxPageSize = 5000;
+
+    private sealed class LedgerRow
+    {
+        public Guid Id { get; init; }
+        public string? Number { get; init; }
+        public DateOnly JournalDate { get; init; }
+        public string Narration { get; init; } = "";
+        public string? Description { get; init; }
+        public string SourceType { get; init; } = "";
+        public Guid? SourceId { get; init; }
+        public decimal Debit { get; init; }
+        public decimal Credit { get; init; }
+    }
+
+    /// <summary>The account's posted lines in the period, in a total order (date, posting time, journal, line) so pages never overlap or skip.</summary>
+    private IQueryable<LedgerRow> LedgerPeriod(Actor actor, Guid accountId, DateOnly from, DateOnly to, Guid? branchId) =>
+        from l in LedgerLines(actor, branchId).Where(l => l.AccountId == accountId)
+        join j in db.Journals on l.JournalId equals j.Id
+        where j.JournalDate >= @from && j.JournalDate <= to
+        orderby j.JournalDate, j.PostedAt, j.Id, l.LineNo
+        select new LedgerRow
+        {
+            Id = j.Id, Number = j.Number, JournalDate = j.JournalDate, Narration = j.Narration, Description = l.Description, SourceType = j.SourceType,
+            SourceId = j.SourceId, Debit = l.Debit, Credit = l.Credit,
+        };
+
+    /// <summary>
+    /// Account ledger, one page at a time (default 500 lines, at most 5,000). The running balance of every page starts from the balance
+    /// before its first line, worked out in the database from the opening balance and all earlier lines of the period.
+    /// </summary>
+    public async Task<AccountLedger> LedgerAsync(Actor actor, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, int page = 1,
+        int pageSize = LedgerDefaultPageSize, CancellationToken ct = default)
     {
         actor.Require(Permissions.ReportsView);
+        if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
+        if (pageSize is < 1 or > LedgerMaxPageSize) throw new BusinessRuleException("report.page_size", $"Page size must be between 1 and {LedgerMaxPageSize}.");
+        if (page < 1) throw new BusinessRuleException("report.page", "Page numbers start at 1.");
         var a = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == accountId && x.CompanyId == actor.CompanyId, ct)
             ?? throw new NotFoundException("Account not found.");
         var sign = Account.IsDebitNormal(a.Type) ? 1 : -1;
@@ -106,18 +148,57 @@ public class ReportService(RajexDbContext db)
         var openingQ = from l in lines join j in db.Journals on l.JournalId equals j.Id where j.JournalDate < @from select l.Debit - l.Credit;
         var opening = sign * await openingQ.SumAsync(ct);
 
-        var rows = await (from l in lines join j in db.Journals on l.JournalId equals j.Id
-                          where j.JournalDate >= @from && j.JournalDate <= to
-                          orderby j.JournalDate, j.PostedAt, l.LineNo
-                          select new { j.Id, j.Number, j.JournalDate, j.Narration, l.Description, j.SourceType, j.SourceId, l.Debit, l.Credit })
-                         .Take(5000).ToListAsync(ct);
-        var balance = opening;
+        var period = LedgerPeriod(actor, accountId, from, to, branchId);
+        var totals = await (from l in lines join j in db.Journals on l.JournalId equals j.Id
+                            where j.JournalDate >= @from && j.JournalDate <= to
+                            group l by 1 into g
+                            select new { N = g.Count(), Dr = g.Sum(x => x.Debit), Cr = g.Sum(x => x.Credit) }).FirstOrDefaultAsync(ct);
+        var totalLines = totals?.N ?? 0;
+        var totalPages = Math.Max(1, (totalLines + pageSize - 1) / pageSize);
+        var skip = (long)(page - 1) * pageSize;
+        if (skip > int.MaxValue) throw new BusinessRuleException("report.page", "Page out of range.");
+        var before = skip == 0 ? 0m : await period.Take((int)skip).SumAsync(x => x.Debit - x.Credit, ct);
+        var pageOpening = opening + sign * before;
+        var rows = await period.Skip((int)skip).Take(pageSize).ToListAsync(ct);
+        var balance = pageOpening;
         var entries = rows.Select(r =>
         {
             balance += sign * (r.Debit - r.Credit);
             return new LedgerEntry(r.Id, r.Number, r.JournalDate, r.Narration, r.Description, r.SourceType, r.SourceId, r.Debit, r.Credit, balance);
         }).ToList();
-        return new AccountLedger(a.Id, a.Code, a.Name, a.Type, from, to, opening, entries, entries.Sum(e => e.Debit), entries.Sum(e => e.Credit), balance);
+        var dr = totals?.Dr ?? 0; var cr = totals?.Cr ?? 0;
+        return new AccountLedger(a.Id, a.Code, a.Name, a.Type, from, to, opening, entries, dr, cr, opening + sign * (dr - cr),
+            page, pageSize, totalLines, totalPages, pageOpening, balance);
+    }
+
+    /// <summary>
+    /// Every line of the period for a download, read from the database in batches of <see cref="LedgerMaxPageSize"/> with the running
+    /// balance carried across batches. Refused (never silently cut short) when the period has more than <paramref name="maxLines"/> lines.
+    /// </summary>
+    public async Task<AccountLedger> LedgerForExportAsync(Actor actor, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, int maxLines,
+        CancellationToken ct = default)
+    {
+        var first = await LedgerAsync(actor, accountId, from, to, branchId, 1, LedgerMaxPageSize, ct);
+        if (first.TotalLines > maxLines)
+            throw new BusinessRuleException("report.too_large",
+                $"This ledger has {first.TotalLines:N0} lines in the period; this format is limited to {maxLines:N0}. Choose a shorter period, or export as CSV.");
+        var all = new List<LedgerEntry>(first.TotalLines);
+        all.AddRange(first.Entries);
+        var sign = Account.IsDebitNormal(first.Type) ? 1 : -1;
+        var balance = first.PageClosingBalance;
+        var period = LedgerPeriod(actor, accountId, from, to, branchId);
+        while (all.Count < first.TotalLines)
+        {
+            var batch = await period.Skip(all.Count).Take(LedgerMaxPageSize).ToListAsync(ct);
+            if (batch.Count == 0) break;
+            foreach (var r in batch)
+            {
+                balance += sign * (r.Debit - r.Credit);
+                all.Add(new LedgerEntry(r.Id, r.Number, r.JournalDate, r.Narration, r.Description, r.SourceType, r.SourceId, r.Debit, r.Credit, balance));
+            }
+        }
+        return first with { Entries = all, Page = 1, PageSize = all.Count, TotalLines = all.Count, TotalPages = 1, PageClosingBalance = balance,
+            TotalDebit = all.Sum(e => e.Debit), TotalCredit = all.Sum(e => e.Credit), ClosingBalance = balance };
     }
 
     public async Task<ProfitAndLoss> ProfitAndLossAsync(Actor actor, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct = default)
