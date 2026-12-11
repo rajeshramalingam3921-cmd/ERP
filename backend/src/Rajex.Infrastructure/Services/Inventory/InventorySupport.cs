@@ -16,11 +16,14 @@ public record ItemRef(Item Item, string UnitCode, bool AllowsFraction, IReadOnly
 {
     public bool IsStock => Item.Type == ItemType.Stock;
 
-    /// <summary>The unit named on a line: empty or the stock unit = factor 1; otherwise one of the item's alternate units.</summary>
+    /// <summary>
+    /// The unit named on a line: empty or the stock unit = factor 1; otherwise one of the item's alternate units.
+    /// An item without alternate units keeps the earlier behaviour: whatever text is sent, the line is in the stock unit.
+    /// </summary>
     public LineUnit Unit(string? uom, int lineNo)
     {
         var code = uom?.Trim().ToUpperInvariant();
-        if (string.IsNullOrEmpty(code) || code == UnitCode) return new LineUnit(UnitCode, 1, AllowsFraction);
+        if (string.IsNullOrEmpty(code) || code == UnitCode || AltUnits is not { Count: > 0 }) return new LineUnit(UnitCode, 1, AllowsFraction);
         var alt = AltUnits?.FirstOrDefault(a => a.Code == code);
         if (alt is null)
             throw new BusinessRuleException("item.unit", $"Line {lineNo}: {code} is not a unit of {Item.Code}; use {UnitCode}" +

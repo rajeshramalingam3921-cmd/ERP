@@ -145,7 +145,8 @@ public class LandedCostService(RajexDbContext db, PurchasingSupport support, Sto
             var item = stock.ItemOf(t.ItemId);
             inventoryDr[item.InventoryAccountId!.Value] = inventoryDr.GetValueOrDefault(item.InventoryAccountId!.Value) + a.CapitalisedAmount;
             cogsDr[item.CogsAccountId!.Value] = cogsDr.GetValueOrDefault(item.CogsAccountId!.Value) + a.ExpensedAmount;
-            v.Allocations.Add(a);
+            db.LandedCostAllocations.Add(a); // relationship fix-up adds it to v.Allocations
+            if (!v.Allocations.Contains(a)) v.Allocations.Add(a);
         }
         v.CapitalisedAmount = allocations.Sum(x => x.A.CapitalisedAmount);
         v.ExpensedAmount = allocations.Sum(x => x.A.ExpensedAmount);
@@ -283,13 +284,20 @@ public class LandedCostService(RajexDbContext db, PurchasingSupport support, Sto
             n++;
             if (!Enum.IsDefined(c.Kind)) throw new BusinessRuleException("landed_cost.charge", $"Charge {n}: unknown kind.");
             if (c.Amount <= 0 || decimal.Round(c.Amount, 2) != c.Amount) throw new BusinessRuleException("landed_cost.charge", $"Charge {n}: the amount must be positive, in rupees and paise.");
-            v.Charges.Add(new LandedCostCharge { VoucherId = v.Id, LineNo = n, Kind = c.Kind, Description = PurchasingSupport.Clean(c.Description, 200) ?? c.Kind.ToString(), Amount = c.Amount });
+            var charge = new LandedCostCharge { VoucherId = v.Id, LineNo = n, Kind = c.Kind, Description = PurchasingSupport.Clean(c.Description, 200) ?? c.Kind.ToString(), Amount = c.Amount };
+            db.LandedCostCharges.Add(charge);
+            if (!v.Charges.Contains(charge)) v.Charges.Add(charge);
         }
         v.TotalAmount = v.Charges.Sum(c => c.Amount);
         var ids = input.GoodsReceiptIds.Distinct().ToList();
         if (ids.Count != input.GoodsReceiptIds.Count) throw new BusinessRuleException("landed_cost.receipts", "A goods receipt is listed twice.");
         await CheckReceiptsAsync(actor, v, ids, ct);
-        foreach (var g in ids) v.Receipts.Add(new LandedCostReceipt { VoucherId = v.Id, GoodsReceiptId = g });
+        foreach (var g in ids)
+        {
+            var r = new LandedCostReceipt { VoucherId = v.Id, GoodsReceiptId = g };
+            db.LandedCostReceipts.Add(r);
+            if (!v.Receipts.Contains(r)) v.Receipts.Add(r);
+        }
         await CheckChargeSourceAsync(actor.CompanyId, v, ct);
     }
 

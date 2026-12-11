@@ -293,7 +293,8 @@ public class StockEngine(RajexDbContext db)
         var arr = ids.OrderBy(x => x).ToArray();
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM serial_numbers WHERE id = ANY({arr}) ORDER BY id FOR UPDATE", ct);
         var rows = await db.SerialNumbers.Where(x => ids.Contains(x.Id)).ToListAsync(ct);
-        foreach (var r in rows) await db.Entry(r).ReloadAsync(ct);
+        // Refresh rows read before the lock, but keep changes this transaction has already made (e.g. a serial issued earlier in the same document).
+        foreach (var r in rows.Where(r => db.Entry(r).State == EntityState.Unchanged)) await db.Entry(r).ReloadAsync(ct);
         return rows.ToDictionary(r => r.Id);
     }
 
@@ -303,7 +304,8 @@ public class StockEngine(RajexDbContext db)
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT 1 FROM serial_numbers WHERE company_id = {companyId} AND item_id = {itemId} AND serial_no = ANY({arr}) ORDER BY id FOR UPDATE", ct);
         var rows = await db.SerialNumbers.Where(x => x.CompanyId == companyId && x.ItemId == itemId && arr.Contains(x.SerialNo)).ToListAsync(ct);
-        foreach (var r in rows) await db.Entry(r).ReloadAsync(ct);
+        // Refresh rows read before the lock, but keep changes this transaction has already made (e.g. a serial issued earlier in the same document).
+        foreach (var r in rows.Where(r => db.Entry(r).State == EntityState.Unchanged)) await db.Entry(r).ReloadAsync(ct);
         foreach (var r in db.SerialNumbers.Local.Where(x => x.ItemId == itemId && arr.Contains(x.SerialNo) && !rows.Contains(x))) rows.Add(r);
         return rows.ToDictionary(r => r.SerialNo);
     }
