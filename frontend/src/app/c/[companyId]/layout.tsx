@@ -18,14 +18,17 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view" },
     { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"] },
     { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view" },
+    { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"] },
   ] },
   { section: "Purchasing", items: [
     { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },
     { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view" },
+    { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view" },
     { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view" },
     { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view" },
     { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view" },
     { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view" },
+    { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view" },
   ] },
   { section: "Sales", items: [
     { href: "customers", label: "Customers", icon: "☺", perm: "customers.view" },
@@ -35,6 +38,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view" },
     { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view" },
     { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view" },
+    { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
   ] },
   { section: "Inventory", items: [
     { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view" },

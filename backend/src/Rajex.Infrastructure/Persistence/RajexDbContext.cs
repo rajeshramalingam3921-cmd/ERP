@@ -23,7 +23,7 @@ public interface ICurrentUserAccessor
     string? IpAddress { get; }
 }
 
-public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUserAccessor? currentUser = null) : DbContext(options)
+public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUserAccessor? currentUser = null) : DbContext(options)
 {
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<Branch> Branches => Set<Branch>();
@@ -354,6 +354,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
         ConfigureSales(m);
         ConfigureInventory(m);
         ConfigureTax(m);
+        ConfigureP9Accounting(m);
 
         m.Entity<AuditLog>(e =>
         {

@@ -15,6 +15,8 @@ const APPROVAL_PATH: Record<string, string> = {
   "supplier-invoices": "supplier-invoices", "supplier-payments": "supplier-payments", "tds-challans": "tds-challans", "sales-orders": "sales-orders",
   "sales-invoices": "sales-invoices", "customer-notes": "customer-notes", "stock-adjustments": "stock-adjustments", leave: "attendance",
   advances: "payroll", reimbursements: "payroll", payroll: "payroll", "asset-transactions": "assets", depreciation: "depreciation", budgets: "budgets",
+  "supplier-debit-notes": "supplier-debit-notes?status=PendingApproval", "contra-vouchers": "contra-vouchers?status=PendingApproval",
+  "customer-refunds": "customer-refunds?status=PendingApproval",
 };
 
 function change(cur: number, prev: number) {

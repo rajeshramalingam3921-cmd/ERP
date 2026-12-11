@@ -67,6 +67,18 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         return ((await ViewsAsync([po], ct))[0], false);
     }
 
+    /// <summary>Creates a numbered draft order inside the caller's transaction (a selected supplier quotation); normal approval follows.</summary>
+    internal async Task<PurchaseOrder> CreateDraftInTransactionAsync(Actor actor, PurchaseOrderInput input, string source, CancellationToken ct)
+    {
+        actor.Require(Permissions.PurchaseCreate);
+        var po = new PurchaseOrder { CompanyId = actor.CompanyId, Status = PurchaseOrderStatus.Draft };
+        await ApplyAsync(actor, po, input, ct);
+        po.Number = await support.NumberAsync(actor.CompanyId, po.BranchId, po.OrderDate, DocType, Prefix, ct);
+        db.PurchaseOrders.Add(po);
+        audit.Add(actor.CompanyId, "purchase_order.created", nameof(PurchaseOrder), po.Id, new { po.Number, po.TotalAmount, source });
+        return po;
+    }
+
     public async Task<PurchaseOrderView> UpdateAsync(Actor actor, Guid id, PurchaseOrderInput input, CancellationToken ct = default)
     {
         actor.Require(Permissions.PurchaseCreate);

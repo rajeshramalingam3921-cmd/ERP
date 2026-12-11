@@ -11,7 +11,7 @@ import type { CustomerLedger } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { CustomerSelect, useCustomers } from "@/components/sales";
 
-const SOURCE_PATH: Record<string, string> = { SalesInvoice: "sales-invoices", CustomerReceipt: "customer-receipts", CustomerNote: "customer-notes" };
+const SOURCE_PATH: Record<string, string> = { SalesInvoice: "sales-invoices", CustomerReceipt: "customer-receipts", CustomerNote: "customer-notes", CustomerRefund: "customer-refunds" };
 
 function Ledger() {
   const c = useCompany();

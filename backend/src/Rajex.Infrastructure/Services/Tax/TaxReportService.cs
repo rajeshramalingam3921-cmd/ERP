@@ -244,6 +244,37 @@ public class TaxReportService(RajexDbContext db)
             if (i.PostingDate >= from && i.PostingDate <= to) Add(i, "Invoice", i.PostingDate, 1);
             if (rev.TryGetValue(i.JournalId!.Value, out var rd) && rd >= from && rd <= to) Add(i, Cancellation, rd, -1);
         }
+
+        // Supplier debit notes reverse input tax on their note date (negative); a cancelled note adds it back on the reversal date.
+        var nq = db.SupplierDebitNotes.AsNoTracking().Include(n => n.Lines).Where(n => n.CompanyId == actor.CompanyId && n.JournalId != null
+            && (n.Status == DebitNoteStatus.Posted || n.Status == DebitNoteStatus.Cancelled)
+            && ((n.NoteDate >= from && n.NoteDate <= to) || n.Status == DebitNoteStatus.Cancelled));
+        if (branchId is { } nb) nq = nq.Where(n => n.BranchId == nb);
+        if (actor.BranchScope is { } nscope) nq = nq.Where(n => nscope.Contains(n.BranchId));
+        var notes = await nq.ToListAsync(ct);
+        if (notes.Count > 0)
+        {
+            var nrev = await ReversalDatesAsync(notes.Select(n => n.JournalId!.Value), ct);
+            var billIds = notes.Select(n => n.SupplierInvoiceId).Distinct().ToList();
+            var noteBills = await db.SupplierInvoices.AsNoTracking().Where(i => billIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+            var nsids = notes.Select(n => n.SupplierId).Where(id => !names.ContainsKey(id)).Distinct().ToList();
+            foreach (var x in await db.Suppliers.AsNoTracking().Where(s => nsids.Contains(s.Id)).ToListAsync(ct)) names[x.Id] = x.Name;
+            void AddNote(SupplierDebitNote n, string type, DateOnly date, decimal sign)
+            {
+                var bill = noteBills[n.SupplierInvoiceId];
+                foreach (var g in n.Lines.GroupBy(l => l.GstRate).OrderBy(g => g.Key))
+                {
+                    decimal tx = g.Sum(l => l.TaxableAmount) * sign, c = g.Sum(l => l.Cgst) * sign, s = g.Sum(l => l.Sgst) * sign, ig = g.Sum(l => l.Igst) * sign;
+                    rows.Add(new InwardRow(bill.SupplierGstin is null ? "Unregistered" : "B2B", type, n.Id, n.Number, bill.SupplierInvoiceNumber, bill.InvoiceDate, date,
+                        names.GetValueOrDefault(n.SupplierId, ""), bill.SupplierGstin, g.Key, tx, c, s, ig, tx + c + s + ig));
+                }
+            }
+            foreach (var n in notes)
+            {
+                if (n.NoteDate >= from && n.NoteDate <= to) AddNote(n, "Debit note", n.NoteDate, -1);
+                if (nrev.TryGetValue(n.JournalId!.Value, out var rd) && rd >= from && rd <= to) AddNote(n, Cancellation, rd, 1);
+            }
+        }
         return rows.OrderBy(r => r.PostingDate).ThenBy(r => r.Number).ToList();
     }
 
@@ -313,6 +344,29 @@ public class TaxReportService(RajexDbContext db)
                 codes.GetValueOrDefault(b.TdsSectionId!.Value, ""), b.TdsBase * sign, b.TdsRate, b.TdsAmount * sign);
             if (In(b.PostingDate)) deductions.Add(Row("Bill", b.PostingDate, 1));
             if (rev.TryGetValue(b.JournalId!.Value, out var rd) && In(rd)) deductions.Add(Row(Cancellation, rd, -1));
+        }
+        // TDS reversed by supplier debit notes: negative on the note date, added back if the note is cancelled.
+        var nq = db.SupplierDebitNotes.AsNoTracking().Where(n => n.CompanyId == actor.CompanyId && n.JournalId != null && n.TdsAmount > 0
+            && (n.Status == DebitNoteStatus.Posted || n.Status == DebitNoteStatus.Cancelled)
+            && ((n.NoteDate >= from && n.NoteDate <= to) || n.Status == DebitNoteStatus.Cancelled));
+        if (actor.BranchScope is { } nscope) nq = nq.Where(n => nscope.Contains(n.BranchId));
+        var notes = await nq.ToListAsync(ct);
+        if (notes.Count > 0)
+        {
+            var nrev = await ReversalDatesAsync(notes.Select(n => n.JournalId!.Value), ct);
+            var billIds = notes.Select(n => n.SupplierInvoiceId).Distinct().ToList();
+            var noteBills = await db.SupplierInvoices.AsNoTracking().Where(i => billIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+            var nsids = noteBills.Values.Select(i => i.SupplierId).Where(id => !suppliers.ContainsKey(id)).Distinct().ToList();
+            foreach (var x in await db.Suppliers.AsNoTracking().Where(s => nsids.Contains(s.Id)).ToListAsync(ct)) suppliers[x.Id] = x;
+            foreach (var n in notes)
+            {
+                var b = noteBills[n.SupplierInvoiceId];
+                var s = suppliers[b.SupplierId];
+                TdsDeductionRow Row(string type, DateOnly d, decimal sign) => new(type, n.Id, n.Number, b.SupplierInvoiceNumber, d, s.Name, s.Pan, s.DeducteeType,
+                    codes.GetValueOrDefault(b.TdsSectionId!.Value, ""), n.TdsBase * sign, b.TdsRate, n.TdsAmount * sign);
+                if (In(n.NoteDate)) deductions.Add(Row("Debit note", n.NoteDate, -1));
+                if (nrev.TryGetValue(n.JournalId!.Value, out var rd) && In(rd)) deductions.Add(Row(Cancellation, rd, 1));
+            }
         }
         var deposits = new List<TdsDepositRow>();
         foreach (var c in challans)

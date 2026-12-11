@@ -21,7 +21,7 @@ public record SupplierInvoiceView(Guid Id, string? Number, Guid BranchId, Guid S
     bool IsInterState, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, decimal PaidAmount, decimal Outstanding,
     Guid? JournalId, string? Notes, string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
     IReadOnlyList<SupplierInvoiceLineView> Lines, Guid? TdsSectionId = null, string? TdsSectionCode = null, decimal TdsRate = 0, decimal TdsBase = 0,
-    decimal TdsAmount = 0, string? TdsNote = null, string? TdsWaiverReason = null, decimal PayableAmount = 0);
+    decimal TdsAmount = 0, string? TdsNote = null, string? TdsWaiverReason = null, decimal PayableAmount = 0, decimal DebitNoteAmount = 0);
 
 public record InvoiceFilter(SupplierInvoiceStatus? Status, Guid? SupplierId, MatchStatus? Match, bool? OpenOnly, string? Search);
 
@@ -43,7 +43,8 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         if (f.OpenOnly == true)
             q = q.Where(i => i.Status == SupplierInvoiceStatus.Posted && i.TotalAmount - i.TdsAmount >
                 (db.PaymentAllocations.Where(a => a.SupplierInvoiceId == i.Id && db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status == PaymentStatus.Posted))
-                    .Sum(a => (decimal?)a.Amount) ?? 0m));
+                    .Sum(a => (decimal?)a.Amount) ?? 0m)
+                + (db.SupplierDebitNotes.Where(n => n.SupplierInvoiceId == i.Id && n.Status == DebitNoteStatus.Posted).Sum(n => (decimal?)(n.TotalAmount - n.TdsAmount)) ?? 0m));
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
             var t = $"%{f.Search.Trim()}%";
@@ -183,6 +184,8 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
             var paid = await db.PaymentAllocations.AnyAsync(a => a.SupplierInvoiceId == inv.Id &&
                 db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status != PaymentStatus.Cancelled), ct);
             if (paid) throw new BusinessRuleException("supplier_invoice.paid", "Payments are allocated to this invoice; cancel those payments first.");
+            if (await db.SupplierDebitNotes.AnyAsync(n => n.SupplierInvoiceId == inv.Id && n.Status != DebitNoteStatus.Cancelled, ct))
+                throw new BusinessRuleException("supplier_invoice.debit_notes", "Debit notes are recorded against this invoice; cancel those debit notes first.");
 
             var (grnLines, poLines) = await LoadMatchedAsync(inv, lockRows: true, ct);
             foreach (var l in inv.Lines.Where(x => x.GoodsReceiptLineId is not null))
@@ -440,22 +443,30 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
                group a by a.SupplierInvoiceId into g
                select new { Id = g.Key, Paid = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Paid, ct);
 
+    /// <summary>Payable reduction (total less TDS reversed) of posted debit notes per invoice.</summary>
+    internal async Task<Dictionary<Guid, decimal>> DebitedAmountsAsync(IReadOnlyCollection<Guid> invoiceIds, CancellationToken ct) =>
+        await db.SupplierDebitNotes.Where(n => invoiceIds.Contains(n.SupplierInvoiceId) && n.Status == DebitNoteStatus.Posted)
+            .GroupBy(n => n.SupplierInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(n => n.TotalAmount - n.TdsAmount) })
+            .ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
+
     private async Task<List<SupplierInvoiceView>> ViewsAsync(IReadOnlyList<SupplierInvoice> list, CancellationToken ct)
     {
         var sids = list.Select(x => x.SupplierId).Distinct().ToList();
         var names = await db.Suppliers.AsNoTracking().Where(s => sids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         var paid = await PaidAmountsAsync(list.Select(i => i.Id).ToList(), ct);
+        var debited = await DebitedAmountsAsync(list.Select(i => i.Id).ToList(), ct);
         var secIds = list.Where(i => i.TdsSectionId is not null).Select(i => i.TdsSectionId!.Value).Distinct().ToList();
         var codes = await db.TdsSections.AsNoTracking().Where(s => secIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, ct);
         return list.Select(i =>
         {
             var p = paid.GetValueOrDefault(i.Id);
+            var dn = debited.GetValueOrDefault(i.Id);
             return new SupplierInvoiceView(i.Id, i.Number, i.BranchId, i.SupplierId, names.GetValueOrDefault(i.SupplierId, ""), i.SupplierInvoiceNumber, i.InvoiceDate,
                 i.PostingDate, i.DueDate, i.Status, i.MatchStatus, i.MatchNotes, i.IsInterState, i.TaxableAmount, i.Cgst, i.Sgst, i.Igst, i.TotalAmount, p,
-                i.Status == SupplierInvoiceStatus.Posted ? i.PayableAmount - p : 0, i.JournalId, i.Notes, i.RejectionReason, i.CreatedBy, i.CreatedAt, i.ApprovedBy, i.ApprovedAt,
+                i.Status == SupplierInvoiceStatus.Posted ? i.PayableAmount - p - dn : 0, i.JournalId, i.Notes, i.RejectionReason, i.CreatedBy, i.CreatedAt, i.ApprovedBy, i.ApprovedAt,
                 i.Lines.OrderBy(l => l.LineNo).Select(l => new SupplierInvoiceLineView(l.Id, l.LineNo, l.GoodsReceiptLineId, l.PurchaseOrderLineId, l.AccountId, l.Description,
                     l.Quantity, l.Rate, l.PoRate, l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ClearedAmount)).ToList(),
-                i.TdsSectionId, i.TdsSectionId is { } ts ? codes.GetValueOrDefault(ts) : null, i.TdsRate, i.TdsBase, i.TdsAmount, i.TdsNote, i.TdsWaiverReason, i.PayableAmount);
+                i.TdsSectionId, i.TdsSectionId is { } ts ? codes.GetValueOrDefault(ts) : null, i.TdsRate, i.TdsBase, i.TdsAmount, i.TdsNote, i.TdsWaiverReason, i.PayableAmount, dn);
         }).ToList();
     }
 }
