@@ -421,6 +421,18 @@ debit-note lines). They create new tables and columns, add integrity triggers, a
 Landed Cost Clearing (1146) ledgers to existing companies; they do not change or delete existing data. Take a
 backup before applying them in production, as for every release.
 
+### Phase 9 verification (this session, after merging all four work streams)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (PostgreSQL) | **363 passed**, 0 failed (300 before Phase 9) |
+| Web: lint, `tsc --noEmit`, production build | clean |
+| Browser tests (Playwright, fresh database, CI settings) | **29 passed**, 1 skipped (the e-mail round trip of a password reset, which needs an SMTP sink; it passed when run with one) |
+| Flutter `analyze` / `test` | no issues / 45 passed, 12 live tests skipped |
+| Flutter live tests against the running API | 12 passed (including two-step sign-in with a real code) |
+| Migration model check (`has-pending-model-changes`) | no pending changes |
+
 Still not built (and why): real e-invoice / e-way bill provider and portal filings (need an authorised provider and
 credentials); statutory payroll returns; bank-specific salary file formats; two-factor setup inside the mobile app;
 SMS or passkey factors; requesting quotations from suppliers; splitting an award across suppliers; attachments on
