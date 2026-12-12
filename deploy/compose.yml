@@ -23,11 +23,13 @@ x-api-env: &api-env
   Bootstrap__AdminEmail: ${BOOTSTRAP_ADMIN_EMAIL:-}
   Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   Storage__LocalPath: /data/attachments
+  # Key ring that encrypts two-factor secrets: on the attachment volume so it survives upgrades and is in the backups.
+  DataProtection__KeysPath: /data/attachments/.dataprotection-keys
   Notifications__AppBaseUrl: https://${RAJEX_DOMAIN:?set RAJEX_DOMAIN}
   Email__Smtp__Host: ${SMTP_HOST:-}
   Email__Smtp__Port: ${SMTP_PORT:-587}
   Email__Smtp__From: ${SMTP_FROM:-}
-  Email__Smtp__FromName: ${SMTP_FROM_NAME:-RAJEX ERP}
+  Email__Smtp__FromName: ${SMTP_FROM_NAME:-Pro ERP}
   Email__Smtp__Username: ${SMTP_USERNAME:-}
   Email__Smtp__Password: ${SMTP_PASSWORD:-}
   Monitoring__MetricsToken: ${METRICS_TOKEN:-}
@@ -129,6 +131,9 @@ services:
   backup:
     <<: *hardening
     image: ${RAJEX_REGISTRY:-}rajex-backup:${RAJEX_TAG:?set RAJEX_TAG}
+    # The API runs as user "app" (uid/gid 1654 in the .NET images) and keeps its Data Protection keys group-readable
+    # (0640) on the files volume; joining that group lets the backup include them without making them world-readable.
+    group_add: ["1654"]
     environment:
       PGHOST: db
       PGUSER: rajex

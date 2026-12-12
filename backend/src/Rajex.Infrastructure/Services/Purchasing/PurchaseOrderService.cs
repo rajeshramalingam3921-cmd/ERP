@@ -14,7 +14,8 @@ public record PurchaseOrderInput(Guid BranchId, Guid SupplierId, DateOnly OrderD
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<PurchaseOrderLineInput> Lines);
 
 public record PurchaseOrderLineView(Guid Id, int LineNo, Guid? RequisitionLineId, string Description, Guid AccountId, decimal Quantity, string Uom,
-    decimal Rate, decimal GstRate, decimal TaxableAmount, decimal TaxAmount, decimal ReceivedQuantity, decimal InvoicedQuantity, Guid? ItemId = null);
+    decimal Rate, decimal GstRate, decimal TaxableAmount, decimal TaxAmount, decimal ReceivedQuantity, decimal InvoicedQuantity, Guid? ItemId = null,
+    decimal UnitFactor = 1);
 public record PurchaseOrderView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, DateOnly OrderDate, DateOnly? ExpectedDate,
     PurchaseOrderStatus Status, bool IsInterState, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount, string? Terms, string? Notes,
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines);
@@ -65,6 +66,18 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
             return ((await ViewsAsync([winner], ct))[0], true);
         }
         return ((await ViewsAsync([po], ct))[0], false);
+    }
+
+    /// <summary>Creates a numbered draft order inside the caller's transaction (a selected supplier quotation); normal approval follows.</summary>
+    internal async Task<PurchaseOrder> CreateDraftInTransactionAsync(Actor actor, PurchaseOrderInput input, string source, CancellationToken ct)
+    {
+        actor.Require(Permissions.PurchaseCreate);
+        var po = new PurchaseOrder { CompanyId = actor.CompanyId, Status = PurchaseOrderStatus.Draft };
+        await ApplyAsync(actor, po, input, ct);
+        po.Number = await support.NumberAsync(actor.CompanyId, po.BranchId, po.OrderDate, DocType, Prefix, ct);
+        db.PurchaseOrders.Add(po);
+        audit.Add(actor.CompanyId, "purchase_order.created", nameof(PurchaseOrder), po.Id, new { po.Number, po.TotalAmount, source });
+        return po;
     }
 
     public async Task<PurchaseOrderView> UpdateAsync(Actor actor, Guid id, PurchaseOrderInput input, CancellationToken ct = default)
@@ -262,14 +275,16 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
             PurchaseRules.ValidateQuantity(l.Quantity, n);
             PurchaseRules.ValidateRate(l.Rate, n);
             var item = l.ItemId is { } iid ? items[iid] : null;
-            if (item is not null) Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(l.Quantity, item.AllowsFraction, n);
+            var unit = item?.Unit(l.Uom, n);
+            if (item is not null) item.StockQuantity(l.Quantity, unit!.Code, unit.Factor, n);
             var amount = PurchaseRules.LineAmount(l.Quantity, l.Rate);
             var gst = PurchaseRules.Gst(amount, l.GstRate, po.IsInterState);
             po.Lines.Add(new PurchaseOrderLine
             {
                 PurchaseOrderId = po.Id, LineNo = n, RequisitionLineId = l.RequisitionLineId, Description = l.Description.Trim(), ItemId = item?.Item.Id,
                 AccountId = item is { IsStock: true } ? item.Item.InventoryAccountId!.Value : l.AccountId,
-                Quantity = l.Quantity, Uom = item?.UnitCode ?? PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS", Rate = l.Rate, GstRate = l.GstRate,
+                Quantity = l.Quantity, Uom = unit?.Code ?? PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS", UnitFactor = unit?.Factor ?? 1,
+                Rate = l.Rate, GstRate = l.GstRate,
                 TaxableAmount = amount, TaxAmount = gst.Total,
             });
             taxable += amount; taxTotal += gst.Total;
@@ -286,6 +301,6 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         return list.Select(p => new PurchaseOrderView(p.Id, p.Number, p.BranchId, p.SupplierId, names.GetValueOrDefault(p.SupplierId, ""), p.OrderDate, p.ExpectedDate,
             p.Status, p.IsInterState, p.TaxableAmount, p.TaxAmount, p.TotalAmount, p.Terms, p.Notes, p.RejectionReason, p.CreatedBy, p.CreatedAt, p.ApprovedBy, p.ApprovedAt,
             p.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineView(l.Id, l.LineNo, l.RequisitionLineId, l.Description, l.AccountId, l.Quantity, l.Uom,
-                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId)).ToList())).ToList();
+                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId, l.UnitFactor)).ToList())).ToList();
     }
 }

@@ -10,11 +10,14 @@ namespace Rajex.Infrastructure.Services.Inventory;
 public record StockSource(string Type, Guid Id, string? Number, Guid BranchId, DateOnly Date);
 
 /// <summary>Stock coming in at a known value (receipt cost, opening cost, original dispatch cost for returns).</summary>
+/// <summary>Serials: one per unit for serial-tracked items; they must be new or out of stock, or in transit when <paramref name="SerialsInTransit"/>.</summary>
 public record StockIn(Guid ItemId, Guid WarehouseId, decimal Quantity, decimal Value, string? BatchNo, DateOnly? ExpiryDate, Guid? SourceLineId,
-    Guid? RelatedLineId = null);
+    Guid? RelatedLineId = null, IReadOnlyList<string>? Serials = null, bool SerialsInTransit = false);
 
 /// <summary>Stock going out; its value is decided by the valuation method. BatchNo empty = first-expiry-first-out.</summary>
-public record StockOut(Guid ItemId, Guid WarehouseId, decimal Quantity, string? BatchNo, Guid? SourceLineId, bool AllowExpired = true);
+/// <summary>Serials: one per unit for serial-tracked items, each in stock in the warehouse; <paramref name="ToTransit"/> marks them in transit instead of out.</summary>
+public record StockOut(Guid ItemId, Guid WarehouseId, decimal Quantity, string? BatchNo, Guid? SourceLineId, bool AllowExpired = true,
+    IReadOnlyList<string>? Serials = null, bool ToTransit = false);
 
 /// <summary>
 /// The only code that changes stock. One instance serves one database transaction: <see cref="LockAsync"/> takes row locks on every
@@ -65,6 +68,9 @@ public class StockEngine(RajexDbContext db)
 
     public Item ItemOf(Guid id) => items[id];
 
+    /// <summary>Quantity on hand of a locked item across the given locked warehouses.</summary>
+    public decimal LockedQuantity(Guid item, IEnumerable<Guid> whs) => whs.Sum(w => Balance(item, w).Quantity);
+
     private StockBalance Balance(Guid item, Guid wh) =>
         balances.TryGetValue((item, wh), out var b) ? b : throw new InvalidOperationException("Stock balance was not locked for this operation.");
 
@@ -82,6 +88,7 @@ public class StockEngine(RajexDbContext db)
         m.RelatedLineId = i.RelatedLineId;
         db.StockMovements.Add(m);
         if (method == ValuationMethod.Fifo) await AddLayerAsync(m, ct);
+        await SerialsInAsync(item, m, i.Serials, i.SerialsInTransit, ct);
         return m;
     }
 
@@ -94,6 +101,7 @@ public class StockEngine(RajexDbContext db)
         if (o.Quantity > b.Quantity)
             throw new BusinessRuleException("stock.insufficient", $"Not enough stock of {Label(o.ItemId, o.WarehouseId)}: {b.Quantity:0.###} available, {o.Quantity:0.###} needed.");
 
+        var serials = await SerialsOutAsync(item, o, ct);
         var parts = new List<(string? Batch, DateOnly? Expiry, decimal Qty)>();
         if (item.TrackBatch)
         {
@@ -145,9 +153,58 @@ public class StockEngine(RajexDbContext db)
             var m = Movement(s, o.ItemId, o.WarehouseId, -q, -value, batch, expiry, o.SourceLineId, b);
             db.StockMovements.Add(m);
             foreach (var t in consumptions) db.StockLayerConsumptions.Add(new StockLayerConsumption { MovementId = m.Id, LayerId = t.LayerId, Quantity = t.Quantity, Value = t.Value });
+            LinkSerials(m, serials, o.ToTransit ? SerialStatus.InTransit : SerialStatus.Out, o.WarehouseId);
             result.Add(m);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Sends stock back out at the cost it came in on <paramref name="receipt"/> (purchase returns). One batch at most: the receipt's.
+    /// Weighted average: the receipt's cost (<paramref name="value"/>) leaves, except that the last units take exactly the remaining value.
+    /// FIFO: the receipt's own layer is consumed first at its cost, then the oldest layers. Never below zero, like any issue.
+    /// </summary>
+    public async Task<StockMovement> ReturnOutAsync(StockSource s, StockOut o, StockMovement receipt, decimal value, Guid? relatedLineId, CancellationToken ct)
+    {
+        var item = items[o.ItemId];
+        var b = Balance(o.ItemId, o.WarehouseId);
+        if (o.Quantity <= 0) throw new BusinessRuleException("stock.quantity", "Quantity returned must be positive.");
+        if (o.Quantity > b.Quantity)
+            throw new BusinessRuleException("stock.insufficient", $"Not enough stock of {Label(o.ItemId, o.WarehouseId)}: {b.Quantity:0.###} available, {o.Quantity:0.###} needed.");
+        var serials = await SerialsOutAsync(item, o, ct);
+        string? batchNo = null; DateOnly? expiry = null;
+        if (item.TrackBatch)
+        {
+            batchNo = Clean(o.BatchNo) ?? throw new BusinessRuleException("stock.batch_required", $"{item.Code} is batch-tracked; name the batch returned.");
+            var batch = db.StockBatches.Local.FirstOrDefault(x => x.ItemId == o.ItemId && x.WarehouseId == o.WarehouseId && x.BatchNo == batchNo)
+                ?? await db.StockBatches.FirstOrDefaultAsync(x => x.ItemId == o.ItemId && x.WarehouseId == o.WarehouseId && x.BatchNo == batchNo, ct);
+            if (batch is null || batch.Quantity < o.Quantity)
+                throw new BusinessRuleException("stock.insufficient", $"Batch {batchNo} of {Label(o.ItemId, o.WarehouseId)} has only {batch?.Quantity ?? 0:0.###} in stock.");
+            batch.Quantity -= o.Quantity;
+            expiry = batch.ExpiryDate;
+        }
+        var consumptions = new List<LayerTake>();
+        decimal outValue;
+        if (method == ValuationMethod.Fifo)
+        {
+            var layers = (await db.StockLayers.Where(l => l.ItemId == o.ItemId && l.WarehouseId == o.WarehouseId && l.RemainingQuantity > 0).ToListAsync(ct))
+                .Union(db.StockLayers.Local.Where(l => l.ItemId == o.ItemId && l.WarehouseId == o.WarehouseId && l.RemainingQuantity > 0)).Distinct()
+                .OrderBy(l => l.MovementId == receipt.Id ? 0 : 1).ThenBy(l => l.LayerDate).ThenBy(l => l.Sequence).ToList();
+            consumptions = InventoryRules.FifoTake(layers.Select(l => new LayerState(l.Id, l.RemainingQuantity, l.RemainingValue)), o.Quantity);
+            var byId = layers.ToDictionary(l => l.Id);
+            foreach (var t in consumptions) { byId[t.LayerId].RemainingQuantity -= t.Quantity; byId[t.LayerId].RemainingValue -= t.Value; }
+            outValue = consumptions.Sum(t => t.Value);
+        }
+        else outValue = o.Quantity == b.Quantity ? b.Value : Math.Min(PurchaseRules.Money(value), b.Value);
+        if (!InventoryRules.IsCoherent(b.Quantity - o.Quantity, b.Value - outValue))
+            throw new BusinessRuleException("stock.insufficient", $"Stock of {Label(o.ItemId, o.WarehouseId)} cannot give up {o.Quantity:0.###} worth {outValue:0.00}.");
+        b.Quantity -= o.Quantity; b.Value -= outValue; b.UpdatedAt = DateTimeOffset.UtcNow;
+        var m = Movement(s, o.ItemId, o.WarehouseId, -o.Quantity, -outValue, batchNo, expiry, o.SourceLineId, b);
+        m.RelatedLineId = relatedLineId;
+        db.StockMovements.Add(m);
+        LinkSerials(m, serials, SerialStatus.Out, o.WarehouseId);
+        foreach (var t in consumptions) db.StockLayerConsumptions.Add(new StockLayerConsumption { MovementId = m.Id, LayerId = t.LayerId, Quantity = t.Quantity, Value = t.Value });
+        return m;
     }
 
     /// <summary>Appends an opposite movement for each original (cancellation). A receipt whose stock has since been used cannot be reversed.</summary>
@@ -157,9 +214,12 @@ public class StockEngine(RajexDbContext db)
         if (await db.StockMovements.AnyAsync(m => m.ReversalOfId != null && ids.Contains(m.ReversalOfId.Value), ct))
             throw new BusinessRuleException("stock.already_reversed", "These stock movements have already been reversed.");
         var result = new List<StockMovement>();
+        var linked = await (from x in db.StockMovementSerials.AsNoTracking() where ids.Contains(x.MovementId) select x).ToListAsync(ct);
+        var serialRows = await LockSerialsAsync(linked.Select(x => x.SerialId).Distinct().ToList(), ct);
         foreach (var o in originals.OrderByDescending(m => m.Quantity)) // take inward stock back out first
         {
             var item = items[o.ItemId];
+            var mine = linked.Where(x => x.MovementId == o.Id).Select(x => serialRows[x.SerialId]).ToList();
             var b = Balance(o.ItemId, o.WarehouseId);
             var s = new StockSource(o.SourceType, o.SourceId, o.SourceNumber, o.BranchId, date);
             if (o.Quantity > 0)
@@ -180,10 +240,13 @@ public class StockEngine(RajexDbContext db)
                     if (batch.Quantity < q) throw new BusinessRuleException("stock.reversal_blocked", $"Batch {o.BatchNo} of {item.Code} has only {batch.Quantity:0.###} left.");
                     batch.Quantity -= q;
                 }
+                foreach (var sn in mine.Where(x => x.Status != SerialStatus.InStock || x.WarehouseId != o.WarehouseId))
+                    throw new BusinessRuleException("stock.reversal_blocked", $"Serial {sn.SerialNo} of {item.Code} is no longer in {warehouses[o.WarehouseId].Code}; it cannot be taken back out.");
                 b.Quantity -= q; b.Value -= v;
                 var m = Movement(s, o.ItemId, o.WarehouseId, -q, -v, o.BatchNo, o.ExpiryDate, o.SourceLineId, b);
                 m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId;
                 db.StockMovements.Add(m); result.Add(m);
+                LinkSerials(m, mine, SerialStatus.Out, o.WarehouseId);
             }
             else
             {
@@ -196,10 +259,13 @@ public class StockEngine(RajexDbContext db)
                     foreach (var c in taken) { layers[c.LayerId].RemainingQuantity += c.Quantity; layers[c.LayerId].RemainingValue += c.Value; }
                 }
                 if (item.TrackBatch && o.BatchNo is not null) await BatchInAsync(item, o.WarehouseId, o.BatchNo, o.ExpiryDate, q, ct);
+                foreach (var sn in mine.Where(x => x.Status == SerialStatus.InStock))
+                    throw new BusinessRuleException("stock.reversal_blocked", $"Serial {sn.SerialNo} of {item.Code} is in stock again; this issue cannot be reversed.");
                 b.Quantity += q; b.Value += v;
                 var m = Movement(s, o.ItemId, o.WarehouseId, q, v, o.BatchNo, o.ExpiryDate, o.SourceLineId, b);
                 m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId;
                 db.StockMovements.Add(m); result.Add(m);
+                LinkSerials(m, mine, SerialStatus.InStock, o.WarehouseId);
             }
             b.UpdatedAt = DateTimeOffset.UtcNow;
         }
@@ -212,6 +278,147 @@ public class StockEngine(RajexDbContext db)
             .Where(m => m.CompanyId == company && m.SourceType == sourceType && m.SourceId == sourceId && m.ReversalOfId == null
                         && !db.StockMovements.Any(r => r.ReversalOfId == m.Id))
             .OrderBy(m => m.Sequence).ToListAsync(ct);
+
+    // ------------------------------------------------------------------ landed cost revaluation
+
+    /// <summary>
+    /// Adds value to stock on hand without changing its quantity (landed cost). Weighted average: the balance value grows, so later
+    /// issues carry it. FIFO: the value goes onto the layer created by <paramref name="receiptMovementId"/>, which must still hold stock.
+    /// Appends a zero-quantity movement carrying the value.
+    /// </summary>
+    public async Task<StockMovement> RevalueAsync(StockSource s, Guid itemId, Guid wh, decimal value, Guid? sourceLineId, Guid receiptMovementId, CancellationToken ct)
+    {
+        if (value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
+        var b = Balance(itemId, wh);
+        if (b.Quantity <= 0) throw new BusinessRuleException("landed_cost.no_stock", $"{Label(itemId, wh)} has no stock left to carry the landed cost.");
+        if (method == ValuationMethod.Fifo)
+        {
+            var layer = await db.StockLayers.FirstOrDefaultAsync(l => l.MovementId == receiptMovementId, ct)
+                ?? throw new BusinessRuleException("landed_cost.layer", $"The receipt layer of {Label(itemId, wh)} was not found.");
+            if (layer.RemainingQuantity <= 0) throw new BusinessRuleException("landed_cost.no_stock", $"The received stock of {Label(itemId, wh)} has all been issued.");
+            layer.RemainingValue += value;
+        }
+        b.Value += value; b.UpdatedAt = DateTimeOffset.UtcNow;
+        var m = Movement(s, itemId, wh, 0, value, null, null, sourceLineId, b);
+        m.RelatedLineId = receiptMovementId;
+        db.StockMovements.Add(m);
+        return m;
+    }
+
+    /// <summary>
+    /// Takes a landed-cost revaluation back out. Allowed only while nothing else has moved for that item in that warehouse since,
+    /// so the exact value is still there to remove.
+    /// </summary>
+    public async Task<StockMovement> ReverseRevaluationAsync(StockMovement o, DateOnly date, CancellationToken ct)
+    {
+        if (o.Quantity != 0 || o.Value <= 0) throw new InvalidOperationException("Not a revaluation movement.");
+        if (await db.StockMovements.AnyAsync(m => m.ReversalOfId == o.Id, ct))
+            throw new BusinessRuleException("stock.already_reversed", "This revaluation has already been reversed.");
+        if (await db.StockMovements.AnyAsync(m => m.ItemId == o.ItemId && m.WarehouseId == o.WarehouseId && m.Sequence > o.Sequence
+                                                  && !(m.SourceType == o.SourceType && m.SourceId == o.SourceId), ct))
+            throw new BusinessRuleException("landed_cost.stock_moved", $"{Label(o.ItemId, o.WarehouseId)} has moved since the landed cost was posted; it can no longer be reversed exactly.");
+        var b = Balance(o.ItemId, o.WarehouseId);
+        if (!InventoryRules.IsCoherent(b.Quantity, b.Value - o.Value)) throw new BusinessRuleException("landed_cost.stock_moved", $"Stock of {Label(o.ItemId, o.WarehouseId)} no longer carries this landed cost.");
+        if (method == ValuationMethod.Fifo && o.RelatedLineId is { } rm)
+        {
+            var layer = await db.StockLayers.FirstAsync(l => l.MovementId == rm, ct);
+            if (layer.RemainingValue < o.Value) throw new BusinessRuleException("landed_cost.stock_moved", $"Stock of {Label(o.ItemId, o.WarehouseId)} no longer carries this landed cost.");
+            layer.RemainingValue -= o.Value;
+        }
+        b.Value -= o.Value; b.UpdatedAt = DateTimeOffset.UtcNow;
+        var m = Movement(new StockSource(o.SourceType, o.SourceId, o.SourceNumber, o.BranchId, date), o.ItemId, o.WarehouseId, 0, -o.Value, null, null, o.SourceLineId, b);
+        m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId;
+        db.StockMovements.Add(m);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ serial numbers
+
+    /// <summary>Locks serial rows (in id order) for update and returns them by id.</summary>
+    private async Task<Dictionary<Guid, SerialNumber>> LockSerialsAsync(List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var arr = ids.OrderBy(x => x).ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM serial_numbers WHERE id = ANY({arr}) ORDER BY id FOR UPDATE", ct);
+        var rows = await db.SerialNumbers.Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+        // Refresh rows read before the lock, but keep changes this transaction has already made (e.g. a serial issued earlier in the same document).
+        foreach (var r in rows.Where(r => db.Entry(r).State == EntityState.Unchanged)) await db.Entry(r).ReloadAsync(ct);
+        return rows.ToDictionary(r => r.Id);
+    }
+
+    private async Task<Dictionary<string, SerialNumber>> LockSerialsAsync(Guid itemId, IReadOnlyList<string> serials, CancellationToken ct)
+    {
+        var arr = serials.ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM serial_numbers WHERE company_id = {companyId} AND item_id = {itemId} AND serial_no = ANY({arr}) ORDER BY id FOR UPDATE", ct);
+        var rows = await db.SerialNumbers.Where(x => x.CompanyId == companyId && x.ItemId == itemId && arr.Contains(x.SerialNo)).ToListAsync(ct);
+        // Refresh rows read before the lock, but keep changes this transaction has already made (e.g. a serial issued earlier in the same document).
+        foreach (var r in rows.Where(r => db.Entry(r).State == EntityState.Unchanged)) await db.Entry(r).ReloadAsync(ct);
+        foreach (var r in db.SerialNumbers.Local.Where(x => x.ItemId == itemId && arr.Contains(x.SerialNo) && !rows.Contains(x))) rows.Add(r);
+        return rows.ToDictionary(r => r.SerialNo);
+    }
+
+    private async Task SerialsInAsync(Item item, StockMovement m, IReadOnlyList<string>? serials, bool inTransit, CancellationToken ct)
+    {
+        if (!item.TrackSerial)
+        {
+            if (serials is { Count: > 0 }) throw new BusinessRuleException("serial.not_tracked", $"{item.Code} is not serial-tracked; leave the serials empty.");
+            return;
+        }
+        var list = InventoryRules.NormalizeSerials(serials, item.Code, 1);
+        if (decimal.Truncate(m.Quantity) != m.Quantity || list.Count != m.Quantity)
+            throw new BusinessRuleException("serial.count", $"{item.Code} is serial-tracked; enter exactly one serial per unit ({m.Quantity:0.###} needed, {list.Count} given).");
+        var existing = await LockSerialsAsync(item.Id, list, ct);
+        var rows = new List<SerialNumber>();
+        foreach (var no in list)
+        {
+            if (existing.TryGetValue(no, out var sn))
+            {
+                if (inTransit ? sn.Status != SerialStatus.InTransit : sn.Status != SerialStatus.Out)
+                    throw new BusinessRuleException("serial.exists", sn.Status == SerialStatus.InStock
+                        ? $"Serial {no} of {item.Code} is already in stock{(sn.WarehouseId is { } w && warehouses.TryGetValue(w, out var wh) ? $" in {wh.Code}" : "")}."
+                        : $"Serial {no} of {item.Code} is {(sn.Status == SerialStatus.InTransit ? "in transit" : "not in transit")}.");
+            }
+            else
+            {
+                if (inTransit) throw new BusinessRuleException("serial.not_found", $"Serial {no} of {item.Code} is not in transit.");
+                sn = new SerialNumber { CompanyId = companyId, ItemId = item.Id, SerialNo = no, CreatedAt = DateTimeOffset.UtcNow };
+                db.SerialNumbers.Add(sn);
+            }
+            rows.Add(sn);
+        }
+        LinkSerials(m, rows, SerialStatus.InStock, m.WarehouseId);
+    }
+
+    private async Task<List<SerialNumber>> SerialsOutAsync(Item item, StockOut o, CancellationToken ct)
+    {
+        if (!item.TrackSerial)
+        {
+            if (o.Serials is { Count: > 0 }) throw new BusinessRuleException("serial.not_tracked", $"{item.Code} is not serial-tracked; leave the serials empty.");
+            return [];
+        }
+        var list = InventoryRules.NormalizeSerials(o.Serials, item.Code, 1);
+        if (decimal.Truncate(o.Quantity) != o.Quantity || list.Count != o.Quantity)
+            throw new BusinessRuleException("serial.count", $"{item.Code} is serial-tracked; pick exactly one in-stock serial per unit ({o.Quantity:0.###} needed, {list.Count} given).");
+        var existing = await LockSerialsAsync(item.Id, list, ct);
+        var rows = new List<SerialNumber>();
+        foreach (var no in list)
+        {
+            if (!existing.TryGetValue(no, out var sn) || sn.Status != SerialStatus.InStock || sn.WarehouseId != o.WarehouseId)
+                throw new BusinessRuleException("serial.not_in_stock", $"Serial {no} of {item.Code} is not in stock in {warehouses[o.WarehouseId].Code}.");
+            rows.Add(sn);
+        }
+        return rows;
+    }
+
+    private void LinkSerials(StockMovement m, IEnumerable<SerialNumber> serials, SerialStatus status, Guid warehouseId)
+    {
+        foreach (var sn in serials)
+        {
+            sn.Status = status; sn.WarehouseId = warehouseId; sn.LastMovementId = m.Id; sn.UpdatedAt = DateTimeOffset.UtcNow;
+            db.StockMovementSerials.Add(new StockMovementSerial { MovementId = m.Id, SerialId = sn.Id });
+        }
+    }
 
     private async Task<(string? Batch, DateOnly? Expiry)> BatchInAsync(Item item, Guid wh, string? batchNo, DateOnly? expiry, decimal qty, CancellationToken ct)
     {

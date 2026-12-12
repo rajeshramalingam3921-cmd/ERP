@@ -6,7 +6,7 @@ import { parseDecimal, qtyFmt, todayIso } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { Delivery, SalesOrder } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
-import { defaultWarehouseId, useItems, useWarehouses, WarehouseSelect } from "./inventory";
+import { defaultWarehouseId, parseSerials, SerialPick, useItems, useWarehouses, WarehouseSelect } from "./inventory";
 
 const round3 = (n: number) => Number(n.toFixed(3));
 
@@ -29,6 +29,7 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
     return [l.id, e ? String(e.quantity) : r > 0 ? String(r) : ""];
   })));
   const [batches, setBatches] = useState<Record<string, string>>(() => Object.fromEntries((existing?.lines ?? []).map((l) => [l.salesOrderLineId, l.batchNo ?? ""])));
+  const [serials, setSerials] = useState<Record<string, string>>(() => Object.fromEntries((existing?.lines ?? []).map((l) => [l.salesOrderLineId, (l.serialNos ?? []).join("\n")])));
   const [warehouseId, setWarehouseId] = useState(existing?.warehouseId ?? "");
   const { items } = useItems(true);
   const { warehouses } = useWarehouses();
@@ -36,6 +37,7 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
   const itemOf = (itemId: string | null) => items.find((i) => i.id === itemId);
   const hasStock = order.lines.some((l) => itemOf(l.itemId)?.type === "Stock");
   const batched = order.lines.some((l) => itemOf(l.itemId)?.trackBatch);
+  const serialised = order.lines.some((l) => itemOf(l.itemId)?.trackSerial);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
   const parsed = order.lines.map((l) => ({ l, q: qty[l.id]?.trim() ? parseDecimal(qty[l.id], 3) : 0 }));
@@ -47,10 +49,14 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
     }
     for (const { l, q } of parsed) {
       const it = itemOf(l.itemId);
-      if (it && !it.allowsFraction && q && q !== Math.trunc(q)) return act.setError(`Line ${l.lineNo}: ${it.unitCode} takes whole numbers only.`);
+      if (it && !it.allowsFraction && (l.unitFactor ?? 1) === 1 && q && q !== Math.trunc(q)) return act.setError(`Line ${l.lineNo}: ${it.unitCode} takes whole numbers only.`);
+      const units = (q ?? 0) * (l.unitFactor ?? 1);
+      if (it?.trackSerial && q && parseSerials(serials[l.id] ?? "").length !== units)
+        return act.setError(`Line ${l.lineNo}: ${it.code} is serial-tracked; pick exactly one in-stock serial per unit (${qtyFmt(units)} needed).`);
     }
     if (hasStock && !wh) return act.setError("Choose the warehouse the goods are issued from.");
-    const lines = parsed.filter((x) => (x.q ?? 0) > 0).map((x) => ({ salesOrderLineId: x.l.id, quantity: x.q, batchNo: itemOf(x.l.itemId)?.trackBatch ? batches[x.l.id]?.trim() || null : null }));
+    const lines = parsed.filter((x) => (x.q ?? 0) > 0).map((x) => ({ salesOrderLineId: x.l.id, quantity: x.q, batchNo: itemOf(x.l.itemId)?.trackBatch ? batches[x.l.id]?.trim() || null : null,
+      serialNos: itemOf(x.l.itemId)?.trackSerial ? parseSerials(serials[x.l.id] ?? "") : null }));
     if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
     void act.run(async () => {
       const body = { salesOrderId: order.id, deliveryDate, shippingAddress: shipping || null, transporter: transporter || null, vehicleNumber: vehicle || null,
@@ -75,14 +81,16 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div></div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th>#</th><th>Description</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Remaining</th><th className="num" style={{ width: 140 }}>Deliver now</th>{batched && <th>Batch</th>}</tr></thead>
+        <thead><tr><th>#</th><th>Description</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Remaining</th><th className="num" style={{ width: 140 }}>Deliver now</th>{batched && <th>Batch</th>}{serialised && <th>Serial numbers</th>}</tr></thead>
         <tbody>{parsed.map(({ l, q }) => (
           <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="num">{qtyFmt(l.quantity)} {l.uom}</td>
             <td className="num">{qtyFmt(l.deliveredQuantity ?? 0)}</td><td className="num">{qtyFmt(remaining(l.id))}</td>
             <td className="amount"><input aria-label={`Deliver line ${l.lineNo}`} inputMode="decimal" value={qty[l.id] ?? ""} aria-invalid={q === null || (q ?? 0) > remaining(l.id)}
               onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} disabled={remaining(l.id) <= 0} /></td>
             {batched && <td style={{ width: 140 }}>{itemOf(l.itemId)?.trackBatch && <input aria-label={`Batch line ${l.lineNo}`} value={batches[l.id] ?? ""} placeholder="FEFO (auto)" maxLength={40}
-              onChange={(e) => setBatches({ ...batches, [l.id]: e.target.value })} />}</td>}</tr>
+              onChange={(e) => setBatches({ ...batches, [l.id]: e.target.value })} />}</td>}
+            {serialised && <td>{itemOf(l.itemId)?.trackSerial && <SerialPick itemId={l.itemId} warehouseId={wh} ariaLabel={`Serials line ${l.lineNo}`} value={serials[l.id] ?? ""}
+              onChange={(v) => setSerials({ ...serials, [l.id]: v })} needed={(q ?? 0) * (l.unitFactor ?? 1)} />}</td>}</tr>
         ))}</tbody>
       </table></div></div>
       <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft challan"}</Button>

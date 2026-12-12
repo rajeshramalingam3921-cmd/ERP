@@ -11,7 +11,7 @@ using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Sales;
 
-public record DeliveryLineInput(Guid SalesOrderLineId, decimal Quantity, [MaxLength(40)] string? BatchNo = null);
+public record DeliveryLineInput(Guid SalesOrderLineId, decimal Quantity, [MaxLength(40)] string? BatchNo = null, [MaxLength(10000)] List<string>? SerialNos = null);
 /// <summary>WarehouseId is required when the challan has stock items: the goods are issued from it at dispatch.</summary>
 public record DeliveryInput(Guid SalesOrderId, DateOnly DeliveryDate, [MaxLength(1000)] string? ShippingAddress, [MaxLength(100)] string? Transporter,
     [MaxLength(20)] string? VehicleNumber, [MaxLength(50)] string? TrackingNumber, [MaxLength(1000)] string? Notes,
@@ -19,7 +19,8 @@ public record DeliveryInput(Guid SalesOrderId, DateOnly DeliveryDate, [MaxLength
 public record ConfirmDeliveryBody(DateOnly DeliveredOn, [MaxLength(100)] string? ReceivedBy);
 
 public record DeliveryLineView(Guid Id, int LineNo, Guid SalesOrderLineId, string Description, string? HsnCode, string Uom, decimal Quantity,
-    decimal InvoicedQuantity, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId, string? BatchNo, decimal CostValue);
+    decimal InvoicedQuantity, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId, string? BatchNo, decimal CostValue,
+    decimal UnitFactor = 1, IReadOnlyList<string>? SerialNos = null);
 public record DeliveryView(Guid Id, string? Number, Guid BranchId, Guid CustomerId, string CustomerName, Guid SalesOrderId, string? SalesOrderNumber,
     DateOnly DeliveryDate, DeliveryStatus Status, string? ShippingAddress, string? Transporter, string? VehicleNumber, string? TrackingNumber,
     DateTimeOffset? DispatchedAt, DateOnly? DeliveredOn, string? ReceivedBy, string? Notes, Guid? CreatedBy, DateTimeOffset CreatedAt,
@@ -29,7 +30,8 @@ public record DeliveryView(Guid Id, string? Number, Guid BranchId, Guid Customer
 /// Delivery challans record what left the premises. At dispatch, stock items are issued from the challan's warehouse at their
 /// carrying cost (weighted average or FIFO) and a cost-of-goods-sold journal is posted: Dr COGS / Cr Inventory.
 /// </summary>
-public class DeliveryService(RajexDbContext db, SalesSupport support, InventorySupport inventory, StockEngine stock, JournalService journals, AuditWriter audit)
+public class DeliveryService(RajexDbContext db, SalesSupport support, InventorySupport inventory, StockEngine stock, JournalService journals, AuditWriter audit,
+    StockReservationService reservations)
 {
     public const string DocType = "DELIVERY_CHALLAN";
     public const string Prefix = "DC";
@@ -163,12 +165,17 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
             await support.LockAsync("sales_orders", d.SalesOrderId, ct);
             var soLines = await db.SalesOrderLines.Where(l => l.SalesOrderId == d.SalesOrderId).ToDictionaryAsync(l => l.Id, ct);
             foreach (var l in d.Lines) soLines[l.SalesOrderLineId].DeliveredQuantity -= l.Quantity;
+
             // Goods come back into stock at the cost they left with; the cost journal is reversed.
             var moved = await stock.OpenMovementsAsync(actor.CompanyId, Source, d.Id, ct);
             if (moved.Count > 0)
             {
                 await stock.LockAsync(actor.CompanyId, actor.UserId, moved.Select(m => (m.ItemId, m.WarehouseId)), ct);
                 await stock.ReverseAsync(moved, d.DeliveryDate, ct);
+                if (await reservations.EnabledAsync(actor.CompanyId, ct)
+                    && await db.SalesOrders.AnyAsync(o => o.Id == d.SalesOrderId && o.Status == SalesOrderStatus.Approved, ct))
+                    foreach (var l in d.Lines.Where(x => moved.Any(m => m.SourceLineId == x.Id)))
+                        StockReservationService.Restore(soLines[l.SalesOrderLineId], -moved.Where(m => m.SourceLineId == l.Id).Sum(m => m.Quantity));
             }
             if (d.JournalId is { } jid)
                 await journals.ReverseSystemJournalAsync(actor, jid, d.DeliveryDate, $"Delivery {d.Number} cancelled: {reason.Trim()}", ct);
@@ -211,11 +218,16 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
             if (l.Quantity > sl.Quantity - sl.DeliveredQuantity)
                 throw new BusinessRuleException("delivery.over_delivery", $"Line {n}: only {sl.Quantity - sl.DeliveredQuantity:0.###} remains to be delivered.");
             var item = sl.ItemId is { } iid ? items[iid] : null;
-            if (item is { IsStock: true }) Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(l.Quantity, item.AllowsFraction, n);
+            var serials = InventorySupport.Serials(item, l.SerialNos, n);
+            if (item is { IsStock: true })
+            {
+                var stockQty = item.StockQuantity(l.Quantity, sl.Uom, sl.UnitFactor, n);
+                if (item.Item.TrackSerial) Rajex.Domain.Inventory.InventoryRules.RequireSerialCount(serials, stockQty, item.Item.Code, n);
+            }
             d.Lines.Add(new DeliveryLine
             {
                 DeliveryId = d.Id, SalesOrderLineId = sl.Id, LineNo = n, Quantity = l.Quantity,
-                BatchNo = item is { IsStock: true, Item.TrackBatch: true } ? InventorySupport.Batch(l.BatchNo) : null,
+                BatchNo = item is { IsStock: true, Item.TrackBatch: true } ? InventorySupport.Batch(l.BatchNo) : null, SerialNos = serials,
             });
         }
     }
@@ -229,14 +241,25 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         if (d.WarehouseId is not { } wh) throw new BusinessRuleException("delivery.warehouse", "Choose the warehouse the goods are dispatched from.");
         var w = await db.Warehouses.AsNoTracking().FirstAsync(x => x.Id == wh, ct);
         if (!w.IsActive) throw new BusinessRuleException("warehouse.inactive", $"Warehouse {w.Code} is inactive.");
-        await stock.LockAsync(actor.CompanyId, actor.UserId, stockLines.Select(l => (soLines[l.SalesOrderLineId].ItemId!.Value, wh)), ct);
+        var hard = await reservations.EnabledAsync(actor.CompanyId, ct);
+        var stockItemIds = stockLines.Select(l => soLines[l.SalesOrderLineId].ItemId!.Value).Distinct().ToList();
+        var keys = stockLines.Select(l => (soLines[l.SalesOrderLineId].ItemId!.Value, wh)).ToList();
+        // Hard reservations are branch-wide: lock the items in every warehouse of the branch so concurrent dispatches see one picture.
+        if (hard) keys.AddRange(await reservations.BranchKeysAsync(actor.CompanyId, d.BranchId, stockItemIds, ct));
+        await stock.LockAsync(actor.CompanyId, actor.UserId, keys, ct);
+        decimal StockQty(DeliveryLine l) => Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, soLines[l.SalesOrderLineId].UnitFactor);
+        if (hard)
+            await reservations.CheckDispatchAsync(so,
+                stockLines.GroupBy(l => soLines[l.SalesOrderLineId].ItemId!.Value).ToDictionary(g => g.Key, g => g.Sum(StockQty)),
+                stockLines.GroupBy(l => l.SalesOrderLineId).ToDictionary(g => g.Key, g => g.Sum(StockQty)),
+                stock, stockItemIds.ToDictionary(i => i, i => items[i].Item.Code), ct);
         var source = new StockSource(Source, d.Id, d.Number, d.BranchId, d.DeliveryDate);
         var cogs = new Dictionary<Guid, decimal>();
         var inv = new Dictionary<Guid, decimal>();
         foreach (var l in stockLines)
         {
             var item = items[soLines[l.SalesOrderLineId].ItemId!.Value].Item;
-            var moves = await stock.IssueAsync(source, new StockOut(item.Id, wh, l.Quantity, l.BatchNo, l.Id, AllowExpired: false), ct);
+            var moves = await stock.IssueAsync(source, new StockOut(item.Id, wh, StockQty(l), l.BatchNo, l.Id, AllowExpired: false, Serials: l.SerialNos), ct);
             l.CostValue = -moves.Sum(m => m.Value);
             cogs[item.CogsAccountId!.Value] = cogs.GetValueOrDefault(item.CogsAccountId!.Value) + l.CostValue;
             inv[item.InventoryAccountId!.Value] = inv.GetValueOrDefault(item.InventoryAccountId!.Value) + l.CostValue;
@@ -275,7 +298,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
             {
                 var sl = soLines[l.SalesOrderLineId];
                 return new DeliveryLineView(l.Id, l.LineNo, l.SalesOrderLineId, sl.Description, sl.HsnCode, sl.Uom, l.Quantity, l.InvoicedQuantity, sl.Rate,
-                    sl.DiscountPercent, sl.GstRate, sl.ItemId, l.BatchNo, l.CostValue);
+                    sl.DiscountPercent, sl.GstRate, sl.ItemId, l.BatchNo, l.CostValue, sl.UnitFactor, l.SerialNos);
             }).ToList())).ToList();
     }
 }

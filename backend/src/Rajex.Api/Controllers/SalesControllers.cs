@@ -87,6 +87,7 @@ public class SalesOrdersController(SalesOrderService svc) : PurchasingController
     [HttpPut("{id:guid}")] public Task<SalesOrderView> Update(Guid companyId, Guid id, SalesOrderInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/submit")] public Task<SalesOrderView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
     [HttpPost("{id:guid}/approve")] public Task<SalesOrderView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reserve-stock")] public Task<SalesOrderView> ReserveStock(Guid companyId, Guid id, CancellationToken ct) => svc.ReserveStockAsync(Actor, id, ct);
     [HttpPost("{id:guid}/reject")] public Task<SalesOrderView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<SalesOrderView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
 }
@@ -212,8 +213,17 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
     }
 
     [HttpGet("customer-ledger/{customerId:guid}")]
-    public Task<CustomerLedger> Ledger(Guid companyId, Guid customerId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
-        reports.CustomerLedgerAsync(Actor, customerId, from, to, ct);
+    public async Task<IActionResult> Ledger(Guid companyId, Guid customerId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? format, CancellationToken ct)
+    {
+        var l = await reports.CustomerLedgerAsync(Actor, customerId, from, to, ct);
+        if (!ReportExport.IsExport(format)) return Ok(l);
+        return await ReportExport.FileAsync(this, format, $"customer-ledger_{l.Code}_{from:yyyyMMdd}_{to:yyyyMMdd}", $"Customer ledger {l.Code} {l.Name}",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · balance due from the customer (debit positive)",
+            ["Date", "Number", "Narration", "Description", "Source", "Debit", "Credit", "Balance"],
+            new[] { new object?[] { from, "", "Opening balance", "", "", null, null, l.OpeningBalance } }
+                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance }))
+                .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
+    }
 
     [HttpGet("register")]
     public async Task<IActionResult> Register(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? groupBy, [FromQuery] string? format,
@@ -229,5 +239,19 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
     }
 
     [HttpGet("pending-orders")]
-    public Task<PendingOrders> Pending(Guid companyId, [FromQuery] Guid? customerId, CancellationToken ct) => reports.PendingOrdersAsync(Actor, customerId, ct);
+    public async Task<IActionResult> Pending(Guid companyId, [FromQuery] Guid? customerId, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.PendingOrdersAsync(Actor, customerId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        static string Q(decimal v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return await ReportExport.FileAsync(this, format, $"pending-sales-orders_{today:yyyyMMdd}", "Pending sales orders",
+            $"As of {today:dd MMM yyyy}" + (customerId is null ? "" : " · one customer"),
+            ["Order", "Order date", "Expected delivery", "Status", "Customer", "Line", "Description", "Unit", "Ordered", "Delivered", "Invoiced", "To deliver",
+             "Delivered not invoiced", "Value to deliver", "Value to invoice"],
+            r.Rows.Select(x => new object?[] { x.OrderNumber ?? "", x.OrderDate, x.ExpectedDeliveryDate, x.Status.ToString(), x.CustomerName, x.LineNo.ToString(), x.Description,
+                x.Uom, Q(x.OrderedQuantity), Q(x.DeliveredQuantity), Q(x.InvoicedQuantity), Q(x.PendingDelivery), Q(x.DeliveredNotInvoiced), x.PendingDeliveryValue,
+                x.PendingInvoiceValue })
+             .Append(["", null, null, "", "TOTAL", "", "", "", "", "", "", "", "", r.TotalPendingDeliveryValue, r.TotalPendingInvoiceValue]));
+    }
 }

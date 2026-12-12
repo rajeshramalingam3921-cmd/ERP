@@ -57,7 +57,7 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
         AccountSubtype.OutputIgst, AccountSubtype.GrniClearing, AccountSubtype.PurchasePriceVariance,
         AccountSubtype.TdsPayable, AccountSubtype.TdsReceivable,
         // Inventory ledgers move only with stock: pick a stock item on the line instead.
-        AccountSubtype.Inventory,
+        AccountSubtype.Inventory, AccountSubtype.GoodsInTransit,
     ];
 
     /// <summary>Purchase lines debit an expense or asset ledger; control, tax and clearing accounts are posted by the system only.</summary>

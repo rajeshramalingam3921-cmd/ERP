@@ -1,4 +1,4 @@
-/* RAJEX ERP design system — tokens first, then layout, then components. */
+/* Pro ERP design system — tokens first, then layout, then components. */
 :root {
   color-scheme: light;
   --bg: #f5f6f8;
@@ -263,3 +263,9 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .note-list li.unread .note-title { font-weight: 700; }
 .note-list li.unread { box-shadow: inset 3px 0 0 var(--accent, #2563eb); }
 .note-text { display: flex; flex-direction: column; gap: 2px; }
+/* Phase 9 inventory: serial pickers and transfer statuses */
+.text-bad { color: var(--bad); }
+.link-button { background: none; border: none; padding: 0 4px; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+.serials textarea { min-width: 160px; }
+.badge-intransit { background: var(--warn-soft); color: var(--warn); }
+.badge-received { background: var(--good-soft); color: var(--good); }

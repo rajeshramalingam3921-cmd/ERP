@@ -19,7 +19,7 @@ public record SalesLineInput(Guid? SourceLineId, Guid? AccountId, [MaxLength(500
 public record SalesLineView(Guid Id, int LineNo, string Description, string? HsnCode, Guid AccountId, decimal Quantity, string Uom, decimal Rate,
     decimal DiscountPercent, decimal DiscountAmount, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal Total,
     Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null, Guid? ItemId = null,
-    bool PriceIncludesTax = false);
+    bool PriceIncludesTax = false, decimal UnitFactor = 1, decimal? ReservedQuantity = null);
 
 /// <summary>Shared lookups, pricing and guards used by the sales services.</summary>
 public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, InventorySupport inventory, Tax.TaxPolicy tax)
@@ -132,8 +132,10 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
             l.AccountId = AccountOf(i)!.Value;
             l.Description = Clean(i.Description, 500) ?? item?.Item.Name ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
             l.HsnCode = Clean(i.HsnCode, 10) ?? item?.Item.HsnCode;
-            l.Uom = item?.UnitCode ?? Clean(i.Uom, 20)?.ToUpperInvariant() ?? "NOS";
-            if (item is not null) Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(i.Quantity, item.AllowsFraction, n);
+            var unit = item?.Unit(i.Uom, n);
+            l.Uom = unit?.Code ?? Clean(i.Uom, 20)?.ToUpperInvariant() ?? "NOS";
+            l.UnitFactor = unit?.Factor ?? 1;
+            if (item is not null) item.StockQuantity(i.Quantity, unit!.Code, unit.Factor, n);
             Price(l, n, i.Quantity, i.Rate, i.DiscountPercent, i.GstRate, interState, i.PriceIncludesTax);
             result.Add(l);
         }
@@ -197,9 +199,10 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
 
     public static string? Clean(string? s, int max) => PurchasingSupport.Clean(s, max);
 
-    public static SalesLineView View(PricedLine l, Guid? source = null, Guid? delivery = null, decimal? delivered = null, decimal? invoiced = null) =>
+    public static SalesLineView View(PricedLine l, Guid? source = null, Guid? delivery = null, decimal? delivered = null, decimal? invoiced = null, decimal? reserved = null) =>
         new(l.Id, l.LineNo, l.Description, l.HsnCode, l.AccountId, l.Quantity, l.Uom, l.Rate, l.DiscountPercent, l.DiscountAmount, l.TaxableAmount,
-            l.GstRate, l.Cgst, l.Sgst, l.Igst, l.TaxableAmount + l.Cgst + l.Sgst + l.Igst, source, delivery, delivered, invoiced, l.ItemId, l.PriceIncludesTax);
+            l.GstRate, l.Cgst, l.Sgst, l.Igst, l.TaxableAmount + l.Cgst + l.Sgst + l.Igst, source, delivery, delivered, invoiced, l.ItemId, l.PriceIncludesTax,
+            l.UnitFactor, reserved);
 
     public Task<Dictionary<Guid, ItemRef>> ItemsAsync(Guid companyId, IEnumerable<Guid?> ids, bool requireActive, CancellationToken ct) =>
         inventory.ItemsAsync(companyId, ids, requireActive, ct);

@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-09 — Phases 1–8 delivered and verified in the build environment. Not yet deployed: go-live needs the owner actions in `docs/RELEASE_CHECKLIST.md`._
+_Last updated: 2026-12-12 — Phases 1–9 delivered (Phase 9: the deferred features, see 7c). Not yet deployed: go-live needs the owner actions in `docs/RELEASE_CHECKLIST.md`._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -40,9 +40,9 @@ was adopted as specified.
 | Web UI | Screens for all of the above, plus supplier selection on payable lines in manual journals and purchasing settings (approval switches, price tolerance) |
 
 ### Deferred from the Phase 2 module list (not built — no placeholders exist)
-- Supplier quotations and quotation comparison
-- Purchase returns and debit notes (to be built with Phase 4 inventory, since returns move stock)
-- Landed costs (freight/duty apportionment — needs inventory valuation, Phase 4)
+- ~~Supplier quotations and quotation comparison~~ — **delivered in Phase 9** (see 7c)
+- ~~Purchase returns and debit notes~~ — **delivered in Phase 9** (see 7c)
+- ~~Landed costs~~ — **delivered in Phase 9** (see 7c)
 - TDS deduction on supplier invoices/payments (Phase 5 — GST & TDS)
 - Supplier bank-detail verification, payment files for banks, and cheque printing
 - Email/notification of pending purchase approvals (shown on screens only)
@@ -71,7 +71,7 @@ was adopted as specified.
 ### Deferred from the Phase 3 module list (not built — no placeholders exist)
 - **Configurable pricing** beyond line discounts — price lists, customer/quantity-based prices and schemes need an item master (Phase 4)
 - ~~Stock movement on deliveries and sales returns~~ — delivered in Phase 4
-- **Refunds** of customer advances or overpaid invoices (payment out to a customer)
+- ~~**Refunds** of customer advances or overpaid invoices~~ — **delivered in Phase 9** (see 7c)
 - **E-mailing invoices** (a server-generated invoice PDF exists since Phase 7 step 5)
 - **e-Invoice (IRN/QR) and e-way bill** — Phase 5, only through an authorised provider with real credentials
 - TDS deducted by customers on receipts (Phase 5)
@@ -101,12 +101,12 @@ was adopted as specified.
 | Web UI | Items & warehouses (items, units, categories, warehouses), stock adjustments, stock transfers and the five reports; item pickers on PO, quotation and sales-order lines; warehouse, batch and expiry on goods receipts; warehouse and batch on delivery challans; return warehouse on sales-return credit notes; stock movements shown on every source document; valuation method and adjustment-approval switch in Company setup |
 
 ### Deferred from the Phase 4 module list (not built — no placeholders exist)
-- **Serial-number tracking** (per-unit serials); batch and expiry tracking are built
-- **Purchase returns** (debit note to a supplier with stock going out) — the Phase 2 AP module has no supplier debit note yet; to be built together
-- **Hard stock reservations** (allocating stock to an order so other orders cannot dispatch it); reserved quantities are reported only
+- ~~**Serial-number tracking**~~ — **delivered in Phase 9** (see 7c)
+- ~~**Purchase returns**~~ — **delivered in Phase 9** (see 7c)
+- ~~**Hard stock reservations**~~ — **delivered in Phase 9** (see 7c) (optional company setting)
 - **Configurable negative stock** — deliberately not offered; negative stock is always refused
-- **Unit-of-measure conversions** (buy in boxes, stock in pieces), **in-transit** (two-step) transfers, items on purchase requisitions, landed cost, and re-valuation of stock for purchase price variance (variance still goes to 5210)
-- Dashboard low-stock tile, CSV export of inventory reports (print/PDF only), barcode scanning hardware integration
+- ~~Unit-of-measure conversions, in-transit (two-step) transfers, landed cost~~ — **delivered in Phase 9** (see 7c). Still open: items on purchase requisitions, and re-valuation of stock for purchase price variance (variance still goes to 5210)
+- Dashboard low-stock tile and barcode scanning hardware integration (CSV/Excel/PDF export of inventory reports was delivered in Phase 9)
 
 ## 6. Phase 5 — Tax and compliance (GST, TDS, e-invoice interface): delivered
 
@@ -143,8 +143,8 @@ The values must be entered — and verified against the law in force — by the 
 - **GSTR-2A/2B matching** of input tax against supplier filings (needs portal data via a provider), ITC set-off
   order and electronic ledger balances; **TDS certificates** (Form 16A) and **TCS**
 - **Reverse charge**, **lower-deduction certificates** beyond a recorded waiver, **tax-inclusive purchase pricing**,
-  e-way bills for non-invoice movements (stock transfers, deliveries before invoicing), and **supplier debit notes**
-  (still deferred from Phase 2)
+  and e-way bills for non-invoice movements (stock transfers, deliveries before invoicing). Supplier debit notes were
+  delivered in Phase 9
 
 ## 7. Phase 6 — HR, payroll and fixed assets: delivered
 
@@ -169,8 +169,9 @@ must be entered — and checked against the law in force — before use.
 - **Statutory payroll returns and challans** (PF ECR, ESI contribution file, professional-tax returns, Form 24Q,
   Form 16) and any portal filing; **TDS on salary** is only a company-defined deduction component — no
   income-tax computation, regime choice or investment declarations
-- **Gratuity and leave-encashment provisions**, bonus computation, full-and-final settlement, arrears for
-  back-dated revisions, bank salary-transfer files, payslip e-mail
+- Bonus computation and arrears for back-dated revisions. (Gratuity and leave-encashment provisions, full-and-final
+  settlement, a generic bank salary-transfer file and payslip e-mail were delivered in Phase 9; bank-specific file
+  formats still need each bank's specification)
 - **Biometric or shift-based attendance**, overtime, and employee self-service
 - **Fixed assets:** partial disposal, component accounting, revaluation, capitalisation directly from supplier
   bills or GRNs, asset verification/tagging workflows, and capital-work-in-progress
@@ -390,6 +391,53 @@ On GitHub, the run of the previous commit had backend, frontend, mobile, deploy 
 mobile live tests passing in the e2e job (it then failed at the backup-drill package install, fixed here). With the
 fixes, GitHub run 48350087409 on `9c424ad` passed all five jobs (backend, frontend, mobile, e2e, deploy).
 
+## 7c. Phase 9 — Deferred features: delivered
+
+Built by four parallel work streams and merged; each stream's full rules, decisions and limitations are in
+`docs/phase9/`. No new permissions were needed: every feature reuses the existing purchase, payment, receipt,
+sales, inventory, payroll, HR and user-management permissions, so the backend checks are the same ones the
+existing screens rely on.
+
+| Area | Delivered | Details |
+|---|---|---|
+| Supplier debit notes / purchase returns | Against a posted bill, per line; stock leaves at the cost it came in (receipt's FIFO layer first, batches honoured); input GST and the bill's TDS reversed proportionally; refused once that TDS is deposited; approval, idempotent create, cancel by reversal. Order units (e.g. boxes) are converted to the stock unit, and serial-tracked items must name the serials going back (they leave stock and return on cancellation) | `docs/phase9/accounting.md` |
+| Contra vouchers | Cash deposit / withdrawal, bank and cash transfers between cash/bank ledgers only; own series; payment approval; reversal; shown in bank reconciliation | `docs/phase9/accounting.md` |
+| Customer refunds | From an unapplied receipt or a credit note; capped by the source's remaining balance and the customer's credit balance under row locks; reversal | `docs/phase9/accounting.md` |
+| Supplier quotations | Recorded against an approved requisition; comparison with the lowest rate per line and lowest complete total; winner becomes a draft PO (normal PO approval) | `docs/phase9/accounting.md` |
+| Password reset by e-mail | Same answer whether or not the account exists; single-use hashed token (30 min default); rate limits; through the e-mail outbox (stays queued without SMTP); reset ends every session | `docs/phase9/security.md` |
+| Two-factor sign-in | TOTP (RFC 6238) with recovery codes, locally generated QR, secret encrypted with Data Protection; two-step sign-in on web and mobile; lockout after wrong codes; administrator reset; optional company requirement enforced on the backend. Also fixed a refresh-token race that could end a session on reload | `docs/phase9/security.md` |
+| Alternate units | Up to 20 per item with a factor to the stock unit; orders and invoices can use them; stock always kept and valued in the stock unit | `docs/phase9/inventory.md` |
+| Two-step transfers | Dispatch to Goods in Transit (1145), full or partial receipt, shortage write-off by an approver, in-transit report reconciled to the ledger | `docs/phase9/inventory.md` |
+| Serial numbers | One serial per unit on receipt, picked on every issue, unique per item, serial history | `docs/phase9/inventory.md` |
+| Hard reservations | Optional company setting: approved orders reserve stock; other orders' dispatches cannot use it | `docs/phase9/inventory.md` |
+| Landed cost | Charges apportioned over GRN lines by value or quantity; on-hand share capitalised, issued share to COGS; reversal while stock is unmoved | `docs/phase9/inventory.md` |
+| Report exports and ledger paging | CSV/Excel/PDF for the eleven print-only reports; account ledger paged with brought-forward balances | `docs/phase9/reports-hr.md` |
+| Gratuity and leave-encashment provisions | Company-entered rules (nothing hard-coded), maker-checker runs posting the change in liability; marked as needing professional review | `docs/phase9/reports-hr.md` |
+| Full-and-final settlement | Last salary days, encashment, gratuity, advance recovery; approval, posting, payment, printable statement; once per exit | `docs/phase9/reports-hr.md` |
+| Bank salary file and payslip e-mail | Generic CSV (bank-specific formats need the bank's specification); payslips queued once per employee through the outbox, never shown as sent without SMTP | `docs/phase9/reports-hr.md` |
+
+Database: migrations `P9Inventory`, `P9Security`, `P9Accounting`, `P9ReportsHr` and `P9Integration` (serials on
+debit-note lines). They create new tables and columns, add integrity triggers, and add the Goods in Transit (1145) and
+Landed Cost Clearing (1146) ledgers to existing companies; they do not change or delete existing data. Take a
+backup before applying them in production, as for every release.
+
+### Phase 9 verification (this session, after merging all four work streams)
+
+| Check | Result |
+|---|---|
+| `dotnet build -warnaserror` | 0 warnings, 0 errors |
+| Backend tests (PostgreSQL) | **363 passed**, 0 failed (300 before Phase 9) |
+| Web: lint, `tsc --noEmit`, production build | clean |
+| Browser tests (Playwright, fresh database, CI settings) | **29 passed**, 1 skipped (the e-mail round trip of a password reset, which needs an SMTP sink; it passed when run with one) |
+| Flutter `analyze` / `test` | no issues / 45 passed, 12 live tests skipped |
+| Flutter live tests against the running API | 12 passed (including two-step sign-in with a real code) |
+| Migration model check (`has-pending-model-changes`) | no pending changes |
+
+Still not built (and why): real e-invoice / e-way bill provider and portal filings (need an authorised provider and
+credentials); statutory payroll returns; bank-specific salary file formats; two-factor setup inside the mobile app;
+SMS or passkey factors; requesting quotations from suppliers; splitting an award across suppliers; attachments on
+the new documents; serial-level costing.
+
 ## 8. Verification actually performed (this session, end of Phase 6)
 
 | Check | Result |
@@ -540,17 +588,17 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 ## 9. Known limitations and decisions to revisit
 - **Year-end closing** (Phase 7 step 3) posts per branch without cost centres. Balance sheets dated in a year whose
   profit is not yet closed still show it on the "prior years" line.
-- **Exports:** CSV, Excel and PDF for the reports listed in 7a step 5. Inventory movement, availability, slow-moving and batch-expiry reports, GRNI, PO variance, supplier/customer ledgers, asset movement and tax depreciation reports still have print only. Exports are built in memory: very large ledgers are bounded by the report limits (5,000 ledger lines).
-- **Contra vouchers** are not built yet; bank-to-cash transfers are recorded as journals. The AP and AR
-  sub-ledgers, supplier payments, customer receipts and credit/debit notes were delivered in Phases 2–3.
+- **Exports:** CSV, Excel and PDF for the reports in 7a step 5 and, since Phase 9, for inventory movement, availability, slow-moving, batch expiry, GRNI, PO variance, supplier/customer ledgers, pending orders, asset movement and tax depreciation. Ledger downloads are read in batches and capped at 200,000 lines (CSV/Excel) and 20,000 (PDF); a longer ledger is refused with `report.too_large` and the screen says so.
+- **Contra vouchers** were delivered in Phase 9. They do not check for a negative cash balance, like other cash
+  and bank postings.
 - **Purchase price variance** goes to a single account (5210), including on stock items: stock stays valued
   at the PO rate. Re-valuing stock still on hand by the variance is a later refinement.
 - **Inventory and branches:** a cross-branch stock transfer moves value between warehouses but posts no journal,
   so branch-wise balance sheets do not split inventory by branch. Company-level totals are correct.
 - **Inventory reconciliation** on the stock summary is shown only to users who see all branches and only on the
   unfiltered report (ledger balances are company-wide).
-- **Reservations** are reported, not enforced: two approved orders can both dispatch until stock runs out (the
-  negative-stock guard still stops any oversell).
+- **Reservations** are report-only unless the Phase 9 company setting "hard stock reservations" is on; then they block
+  only sales dispatches (not adjustments or transfers) and are not topped up automatically when stock arrives.
 - **Delivery cost visibility:** delivery and credit-note API responses include line cost values to any user with
   sales access; the web UI shows cost only to users with `inventory.view`. Hide it server-side if cost is sensitive.
 - **Existing companies after the inventory migration:** they get the 5110 Inventory Adjustments account and the
@@ -565,15 +613,16 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **Sales reports:** the sales register and receivables aging export to CSV/Excel/PDF; the customer ledger and pending-orders report are print only.
 - **Invoice picker lists** load at most 200 open orders/challans/invoices per customer; very active customers will need search and paging there.
 - **Notifications:** approval requests, decisions and low stock in the app; e-mail only once an SMTP relay is configured (none is). Recipients are worked out when the event is processed: a user who gains approval rights later is not told about documents already waiting (the dashboard queues still show them), and a notification stays visible to a user who later loses the permission (opening the document is still checked).
-- **Large ledgers:** the account ledger returns at most 5,000 lines per request; pagination needed for very
-  large accounts.
+- **Large ledgers:** the account ledger is paged since Phase 9 (brought-forward balance per page); pages can shift
+  if entries are posted between two page requests.
 - **PostCSS override:** Next.js 15 bundles a PostCSS with published advisories; we pin `postcss@^8.5.34`
   through npm `overrides` instead of a breaking upgrade to Next 16. Revisit when upgrading Next.js.
 - **Forwarded headers:** trusted only from `ForwardedHeaders__KnownNetworks`/`KnownProxies` (the stack's private
   network in `deploy/compose.yml`). Behind another proxy, set these to it, or rate limits and audit addresses will name
   the proxy instead of the user.
-- **Password reset by email** is not implemented (needs an email provider); administrators can re-add users.
-- **Multi-factor authentication** is not implemented.
+- **Password reset by e-mail** and **two-factor sign-in** (authenticator app) were delivered in Phase 9. Reset e-mails
+  stay queued until an SMTP relay is configured. Two-factor secrets need persistent Data Protection keys
+  (`DataProtection__KeysPath`); losing them means an administrator reset for every user with two-factor.
 - **Tax rules must be verified before use.** Rates, thresholds, sections, the B2CL limit and HSN length are entered
   by the company; the software does not know or check current law.
 - **TDS details:** the yearly threshold counts only bills under the same section; TDS is on the taxable value
@@ -607,6 +656,7 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 ## 10. Remaining phases
 7. Advanced reporting and integrations — **delivered** (see 7a)
 8. Mobile, deployment and production readiness — **delivered** (see 7b)
+9. Deferred features (accounting gaps, sign-in security, inventory extras, reports and HR) — **delivered** (see 7c)
 
 Each phase should follow the same pattern used so far: migrations → services with server-side rules →
 API → UI → integration + e2e tests → docs.

@@ -42,6 +42,8 @@ public abstract class PricedLine
     public Guid AccountId { get; set; }
     public decimal Quantity { get; set; }
     public string Uom { get; set; } = "NOS";
+    /// <summary>Stock units per one <see cref="Uom"/> (1 unless the line uses an alternate unit of the item).</summary>
+    public decimal UnitFactor { get; set; } = 1;
     public decimal Rate { get; set; }
     /// <summary>The rate includes GST; taxable value and tax are worked back from it (see SalesRules.Price).</summary>
     public bool PriceIncludesTax { get; set; }
@@ -102,6 +104,8 @@ public class SalesOrderLine : PricedLine
     public Guid? QuotationLineId { get; set; }
     public decimal DeliveredQuantity { get; set; }
     public decimal InvoicedQuantity { get; set; }
+    /// <summary>Hard reservation (stock units) held for this line when the company reserves stock on approval.</summary>
+    public decimal ReservedQuantity { get; set; }
 }
 
 /// <summary>Delivery challan: goods dispatched against a sales order. Stock items leave the warehouse at cost (Dr COGS / Cr Inventory).</summary>
@@ -135,6 +139,8 @@ public class DeliveryLine
     public decimal InvoicedQuantity { get; set; }
     /// <summary>Optional batch to pick from; when empty, batches are picked first-expiry-first-out.</summary>
     public string? BatchNo { get; set; }
+    /// <summary>Serial-tracked items: the in-stock serials dispatched, one per stock unit.</summary>
+    public List<string> SerialNos { get; set; } = [];
     /// <summary>Cost of the goods issued, recorded at dispatch.</summary>
     public decimal CostValue { get; set; }
 }
@@ -241,4 +247,6 @@ public class CustomerNoteLine
     public decimal Igst { get; set; }
     /// <summary>Sales returns of stock items: cost put back into stock (the original dispatch cost).</summary>
     public decimal CostValue { get; set; }
+    /// <summary>Sales returns of serial-tracked items: the serials coming back (they must have left on the invoiced delivery).</summary>
+    public List<string> SerialNos { get; set; } = [];
 }

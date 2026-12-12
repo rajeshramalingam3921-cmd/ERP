@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import type { SlowMovingReport } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { useWarehouses, WarehouseSelect } from "@/components/inventory";
+import { ExportButtons } from "@/components/ExportButtons";
 
 const CLASS = { NonMoving: <Badge tone="bad">Non-moving</Badge>, SlowMoving: <Badge tone="warn">Slow-moving</Badge>, Moving: <Badge tone="good">Moving</Badge> };
 
@@ -24,7 +25,7 @@ export default function SlowMovingPage() {
   return (
     <>
       <PageHeader title="Slow-moving & non-moving stock" subtitle="Stock not issued in the window (non-moving), or more stock than was issued in the window (slow-moving)."
-        actions={<Button onClick={() => window.print()}>Print / PDF</Button>} />
+        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/inventory/slow-moving${qs({ asOf, days: n, warehouseId, includeMoving: all || undefined })}`} name="slow-moving-stock" disabled={!valid} /><Button onClick={() => window.print()}>Print / PDF</Button></div>} />
       <div className="filters">
         <Field label="As of"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
         <Field label="Window (days)" error={valid ? undefined : "1–3650"}><input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} /></Field>

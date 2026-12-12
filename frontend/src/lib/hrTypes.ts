@@ -152,3 +152,64 @@ export type TaxDepreciation = {
 export const monthLabel = (iso: string) => new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 /** First day of the month of an ISO date or a yyyy-mm value. */
 export const monthStart = (s: string) => `${s.slice(0, 7)}-01`;
+
+// ---- provisions, full-and-final settlements, payroll distribution (Phase 9)
+export type ProvisionKind = "Gratuity" | "LeaveEncashment";
+export const PROVISION_KIND_LABEL: Record<ProvisionKind, string> = { Gratuity: "Gratuity", LeaveEncashment: "Leave encashment" };
+export type ServiceYearsBasis = "Exact" | "Completed" | "RoundUpFromMonths";
+export const YEARS_BASIS_LABEL: Record<ServiceYearsBasis, string> = {
+  Exact: "Exact (years and months as a fraction)", Completed: "Completed years only", RoundUpFromMonths: "Completed years, rounded up from N months",
+};
+export type ProvisionRule = {
+  id: string; kind: ProvisionKind; isActive: boolean; daysPerYear: number; divisor: number; eligibilityYears: number; provideBeforeEligibility: boolean;
+  yearsBasis: ServiceYearsBasis; roundUpMonths: number; maxAmount: number | null; leaveTypeId: string | null; maxDays: number | null;
+  expenseAccountId: string; provisionAccountId: string; componentIds: string[]; notes: string | null; summary: string; reviewNotice: string;
+};
+export type ProvisionLine = {
+  employeeId: string; employeeCode: string; employeeName: string; branchId: string; wage: number; serviceYears: number; days: number; eligible: boolean;
+  required: number; previous: number; change: number; basis: string | null;
+};
+export type ProvisionReport = { kind: ProvisionKind; asOf: string; ruleSummary: string; lines: ProvisionLine[]; required: number; previous: number; change: number; reviewNotice: string };
+export type ProvisionRunStatus = "Draft" | "Posted" | "Reversed";
+export type ProvisionRunListItem = { id: string; kind: ProvisionKind; asOf: string; status: ProvisionRunStatus; employees: number; required: number; change: number; createdAt: string };
+export type ProvisionRun = {
+  id: string; kind: ProvisionKind; asOf: string; status: ProvisionRunStatus; ruleSummary: string; required: number; previous: number; change: number;
+  journalIds: string[]; createdBy: string | null; createdAt: string; postedBy: string | null; postedAt: string | null; reverseReason: string | null;
+  lines: ProvisionLine[]; reviewNotice: string;
+};
+
+export type SettlementStatus = "Draft" | "PendingApproval" | "Approved" | "Paid" | "Cancelled";
+export type SettlementLineKind = "Earning" | "Deduction" | "EmployerContribution" | "LeaveEncashment" | "Gratuity" | "AdvanceRecovery" | "OtherEarning" | "OtherDeduction";
+export const SETTLEMENT_KIND_LABEL: Record<SettlementLineKind, string> = {
+  Earning: "Salary", Deduction: "Deduction", EmployerContribution: "Employer contribution", LeaveEncashment: "Leave encashment", Gratuity: "Gratuity",
+  AdvanceRecovery: "Advance recovery", OtherEarning: "Other earning", OtherDeduction: "Other deduction",
+};
+export const isSettlementDeduction = (k: SettlementLineKind) => k === "Deduction" || k === "OtherDeduction" || k === "AdvanceRecovery";
+export type SettlementLine = {
+  lineNo: number; kind: SettlementLineKind; description: string; amount: number; accountId: string; provisionAccountId: string | null; provisionUsed: number; basis: string | null;
+};
+export type Settlement = {
+  id: string; employeeId: string; employeeCode: string; employeeName: string; branchId: string; branchName: string; dateOfJoining: string; exitDate: string;
+  exitReason: string | null; settlementDate: string; salaryDays: number; serviceYears: number; leaveDays: number; gratuityOverride: number | null;
+  leaveEncashmentOverride: number | null; overrideNote: string | null; lines: SettlementLine[]; totalEarnings: number; totalDeductions: number; net: number;
+  status: SettlementStatus; notes: string | null; createdBy: string | null; createdAt: string; submittedBy: string | null; submittedAt: string | null;
+  approvedBy: string | null; approvedAt: string | null; rejectionReason: string | null; journalId: string | null; paymentDate: string | null;
+  paidFromAccountId: string | null; paymentReference: string | null; paymentJournalId: string | null; cancelReason: string | null; reviewNotice: string;
+};
+export type SettlementListItem = { id: string; employeeId: string; employeeCode: string; employeeName: string; exitDate: string; settlementDate: string; net: number; status: SettlementStatus; createdAt: string };
+export type SettlementSuggestion = {
+  employeeId: string; exitDate: string; employedDaysInExitMonth: number; payrollCoversExitMonth: boolean; suggestedSalaryDays: number;
+  hasGratuityRule: boolean; hasLeaveRule: boolean; note: string;
+};
+
+export type BankTransfer = {
+  runId: string; month: string; unpaidOnly: boolean; total: number; notice: string;
+  rows: { employeeId: string; employeeCode: string; employeeName: string; bankName: string | null; accountNumber: string; ifsc: string; amount: number; reference: string; paymentRecorded: boolean }[];
+  missing: { employeeId: string; employeeCode: string; employeeName: string; amount: number; reason: string }[];
+};
+export type PayslipEmailState = "NotQueued" | "NoAddress" | "Queued" | "Sent" | "Failed";
+export const EMAIL_STATE_LABEL: Record<PayslipEmailState, string> = { NotQueued: "Not queued", NoAddress: "No e-mail address", Queued: "Queued", Sent: "Sent", Failed: "Failed" };
+export type PayslipEmailStatus = {
+  runId: string; runStatus: PayrollRunStatus; channelConfigured: boolean; channelName: string; notQueued: number; noAddress: number; queued: number; sent: number; failed: number;
+  rows: { employeeId: string; employeeCode: string; employeeName: string; state: PayslipEmailState; address: string | null; queuedAt: string | null; sentAt: string | null; attempts: number; lastError: string | null }[];
+};

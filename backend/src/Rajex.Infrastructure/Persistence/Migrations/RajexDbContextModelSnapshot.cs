@@ -1603,6 +1603,149 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Banking.ContraVoucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FromAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_account_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<Guid>("ToAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_account_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("VoucherDate")
+                        .HasColumnType("date")
+                        .HasColumnName("voucher_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contra_vouchers");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_contra_vouchers_branch_id");
+
+                    b.HasIndex("FromAccountId")
+                        .HasDatabaseName("ix_contra_vouchers_from_account_id");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_contra_vouchers_journal_id");
+
+                    b.HasIndex("ToAccountId")
+                        .HasDatabaseName("ix_contra_vouchers_to_account_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_contra_vouchers_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_contra_vouchers_company_id_number");
+
+                    b.HasIndex("CompanyId", "Status", "VoucherDate")
+                        .HasDatabaseName("ix_contra_vouchers_company_id_status_voucher_date");
+
+                    b.ToTable("contra_vouchers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_contra_vouchers", "amount > 0 AND from_account_id <> to_account_id");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Documents.Attachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2338,6 +2481,302 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_employment_events_company_id_employee_id_effective_date");
 
                     b.ToTable("employment_events", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.FinalSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly>("ExitDate")
+                        .HasColumnType("date")
+                        .HasColumnName("exit_date");
+
+                    b.Property<decimal?>("GratuityOverride")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gratuity_override");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<decimal>("LeaveDays")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)")
+                        .HasColumnName("leave_days");
+
+                    b.Property<decimal?>("LeaveEncashmentOverride")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("leave_encashment_override");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("net");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("OverrideNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("override_note");
+
+                    b.Property<Guid?>("PaidFromAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_from_account_id");
+
+                    b.Property<DateOnly?>("PaymentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("payment_date");
+
+                    b.Property<string>("PaymentIdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payment_idempotency_key");
+
+                    b.Property<Guid?>("PaymentJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_journal_id");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payment_reference");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<decimal>("SalaryDays")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("salary_days");
+
+                    b.Property<decimal>("ServiceYears")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("service_years");
+
+                    b.Property<DateOnly>("SettlementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("settlement_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<decimal>("TotalDeductions")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_deductions");
+
+                    b.Property<decimal>("TotalEarnings")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_earnings");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_final_settlements");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_final_settlements_branch_id");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_final_settlements_journal_id");
+
+                    b.HasIndex("PaidFromAccountId")
+                        .HasDatabaseName("ix_final_settlements_paid_from_account_id");
+
+                    b.HasIndex("PaymentJournalId")
+                        .HasDatabaseName("ix_final_settlements_payment_journal_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_final_settlements_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "PaymentIdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_final_settlements_company_id_payment_idempotency_key")
+                        .HasFilter("payment_idempotency_key IS NOT NULL");
+
+                    b.HasIndex("EmployeeId", "ExitDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_final_settlements_employee_id_exit_date")
+                        .HasFilter("status <> 'Cancelled'");
+
+                    b.ToTable("final_settlements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_final_settlements", "net >= 0 AND net = total_earnings - total_deductions AND settlement_date >= exit_date AND salary_days >= 0 AND (gratuity_override IS NULL OR gratuity_override >= 0) AND (leave_encashment_override IS NULL OR leave_encashment_override >= 0) AND ((status IN ('Approved', 'Paid')) = (journal_id IS NOT NULL) OR status = 'Cancelled') AND ((status = 'Paid') = (payment_journal_id IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.FinalSettlementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Basis")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("basis");
+
+                    b.Property<Guid?>("ContraAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contra_account_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("EmployeeAdvanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_advance_id");
+
+                    b.Property<Guid>("FinalSettlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("final_settlement_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid?>("PayComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pay_component_id");
+
+                    b.Property<Guid?>("ProvisionAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provision_account_id");
+
+                    b.Property<decimal>("ProvisionUsed")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("provision_used");
+
+                    b.HasKey("Id")
+                        .HasName("pk_final_settlement_lines");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_final_settlement_lines_account_id");
+
+                    b.HasIndex("ContraAccountId")
+                        .HasDatabaseName("ix_final_settlement_lines_contra_account_id");
+
+                    b.HasIndex("EmployeeAdvanceId")
+                        .HasDatabaseName("ix_final_settlement_lines_employee_advance_id");
+
+                    b.HasIndex("PayComponentId")
+                        .HasDatabaseName("ix_final_settlement_lines_pay_component_id");
+
+                    b.HasIndex("ProvisionAccountId")
+                        .HasDatabaseName("ix_final_settlement_lines_provision_account_id");
+
+                    b.HasIndex("FinalSettlementId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_final_settlement_lines_final_settlement_id_line_no");
+
+                    b.ToTable("final_settlement_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_final_settlement_lines", "amount > 0 AND provision_used >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Rajex.Domain.Hr.Holiday", b =>
@@ -3107,6 +3546,69 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.PayslipEmail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("EmailMessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("email_message_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("MaskedAddress")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("masked_address");
+
+                    b.Property<Guid>("PayrollRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payroll_run_id");
+
+                    b.Property<Guid>("PayslipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payslip_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payslip_emails");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_payslip_emails_company_id");
+
+                    b.HasIndex("EmailMessageId")
+                        .HasDatabaseName("ix_payslip_emails_email_message_id");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_payslip_emails_employee_id");
+
+                    b.HasIndex("PayrollRunId")
+                        .HasDatabaseName("ix_payslip_emails_payroll_run_id");
+
+                    b.HasIndex("PayslipId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payslip_emails_payslip_id");
+
+                    b.ToTable("payslip_emails", (string)null);
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.PayslipLine", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3200,6 +3702,355 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("payslip_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_payslip_lines", "amount >= 0 AND full_amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Basis")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("basis");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<decimal>("Change")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("change");
+
+                    b.Property<decimal>("Days")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)")
+                        .HasColumnName("days");
+
+                    b.Property<bool>("Eligible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("eligible");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<decimal>("Previous")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("previous");
+
+                    b.Property<Guid>("ProvisionRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provision_run_id");
+
+                    b.Property<decimal>("Required")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("required");
+
+                    b.Property<decimal>("ServiceYears")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("service_years");
+
+                    b.Property<decimal>("Wage")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("wage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provision_lines");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_provision_lines_branch_id");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_provision_lines_employee_id");
+
+                    b.HasIndex("ProvisionRunId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provision_lines_provision_run_id_employee_id");
+
+                    b.ToTable("provision_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_provision_lines", "required >= 0 AND change = required - previous");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("DaysPerYear")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("days_per_year");
+
+                    b.Property<decimal>("Divisor")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("divisor");
+
+                    b.Property<decimal>("EligibilityYears")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("eligibility_years");
+
+                    b.Property<Guid>("ExpenseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_account_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("LeaveTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("leave_type_id");
+
+                    b.Property<decimal?>("MaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_amount");
+
+                    b.Property<decimal?>("MaxDays")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)")
+                        .HasColumnName("max_days");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<bool>("ProvideBeforeEligibility")
+                        .HasColumnType("boolean")
+                        .HasColumnName("provide_before_eligibility");
+
+                    b.Property<Guid>("ProvisionAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provision_account_id");
+
+                    b.Property<int>("RoundUpMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("round_up_months");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("YearsBasis")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("years_basis");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provision_rules");
+
+                    b.HasIndex("ExpenseAccountId")
+                        .HasDatabaseName("ix_provision_rules_expense_account_id");
+
+                    b.HasIndex("LeaveTypeId")
+                        .HasDatabaseName("ix_provision_rules_leave_type_id");
+
+                    b.HasIndex("ProvisionAccountId")
+                        .HasDatabaseName("ix_provision_rules_provision_account_id");
+
+                    b.HasIndex("CompanyId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provision_rules_company_id_kind");
+
+                    b.ToTable("provision_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_provision_rules", "divisor > 0 AND days_per_year >= 0 AND eligibility_years >= 0 AND round_up_months BETWEEN 0 AND 11 AND (max_amount IS NULL OR max_amount > 0) AND (max_days IS NULL OR max_days >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRuleComponent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("PayComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pay_component_id");
+
+                    b.Property<Guid>("ProvisionRuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provision_rule_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provision_rule_component");
+
+                    b.HasIndex("PayComponentId")
+                        .HasDatabaseName("ix_provision_rule_component_pay_component_id");
+
+                    b.HasIndex("ProvisionRuleId", "PayComponentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provision_rule_component_provision_rule_id_pay_component_id");
+
+                    b.ToTable("provision_rule_component", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AsOf")
+                        .HasColumnType("date")
+                        .HasColumnName("as_of");
+
+                    b.Property<decimal>("Change")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("change");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<List<Guid>>("JournalIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("journal_ids");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<decimal>("Previous")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("previous");
+
+                    b.Property<decimal>("Required")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("required");
+
+                    b.Property<string>("ReverseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reverse_reason");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<Guid?>("ReversedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversed_by");
+
+                    b.Property<string>("RuleSummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("rule_summary");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provision_runs");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provision_runs_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provision_runs_company_id_kind")
+                        .HasFilter("status = 'Draft'");
+
+                    b.HasIndex("CompanyId", "Kind", "AsOf")
+                        .HasDatabaseName("ix_provision_runs_company_id_kind_as_of");
+
+                    b.ToTable("provision_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_provision_runs", "change = required - previous AND ((status = 'Draft') = (posted_at IS NULL))");
                         });
                 });
 
@@ -3500,6 +4351,89 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Identity.CompanySecurityPolicy", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<bool>("RequireTwoFactor")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_two_factor");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("CompanyId")
+                        .HasName("pk_company_security_policies");
+
+                    b.HasIndex("UpdatedBy")
+                        .HasDatabaseName("ix_company_security_policies_updated_by");
+
+                    b.ToTable("company_security_policies", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("EmailMessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("email_message_id");
+
+                    b.Property<string>("EndedReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ended_reason");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("RequestedIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("requested_ip");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_password_reset_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_password_reset_tokens_token_hash");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_password_reset_tokens_user_id_created_at");
+
+                    b.ToTable("password_reset_tokens", (string)null);
+                });
+
             modelBuilder.Entity("Rajex.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3635,6 +4569,136 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasName("pk_role_permissions");
 
                     b.ToTable("role_permissions", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.TwoFactorChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AppVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("app_version");
+
+                    b.Property<string>("Client")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("client");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("device_name");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<string>("InstallationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("installation_id");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("platform");
+
+                    b.Property<bool>("ReturnRefreshToken")
+                        .HasColumnType("boolean")
+                        .HasColumnName("return_refresh_token");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_two_factor_challenges");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_two_factor_challenges_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_two_factor_challenges_user_id");
+
+                    b.ToTable("two_factor_challenges", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.TwoFactorRecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_two_factor_recovery_codes");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_two_factor_recovery_codes_code_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_two_factor_recovery_codes_user_id");
+
+                    b.ToTable("two_factor_recovery_codes", (string)null);
                 });
 
             modelBuilder.Entity("Rajex.Domain.Identity.User", b =>
@@ -3852,6 +4916,40 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("user_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Identity.UserTwoFactor", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<long>("LastUsedStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_used_step");
+
+                    b.Property<string>("ProtectedSecret")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("protected_secret");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_two_factors");
+
+                    b.ToTable("user_two_factors", (string)null);
+                });
+
             modelBuilder.Entity("Rajex.Domain.Inventory.Item", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3954,6 +5052,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<bool>("TrackExpiry")
                         .HasColumnType("boolean")
                         .HasColumnName("track_expiry");
+
+                    b.Property<bool>("TrackSerial")
+                        .HasColumnType("boolean")
+                        .HasColumnName("track_serial");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -4063,6 +5165,408 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_item_categories_company_id_code");
 
                     b.ToTable("item_categories", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.ItemUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("factor");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item_units");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_item_units_company_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_item_units_unit_id");
+
+                    b.HasIndex("ItemId", "UnitId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_item_units_item_id_unit_id");
+
+                    b.ToTable("item_units", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_item_units", "factor > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("BasisAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("basis_amount");
+
+                    b.Property<decimal>("CapitalisedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("capitalised_amount");
+
+                    b.Property<decimal>("ExpensedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expensed_amount");
+
+                    b.Property<Guid>("GoodsReceiptLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_line_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
+                    b.Property<decimal>("OnHandQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("on_hand_quantity");
+
+                    b.Property<decimal>("ReceivedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("received_quantity");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_landed_cost_allocations");
+
+                    b.HasIndex("GoodsReceiptLineId")
+                        .HasDatabaseName("ix_landed_cost_allocations_goods_receipt_line_id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_landed_cost_allocations_item_id");
+
+                    b.HasIndex("MovementId")
+                        .HasDatabaseName("ix_landed_cost_allocations_movement_id");
+
+                    b.HasIndex("VoucherId")
+                        .HasDatabaseName("ix_landed_cost_allocations_voucher_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_landed_cost_allocations_warehouse_id");
+
+                    b.ToTable("landed_cost_allocations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_landed_cost_allocations", "amount >= 0 AND capitalised_amount >= 0 AND expensed_amount >= 0 AND capitalised_amount + expensed_amount = amount AND on_hand_quantity >= 0 AND on_hand_quantity <= received_quantity");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_landed_cost_charges");
+
+                    b.HasIndex("VoucherId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_landed_cost_charges_voucher_id_line_no");
+
+                    b.ToTable("landed_cost_charges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_landed_cost_charges", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_id");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_landed_cost_receipts");
+
+                    b.HasIndex("GoodsReceiptId")
+                        .HasDatabaseName("ix_landed_cost_receipts_goods_receipt_id");
+
+                    b.HasIndex("VoucherId", "GoodsReceiptId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_landed_cost_receipts_voucher_id_goods_receipt_id");
+
+                    b.ToTable("landed_cost_receipts", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostVoucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("basis");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<decimal>("CapitalisedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("capitalised_amount");
+
+                    b.Property<Guid>("ChargeAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("charge_account_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("ExpensedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expensed_amount");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("SupplierInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_invoice_id");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("VoucherDate")
+                        .HasColumnType("date")
+                        .HasColumnName("voucher_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_landed_cost_vouchers");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_landed_cost_vouchers_branch_id");
+
+                    b.HasIndex("ChargeAccountId")
+                        .HasDatabaseName("ix_landed_cost_vouchers_charge_account_id");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_landed_cost_vouchers_journal_id");
+
+                    b.HasIndex("SupplierInvoiceId")
+                        .HasDatabaseName("ix_landed_cost_vouchers_supplier_invoice_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_landed_cost_vouchers_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_landed_cost_vouchers_company_id_number");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("ix_landed_cost_vouchers_company_id_status");
+
+                    b.ToTable("landed_cost_vouchers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_landed_cost_vouchers", "total_amount >= 0 AND capitalised_amount >= 0 AND expensed_amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.SerialNumber", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid?>("LastMovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_movement_id");
+
+                    b.Property<string>("SerialNo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("serial_no");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_serial_numbers");
+
+                    b.HasIndex("LastMovementId")
+                        .HasDatabaseName("ix_serial_numbers_last_movement_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_serial_numbers_warehouse_id");
+
+                    b.HasIndex("CompanyId", "SerialNo")
+                        .HasDatabaseName("ix_serial_numbers_company_id_serial_no");
+
+                    b.HasIndex("CompanyId", "ItemId", "SerialNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_serial_numbers_company_id_item_id_serial_no");
+
+                    b.HasIndex("ItemId", "WarehouseId", "Status")
+                        .HasDatabaseName("ix_serial_numbers_item_id_warehouse_id_status");
+
+                    b.ToTable("serial_numbers", (string)null);
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.StockAdjustment", b =>
@@ -4253,6 +5757,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("quantity");
+
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<decimal?>("UnitCost")
                         .HasPrecision(18, 4)
@@ -4630,8 +6141,36 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
                     b.ToTable("stock_movements", null, t =>
                         {
-                            t.HasCheckConstraint("ck_stock_movements", "quantity <> 0 AND unit_cost >= 0 AND sign(value) * sign(quantity) >= 0 AND balance_quantity >= 0 AND balance_value >= 0");
+                            t.HasCheckConstraint("ck_stock_movements", "(quantity <> 0 OR source_type = 'LandedCost') AND unit_cost >= 0 AND sign(value) * sign(quantity) >= 0 AND balance_quantity >= 0 AND balance_value >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockMovementSerial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
+                    b.Property<Guid>("SerialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("serial_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_movement_serials");
+
+                    b.HasIndex("SerialId")
+                        .HasDatabaseName("ix_stock_movement_serials_serial_id");
+
+                    b.HasIndex("MovementId", "SerialId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_movement_serials_movement_id_serial_id");
+
+                    b.ToTable("stock_movement_serials", (string)null);
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.StockTransfer", b =>
@@ -4657,6 +6196,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("DispatchJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dispatch_journal_id");
+
                     b.Property<Guid>("FromWarehouseId")
                         .HasColumnType("uuid")
                         .HasColumnName("from_warehouse_id");
@@ -4665,6 +6208,14 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("OneStep")
+                        .HasColumnName("mode");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
@@ -4683,6 +6234,32 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PostedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("posted_by");
+
+                    b.Property<Guid?>("ShortageAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shortage_account_id");
+
+                    b.Property<DateTimeOffset?>("ShortageApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shortage_approved_at");
+
+                    b.Property<Guid?>("ShortageApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shortage_approved_by");
+
+                    b.Property<Guid?>("ShortageJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shortage_journal_id");
+
+                    b.Property<string>("ShortageReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("shortage_reason");
+
+                    b.Property<decimal>("ShortageValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("shortage_value");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4723,8 +6300,17 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("BranchId")
                         .HasDatabaseName("ix_stock_transfers_branch_id");
 
+                    b.HasIndex("DispatchJournalId")
+                        .HasDatabaseName("ix_stock_transfers_dispatch_journal_id");
+
                     b.HasIndex("FromWarehouseId")
                         .HasDatabaseName("ix_stock_transfers_from_warehouse_id");
+
+                    b.HasIndex("ShortageAccountId")
+                        .HasDatabaseName("ix_stock_transfers_shortage_account_id");
+
+                    b.HasIndex("ShortageJournalId")
+                        .HasDatabaseName("ix_stock_transfers_shortage_journal_id");
 
                     b.HasIndex("ToWarehouseId")
                         .HasDatabaseName("ix_stock_transfers_to_warehouse_id");
@@ -4773,6 +6359,33 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("quantity");
 
+                    b.Property<decimal>("ReceivedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("received_quantity");
+
+                    b.Property<decimal>("ReceivedValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("received_value");
+
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<decimal>("ShortageQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("shortage_quantity");
+
+                    b.Property<decimal>("ShortageValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("shortage_value");
+
                     b.Property<Guid>("TransferId")
                         .HasColumnType("uuid")
                         .HasColumnName("transfer_id");
@@ -4790,6 +6403,132 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("stock_transfer_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_stock_transfer_lines", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_stock_transfer_lines_transit", "received_quantity >= 0 AND shortage_quantity >= 0 AND received_quantity + shortage_quantity <= quantity AND received_value >= 0 AND shortage_value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockTransferReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateOnly>("ReceiptDate")
+                        .HasColumnType("date")
+                        .HasColumnName("receipt_date");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_value");
+
+                    b.Property<Guid>("TransferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_transfer_receipts");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_stock_transfer_receipts_branch_id");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_stock_transfer_receipts_journal_id");
+
+                    b.HasIndex("TransferId")
+                        .HasDatabaseName("ix_stock_transfer_receipts_transfer_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_transfer_receipts_company_id_idempotency_key");
+
+                    b.ToTable("stock_transfer_receipts", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockTransferReceiptLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("ReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receipt_id");
+
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<Guid>("TransferLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_line_id");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_transfer_receipt_lines");
+
+                    b.HasIndex("ReceiptId")
+                        .HasDatabaseName("ix_stock_transfer_receipt_lines_receipt_id");
+
+                    b.HasIndex("TransferLineId")
+                        .HasDatabaseName("ix_stock_transfer_receipt_lines_transfer_line_id");
+
+                    b.ToTable("stock_transfer_receipt_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_transfer_receipt_lines", "quantity > 0 AND value >= 0");
                         });
                 });
 
@@ -4922,6 +6661,20 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<byte[]>("AttachmentContent")
+                        .HasColumnType("bytea")
+                        .HasColumnName("attachment_content");
+
+                    b.Property<string>("AttachmentContentType")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("attachment_content_type");
+
+                    b.Property<string>("AttachmentFileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("attachment_file_name");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
@@ -4975,7 +6728,7 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("to_address");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
@@ -5325,6 +7078,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)")
                         .HasColumnName("gstin");
+
+                    b.Property<bool>("HardStockReservations")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hard_stock_reservations");
 
                     b.Property<string>("InventoryValuationMethod")
                         .IsRequired()
@@ -5984,6 +7741,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("rate");
 
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.HasKey("Id")
                         .HasName("pk_goods_receipt_lines");
 
@@ -6242,6 +8006,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxable_amount");
 
+                    b.Property<decimal>("UnitFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("unit_factor");
+
                     b.Property<string>("Uom")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6267,6 +8038,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("purchase_order_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_po_lines_qty", "quantity > 0 AND received_quantity >= 0 AND received_quantity <= quantity AND invoiced_quantity >= 0 AND invoiced_quantity <= received_quantity AND rate >= 0 AND gst_rate BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_po_lines_unit_factor", "unit_factor > 0");
                         });
                 });
 
@@ -6557,6 +8330,304 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("suppliers", null, t =>
                         {
                             t.HasCheckConstraint("ck_suppliers_terms", "payment_terms_days BETWEEN 0 AND 365");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<decimal>("Cgst")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cgst");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<decimal>("Igst")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("igst");
+
+                    b.Property<bool>("IsInterState")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_inter_state");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<DateOnly>("NoteDate")
+                        .HasColumnType("date")
+                        .HasColumnName("note_date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason_text");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<decimal>("Sgst")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("sgst");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("SupplierInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_invoice_id");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("taxable_amount");
+
+                    b.Property<decimal>("TdsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tds_amount");
+
+                    b.Property<decimal>("TdsBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tds_base");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_debit_notes");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_supplier_debit_notes_branch_id");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_supplier_debit_notes_journal_id");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_supplier_debit_notes_supplier_id");
+
+                    b.HasIndex("SupplierInvoiceId")
+                        .HasDatabaseName("ix_supplier_debit_notes_supplier_invoice_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_supplier_debit_notes_warehouse_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_debit_notes_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_debit_notes_company_id_number");
+
+                    b.HasIndex("CompanyId", "SupplierInvoiceId")
+                        .HasDatabaseName("ix_supplier_debit_notes_company_id_supplier_invoice_id");
+
+                    b.HasIndex("CompanyId", "SupplierId", "Status")
+                        .HasDatabaseName("ix_supplier_debit_notes_company_id_supplier_id_status");
+
+                    b.ToTable("supplier_debit_notes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_debit_notes_tds", "tds_amount >= 0 AND tds_base >= 0 AND tds_amount <= total_amount");
+
+                            t.HasCheckConstraint("ck_supplier_debit_notes_total", "total_amount = taxable_amount + cgst + sgst + igst AND total_amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Cgst")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cgst");
+
+                    b.Property<decimal>("CostValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost_value");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("GoodsReceiptLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_line_id");
+
+                    b.Property<decimal>("GstRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("gst_rate");
+
+                    b.Property<decimal>("Igst")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("igst");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("NoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("note_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<decimal>("Sgst")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("sgst");
+
+                    b.Property<Guid>("SupplierInvoiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_invoice_line_id");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("taxable_amount");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_debit_note_lines");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_supplier_debit_note_lines_account_id");
+
+                    b.HasIndex("GoodsReceiptLineId")
+                        .HasDatabaseName("ix_supplier_debit_note_lines_goods_receipt_line_id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_supplier_debit_note_lines_item_id");
+
+                    b.HasIndex("SupplierInvoiceLineId")
+                        .HasDatabaseName("ix_supplier_debit_note_lines_supplier_invoice_line_id");
+
+                    b.HasIndex("NoteId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_debit_note_lines_note_id_line_no");
+
+                    b.ToTable("supplier_debit_note_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_debit_note_lines", "quantity > 0 AND rate >= 0 AND gst_rate BETWEEN 0 AND 100 AND cost_value >= 0");
                         });
                 });
 
@@ -7030,6 +9101,258 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierQuotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<bool>("IsInterState")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_inter_state");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<DateOnly>("QuotationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("quotation_date");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<Guid>("RequisitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requisition_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<string>("SupplierReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("supplier_reference");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("taxable_amount");
+
+                    b.Property<string>("Terms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("terms");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateOnly>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotations");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_supplier_quotations_branch_id");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .HasDatabaseName("ix_supplier_quotations_purchase_order_id");
+
+                    b.HasIndex("RequisitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_quotations_one_selected")
+                        .HasFilter("status = 'Selected'");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_supplier_quotations_supplier_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_quotations_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_quotations_company_id_number");
+
+                    b.HasIndex("CompanyId", "RequisitionId")
+                        .HasDatabaseName("ix_supplier_quotations_company_id_requisition_id");
+
+                    b.ToTable("supplier_quotations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotations", "valid_until >= quotation_date AND total_amount = taxable_amount + tax_amount");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierQuotationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("DeliveryDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivery_days");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("GstRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("gst_rate");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("QuotationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quotation_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<Guid>("RequisitionLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requisition_line_id");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("taxable_amount");
+
+                    b.Property<string>("Uom")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("uom");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_quotation_lines");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_account_id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_item_id");
+
+                    b.HasIndex("RequisitionLineId")
+                        .HasDatabaseName("ix_supplier_quotation_lines_requisition_line_id");
+
+                    b.HasIndex("QuotationId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_quotation_lines_quotation_id_line_no");
+
+                    b.ToTable("supplier_quotation_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_quotation_lines", "quantity > 0 AND rate >= 0 AND gst_rate BETWEEN 0 AND 100 AND delivery_days BETWEEN 0 AND 3650");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Sales.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7405,6 +9728,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("sales_invoice_line_id");
 
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<decimal>("Sgst")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -7587,6 +9917,169 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("customer_receipts", null, t =>
                         {
                             t.HasCheckConstraint("ck_customer_receipts_amount", "amount > 0 AND tds_amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Sales.CustomerRefund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid?>("CustomerNoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_note_id");
+
+                    b.Property<Guid?>("CustomerReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_receipt_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("PaidFromAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_from_account_id");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<DateOnly>("RefundDate")
+                        .HasColumnType("date")
+                        .HasColumnName("refund_date");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_refunds");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_customer_refunds_branch_id");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_customer_refunds_customer_id");
+
+                    b.HasIndex("CustomerNoteId")
+                        .HasDatabaseName("ix_customer_refunds_customer_note_id");
+
+                    b.HasIndex("CustomerReceiptId")
+                        .HasDatabaseName("ix_customer_refunds_customer_receipt_id");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_customer_refunds_journal_id");
+
+                    b.HasIndex("PaidFromAccountId")
+                        .HasDatabaseName("ix_customer_refunds_paid_from_account_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customer_refunds_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customer_refunds_company_id_number");
+
+                    b.HasIndex("CompanyId", "CustomerId", "Status")
+                        .HasDatabaseName("ix_customer_refunds_company_id_customer_id_status");
+
+                    b.ToTable("customer_refunds", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_refunds", "amount > 0 AND ((source = 'Receipt' AND customer_receipt_id IS NOT NULL AND customer_note_id IS NULL) OR (source = 'CreditNote' AND customer_note_id IS NOT NULL AND customer_receipt_id IS NULL))");
                         });
                 });
 
@@ -7792,6 +10285,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SalesOrderLineId")
                         .HasColumnType("uuid")
                         .HasColumnName("sales_order_line_id");
+
+                    b.Property<List<string>>("SerialNos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("serial_nos")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.HasKey("Id")
                         .HasName("pk_delivery_lines");
@@ -8193,6 +10693,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxable_amount");
 
+                    b.Property<decimal>("UnitFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("unit_factor");
+
                     b.Property<string>("Uom")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -8221,6 +10728,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("sales_invoice_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_sales_invoice_lines_amounts", "quantity > 0 AND rate >= 0 AND discount_percent BETWEEN 0 AND 100 AND gst_rate BETWEEN 0 AND 100 AND taxable_amount >= 0 AND discount_amount >= 0");
+
+                            t.HasCheckConstraint("ck_sales_invoice_lines_unit_factor", "unit_factor > 0");
                         });
                 });
 
@@ -8492,6 +11001,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("rate");
 
+                    b.Property<decimal>("ReservedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("reserved_quantity");
+
                     b.Property<Guid>("SalesOrderId")
                         .HasColumnType("uuid")
                         .HasColumnName("sales_order_id");
@@ -8505,6 +11019,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxable_amount");
+
+                    b.Property<decimal>("UnitFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("unit_factor");
 
                     b.Property<string>("Uom")
                         .IsRequired()
@@ -8531,6 +11052,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("sales_order_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_sales_order_lines_amounts", "quantity > 0 AND rate >= 0 AND discount_percent BETWEEN 0 AND 100 AND gst_rate BETWEEN 0 AND 100 AND taxable_amount >= 0 AND discount_amount >= 0");
+
+                            t.HasCheckConstraint("ck_sales_order_lines_unit_factor", "unit_factor > 0 AND reserved_quantity >= 0");
 
                             t.HasCheckConstraint("ck_so_lines_progress", "delivered_quantity >= 0 AND delivered_quantity <= quantity AND invoiced_quantity >= 0 AND invoiced_quantity <= quantity");
                         });
@@ -8789,6 +11312,13 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxable_amount");
 
+                    b.Property<decimal>("UnitFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("unit_factor");
+
                     b.Property<string>("Uom")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -8811,6 +11341,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("sales_quotation_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_sales_quotation_lines_amounts", "quantity > 0 AND rate >= 0 AND discount_percent BETWEEN 0 AND 100 AND gst_rate BETWEEN 0 AND 100 AND taxable_amount >= 0 AND discount_amount >= 0");
+
+                            t.HasCheckConstraint("ck_sales_quotation_lines_unit_factor", "unit_factor > 0");
                         });
                 });
 
@@ -9723,6 +12255,43 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_bank_statement_lines_bank_statements_statement_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Banking.ContraVoucher", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contra_vouchers_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contra_vouchers_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("FromAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contra_vouchers_accounts_from_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contra_vouchers_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contra_vouchers_accounts_to_account_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Documents.Attachment", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Branch", null)
@@ -9893,6 +12462,89 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employment_events_employees_employee_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.FinalSettlement", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_final_settlements_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_final_settlements_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_final_settlements_employees_employee_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlements_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PaidFromAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlements_accounts_paid_from_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlements_journals_payment_journal_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.FinalSettlementLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_final_settlement_lines_accounts_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ContraAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlement_lines_accounts_contra_account_id");
+
+                    b.HasOne("Rajex.Domain.Hr.EmployeeAdvance", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeAdvanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlement_lines_employee_advances_employee_advance_id");
+
+                    b.HasOne("Rajex.Domain.Hr.FinalSettlement", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("FinalSettlementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_final_settlement_lines_final_settlements_final_settlement_id");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("PayComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlement_lines_pay_components_pay_component_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ProvisionAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_final_settlement_lines_accounts_provision_account_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Hr.Holiday", b =>
@@ -10081,6 +12733,44 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_payslips_salary_revisions_salary_revision_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.PayslipEmail", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payslip_emails_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Notifications.EmailMessage", null)
+                        .WithMany()
+                        .HasForeignKey("EmailMessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payslip_emails_email_messages_email_message_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payslip_emails_employees_employee_id");
+
+                    b.HasOne("Rajex.Domain.Hr.PayrollRun", null)
+                        .WithMany()
+                        .HasForeignKey("PayrollRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payslip_emails_payroll_runs_payroll_run_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Payslip", null)
+                        .WithMany()
+                        .HasForeignKey("PayslipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payslip_emails_payslips_payslip_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.PayslipLine", b =>
                 {
                     b.HasOne("Rajex.Domain.Accounting.Account", null)
@@ -10120,6 +12810,87 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ReimbursementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payslip_lines_reimbursements_reimbursement_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_lines_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Hr.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_lines_employees_employee_id");
+
+                    b.HasOne("Rajex.Domain.Hr.ProvisionRun", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ProvisionRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_lines_provision_runs_provision_run_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRule", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_rules_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_rules_accounts_expense_account_id");
+
+                    b.HasOne("Rajex.Domain.Hr.LeaveType", null)
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_provision_rules_leave_types_leave_type_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ProvisionAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_rules_accounts_provision_account_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRuleComponent", b =>
+                {
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("PayComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_rule_component_pay_components_pay_component_id");
+
+                    b.HasOne("Rajex.Domain.Hr.ProvisionRule", null)
+                        .WithMany("Components")
+                        .HasForeignKey("ProvisionRuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_rule_component_provision_rules_provision_rule_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRun", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provision_runs_companies_company_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Hr.Reimbursement", b =>
@@ -10210,6 +12981,32 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_salary_revision_lines_salary_revisions_salary_revision_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Identity.CompanySecurityPolicy", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_security_policies_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_security_policies_users_updated_by");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.PasswordResetToken", b =>
+                {
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_password_reset_tokens_users_user_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Identity.RefreshToken", b =>
                 {
                     b.HasOne("Rajex.Domain.Identity.UserSession", null)
@@ -10245,6 +13042,26 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_role_permissions_roles_role_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.TwoFactorChallenge", b =>
+                {
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_two_factor_challenges_users_user_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.TwoFactorRecoveryCode", b =>
+                {
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_two_factor_recovery_codes_users_user_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Identity.UserCompanyRole", b =>
@@ -10285,6 +13102,16 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Identity.UserTwoFactor", b =>
+                {
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_two_factors_users_user_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.Item", b =>
@@ -10342,6 +13169,159 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_item_categories_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.ItemUnit", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_units_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_units_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_units_units_unit_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostAllocation", b =>
+                {
+                    b.HasOne("Rajex.Domain.Purchasing.GoodsReceiptLine", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_allocations_goods_receipt_lines_goods_receipt_l");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_allocations_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_landed_cost_allocations_stock_movements_movement_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.LandedCostVoucher", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_allocations_landed_cost_vouchers_voucher_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_allocations_warehouses_warehouse_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostCharge", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.LandedCostVoucher", null)
+                        .WithMany("Charges")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_charges_landed_cost_vouchers_voucher_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostReceipt", b =>
+                {
+                    b.HasOne("Rajex.Domain.Purchasing.GoodsReceipt", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_receipts_goods_receipts_goods_receipt_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.LandedCostVoucher", null)
+                        .WithMany("Receipts")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_receipts_landed_cost_vouchers_voucher_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostVoucher", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_vouchers_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ChargeAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_vouchers_accounts_charge_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_landed_cost_vouchers_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_landed_cost_vouchers_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_landed_cost_vouchers_supplier_invoices_supplier_invoice_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.SerialNumber", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_serial_numbers_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_serial_numbers_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("LastMovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_serial_numbers_stock_movements_last_movement_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_serial_numbers_warehouses_warehouse_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.StockAdjustment", b =>
@@ -10530,6 +13510,23 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_stock_movements_warehouses_warehouse_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockMovementSerial", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_movement_serials_stock_movements_movement_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.SerialNumber", null)
+                        .WithMany()
+                        .HasForeignKey("SerialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_movement_serials_serial_numbers_serial_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Inventory.StockTransfer", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Branch", null)
@@ -10546,12 +13543,30 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_stock_transfers_companies_company_id");
 
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("DispatchJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_transfers_journals_dispatch_journal_id");
+
                     b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("FromWarehouseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_transfers_warehouses_from_warehouse_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ShortageAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_transfers_accounts_shortage_account_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("ShortageJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_transfers_journals_shortage_journal_id");
 
                     b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
                         .WithMany()
@@ -10576,6 +13591,53 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_stock_transfer_lines_stock_transfers_transfer_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockTransferReceipt", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfer_receipts_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfer_receipts_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_transfer_receipts_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.StockTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TransferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfer_receipts_stock_transfers_transfer_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockTransferReceiptLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.StockTransferReceipt", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfer_receipt_lines_stock_transfer_receipts_receip");
+
+                    b.HasOne("Rajex.Domain.Inventory.StockTransferLine", null)
+                        .WithMany()
+                        .HasForeignKey("TransferLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfer_receipt_lines_stock_transfer_lines_transfer_");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.Unit", b =>
@@ -10611,7 +13673,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_email_messages_users_user_id");
                 });
 
@@ -10960,6 +14021,85 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_suppliers_tds_sections_tds_section_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNote", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_notes_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_notes_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_debit_notes_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_notes_suppliers_supplier_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_notes_supplier_invoices_supplier_invoice_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_debit_notes_warehouses_warehouse_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNoteLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_note_lines_accounts_account_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.GoodsReceiptLine", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_debit_note_lines_goods_receipt_lines_goods_receipt");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_debit_note_lines_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierDebitNote", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("NoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_note_lines_supplier_debit_notes_note_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierInvoiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierInvoiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_debit_note_lines_supplier_invoice_lines_supplier_i");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierInvoice", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Branch", null)
@@ -11060,6 +14200,72 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_supplier_payments_suppliers_supplier_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierQuotation", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotations_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotations_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotations_purchase_orders_purchase_order_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PurchaseRequisition", null)
+                        .WithMany()
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotations_purchase_requisitions_requisition_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotations_suppliers_supplier_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierQuotationLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_lines_accounts_account_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_quotation_lines_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierQuotation", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("QuotationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotation_lines_supplier_quotations_quotation_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PurchaseRequisitionLine", null)
+                        .WithMany()
+                        .HasForeignKey("RequisitionLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_quotation_lines_purchase_requisition_lines_requisi");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Sales.Customer", b =>
@@ -11193,6 +14399,55 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("JournalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_customer_receipts_journals_journal_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Sales.CustomerRefund", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_refunds_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_refunds_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_refunds_customers_customer_id");
+
+                    b.HasOne("Rajex.Domain.Sales.CustomerNote", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerNoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_refunds_customer_notes_customer_note_id");
+
+                    b.HasOne("Rajex.Domain.Sales.CustomerReceipt", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_refunds_customer_receipts_customer_receipt_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_refunds_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PaidFromAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_refunds_accounts_paid_from_account_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Sales.Delivery", b =>
@@ -11603,6 +14858,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Navigation("Summaries");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.FinalSettlement", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.PayComponent", b =>
                 {
                     b.Navigation("Bases");
@@ -11622,6 +14882,16 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRule", b =>
+                {
+                    b.Navigation("Components");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.ProvisionRun", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.SalaryRevision", b =>
                 {
                     b.Navigation("Lines");
@@ -11632,12 +14902,26 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Navigation("Permissions");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostVoucher", b =>
+                {
+                    b.Navigation("Allocations");
+
+                    b.Navigation("Charges");
+
+                    b.Navigation("Receipts");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Inventory.StockAdjustment", b =>
                 {
                     b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.StockTransfer", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.StockTransferReceipt", b =>
                 {
                     b.Navigation("Lines");
                 });
@@ -11667,6 +14951,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNote", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierInvoice", b =>
                 {
                     b.Navigation("Lines");
@@ -11675,6 +14964,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierPayment", b =>
                 {
                     b.Navigation("Allocations");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierQuotation", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Sales.CustomerNote", b =>

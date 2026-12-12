@@ -105,6 +105,56 @@ void main() {
     expect(s.requests.any((r) => r.url.path == '/api/v1/auth/logout'), isTrue);
   });
 
+  testWidgets('two-factor sign-in asks for a code or a recovery code, and an expired step returns to the password', (tester) async {
+    final s = server();
+    var challenges = 0;
+    s.handlers['POST /api/v1/auth/mobile/login'] = (_) => FakeServer.json(
+        {'twoFactorRequired': true, 'enrolmentRequired': false, 'challengeToken': 'ch-${++challenges}', 'challengeExpiresAt': '2026-12-09T10:05:00Z'});
+    s.handlers['POST /api/v1/auth/mobile/2fa/verify'] = (r) {
+      final b = jsonDecode(r.body) as Map<String, dynamic>;
+      if (b['challengeToken'] == 'ch-1') return FakeServer.problem(422, 'auth.challenge_expired', 'This sign-in has expired or was already used. Enter your password again.');
+      if (b['recoveryCode'] == 'ABCDE-FGHJK') return FakeServer.json(FakeServer.auth(s.accessToken, 'refresh-1'));
+      if (b['code'] == '123456') return FakeServer.json(FakeServer.auth(s.accessToken, 'refresh-1'));
+      return FakeServer.problem(422, 'auth.invalid_code', 'That code is not right. Check the time on your phone and try the newest code.');
+    };
+    final session = await pumpApp(tester, s);
+
+    // First challenge has expired on the server: back to the password with the server's message.
+    await signIn(tester);
+    expect(find.text('Two-factor sign-in'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('two-factor-code')), '123456');
+    await tester.tap(find.byKey(const Key('verify')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This sign-in has expired'), findsOneWidget);
+    expect(find.byKey(const Key('sign-in')), findsOneWidget);
+
+    // Wrong code: the message stays on the code screen; a recovery code then signs in.
+    await signIn(tester);
+    await tester.enterText(find.byKey(const Key('two-factor-code')), '000000');
+    await tester.tap(find.byKey(const Key('verify')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('That code is not right'), findsOneWidget);
+    expect(session.status, SessionStatus.signedOut);
+    await tester.tap(find.byKey(const Key('use-recovery')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('two-factor-code')), 'ABCDE-FGHJK');
+    await tester.tap(find.byKey(const Key('verify')));
+    await tester.pumpAndSettle();
+    expect(session.status, SessionStatus.signedIn);
+    expect(find.text('Rajex Traders'), findsOneWidget);
+    final verify = s.requests.lastWhere((r) => r.url.path == '/api/v1/auth/mobile/2fa/verify');
+    expect(jsonDecode(verify.body), {'challengeToken': 'ch-2', 'code': null, 'recoveryCode': 'ABCDE-FGHJK'});
+  });
+
+  testWidgets('a company that requires two-factor setup: the app shows the server message', (tester) async {
+    final s = server();
+    s.handlers['POST /api/v1/auth/mobile/login'] = (_) => FakeServer.problem(422, 'auth.two_factor_setup_required',
+        'Your company requires two-factor sign-in. Set it up in the web app first (Your account → Two-factor sign-in), then sign in here.');
+    await pumpApp(tester, s);
+    await signIn(tester);
+    expect(find.textContaining('Set it up in the web app first'), findsOneWidget);
+  });
+
   testWidgets('a stored session resumes and offers a choice of companies', (tester) async {
     await pumpApp(tester, server(companies: 2), refreshToken: 'refresh-1');
     expect(find.text('Select a company'), findsOneWidget);

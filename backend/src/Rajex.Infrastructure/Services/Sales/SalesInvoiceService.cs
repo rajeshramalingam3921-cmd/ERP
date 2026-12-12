@@ -346,7 +346,7 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
                 if (!sls.TryGetValue(sid, out var sl) || !orders.ContainsKey(sl.SalesOrderId)) throw new BusinessRuleException("sales_invoice.order", $"Line {n}: order line not found.");
                 if (line.DeliveryLineId is null && sl.ItemId is { } si && items[si].IsStock)
                     throw new BusinessRuleException("sales_invoice.stock_item", $"Line {n}: {items[si].Item.Code} is a stock item; dispatch it on a delivery challan and bill the challan line.");
-                line.SalesOrderLineId = sid; line.AccountId = sl.AccountId; line.Uom = sl.Uom; line.HsnCode = sl.HsnCode; line.ItemId = sl.ItemId;
+                line.SalesOrderLineId = sid; line.AccountId = sl.AccountId; line.Uom = sl.Uom; line.UnitFactor = sl.UnitFactor; line.HsnCode = sl.HsnCode; line.ItemId = sl.ItemId;
                 line.Description = SalesSupport.Clean(l.Description, 500) ?? sl.Description;
                 SalesSupport.Price(line, n, l.Quantity, sl.Rate, sl.DiscountPercent, sl.GstRate, inter, sl.PriceIncludesTax); // priced as ordered
             }
@@ -357,7 +357,9 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
                     throw new BusinessRuleException("sales_invoice.stock_item", $"Line {n}: {item.Item.Code} is a stock item; it must be ordered and dispatched on a delivery challan before it is billed.");
                 if (item is { Item.IsActive: false }) throw new BusinessRuleException("item.inactive", $"Line {n}: item {item.Item.Code} is inactive.");
                 line.ItemId = item?.Item.Id;
-                line.AccountId = DirectAccount(l)!.Value; line.Uom = item?.UnitCode ?? SalesSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS";
+                var unit = item?.Unit(l.Uom, n);
+                if (item is not null) item.StockQuantity(l.Quantity, unit!.Code, unit.Factor, n);
+                line.AccountId = DirectAccount(l)!.Value; line.Uom = unit?.Code ?? SalesSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS"; line.UnitFactor = unit?.Factor ?? 1;
                 line.HsnCode = SalesSupport.Clean(l.HsnCode, 10) ?? item?.Item.HsnCode;
                 line.Description = SalesSupport.Clean(l.Description, 500) ?? item?.Item.Name ?? throw new BusinessRuleException("sales.description", $"Line {n}: description is required.");
                 SalesSupport.Price(line, n, l.Quantity, l.Rate, l.DiscountPercent, l.GstRate, inter, l.PriceIncludesTax);

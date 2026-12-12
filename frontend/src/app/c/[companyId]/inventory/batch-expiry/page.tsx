@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import type { BatchExpiryRow } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { useWarehouses, WarehouseSelect } from "@/components/inventory";
+import { ExportButtons } from "@/components/ExportButtons";
 
 export default function BatchExpiryPage() {
   const c = useCompany();
@@ -21,7 +22,7 @@ export default function BatchExpiryPage() {
   return (
     <>
       <PageHeader title="Batch expiry" subtitle="Batches in stock that have expired or expire within the window. Expired batches are never picked for deliveries."
-        actions={<Button onClick={() => window.print()}>Print / PDF</Button>} />
+        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/inventory/batch-expiry${qs({ asOf, withinDays: n, warehouseId })}`} name="batch-expiry" disabled={!valid} /><Button onClick={() => window.print()}>Print / PDF</Button></div>} />
       <div className="filters">
         <Field label="As of"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
         <Field label="Expiring within (days)" error={valid ? undefined : "0–3650"}><input inputMode="numeric" value={within} onChange={(e) => setWithin(e.target.value.replace(/\D/g, ""))} /></Field>

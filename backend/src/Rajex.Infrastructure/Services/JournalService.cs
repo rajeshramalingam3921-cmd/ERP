@@ -343,7 +343,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
     private async Task EnsureNoInventoryLedgerAsync(Guid companyId, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
     {
         var ids = lines.Select(l => l.AccountId).Distinct().ToList();
-        var inv = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && ids.Contains(a.Id) && a.Subtype == AccountSubtype.Inventory)
+        var inv = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && ids.Contains(a.Id) && (a.Subtype == AccountSubtype.Inventory || a.Subtype == AccountSubtype.GoodsInTransit))
             .Select(a => a.Code + " " + a.Name).FirstOrDefaultAsync(ct);
         if (inv is not null)
             throw new BusinessRuleException("journal.inventory_account", $"{inv} is an inventory ledger; record stock through goods receipts, deliveries or stock adjustments instead of a journal.");

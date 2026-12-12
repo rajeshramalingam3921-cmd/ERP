@@ -16,24 +16,56 @@ public class AuthController(AuthService auth, SessionService sessions, RajexDbCo
 {
     public const string RefreshCookie = "rajex_rt";
 
+    /// <summary>Returns tokens, or a <see cref="TwoFactorChallengeResponse"/> when the account uses two-factor sign-in.</summary>
     [HttpPost("login"), AllowAnonymous, EnableRateLimiting("auth")]
-    public async Task<AuthResponse> Login(LoginRequest req, CancellationToken ct)
+    public async Task<object> Login(LoginRequest req, CancellationToken ct)
     {
-        var pair = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct, userAgent: Request.Headers.UserAgent.ToString());
-        SetCookie(pair);
-        return ToResponse(pair, req.ReturnRefreshToken);
+        var r = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct, userAgent: Request.Headers.UserAgent.ToString(), returnRefreshToken: req.ReturnRefreshToken);
+        if (r.Challenge is { } c) return Challenge(c);
+        SetCookie(r.Tokens!);
+        return ToResponse(r.Tokens!, req.ReturnRefreshToken);
     }
+
+    /// <summary>Second step of a browser sign-in: a code from the authenticator app or a recovery code.</summary>
+    [HttpPost("2fa/verify"), AllowAnonymous, EnableRateLimiting("auth")]
+    public async Task<AuthResponse> VerifyTwoFactor(TwoFactorVerifyRequest req, CancellationToken ct)
+    {
+        var (pair, returnRefresh) = await auth.CompleteTwoFactorAsync(req.ChallengeToken, req.Code, req.RecoveryCode, HttpContext.ClientIp(), Rajex.Domain.Identity.SessionClient.Web, ct);
+        SetCookie(pair);
+        return ToResponse(pair, returnRefresh);
+    }
+
+    /// <summary>Second step of an app sign-in.</summary>
+    [HttpPost("mobile/2fa/verify"), AllowAnonymous, EnableRateLimiting("auth")]
+    public async Task<MobileAuthResponse> MobileVerifyTwoFactor(TwoFactorVerifyRequest req, CancellationToken ct) =>
+        ToMobile((await auth.CompleteTwoFactorAsync(req.ChallengeToken, req.Code, req.RecoveryCode, HttpContext.ClientIp(), Rajex.Domain.Identity.SessionClient.Mobile, ct)).Tokens);
+
+    /// <summary>A company requires two-factor sign-in and the user has none: a new secret and QR code for the authenticator app.</summary>
+    [HttpPost("2fa/enrol/start"), AllowAnonymous, EnableRateLimiting("auth")]
+    public Task<TwoFactorSetup> StartEnrolment(TwoFactorChallengeRequest req, CancellationToken ct) => auth.BeginEnrolmentAsync(req.ChallengeToken, ct);
+
+    /// <summary>Confirms the forced setup with a code; returns the recovery codes (shown once) and signs the user in.</summary>
+    [HttpPost("2fa/enrol/confirm"), AllowAnonymous, EnableRateLimiting("auth")]
+    public async Task<TwoFactorEnrolResponse> ConfirmEnrolment(TwoFactorEnrolConfirmRequest req, CancellationToken ct)
+    {
+        var (pair, codes, returnRefresh) = await auth.CompleteEnrolmentAsync(req.ChallengeToken, req.Code, HttpContext.ClientIp(), ct);
+        SetCookie(pair);
+        return new TwoFactorEnrolResponse(codes, ToResponse(pair, returnRefresh));
+    }
+
+    private static TwoFactorChallengeResponse Challenge(ChallengeIssued c) =>
+        new(c.Kind == Rajex.Domain.Identity.TwoFactorChallengeKind.Verify, c.Kind == Rajex.Domain.Identity.TwoFactorChallengeKind.Enrol, c.Token, c.ExpiresAt);
 
     /// <summary>
     /// Sign-in for the mobile app: tokens are returned in the body only (no cookie) and the session is named after the device.
     /// Signing in again on the same installation replaces its previous session.
     /// </summary>
     [HttpPost("mobile/login"), AllowAnonymous, EnableRateLimiting("auth")]
-    public async Task<MobileAuthResponse> MobileLogin(MobileLoginRequest req, CancellationToken ct)
+    public async Task<object> MobileLogin(MobileLoginRequest req, CancellationToken ct)
     {
         var d = req.Device;
-        var pair = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct, new DeviceInfo(d.InstallationId, d.DeviceName, d.Platform, d.AppVersion));
-        return ToMobile(pair);
+        var r = await auth.LoginAsync(req.Email, req.Password, HttpContext.ClientIp(), ct, new DeviceInfo(d.InstallationId, d.DeviceName, d.Platform, d.AppVersion));
+        return r.Challenge is { } c ? Challenge(c) : ToMobile(r.Tokens!);
     }
 
     [HttpPost("mobile/refresh"), AllowAnonymous, EnableRateLimiting("refresh")]

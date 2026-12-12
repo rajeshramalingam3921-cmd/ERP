@@ -26,7 +26,7 @@ export default function StockTransfersPage() {
       <div className="filters">
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} allowAll />
         <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>
-          {["Draft", "Posted", "Cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}</select></Field>
+          {["Draft", "Posted", "InTransit", "Received", "Cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}</select></Field>
       </div>
       <Alert>{error}</Alert>
       <div className="card">
@@ -37,7 +37,7 @@ export default function StockTransfersPage() {
               <tr key={t.id} className="clickable" onClick={() => router.push(`${c.path}/stock-transfers/${t.id}`)}>
                 <td>{date(t.transferDate)}</td>
                 <td className="mono"><Link href={`${c.path}/stock-transfers/${t.id}`} onClick={(e) => e.stopPropagation()}>{t.number}</Link></td>
-                <td className="mono">{t.fromWarehouseCode}</td><td className="mono">{t.toWarehouseCode}</td><td className="num">{t.lines.length}</td>
+                <td className="mono">{t.fromWarehouseCode}</td><td className="mono">{t.toWarehouseCode}{t.mode === "TwoStep" && <span className="muted small"> (two-step)</span>}</td><td className="num">{t.lines.length}</td>
                 <td className="num">{t.status === "Draft" ? "" : money(t.totalValue)}</td><td><StatusBadge status={t.status} /></td>
               </tr>
             ))}</tbody>

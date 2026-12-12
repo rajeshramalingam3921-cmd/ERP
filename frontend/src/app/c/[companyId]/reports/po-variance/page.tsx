@@ -8,6 +8,7 @@ import { useApi } from "@/lib/hooks";
 import { useReportParams } from "@/lib/useReportParams";
 import type { PoVariance } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 function Variance() {
   const c = useCompany();
@@ -19,6 +20,7 @@ function Variance() {
       <div className="filters no-print">
         <Field label="Orders from"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
+        <ExportButtons path={`${c.base}/reports/purchasing/po-variance${qs({ from: p.from, to: p.to })}`} name="po-variance" />
         <Button onClick={() => window.print()}>Print / PDF</Button>
       </div>
       <Alert>{error}</Alert>

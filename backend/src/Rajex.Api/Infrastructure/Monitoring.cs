@@ -162,7 +162,7 @@ public sealed class NotificationWorkerHealthCheck(WorkerHeartbeat beat, IOptions
     }
 }
 
-public sealed class EmailOutboxHealthCheck(RajexDbContext db, ILogger<EmailOutboxHealthCheck> log) : IHealthCheck
+public sealed class EmailOutboxHealthCheck(RajexDbContext db, Rajex.Infrastructure.Services.Notifications.IEmailSender sender, ILogger<EmailOutboxHealthCheck> log) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
     {
@@ -172,7 +172,8 @@ public sealed class EmailOutboxHealthCheck(RajexDbContext db, ILogger<EmailOutbo
             var dayAgo = now.AddHours(-24);
             var overdue = now.AddMinutes(-30);
             var failed = await db.EmailMessages.CountAsync(m => m.Status == EmailStatus.Failed && m.CreatedAt >= dayAgo, ct);
-            var stuck = await db.EmailMessages.CountAsync(m => m.Status == EmailStatus.Pending && m.NextAttemptAt < overdue, ct);
+            // With no provider configured, queued messages (payslips) simply wait for one; that is not an outbox fault.
+            var stuck = sender.IsConfigured ? await db.EmailMessages.CountAsync(m => m.Status == EmailStatus.Pending && m.NextAttemptAt < overdue, ct) : 0;
             if (failed > 0 || stuck > 0)
                 return HealthCheckResult.Degraded($"E-mail outbox: {failed} failed in 24 h, {stuck} overdue by more than 30 min.");
             return HealthCheckResult.Healthy("E-mail outbox clear.");

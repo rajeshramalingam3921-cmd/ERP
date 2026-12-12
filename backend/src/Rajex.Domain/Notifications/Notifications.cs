@@ -50,7 +50,8 @@ public class EmailMessage
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid? CompanyId { get; set; }
-    public Guid UserId { get; set; }
+    /// <summary>The user it is for; null for e-mail to someone who is not a user (an employee's payslip).</summary>
+    public Guid? UserId { get; set; }
     public Guid? NotificationId { get; set; }
     public string ToAddress { get; set; } = "";
     public string Subject { get; set; } = "";
@@ -61,4 +62,8 @@ public class EmailMessage
     public string? LastError { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
+    /// <summary>Optional single attachment (e.g. a payslip PDF), stored with the message so what is sent is what was queued.</summary>
+    public string? AttachmentFileName { get; set; }
+    public string? AttachmentContentType { get; set; }
+    public byte[]? AttachmentContent { get; set; }
 }

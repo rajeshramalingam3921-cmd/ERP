@@ -1,9 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The app talks to the RAJEX API. -->
+    <!-- The app talks to the Pro ERP API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Release builds use HTTPS only, and the signed-in session (kept in secure storage) is never copied into device backups. -->
     <application
-        android:label="RAJEX"
+        android:label="Pro ERP"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:usesCleartextTraffic="false"

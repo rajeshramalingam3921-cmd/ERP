@@ -41,6 +41,7 @@ export default function SupplierInvoiceDetail() {
             <Button variant="danger" onClick={() => setDialog("reject")}>Reject</Button>
           </>}
           {posted && inv.outstanding > 0 && c.has("payments.create") && <Button onClick={() => router.push(`${c.path}/supplier-payments/new?supplier=${inv.supplierId}&invoice=${inv.id}`)}>Pay</Button>}
+          {posted && c.has("purchase.invoice") && <Button onClick={() => router.push(`${c.path}/supplier-debit-notes/new?invoice=${inv.id}`)}>Debit note / return</Button>}
           {((inv.status !== "Posted" && inv.status !== "Cancelled" && c.has("purchase.invoice")) || (posted && c.has("purchase.approve"))) &&
             <Button variant="ghost" onClick={() => setDialog("cancel")}>Cancel invoice</Button>}
         </>} />
@@ -83,7 +84,9 @@ export default function SupplierInvoiceDetail() {
               {inv.tdsNote && <div className="muted">{inv.tdsNote}</div>}
               {inv.tdsWaiverReason && <div>Not deducted: {inv.tdsWaiverReason}</div>}
             </dd></>}
-            {posted && <><dt>Paid</dt><dd>{money(inv.paidAmount)}</dd><dt>Outstanding</dt><dd><strong>{money(inv.outstanding)}</strong></dd></>}
+            {posted && <><dt>Paid</dt><dd>{money(inv.paidAmount)}</dd>
+              {inv.debitNoteAmount > 0 && <><dt>Debit notes</dt><dd><Link href={`${c.path}/supplier-debit-notes?invoiceId=${inv.id}`}>{money(inv.debitNoteAmount)}</Link></dd></>}
+              <dt>Outstanding</dt><dd><strong>{money(inv.outstanding)}</strong></dd></>}
             <dt>Created</dt><dd className="small">{dateTime(inv.createdAt)}</dd>
             {inv.approvedAt && <><dt>Exception approved</dt><dd className="small">{dateTime(inv.approvedAt)}</dd></>}
           </dl>

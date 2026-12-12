@@ -23,7 +23,7 @@ public interface ICurrentUserAccessor
     string? IpAddress { get; }
 }
 
-public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUserAccessor? currentUser = null) : DbContext(options)
+public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUserAccessor? currentUser = null) : DbContext(options)
 {
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<Branch> Branches => Set<Branch>();
@@ -37,6 +37,11 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<UserCompanyRole> UserCompanyRoles => Set<UserCompanyRole>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<UserTwoFactor> UserTwoFactors => Set<UserTwoFactor>();
+    public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
+    public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
+    public DbSet<CompanySecurityPolicy> CompanySecurityPolicies => Set<CompanySecurityPolicy>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<CostCentre> CostCentres => Set<CostCentre>();
     public DbSet<Journal> Journals => Set<Journal>();
@@ -121,6 +126,12 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
     public DbSet<Payslip> Payslips => Set<Payslip>();
     public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
     public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
+    public DbSet<ProvisionRule> ProvisionRules => Set<ProvisionRule>();
+    public DbSet<ProvisionRun> ProvisionRuns => Set<ProvisionRun>();
+    public DbSet<ProvisionLine> ProvisionLines => Set<ProvisionLine>();
+    public DbSet<FinalSettlement> FinalSettlements => Set<FinalSettlement>();
+    public DbSet<FinalSettlementLine> FinalSettlementLines => Set<FinalSettlementLine>();
+    public DbSet<PayslipEmail> PayslipEmails => Set<PayslipEmail>();
     public DbSet<AssetCategory> AssetCategories => Set<AssetCategory>();
     public DbSet<AssetCategoryTaxRate> AssetCategoryTaxRates => Set<AssetCategoryTaxRate>();
     public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
@@ -138,6 +149,7 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
 
     protected override void OnModelCreating(ModelBuilder m)
     {
+        SecurityModel.Configure(m);
         m.Entity<Company>(e =>
         {
             e.HasIndex(x => x.Code).IsUnique();
@@ -347,7 +359,9 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
         ConfigurePurchasing(m);
         ConfigureSales(m);
         ConfigureInventory(m);
+        ConfigureInventoryPhase9(m);
         ConfigureTax(m);
+        ConfigureP9Accounting(m);
 
         m.Entity<AuditLog>(e =>
         {
@@ -1461,6 +1475,8 @@ public class RajexDbContext(DbContextOptions<RajexDbContext> options, ICurrentUs
             e.Property(x => x.BatchNo).HasMaxLength(40);
             e.ToTable(t => t.HasCheckConstraint("ck_stock_transfer_lines", "quantity > 0"));
         });
+
+        HrSettlementModel.Configure(m);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)

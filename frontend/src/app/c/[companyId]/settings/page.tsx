@@ -7,8 +7,9 @@ import { date } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Branch, Company, CostCentre, Department, FinancialYear, Period } from "@/lib/types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { CompanySecurityTab } from "@/components/security";
 
-type Tab = "company" | "branches" | "departments" | "cost-centres" | "years";
+type Tab = "company" | "branches" | "departments" | "cost-centres" | "years" | "security";
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("company");
@@ -17,13 +18,14 @@ export default function SettingsPage() {
       <PageHeader title="Company setup" />
       <Tabs value={tab} onChange={setTab} tabs={[
         { id: "company", label: "Company" }, { id: "branches", label: "Branches" }, { id: "departments", label: "Departments" },
-        { id: "cost-centres", label: "Cost centres" }, { id: "years", label: "Financial years & periods" },
+        { id: "cost-centres", label: "Cost centres" }, { id: "years", label: "Financial years & periods" }, { id: "security", label: "Security" },
       ]} />
       {tab === "company" && <CompanyTab />}
       {tab === "branches" && <BranchesTab />}
       {tab === "departments" && <SimpleTab<Department> kind="departments" perm="company.manage" title="Departments" />}
       {tab === "cost-centres" && <SimpleTab<CostCentre> kind="cost-centres" perm="accounts.manage" title="Cost centres and profit centres" profit />}
       {tab === "years" && <YearsTab />}
+      {tab === "security" && <CompanySecurityTab />}
     </>
   );
 }
@@ -35,7 +37,8 @@ function CompanyTab() {
     stateCode: c.company.stateCode ?? "", address: c.company.address ?? "", requireJournalApproval: c.company.requireJournalApproval,
     requirePurchaseApproval: c.company.requirePurchaseApproval, requirePaymentApproval: c.company.requirePaymentApproval, requireSalesOrderApproval: c.company.requireSalesOrderApproval,
     purchasePriceTolerancePercent: String(c.company.purchasePriceTolerancePercent ?? 0),
-    inventoryValuationMethod: c.company.inventoryValuationMethod, requireStockAdjustmentApproval: c.company.requireStockAdjustmentApproval });
+    inventoryValuationMethod: c.company.inventoryValuationMethod, requireStockAdjustmentApproval: c.company.requireStockAdjustmentApproval,
+    hardStockReservations: !!c.company.hardStockReservations });
   const act = useAction();
   const [saved, setSaved] = useState(false);
   const can = c.has("company.manage");
@@ -75,6 +78,7 @@ function CompanyTab() {
             </select>
           </Field>
           <label className="check field wide"><input type="checkbox" checked={f.requireStockAdjustmentApproval} onChange={(e) => setF({ ...f, requireStockAdjustmentApproval: e.target.checked })} /> Require a second person to approve stock adjustments (opening stock, counts, write-offs)</label>
+          <label className="check field wide"><input type="checkbox" aria-label="Hard stock reservations" checked={f.hardStockReservations} onChange={(e) => setF({ ...f, hardStockReservations: e.target.checked })} /> Hard stock reservations: approving a sales order reserves free stock in its branch, and other orders cannot dispatch it (switching off releases all reservations)</label>
         </div>
       </fieldset>
       {can && <div><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save settings</Button></div>}

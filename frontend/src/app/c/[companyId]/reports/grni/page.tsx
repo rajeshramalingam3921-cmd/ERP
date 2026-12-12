@@ -5,6 +5,7 @@ import { date, money, qtyFmt, rupees } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { GrniReport } from "@/lib/types";
 import { Alert, Button, Empty, Loading, PageHeader } from "@/components/ui";
+import { ExportButtons } from "@/components/ExportButtons";
 
 export default function GrniPage() {
   const c = useCompany();
@@ -12,7 +13,7 @@ export default function GrniPage() {
   return (
     <>
       <PageHeader title="Goods received, not invoiced" subtitle="Receipts accrued at PO rate that are still waiting for the supplier's bill."
-        actions={<Button onClick={() => window.print()}>Print / PDF</Button>} />
+        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/reports/purchasing/grni`} name="grni" /><Button onClick={() => window.print()}>Print / PDF</Button></div>} />
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>
         {data.difference === 0

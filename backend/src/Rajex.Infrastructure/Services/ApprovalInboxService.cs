@@ -96,6 +96,18 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             var n = await db.DepreciationRuns.CountAsync(x => x.CompanyId == c && x.Status == DepreciationRunStatus.Draft, ct);
             if (n > 0) webOnly.Add(new ApprovalCount("depreciation", "Depreciation runs to post", n));
         }
+        if (kind is null && actor.Has(Permissions.PurchaseApprove))
+        {
+            var n = await db.SupplierDebitNotes.CountAsync(x => x.CompanyId == c && x.Status == DebitNoteStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct);
+            if (n > 0) webOnly.Add(new ApprovalCount("supplier-debit-notes", "Supplier debit notes", n));
+        }
+        if (kind is null && actor.Has(Permissions.PaymentsApprove))
+        {
+            var n = await db.ContraVouchers.CountAsync(x => x.CompanyId == c && x.Status == Rajex.Domain.Banking.ContraStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct);
+            if (n > 0) webOnly.Add(new ApprovalCount("contra-vouchers", "Contra vouchers", n));
+            var r = await db.CustomerRefunds.CountAsync(x => x.CompanyId == c && x.Status == RefundStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct);
+            if (r > 0) webOnly.Add(new ApprovalCount("customer-refunds", "Customer refunds", r));
+        }
         if (kind is null && actor.Has(Permissions.JournalApprove) && br is null)
         {
             var n = await db.YearEndClosings.CountAsync(x => x.CompanyId == c && x.Status == YearEndClosingStatus.PendingApproval, ct);

@@ -28,10 +28,10 @@ export default function ItemsPage() {
 type Form = {
   code: string; barcode: string; name: string; description: string; categoryId: string; unitId: string; type: "Stock" | "Service"; hsnCode: string; gstRate: string;
   salesRate: string; purchaseRate: string; trackBatch: boolean; trackExpiry: boolean; reorderLevel: string; reorderQuantity: string; inventoryAccountId: string;
-  cogsAccountId: string; incomeAccountId: string; expenseAccountId: string; isActive: boolean;
+  cogsAccountId: string; incomeAccountId: string; expenseAccountId: string; isActive: boolean; trackSerial: boolean; alts: { unitId: string; factor: string }[];
 };
 const empty: Form = { code: "", barcode: "", name: "", description: "", categoryId: "", unitId: "", type: "Stock", hsnCode: "", gstRate: "18", salesRate: "", purchaseRate: "",
-  trackBatch: false, trackExpiry: false, reorderLevel: "0", reorderQuantity: "0", inventoryAccountId: "", cogsAccountId: "", incomeAccountId: "", expenseAccountId: "", isActive: true };
+  trackBatch: false, trackExpiry: false, reorderLevel: "0", reorderQuantity: "0", inventoryAccountId: "", cogsAccountId: "", incomeAccountId: "", expenseAccountId: "", isActive: true, trackSerial: false, alts: [] };
 
 const ledgers = (accounts: Account[], pred: (a: Account) => boolean) => accounts.filter((a) => !a.isGroup && (a.isActive) && pred(a));
 
@@ -62,6 +62,7 @@ function ItemsTab() {
       hsnCode: x.hsnCode ?? "", gstRate: String(x.gstRate), salesRate: x.salesRate === null ? "" : String(x.salesRate), purchaseRate: x.purchaseRate === null ? "" : String(x.purchaseRate),
       trackBatch: x.trackBatch, trackExpiry: x.trackExpiry, reorderLevel: String(x.reorderLevel), reorderQuantity: String(x.reorderQuantity),
       inventoryAccountId: x.inventoryAccountId ?? "", cogsAccountId: x.cogsAccountId ?? "", incomeAccountId: x.incomeAccountId ?? "", expenseAccountId: x.expenseAccountId ?? "", isActive: x.isActive,
+      trackSerial: x.trackSerial, alts: (x.alternateUnits ?? []).map((a) => ({ unitId: a.unitId, factor: String(a.factor) })),
     });
   };
 
@@ -72,6 +73,9 @@ function ItemsTab() {
     const salesRate = num(f.salesRate, 4), purchaseRate = num(f.purchaseRate, 4), reorderLevel = num(f.reorderLevel || "0", 3), reorderQuantity = num(f.reorderQuantity || "0", 3);
     if ((f.salesRate.trim() && salesRate === null) || (f.purchaseRate.trim() && purchaseRate === null)) return act.setError("Rates must be numbers with at most 4 decimals.");
     if (reorderLevel === null || reorderQuantity === null) return act.setError("Reorder level and quantity must be numbers with at most 3 decimals.");
+    const alts = f.alts.filter((a) => a.unitId || a.factor.trim());
+    const alternateUnits = alts.map((a) => ({ unitId: a.unitId, factor: parseDecimal(a.factor, 6) }));
+    if (alternateUnits.some((a) => !a.unitId || a.factor === null || a.factor <= 0)) return act.setError("Each alternate unit needs a unit and a factor greater than 0 (up to 6 decimals).");
     void act.run(async () => {
       const stock = f.type === "Stock";
       const body = {
@@ -80,6 +84,7 @@ function ItemsTab() {
         trackBatch: stock && (f.trackBatch || f.trackExpiry), trackExpiry: stock && f.trackExpiry, reorderLevel: stock ? reorderLevel : 0, reorderQuantity: stock ? reorderQuantity : 0,
         inventoryAccountId: stock ? f.inventoryAccountId || null : null, cogsAccountId: stock ? f.cogsAccountId || null : null,
         incomeAccountId: f.incomeAccountId || null, expenseAccountId: f.expenseAccountId || null, isActive: f.isActive,
+        trackSerial: stock && f.trackSerial, alternateUnits: stock ? alternateUnits : [],
       };
       if (editing === "new") await api(`${c.base}/items`, { method: "POST", body });
       else if (editing) await api(`${c.base}/items/${editing.id}`, { method: "PUT", body });
@@ -111,7 +116,8 @@ function ItemsTab() {
                 <td>{x.name}</td><td>{itemTypeBadge(x)}</td><td>{x.categoryName}</td><td>{x.unitCode}</td><td className="num">{x.gstRate}</td>
                 <td className="num">{x.type === "Stock" ? qtyFmt(x.onHand) : ""}{x.type === "Stock" && x.reorderLevel > 0 && x.onHand <= x.reorderLevel && <> <Badge tone="warn">Reorder</Badge></>}</td>
                 <td className="num">{x.type === "Stock" ? money(x.stockValue) : ""}</td>
-                <td className="small">{[x.trackBatch && "Batch", x.trackExpiry && "Expiry"].filter(Boolean).join(" + ")}</td>
+                <td className="small">{[x.trackBatch && "Batch", x.trackExpiry && "Expiry", x.trackSerial && "Serial"].filter(Boolean).join(" + ")}
+                  {(x.alternateUnits ?? []).length > 0 && <div className="muted">{(x.alternateUnits ?? []).map((a) => `1 ${a.unitCode} = ${qtyFmt(a.factor)} ${x.unitCode}`).join(", ")}</div>}</td>
                 <td>{x.isActive ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
                 <td className="row gap-sm">
                   {x.type === "Stock" && c.has("inventory.view") && <Link href={`${c.path}/inventory/movements?item=${x.id}`}>Ledger</Link>}
@@ -147,6 +153,7 @@ function ItemsTab() {
             <Field label="Reorder quantity"><input inputMode="decimal" value={f.reorderQuantity} onChange={(e) => setF({ ...f, reorderQuantity: e.target.value })} /></Field>
             <label className="check field"><input type="checkbox" checked={f.trackBatch || f.trackExpiry} disabled={locked || f.trackExpiry} onChange={(e) => setF({ ...f, trackBatch: e.target.checked })} /> Track batches</label>
             <label className="check field"><input type="checkbox" checked={f.trackExpiry} disabled={locked && !f.trackBatch} onChange={(e) => setF({ ...f, trackExpiry: e.target.checked, trackBatch: f.trackBatch || e.target.checked })} /> Track expiry dates</label>
+            <label className="check field"><input type="checkbox" aria-label="Track serial numbers" checked={f.trackSerial} disabled={locked} onChange={(e) => setF({ ...f, trackSerial: e.target.checked })} /> Track serial numbers (one per unit)</label>
             <AccountSelect label="Inventory ledger" ariaLabel="Inventory ledger" value={f.inventoryAccountId} onChange={(v) => setF({ ...f, inventoryAccountId: v })}
               accounts={ledgers(c.accounts, (a) => a.subtype === "Inventory")} />
             <AccountSelect label="Cost of goods sold ledger" ariaLabel="COGS ledger" value={f.cogsAccountId} onChange={(v) => setF({ ...f, cogsAccountId: v })}
@@ -156,6 +163,23 @@ function ItemsTab() {
             accounts={ledgers(c.accounts, (a) => a.type === "Income")} />
           {!stock && <AccountSelect label="Purchase expense ledger" ariaLabel="Expense ledger" value={f.expenseAccountId} onChange={(v) => setF({ ...f, expenseAccountId: v })}
             accounts={ledgers(c.accounts, (a) => a.type === "Expense" || (a.type === "Asset" && a.subtype === "None"))} />}
+          {stock && <div className="field wide">
+            <span className="field-label">Alternate units (purchase/sale units converted to the stock unit)</span>
+            {f.alts.map((a, i) => (
+              <div key={i} className="row gap-sm">
+                <span>1</span>
+                <select aria-label={`Alternate unit ${i + 1}`} value={a.unitId} onChange={(e) => setF({ ...f, alts: f.alts.map((x, j) => (j === i ? { ...x, unitId: e.target.value } : x)) })}>
+                  <option value="">Unit…</option>
+                  {units.filter((u) => u.id !== f.unitId && (u.isActive || u.id === a.unitId)).map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
+                </select>
+                <span>=</span>
+                <input aria-label={`Alternate unit ${i + 1} factor`} inputMode="decimal" style={{ width: 110 }} value={a.factor} onChange={(e) => setF({ ...f, alts: f.alts.map((x, j) => (j === i ? { ...x, factor: e.target.value } : x)) })} />
+                <span>{units.find((u) => u.id === f.unitId)?.code ?? "stock units"}</span>
+                <Button variant="ghost" onClick={() => setF({ ...f, alts: f.alts.filter((_, j) => j !== i) })}>Remove</Button>
+              </div>
+            ))}
+            <div><Button variant="ghost" onClick={() => setF({ ...f, alts: [...f.alts, { unitId: "", factor: "" }] })}>Add alternate unit</Button></div>
+          </div>}
           <Field label="Description" wide><textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={1000} /></Field>
           <label className="check field"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
         </div>

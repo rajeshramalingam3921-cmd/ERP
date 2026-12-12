@@ -107,7 +107,7 @@ class _LockScreenState extends State<LockScreen> {
     return ListenableBuilder(listenable: lock, builder: (context, _) => _Panel(
       key: const Key('lock-screen'),
       icon: Icons.lock_outline,
-      title: 'RAJEX is locked',
+      title: 'Pro ERP is locked',
       text: lock.message ?? 'Unlock with your fingerprint, face or the device screen lock.',
       actions: [
         FilledButton.icon(
@@ -176,6 +176,6 @@ class _PrivacyCover extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
         key: const Key('privacy-cover'),
         color: Theme.of(context).colorScheme.surface,
-        child: Center(child: Text('RAJEX', style: Theme.of(context).textTheme.headlineMedium)),
+        child: Center(child: Text('Pro ERP', style: Theme.of(context).textTheme.headlineMedium)),
       );
 }

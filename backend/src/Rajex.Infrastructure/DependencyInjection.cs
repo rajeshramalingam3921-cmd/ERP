@@ -41,6 +41,10 @@ public static class DependencyInjection
         services.AddScoped<SupplierInvoiceService>();
         services.AddScoped<SupplierPaymentService>();
         services.AddScoped<PurchaseReportService>();
+        services.AddScoped<SupplierDebitNoteService>();
+        services.AddScoped<SupplierQuotationService>();
+        services.AddScoped<Services.Banking.ContraVoucherService>();
+        services.AddScoped<CustomerRefundService>();
         services.AddScoped<SalesSupport>();
         services.AddScoped<CustomerService>();
         services.AddScoped<QuotationService>();
@@ -55,6 +59,9 @@ public static class DependencyInjection
         services.AddScoped<ItemService>();
         services.AddScoped<StockAdjustmentService>();
         services.AddScoped<StockTransferService>();
+        services.AddScoped<StockReservationService>();
+        services.AddScoped<LandedCostService>();
+        services.AddScoped<SerialNumberService>();
         services.AddScoped<InventoryReportService>();
         services.AddScoped<Services.Tax.TaxPolicy>();
         services.AddScoped<Services.Tax.TaxConfigService>();
@@ -65,6 +72,10 @@ public static class DependencyInjection
         services.AddScoped<Services.Hr.AttendanceService>();
         services.AddScoped<Services.Hr.SalaryService>();
         services.AddScoped<Services.Hr.PayrollService>();
+        services.AddScoped<Services.Hr.ProvisionService>();
+        services.AddScoped<Services.Hr.SettlementService>();
+        services.AddScoped<Services.Hr.PayrollDistributionService>();
+        services.AddScoped<Documents.SettlementPdfService>();
         services.AddScoped<Services.Assets.AssetService>();
         services.AddScoped<Services.Assets.DepreciationService>();
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.

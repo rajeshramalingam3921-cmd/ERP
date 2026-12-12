@@ -287,6 +287,12 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             db.SalesInvoices.CountAsync(x => x.CompanyId == c && x.Status == SalesInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.SalesApprove, "customer-notes", "Credit and debit notes", () =>
             db.CustomerNotes.CountAsync(x => x.CompanyId == c && x.Status == NoteStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await Add(Permissions.PurchaseApprove, "supplier-debit-notes", "Supplier debit notes", () =>
+            db.SupplierDebitNotes.CountAsync(x => x.CompanyId == c && x.Status == DebitNoteStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await Add(Permissions.PaymentsApprove, "contra-vouchers", "Contra vouchers", () =>
+            db.ContraVouchers.CountAsync(x => x.CompanyId == c && x.Status == Rajex.Domain.Banking.ContraStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await Add(Permissions.PaymentsApprove, "customer-refunds", "Customer refunds", () =>
+            db.CustomerRefunds.CountAsync(x => x.CompanyId == c && x.Status == RefundStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.InventoryApprove, "stock-adjustments", "Stock adjustments", () =>
             db.StockAdjustments.CountAsync(x => x.CompanyId == c && x.Status == StockAdjustmentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.HrApprove, "leave", "Leave applications", () =>

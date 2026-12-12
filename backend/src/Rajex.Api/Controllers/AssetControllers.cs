@@ -96,8 +96,29 @@ public class DepreciationController(DepreciationService svc) : PurchasingControl
              .Append(["", "TOTAL", "", "", "", null, r.Cost, r.AccumulatedDepreciation, r.Impairment, r.NetBookValue, ""]));
     }
     [HttpGet("reports/asset-depreciation")]
-    public Task<DepreciationReportView> Movement(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? categoryId, CancellationToken ct) =>
-        svc.MovementAsync(Actor, from, to, categoryId, ct);
+    public async Task<IActionResult> Movement(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? categoryId, [FromQuery] string? format,
+        CancellationToken ct)
+    {
+        var r = await svc.MovementAsync(Actor, from, to, categoryId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        static object?[] Row(MovementRow x, string code, string name, string cat) => [code, name, cat, x.OpeningCost, x.OpeningAccumulated, x.OpeningNbv, x.Additions,
+            x.BroughtIn, x.Depreciation, x.Impairment, x.DisposalCost, x.DisposalAccumulated, x.ClosingCost, x.ClosingAccumulated, x.ClosingNbv];
+        return await ReportExport.FileAsync(this, format, $"asset-movement_{from:yyyyMMdd}_{to:yyyyMMdd}", "Fixed asset movement and depreciation",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + (categoryId is null ? "" : " · one category"),
+            ["Code", "Asset", "Category", "Opening cost", "Opening accumulated", "Opening NBV", "Additions", "Brought in", "Depreciation", "Impairment", "Disposal cost",
+             "Disposal accumulated", "Closing cost", "Closing accumulated", "Closing NBV"],
+            r.Rows.Select(x => Row(x, x.Code, x.Name, x.CategoryCode)).Append(Row(r.Totals, "", "TOTAL", "")));
+    }
     [HttpGet("reports/tax-depreciation")]
-    public Task<TaxDepreciationView> Tax(Guid companyId, [FromQuery] DateOnly yearStart, CancellationToken ct) => svc.TaxAsync(Actor, yearStart, ct);
+    public async Task<IActionResult> Tax(Guid companyId, [FromQuery] DateOnly yearStart, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await svc.TaxAsync(Actor, yearStart, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"tax-depreciation_{r.YearStart:yyyyMMdd}", "Depreciation as per tax blocks (working aid)",
+            $"{r.YearStart:dd MMM yyyy} to {r.YearEnd:dd MMM yyyy} · rates as configured by the company; to be reviewed by a tax professional",
+            ["Code", "Block", "Rate %", "Opening WDV", "Additions", "Additions at half rate", "Deletions", "Base", "Depreciation", "Closing WDV", "Note"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.Rate?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "", x.Opening, x.Additions,
+                x.AdditionsHalfRate, x.Deletions, x.Base, x.Depreciation, x.Closing, x.Note ?? "" })
+             .Append(["", "TOTAL", "", null, null, null, null, null, r.Depreciation, null, ""]));
+    }
 }

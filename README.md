@@ -1,6 +1,11 @@
-# RAJEX ERP
+# Pro ERP
 
 Integrated business management for Indian small, medium and large businesses.
+
+> **Name:** the product is called Pro ERP (formerly RAJEX ERP). Internal technical names still use `rajex`: code
+> namespaces (`Rajex.*`), `RAJEX_*` settings, database and image names, the sign-in cookie, metric names and the mobile
+> app's bundle id (`in.rajex.rajex_mobile`). Changing those would sign every user out, break existing deployment
+> configuration and make the phone app a different app to the app stores, so they are kept on purpose.
 
 > **Status: Phase 6 (HR, payroll and fixed assets) complete — not yet production-ready.**
 > Organisation setup, users/roles, chart of accounts, double-entry general ledger, financial reports,

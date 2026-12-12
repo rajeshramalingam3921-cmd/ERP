@@ -18,14 +18,17 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view" },
     { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"] },
     { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view" },
+    { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"] },
   ] },
   { section: "Purchasing", items: [
     { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },
     { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view" },
+    { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view" },
     { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view" },
     { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view" },
     { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view" },
     { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view" },
+    { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view" },
   ] },
   { section: "Sales", items: [
     { href: "customers", label: "Customers", icon: "☺", perm: "customers.view" },
@@ -35,6 +38,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view" },
     { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view" },
     { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view" },
+    { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
   ] },
   { section: "Inventory", items: [
     { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view" },
@@ -45,6 +49,9 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view" },
     { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view" },
     { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view" },
+    { href: "inventory/in-transit", label: "Goods in transit", icon: "⇢", perm: "inventory.view" },
+    { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
+    { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view" },
   ] },
   { section: "Tax", items: [
     { href: "tax", label: "Tax setup", icon: "%", perm: "tax.view" },
@@ -55,6 +62,8 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "employees", label: "Employees", icon: "☻", perm: "hr.view" },
     { href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" },
     { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view" },
+    { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view" },
+    { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
   ] },
   { section: "Fixed assets", items: [
     { href: "assets", label: "Assets", icon: "⌂", perm: "assets.view" },
@@ -133,7 +142,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
       <div className="shell">
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
         <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
-          <div className="brand"><span className="brand-mark">R</span>RAJEX ERP</div>
+          <div className="brand"><span className="brand-mark">P</span>Pro ERP</div>
           <nav className="nav">
             {NAV.map((s) => {
               const items = s.items.filter((i) => !i.perm || (Array.isArray(i.perm) ? i.perm.some(ctx.has) : ctx.has(i.perm)));

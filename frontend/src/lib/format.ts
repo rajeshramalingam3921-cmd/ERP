@@ -29,7 +29,7 @@ export function fyRange(startMonth: number, iso = todayIso()): { from: string; t
   return { from, to };
 }
 
-export const STATUS_LABEL: Record<string, string> = {
+export const STATUS_LABEL: Record<string, string> = { InTransit: "In transit", InStock: "In stock", Out: "Out",
   Draft: "Draft", PendingApproval: "Pending approval", Posted: "Posted", Reversed: "Reversed", Cancelled: "Cancelled",
   Approved: "Approved", Rejected: "Rejected", Closed: "Closed",
   Pending: "Pending", Capitalised: "In use", Disposed: "Disposed", Active: "Active", Exited: "Exited", Superseded: "Superseded",
@@ -73,5 +73,6 @@ export const rupees = (n: number) => (n < 0 ? `−₹${inr.format(-n)}` : `₹${
 
 export const SOURCE_LABEL: Record<string, string> = {
   GoodsReceipt: "Goods receipt", Delivery: "Delivery", CustomerNote: "Sales return", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer",
+  SupplierDebitNote: "Purchase return", LandedCost: "Landed cost",
 };
 export const ADJUSTMENT_KIND_LABEL: Record<string, string> = { Opening: "Opening stock", Receipt: "Stock receipt", Issue: "Stock issue", Count: "Physical count" };

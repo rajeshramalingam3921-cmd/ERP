@@ -186,13 +186,14 @@ public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support
         if (lockInvoices) foreach (var id in ids) await support.LockAsync("supplier_invoices", id, ct);
         var invs = await db.SupplierInvoices.AsNoTracking().Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
         var paid = await invoices.PaidAmountsAsync(ids, ct);
+        var debited = await invoices.DebitedAmountsAsync(ids, ct);
         foreach (var a in p.Allocations)
         {
             if (!invs.TryGetValue(a.SupplierInvoiceId, out var inv) || inv.CompanyId != p.CompanyId)
                 throw new BusinessRuleException("payment.invoice", "An allocated invoice was not found.");
             if (inv.SupplierId != p.SupplierId) throw new BusinessRuleException("payment.invoice", $"Invoice {inv.Number} belongs to another supplier.");
             if (inv.Status != SupplierInvoiceStatus.Posted) throw new BusinessRuleException("payment.invoice", $"Invoice {inv.Number} is {inv.Status}; only posted invoices can be paid.");
-            var outstanding = inv.PayableAmount - paid.GetValueOrDefault(inv.Id);
+            var outstanding = inv.PayableAmount - paid.GetValueOrDefault(inv.Id) - debited.GetValueOrDefault(inv.Id);
             if (a.Amount > outstanding)
                 throw new BusinessRuleException("payment.over_allocation", $"Invoice {inv.Number}: allocation {a.Amount:0.00} exceeds the outstanding {outstanding:0.00}.");
         }

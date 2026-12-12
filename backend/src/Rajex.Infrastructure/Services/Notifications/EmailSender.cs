@@ -3,7 +3,8 @@ using System.Net.Mail;
 
 namespace Rajex.Infrastructure.Services.Notifications;
 
-public record OutgoingEmail(string To, string Subject, string Body);
+public record EmailAttachment(string FileName, string ContentType, byte[] Content);
+public record OutgoingEmail(string To, string Subject, string Body, EmailAttachment? Attachment = null);
 
 /// <summary>
 /// The e-mail channel. The default <see cref="UnconfiguredEmailSender"/> sends nothing and says so; nothing is queued while
@@ -70,7 +71,7 @@ public sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
         if (!string.IsNullOrEmpty(options.Username)) client.Credentials = new NetworkCredential(options.Username, options.Password);
         using var mail = new MailMessage
         {
-            From = new MailAddress(options.From!, options.FromName ?? "Rajex ERP"),
+            From = new MailAddress(options.From!, options.FromName ?? "Pro ERP"),
             Subject = message.Subject,
             Body = message.Body,
             IsBodyHtml = false,
@@ -78,6 +79,8 @@ public sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
             SubjectEncoding = System.Text.Encoding.UTF8,
         };
         mail.To.Add(new MailAddress(message.To));
+        if (message.Attachment is { } a)
+            mail.Attachments.Add(new Attachment(new MemoryStream(a.Content), a.FileName, a.ContentType));
         await client.SendMailAsync(mail, ct);
     }
 }

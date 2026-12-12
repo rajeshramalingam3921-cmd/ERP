@@ -124,12 +124,14 @@ public class InventoryReportService(RajexDbContext db)
                               join o in db.SalesOrders on l.SalesOrderId equals o.Id
                               where o.CompanyId == actor.CompanyId && o.Status == SalesOrderStatus.Approved && l.ItemId != null && branchIds.Contains(o.BranchId)
                               group l by l.ItemId into g
-                              select new { ItemId = g.Key!.Value, Q = g.Sum(x => x.Quantity - x.DeliveredQuantity) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
+                              select new { ItemId = g.Key!.Value, Q = g.Sum(x => (x.Quantity - x.DeliveredQuantity) * x.UnitFactor), H = g.Sum(x => x.ReservedQuantity) })
+                              .ToDictionaryAsync(x => x.ItemId, x => (x.Q, x.H), ct);
+        var hard = await db.Companies.Where(c => c.Id == actor.CompanyId).Select(c => c.HardStockReservations).FirstAsync(ct);
         var onOrder = await (from l in db.PurchaseOrderLines
                              join o in db.PurchaseOrders on l.PurchaseOrderId equals o.Id
                              where o.CompanyId == actor.CompanyId && o.Status == PurchaseOrderStatus.Approved && l.ItemId != null && branchIds.Contains(o.BranchId)
                              group l by l.ItemId into g
-                             select new { ItemId = g.Key!.Value, Q = g.Sum(x => x.Quantity - x.ReceivedQuantity) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
+                             select new { ItemId = g.Key!.Value, Q = g.Sum(x => (x.Quantity - x.ReceivedQuantity) * x.UnitFactor) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
         var items = await db.Items.AsNoTracking().Where(i => i.CompanyId == actor.CompanyId && i.Type == ItemType.Stock && i.IsActive).ToListAsync(ct);
         var units = await db.Units.AsNoTracking().Where(u => u.CompanyId == actor.CompanyId).ToDictionaryAsync(u => u.Id, u => u.Code, ct);
         var rows = new List<AvailabilityRow>();
@@ -137,7 +139,9 @@ public class InventoryReportService(RajexDbContext db)
         {
             var mine = bal.Where(b => b.ItemId == i.Id).ToList();
             var onHand = mine.Sum(b => b.Quantity);
-            var res = Math.Max(0, reserved.GetValueOrDefault(i.Id));
+            // Hard reservations: what approved orders actually hold; otherwise (report-only) their whole undelivered quantity.
+            var r = reserved.GetValueOrDefault(i.Id);
+            var res = Math.Max(0, decimal.Round(hard ? r.H : r.Q, 3));
             var ord = Math.Max(0, onOrder.GetValueOrDefault(i.Id));
             var below = i.ReorderLevel > 0 && onHand - res <= i.ReorderLevel;
             if (onHand == 0 && res == 0 && ord == 0 && !below) continue;

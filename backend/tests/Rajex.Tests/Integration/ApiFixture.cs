@@ -66,6 +66,7 @@ public sealed class ApiFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Notifications__WorkerEnabled", "false");
         StoragePath = Path.Combine(Path.GetTempPath(), "rajex-test-files-" + Guid.NewGuid().ToString("N"));
         Environment.SetEnvironmentVariable("Storage__LocalPath", StoragePath);
+        Environment.SetEnvironmentVariable("DataProtection__KeysPath", StoragePath + "-keys");
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
         _ = Factory.Server; // start + migrate + bootstrap
     }
@@ -75,6 +76,7 @@ public sealed class ApiFixture : IAsyncLifetime
         if (string.IsNullOrEmpty(_server)) return;
         await Factory.DisposeAsync();
         if (Directory.Exists(StoragePath)) Directory.Delete(StoragePath, recursive: true);
+        if (Directory.Exists(StoragePath + "-keys")) Directory.Delete(StoragePath + "-keys", recursive: true);
         NpgsqlConnection.ClearAllPools();
         await using var c = new NpgsqlConnection(_server);
         await c.OpenAsync();
