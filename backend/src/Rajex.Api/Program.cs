@@ -78,7 +78,14 @@ var keysPath = config["DataProtection:KeysPath"];
 if (string.IsNullOrWhiteSpace(keysPath) && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
     keysPath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("rajex-erp");
-if (!string.IsNullOrWhiteSpace(keysPath)) dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+if (!string.IsNullOrWhiteSpace(keysPath))
+{
+    // Like PersistKeysToFileSystem, but the backup container (in the API user's group) can read the keys.
+    var keysDir = new DirectoryInfo(keysPath);
+    builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>>(sp =>
+        new Microsoft.Extensions.Options.ConfigureOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>(o =>
+            o.XmlRepository = new BackupReadableKeyRepository(keysDir, sp.GetRequiredService<ILoggerFactory>())));
+}
 builder.Services.AddSingleton(new TwoFactorKeyStore(!string.IsNullOrWhiteSpace(keysPath), keysPath));
 builder.Services.Configure<TwoFactorOptions>(config.GetSection("TwoFactor"));
 builder.Services.Configure<PasswordResetOptions>(config.GetSection("PasswordReset"));

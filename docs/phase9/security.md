@@ -50,6 +50,12 @@ attachment checks ignore it). CI's e2e job sets it to a temp folder. Development
 (`503 two_factor.unavailable`, the account page and the Security tab say so) because keys kept in memory would be lost on
 restart and lock every enrolled user out.
 
+The API writes the folder as 0750 and the key files as 0640 (owner `app`, uid/gid 1654), and existing owner-only key
+files are opened up to the group at startup (`BackupReadableKeyRepository`). The backup container joins group 1654
+(`group_add` in `deploy/compose.yml`) so the backup can read them; other users cannot. Without this the backup's
+`tar` failed on the owner-only key files, which also stopped every upgrade (an upgrade takes a backup first). The
+deployment test caught it and now passes.
+
 - Losing the key ring makes all stored secrets unreadable: affected users get `503` at the code step until an
   administrator resets their two-factor (they then set it up again). Restore the key directory together with the database.
 - The keys are stored unencrypted in that directory (ASP.NET logs "No XML encryptor configured"). Protect the volume and

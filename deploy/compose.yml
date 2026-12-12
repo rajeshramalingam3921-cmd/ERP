@@ -131,6 +131,9 @@ services:
   backup:
     <<: *hardening
     image: ${RAJEX_REGISTRY:-}rajex-backup:${RAJEX_TAG:?set RAJEX_TAG}
+    # The API runs as user "app" (uid/gid 1654 in the .NET images) and keeps its Data Protection keys group-readable
+    # (0640) on the files volume; joining that group lets the backup include them without making them world-readable.
+    group_add: ["1654"]
     environment:
       PGHOST: db
       PGUSER: rajex
