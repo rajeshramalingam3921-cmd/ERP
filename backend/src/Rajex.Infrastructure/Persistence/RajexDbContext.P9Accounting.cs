@@ -50,6 +50,10 @@ public partial class RajexDbContext
         });
         m.Entity<SupplierDebitNoteLine>(e =>
         {
+            e.Property(x => x.SerialNos).HasDefaultValueSql(EmptyTextArray);
+        });
+        m.Entity<SupplierDebitNoteLine>(e =>
+        {
             e.HasIndex(x => new { x.NoteId, x.LineNo }).IsUnique();
             e.HasIndex(x => x.SupplierInvoiceLineId);
             e.HasOne<SupplierInvoiceLine>().WithMany().HasForeignKey(x => x.SupplierInvoiceLineId).OnDelete(DeleteBehavior.Restrict);

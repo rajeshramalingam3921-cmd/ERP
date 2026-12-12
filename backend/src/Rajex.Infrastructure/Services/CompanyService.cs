@@ -13,7 +13,8 @@ public record CreateCompanyRequest(string Code, string Name, string? LegalName, 
 
 public record UpdateCompanyRequest(string Name, string? LegalName, string? Gstin, string? Pan, string? StateCode, string? Address, bool RequireJournalApproval,
     bool? RequirePurchaseApproval = null, bool? RequirePaymentApproval = null, decimal? PurchasePriceTolerancePercent = null,
-    bool? RequireSalesOrderApproval = null, Rajex.Domain.Inventory.ValuationMethod? InventoryValuationMethod = null, bool? RequireStockAdjustmentApproval = null);
+    bool? RequireSalesOrderApproval = null, Rajex.Domain.Inventory.ValuationMethod? InventoryValuationMethod = null, bool? RequireStockAdjustmentApproval = null,
+    bool? HardStockReservations = null);
 
 public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearService years)
 {
@@ -101,6 +102,15 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
         if (req.PurchasePriceTolerancePercent is { } t) c.PurchasePriceTolerancePercent = t;
         if (req.RequireSalesOrderApproval is { } rso) c.RequireSalesOrderApproval = rso;
         if (req.RequireStockAdjustmentApproval is { } rsa) c.RequireStockAdjustmentApproval = rsa;
+        if (req.HardStockReservations is { } hsr && hsr != c.HardStockReservations)
+        {
+            c.HardStockReservations = hsr;
+            // Switching hard reservations off releases every reservation held; switching on reserves only from the next approval.
+            if (!hsr)
+                await db.SalesOrderLines.Where(l => l.ReservedQuantity != 0 && db.SalesOrders.Any(o => o.Id == l.SalesOrderId && o.CompanyId == c.Id))
+                    .ExecuteUpdateAsync(u => u.SetProperty(l => l.ReservedQuantity, 0m), ct);
+            audit.Add(c.Id, "company.hard_reservations", nameof(Company), c.Id, new { enabled = hsr });
+        }
         if (req.InventoryValuationMethod is { } vm && vm != c.InventoryValuationMethod)
         {
             if (!Enum.IsDefined(vm)) throw new BusinessRuleException("company.valuation", "Unknown valuation method.");

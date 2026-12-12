@@ -8,6 +8,7 @@ export type DocStatus = "Draft" | "PendingApproval" | "Posted" | "Cancelled";
 export type SupplierDebitNoteLine = {
   id: string; lineNo: number; supplierInvoiceLineId: string; goodsReceiptLineId: string | null; itemId: string | null; accountId: string; description: string;
   quantity: number; rate: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number; costValue: number;
+  serialNos?: string[];
 };
 export type SupplierDebitNote = DocAudit & {
   id: string; number: string | null; branchId: string; supplierId: string; supplierName: string; supplierInvoiceId: string; invoiceNumber: string | null;

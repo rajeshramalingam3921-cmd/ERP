@@ -61,7 +61,8 @@ export default function DeliveryDetail() {
       <div className="grid grid-3">
         <div className="card"><div className="table-wrap"><table>
           <thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th className="num">Quantity</th><th className="num">Invoiced</th>{batched && <th>Batch</th>}{costed && <th className="num no-print">Cost</th>}</tr></thead>
-          <tbody>{d.lines.map((l) => <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="mono">{l.hsnCode}</td>
+          <tbody>{d.lines.map((l) => <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}
+            {(l.serialNos ?? []).length > 0 && <div className="mono small">Serials: {(l.serialNos ?? []).join(", ")}</div>}</td><td className="mono">{l.hsnCode}</td>
             <td className="num">{qtyFmt(l.quantity)} {l.uom}</td><td className="num">{qtyFmt(l.invoicedQuantity)}</td>{batched && <td className="mono">{l.batchNo}</td>}{costed && <td className="num no-print">{money(l.costValue)}</td>}</tr>)}</tbody>
         </table></div>
           {d.notes && <div className="card-body"><strong>Notes:</strong> {d.notes}</div>}

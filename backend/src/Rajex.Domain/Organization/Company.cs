@@ -29,6 +29,8 @@ public class Company : Entity
     public Rajex.Domain.Inventory.ValuationMethod InventoryValuationMethod { get; set; }
     /// <summary>Stock adjustments (opening, write-offs, counts) need a different user's approval before posting.</summary>
     public bool RequireStockAdjustmentApproval { get; set; } = true;
+    /// <summary>Approving a sales order hard-reserves stock in its branch; other orders cannot dispatch reserved stock.</summary>
+    public bool HardStockReservations { get; set; }
     /// <summary>When on, GST rates on documents must be one of the company's rate slabs valid on the document date.</summary>
     public bool EnforceGstRates { get; set; }
     /// <summary>Minimum HSN/SAC digits required on tax invoices (0 = optional; otherwise 4, 6 or 8).</summary>

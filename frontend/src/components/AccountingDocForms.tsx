@@ -11,7 +11,7 @@ import {
 import { Alert, Button, Field } from "./ui";
 import { gstPreview } from "./PurchaseOrderForm";
 import { AccountSelect, BranchSelect, defaultBranchId, purchaseAccounts, SupplierSelect, useSuppliers } from "./purchasing";
-import { useWarehouses, WarehouseSelect } from "./inventory";
+import { parseSerials, SerialInput, useWarehouses, WarehouseSelect } from "./inventory";
 
 const netRate = (taxable: number, qty: number) => Number((taxable / qty).toFixed(4));
 
@@ -30,9 +30,9 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [warehouseId, setWarehouseId] = useState(existing?.warehouseId ?? "");
   const { warehouses } = useWarehouses();
-  const [rows, setRows] = useState<Record<string, { qty: string; rate: string }>>(() => Object.fromEntries(invoice.lines.map((l) => {
+  const [rows, setRows] = useState<Record<string, { qty: string; rate: string; serials: string }>>(() => Object.fromEntries(invoice.lines.map((l) => {
     const e = existing?.lines.find((x) => x.supplierInvoiceLineId === l.id);
-    return [l.id, e ? { qty: String(e.quantity), rate: String(e.rate) } : { qty: "", rate: String(netRate(l.taxableAmount, l.quantity)) }];
+    return [l.id, e ? { qty: String(e.quantity), rate: String(e.rate), serials: (e.serialNos ?? []).join("\n") } : { qty: "", rate: String(netRate(l.taxableAmount, l.quantity)), serials: "" }];
   })));
   const act = useAction();
   const key = useRef(newIdempotencyKey());
@@ -54,7 +54,10 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
       if ((p.q ?? 0) > 0 && p.rate === null) return act.setError(`Line ${p.l.lineNo}: invalid rate.`);
       if (isReturn && (p.q ?? 0) > p.l.quantity) return act.setError(`Line ${p.l.lineNo}: cannot return more than the ${qtyFmt(p.l.quantity)} billed.`);
     }
-    const lines = parsed.filter((p) => (p.q ?? 0) > 0).map((p) => ({ supplierInvoiceLineId: p.l.id, quantity: p.q, rate: p.rate, description: null }));
+    const lines = parsed.filter((p) => (p.q ?? 0) > 0).map((p) => {
+      const serials = isReturn && p.l.goodsReceiptLineId ? parseSerials(rows[p.l.id].serials) : [];
+      return { supplierInvoiceLineId: p.l.id, quantity: p.q, rate: p.rate, description: null, serialNos: serials.length ? serials : null };
+    });
     if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
     void act.run(async () => {
       const body = { supplierInvoiceId: invoice.id, noteDate, reason, reasonText: reasonText || null, notes: notes || null, lines, warehouseId: fromGrn && warehouseId ? warehouseId : null };
@@ -79,11 +82,11 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
         <p className="muted small">
           The note reduces what you owe the supplier and reverses the input GST claimed on these lines; any TDS deducted on the bill is reversed in proportion.
           {c.company.requirePurchaseApproval ? " It needs approval by another user with purchase approval rights." : " It posts when submitted."}
-          {isReturn && " Stock items received on a goods receipt leave the warehouse at the cost they came in at."}
+          {isReturn && " Stock items received on a goods receipt leave the warehouse at the cost they came in at. For serial-tracked items, enter the serial numbers going back, one per unit in the stock unit."}
         </p>
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th>#</th><th>Bill line</th><th className="num">Billed</th><th className="num">Rate billed</th><th className="num">GST %</th><th className="num" style={{ width: 120 }}>Quantity</th><th className="num" style={{ width: 130 }}>Rate</th><th className="num">Taxable</th></tr></thead>
+        <thead><tr><th>#</th><th>Bill line</th><th className="num">Billed</th><th className="num">Rate billed</th><th className="num">GST %</th><th className="num" style={{ width: 120 }}>Quantity</th><th className="num" style={{ width: 130 }}>Rate</th><th className="num">Taxable</th>{fromGrn && <th>Serials (serial-tracked items)</th>}</tr></thead>
         <tbody>{parsed.map((p) => (
           <tr key={p.l.id}><td className="muted">{p.l.lineNo}</td><td>{p.l.description}{p.l.goodsReceiptLineId && <div className="muted small">Received on a goods receipt</div>}</td>
             <td className="num">{qtyFmt(p.l.quantity)}</td><td className="num">{money(netRate(p.l.taxableAmount, p.l.quantity))}</td><td className="num">{p.l.gstRate}</td>
@@ -91,7 +94,9 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], qty: e.target.value } })} /></td>
             <td className="amount"><input aria-label={`Note rate line ${p.l.lineNo}`} inputMode="decimal" value={rows[p.l.id].rate} aria-invalid={p.rate === null}
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], rate: e.target.value } })} /></td>
-            <td className="num">{p.taxable ? money(p.taxable) : ""}</td></tr>
+            <td className="num">{p.taxable ? money(p.taxable) : ""}</td>
+            {fromGrn && <td>{p.l.goodsReceiptLineId && (p.q ?? 0) > 0 && <SerialInput ariaLabel={`Return serials line ${p.l.lineNo}`} value={rows[p.l.id].serials}
+              onChange={(v) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], serials: v } })} needed={null} />}</td>}</tr>
         ))}</tbody>
         <tfoot>
           <tr><td colSpan={7}>Taxable value</td><td className="num">{money(taxable)}</td></tr>

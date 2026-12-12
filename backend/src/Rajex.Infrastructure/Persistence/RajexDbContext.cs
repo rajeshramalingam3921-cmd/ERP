@@ -359,6 +359,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
         ConfigurePurchasing(m);
         ConfigureSales(m);
         ConfigureInventory(m);
+        ConfigureInventoryPhase9(m);
         ConfigureTax(m);
         ConfigureP9Accounting(m);
 

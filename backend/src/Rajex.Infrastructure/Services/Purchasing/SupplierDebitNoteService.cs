@@ -10,12 +10,13 @@ using Rajex.Infrastructure.Services.Inventory;
 
 namespace Rajex.Infrastructure.Services.Purchasing;
 
-public record SupplierDebitNoteLineInput(Guid SupplierInvoiceLineId, decimal Quantity, decimal Rate, [MaxLength(500)] string? Description);
+public record SupplierDebitNoteLineInput(Guid SupplierInvoiceLineId, decimal Quantity, decimal Rate, [MaxLength(500)] string? Description,
+    [MaxLength(10000)] List<string>? SerialNos = null);
 public record SupplierDebitNoteInput(Guid SupplierInvoiceId, DateOnly NoteDate, DebitNoteReason Reason, [MaxLength(500)] string? ReasonText,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SupplierDebitNoteLineInput> Lines, Guid? WarehouseId = null);
 
 public record SupplierDebitNoteLineView(Guid Id, int LineNo, Guid SupplierInvoiceLineId, Guid? GoodsReceiptLineId, Guid? ItemId, Guid AccountId, string Description,
-    decimal Quantity, decimal Rate, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal CostValue);
+    decimal Quantity, decimal Rate, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal CostValue, List<string> SerialNos);
 public record SupplierDebitNoteView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, Guid SupplierInvoiceId, string? InvoiceNumber,
     string SupplierInvoiceNumber, DateOnly NoteDate, DebitNoteReason Reason, string? ReasonText, DebitNoteStatus Status, bool IsInterState, decimal TaxableAmount,
     decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, decimal TdsAmount, decimal PayableAmount, Guid? WarehouseId, string? WarehouseCode,
@@ -334,6 +335,9 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
             .Where(m => m.CompanyId == actor.CompanyId && m.SourceType == Source && m.RelatedLineId != null && grnLineIds.Contains(m.RelatedLineId.Value))
             .Select(m => new { m.RelatedLineId, m.Quantity, m.Value }).ToListAsync(ct);
         var back = returnedRows.GroupBy(r => r.RelatedLineId!.Value).ToDictionary(g => g.Key, g => (Qty: -g.Sum(r => r.Quantity), Value: -g.Sum(r => r.Value)));
+        // Note quantities are in the unit of the purchase order line (e.g. boxes); stock moves in the stock unit.
+        var factors = await (from gl in db.GoodsReceiptLines.AsNoTracking() join pl in db.PurchaseOrderLines.AsNoTracking() on gl.PurchaseOrderLineId equals pl.Id
+                             where grnLineIds.Contains(gl.Id) select new { gl.Id, pl.UnitFactor }).ToDictionaryAsync(x => x.Id, x => x.UnitFactor, ct);
 
         await stock.LockAsync(actor.CompanyId, actor.UserId, stockLines.Select(l => (l.ItemId!.Value, wh)), ct);
         var source = new StockSource(Source, n.Id, n.Number, n.BranchId, n.NoteDate);
@@ -344,13 +348,14 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
                 ?? throw new BusinessRuleException("debit_note.no_stock_receipt", $"Line {l.LineNo}: the goods receipt of this bill line put no stock away.");
             var done = back.GetValueOrDefault(gl);
             var open = rec.Quantity - done.Qty;
-            if (l.Quantity > open)
-                throw new BusinessRuleException("debit_note.over_return", $"Line {l.LineNo}: only {open:0.###} of what was received on the goods receipt can still be returned.");
-            var value = l.Quantity == open ? rec.Value - done.Value : PurchaseRules.Money(rec.Value * l.Quantity / rec.Quantity);
+            var qty = Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, factors.GetValueOrDefault(gl, 1m));
+            if (qty > open)
+                throw new BusinessRuleException("debit_note.over_return", $"Line {l.LineNo}: only {open:0.###} (stock unit) of what was received on the goods receipt can still be returned.");
+            var value = qty == open ? rec.Value - done.Value : PurchaseRules.Money(rec.Value * qty / rec.Quantity);
             var item = itemRefs[l.ItemId!.Value].Item;
-            var m = await stock.ReturnOutAsync(source, new StockOut(item.Id, wh, l.Quantity, rec.BatchNo, l.Id), rec, value, gl, ct);
+            var m = await stock.ReturnOutAsync(source, new StockOut(item.Id, wh, qty, rec.BatchNo, l.Id, Serials: item.TrackSerial ? l.SerialNos : null), rec, value, gl, ct);
             l.CostValue = -m.Value;
-            back[gl] = (done.Qty + l.Quantity, done.Value - m.Value);
+            back[gl] = (done.Qty + qty, done.Value - m.Value);
             result[l.Id] = item.InventoryAccountId ?? throw new BusinessRuleException("debit_note.inventory_account", $"{item.Code} has no inventory ledger.");
         }
         return result;
@@ -370,6 +375,7 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
         var invLines = inv.Lines.ToDictionary(l => l.Id);
         var poLineIds = inv.Lines.Where(l => l.PurchaseOrderLineId is not null).Select(l => l.PurchaseOrderLineId!.Value).ToList();
         var poItems = await db.PurchaseOrderLines.AsNoTracking().Where(l => poLineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.ItemId, ct);
+        var poFactors = await db.PurchaseOrderLines.AsNoTracking().Where(l => poLineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.UnitFactor, ct);
         var itemRefs = await inventory.ItemsAsync(actor.CompanyId, poItems.Values, requireActive: false, ct);
         Guid? ItemOf(SupplierInvoiceLine il) => il.PurchaseOrderLineId is { } p ? poItems.GetValueOrDefault(p) : null;
 
@@ -399,6 +405,13 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
             var item = ItemOf(il);
             if (item is { } iid && input.Reason == DebitNoteReason.PurchaseReturn)
                 Rajex.Domain.Inventory.InventoryRules.ValidateQuantity(l.Quantity, itemRefs[iid].AllowsFraction, no);
+            if (item is { } sid && input.Reason == DebitNoteReason.PurchaseReturn && itemRefs[sid].Item.TrackSerial && il.GoodsReceiptLineId is not null)
+            {
+                var units = Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, il.PurchaseOrderLineId is { } pf ? poFactors.GetValueOrDefault(pf, 1m) : 1m);
+                var given = Rajex.Domain.Inventory.InventoryRules.NormalizeSerials(l.SerialNos, itemRefs[sid].Item.Code, no).Count;
+                if (given != units)
+                    throw new BusinessRuleException("serial.count", $"Line {no}: {itemRefs[sid].Item.Code} is serial-tracked; name exactly one serial per unit returned ({units:0.###} needed, {given} given).");
+            }
             var taxable = PurchaseRules.LineAmount(l.Quantity, l.Rate);
             var gst = PurchaseRules.Gst(taxable, il.GstRate, inv.IsInterState);
             n.Lines.Add(new SupplierDebitNoteLine
@@ -406,6 +419,9 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
                 NoteId = n.Id, LineNo = no, SupplierInvoiceLineId = il.Id, GoodsReceiptLineId = il.GoodsReceiptLineId, ItemId = item, AccountId = il.AccountId,
                 Description = PurchasingSupport.Clean(l.Description, 500) ?? il.Description, Quantity = l.Quantity, Rate = l.Rate, TaxableAmount = taxable,
                 GstRate = il.GstRate, Cgst = gst.Cgst, Sgst = gst.Sgst, Igst = gst.Igst,
+                SerialNos = input.Reason == DebitNoteReason.PurchaseReturn && item is { } si && itemRefs[si].Item.TrackSerial
+                    ? Rajex.Domain.Inventory.InventoryRules.NormalizeSerials(l.SerialNos, itemRefs[si].Item.Code, no)
+                    : (l.SerialNos is { Count: > 0 } ? throw new BusinessRuleException("serial.not_tracked", $"Line {no}: serials are only given when returning serial-tracked items.") : []),
             });
         }
         n.TaxableAmount = n.Lines.Sum(l => l.TaxableAmount);
@@ -436,6 +452,6 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
             n.Status, n.IsInterState, n.TaxableAmount, n.Cgst, n.Sgst, n.Igst, n.TotalAmount, n.TdsAmount, n.PayableAmount, n.WarehouseId,
             n.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null, n.JournalId, n.Notes, n.RejectionReason, n.CreatedBy, n.CreatedAt, n.ApprovedBy, n.ApprovedAt,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new SupplierDebitNoteLineView(l.Id, l.LineNo, l.SupplierInvoiceLineId, l.GoodsReceiptLineId, l.ItemId, l.AccountId,
-                l.Description, l.Quantity, l.Rate, l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.CostValue)).ToList())).ToList();
+                l.Description, l.Quantity, l.Rate, l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.CostValue, l.SerialNos)).ToList())).ToList();
     }
 }

@@ -44,6 +44,8 @@ public class SupplierDebitNoteLine
     /// <summary>Ledger the bill line debited (the item's inventory ledger for stock items).</summary>
     public Guid AccountId { get; set; }
     public string Description { get; set; } = "";
+    /// <summary>Purchase returns of serial-tracked items: the serials that go back, one per stock unit.</summary>
+    public List<string> SerialNos { get; set; } = [];
     public decimal Quantity { get; set; }
     public decimal Rate { get; set; }
     public decimal TaxableAmount { get; set; }

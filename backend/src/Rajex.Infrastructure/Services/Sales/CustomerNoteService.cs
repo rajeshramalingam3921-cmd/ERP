@@ -11,12 +11,14 @@ using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Sales;
 
-public record CustomerNoteLineInput(Guid SalesInvoiceLineId, decimal Quantity, decimal Rate, [MaxLength(500)] string? Description);
+public record CustomerNoteLineInput(Guid SalesInvoiceLineId, decimal Quantity, decimal Rate, [MaxLength(500)] string? Description,
+    [MaxLength(10000)] List<string>? SerialNos = null);
 public record CustomerNoteInput(NoteKind Kind, Guid SalesInvoiceId, DateOnly NoteDate, NoteReason Reason, [MaxLength(500)] string? ReasonText,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<CustomerNoteLineInput> Lines, Guid? WarehouseId = null);
 
 public record CustomerNoteLineView(Guid Id, int LineNo, Guid SalesInvoiceLineId, Guid AccountId, string Description, decimal Quantity, decimal Rate,
-    decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, Guid? ItemId, decimal CostValue, bool PriceIncludesTax = false);
+    decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, Guid? ItemId, decimal CostValue, bool PriceIncludesTax = false,
+    IReadOnlyList<string>? SerialNos = null);
 public record CustomerNoteView(Guid Id, string? Number, NoteKind Kind, Guid BranchId, Guid CustomerId, string CustomerName, Guid SalesInvoiceId,
     string? InvoiceNumber, DateOnly NoteDate, NoteReason Reason, string? ReasonText, NoteStatus Status, bool IsInterState, decimal TaxableAmount,
     decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string AmountInWords, Guid? JournalId, string? Notes, string? RejectionReason,
@@ -288,10 +290,16 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             var a = SalesRules.Price(l.Quantity, l.Rate, 0, il.GstRate, inv.IsInterState, il.PriceIncludesTax);
             var taxable = a.Taxable;
             var gst = a.Gst;
+            var itemRef = il.ItemId is { } iid ? items[iid] : null;
+            var serials = InventorySupport.Serials(itemRef, l.SerialNos, no);
+            if (itemRef is { IsStock: true, Item.TrackSerial: true } && input.Reason == NoteReason.SalesReturn && il.DeliveryLineId is not null)
+                Rajex.Domain.Inventory.InventoryRules.RequireSerialCount(serials, Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, il.UnitFactor), itemRef.Item.Code, no);
+            else if (serials.Count > 0) throw new BusinessRuleException("serial.not_tracked", $"Line {no}: serials are entered only on sales returns of serial-tracked goods.");
             n.Lines.Add(new CustomerNoteLine
             {
                 NoteId = n.Id, LineNo = no, SalesInvoiceLineId = il.Id, ItemId = il.ItemId, AccountId = il.AccountId, Description = SalesSupport.Clean(l.Description, 500) ?? il.Description,
                 Quantity = l.Quantity, Rate = l.Rate, PriceIncludesTax = il.PriceIncludesTax, TaxableAmount = taxable, GstRate = il.GstRate, Cgst = gst.Cgst, Sgst = gst.Sgst, Igst = gst.Igst,
+                SerialNos = serials,
             });
         }
         n.TaxableAmount = n.Lines.Sum(l => l.TaxableAmount);
@@ -335,7 +343,16 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             var il = invLines[l.SalesInvoiceLineId];
             var dl = il.DeliveryLineId!.Value;
             var item = items[il.ItemId!.Value].Item;
-            var left = l.Quantity;
+            var left = Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, il.UnitFactor);
+            var totalQty = left;
+            if (item.TrackSerial)
+            {
+                var issuedIds = issued.Where(m => m.SourceLineId == dl).Select(m => m.Id).ToList();
+                var shipped = await (from x in db.StockMovementSerials join sn in db.SerialNumbers on x.SerialId equals sn.Id
+                                     where issuedIds.Contains(x.MovementId) select sn.SerialNo).ToListAsync(ct);
+                foreach (var sn in l.SerialNos.Where(x => !shipped.Contains(x)))
+                    throw new BusinessRuleException("serial.not_shipped", $"Line {l.LineNo}: serial {sn} of {item.Code} did not leave on the invoiced delivery challan.");
+            }
             foreach (var batch in issued.Where(m => m.SourceLineId == dl).GroupBy(m => m.BatchNo))
             {
                 if (left == 0) break;
@@ -347,13 +364,13 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
                 var q = Math.Min(left, open);
                 var value = q == open ? outValue - back.Value : PurchaseRules.Money(outValue * q / outQty);
                 var expiry = batch.First().ExpiryDate;
-                await stock.ReceiveAsync(source, new StockIn(item.Id, wh, q, value, batch.Key, expiry, l.Id, dl), ct);
+                await stock.ReceiveAsync(source, new StockIn(item.Id, wh, q, value, batch.Key, expiry, l.Id, dl, item.TrackSerial ? l.SerialNos : null), ct);
                 returned[(dl, batch.Key)] = (back.Qty + q, back.Value + value);
                 l.CostValue += value;
                 left -= q;
             }
             if (left > 0)
-                throw new BusinessRuleException("note.over_return", $"Line {l.LineNo}: only {l.Quantity - left:0.###} of {item.Code} left on the delivery challan can be returned.");
+                throw new BusinessRuleException("note.over_return", $"Line {l.LineNo}: only {totalQty - left:0.###} of {item.Code} left on the delivery challan can be returned.");
             inv[item.InventoryAccountId!.Value] = inv.GetValueOrDefault(item.InventoryAccountId!.Value) + l.CostValue;
             cogs[item.CogsAccountId!.Value] = cogs.GetValueOrDefault(item.CogsAccountId!.Value) + l.CostValue;
         }
@@ -381,6 +398,6 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             n.TotalAmount, SalesRules.AmountInWords(n.TotalAmount), n.JournalId, n.Notes, n.RejectionReason, n.CreatedBy, n.CreatedAt, n.ApprovedBy, n.ApprovedAt,
             n.WarehouseId, n.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new CustomerNoteLineView(l.Id, l.LineNo, l.SalesInvoiceLineId, l.AccountId, l.Description, l.Quantity, l.Rate,
-                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, l.CostValue, l.PriceIncludesTax)).ToList())).ToList();
+                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, l.CostValue, l.PriceIncludesTax, l.SerialNos)).ToList())).ToList();
     }
 }

@@ -49,6 +49,9 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view" },
     { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view" },
     { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view" },
+    { href: "inventory/in-transit", label: "Goods in transit", icon: "⇢", perm: "inventory.view" },
+    { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
+    { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view" },
   ] },
   { section: "Tax", items: [
     { href: "tax", label: "Tax setup", icon: "%", perm: "tax.view" },

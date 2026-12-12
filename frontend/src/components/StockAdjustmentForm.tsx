@@ -7,12 +7,12 @@ import { useAction } from "@/lib/hooks";
 import { ADJUSTMENT_KINDS, type StockAdjustment } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { AccountSelect } from "./purchasing";
-import { defaultWarehouseId, ItemSelect, useItems, useWarehouses, WarehouseSelect } from "./inventory";
+import { defaultWarehouseId, ItemSelect, parseSerials, SerialPick, useItems, useWarehouses, WarehouseSelect } from "./inventory";
 
 type Kind = (typeof ADJUSTMENT_KINDS)[number];
-type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string };
+type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string; serials: string };
 let k = 0;
-const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "" });
+const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "", serials: "" });
 
 const HELP: Record<Kind, string> = {
   Opening: "Stock on hand when you start using Pro ERP. Enter quantity and unit cost; the value is posted against the opening-balance account.",
@@ -33,7 +33,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
   const [reason, setReason] = useState(existing?.reason ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [rows, setRows] = useState<Row[]>(() => existing ? existing.lines.map((l) => ({ key: ++k, itemId: l.itemId, quantity: String(l.quantity),
-    unitCost: l.unitCost === null ? "" : String(l.unitCost), batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "" })) : [blank()]);
+    unitCost: l.unitCost === null ? "" : String(l.unitCost), batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "", serials: (l.serialNos ?? []).join("\n") })) : [blank()]);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
   const wh = warehouseId || defaultWarehouseId(warehouses);
@@ -43,6 +43,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
   const stockItems = items.filter((i) => i.type === "Stock");
   const parsed = rows.map((r) => ({ item: items.find((i) => i.id === r.itemId), q: parseDecimal(r.quantity, 3), cost: r.unitCost.trim() === "" ? null : parseDecimal(r.unitCost, 4) }));
   const value = inward ? sumPaise(parsed.map((p) => (p.q && p.cost ? lineAmount(p.q, p.cost) : 0))) : null;
+  const serialised = parsed.some((p) => p.item?.trackSerial);
   const offsets = c.accounts.filter((a) => !a.isGroup && a.isActive && !NOT_OFFSET.has(a.subtype));
 
   const save = () => {
@@ -57,12 +58,15 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
       if (r.unitCost.trim() && p.cost === null) return act.setError(`Line ${i + 1}: unit cost must be a number (max 4 decimals).`);
       if (inward && p.item.trackBatch && !r.batchNo.trim()) return act.setError(`Line ${i + 1}: ${p.item.code} is batch-tracked; enter the batch number.`);
       if (inward && p.item.trackExpiry && !r.expiryDate) return act.setError(`Line ${i + 1}: ${p.item.code} needs an expiry date.`);
+      if (p.item.trackSerial && kind === "Count") return act.setError(`Line ${i + 1}: ${p.item.code} is serial-tracked; count it with receipts and issues that name the serials.`);
+      if (p.item.trackSerial && parseSerials(r.serials).length !== p.q) return act.setError(`Line ${i + 1}: ${p.item.code} is serial-tracked; enter exactly one serial per unit.`);
     }
     void act.run(async () => {
       const body = { warehouseId: wh, kind, adjustmentDate: adjDate, offsetAccountId: (kind === "Receipt" || kind === "Issue") && offset ? offset : null,
         reason: reason.trim(), notes: notes.trim() || null,
         lines: rows.map((r, i) => ({ itemId: r.itemId, quantity: parsed[i].q, unitCost: costed ? parsed[i].cost : null,
-          batchNo: r.batchNo.trim() || null, expiryDate: inward || kind === "Count" ? r.expiryDate || null : null })) };
+          batchNo: r.batchNo.trim() || null, expiryDate: inward || kind === "Count" ? r.expiryDate || null : null,
+          serialNos: parsed[i].item?.trackSerial ? parseSerials(r.serials) : null })) };
       onSaved(existing
         ? await api<StockAdjustment>(`${c.base}/stock-adjustments/${existing.id}`, { method: "PUT", body })
         : await api<StockAdjustment>(`${c.base}/stock-adjustments`, { method: "POST", body, headers: { "Idempotency-Key": key.current } }));
@@ -86,7 +90,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
       <div className="card"><div className="table-wrap"><table className="lines-table">
         <thead><tr><th>#</th><th style={{ minWidth: 220 }}>Item</th><th className="num">{kind === "Count" ? "Counted qty" : "Quantity"}</th>
           {costed && <th className="num">{kind === "Count" ? "Unit cost (gains)" : "Unit cost"}</th>}<th>Batch</th>{(inward || kind === "Count") && <th>Expiry</th>}
-          {inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}<th /></tr></thead>
+          {serialised && <th>Serial numbers</th>}{inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}<th /></tr></thead>
         <tbody>{rows.map((r, i) => {
           const p = parsed[i];
           return (
@@ -98,13 +102,15 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
               {costed && <td className="amount"><input aria-label={`Line ${i + 1} unit cost`} inputMode="decimal" value={r.unitCost} placeholder={kind === "Count" ? "average" : ""} onChange={(e) => upd(r.key, { unitCost: e.target.value })} /></td>}
               <td style={{ width: 120 }}><input aria-label={`Line ${i + 1} batch`} value={r.batchNo} disabled={!p.item?.trackBatch} placeholder={p.item?.trackBatch && !inward ? "FEFO" : ""} onChange={(e) => upd(r.key, { batchNo: e.target.value })} maxLength={40} /></td>
               {(inward || kind === "Count") && <td style={{ width: 150 }}><input type="date" aria-label={`Line ${i + 1} expiry`} value={r.expiryDate} disabled={!p.item?.trackExpiry} onChange={(e) => upd(r.key, { expiryDate: e.target.value })} /></td>}
+              {serialised && <td>{p.item?.trackSerial && <SerialPick itemId={r.itemId} warehouseId={inward ? null : wh} ariaLabel={`Line ${i + 1} serials`} value={r.serials}
+                onChange={(v) => upd(r.key, { serials: v })} needed={p.q} />}</td>}
               {inward && <td className="num">{p.q && p.cost ? money(lineAmount(p.q, p.cost)) : ""}</td>}
               {!inward && <td className="num muted">{p.item ? `${qtyFmt(p.item.onHand)} (all warehouses)` : ""}</td>}
               <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
             </tr>
           );
         })}</tbody>
-        {inward && <tfoot><tr><td colSpan={6}>Total value</td><td className="num"><strong>{money(value)}</strong></td><td /></tr></tfoot>}
+        {inward && <tfoot><tr><td colSpan={serialised ? 7 : 6}>Total value</td><td className="num"><strong>{money(value)}</strong></td><td /></tr></tfoot>}
       </table></div>
         <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank()])}>+ Add line</Button></div>
       </div>

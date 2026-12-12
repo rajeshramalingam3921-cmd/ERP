@@ -87,6 +87,7 @@ public class SalesOrdersController(SalesOrderService svc) : PurchasingController
     [HttpPut("{id:guid}")] public Task<SalesOrderView> Update(Guid companyId, Guid id, SalesOrderInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/submit")] public Task<SalesOrderView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
     [HttpPost("{id:guid}/approve")] public Task<SalesOrderView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reserve-stock")] public Task<SalesOrderView> ReserveStock(Guid companyId, Guid id, CancellationToken ct) => svc.ReserveStockAsync(Actor, id, ct);
     [HttpPost("{id:guid}/reject")] public Task<SalesOrderView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<SalesOrderView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
 }

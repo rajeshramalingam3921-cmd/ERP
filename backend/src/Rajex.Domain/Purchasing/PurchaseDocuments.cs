@@ -75,6 +75,8 @@ public class PurchaseOrderLine
     public Guid AccountId { get; set; }
     public decimal Quantity { get; set; }
     public string Uom { get; set; } = "NOS";
+    /// <summary>Stock units per one <see cref="Uom"/> (1 unless the line uses an alternate unit of the item).</summary>
+    public decimal UnitFactor { get; set; } = 1;
     public decimal Rate { get; set; }
     public decimal GstRate { get; set; }
     public decimal TaxableAmount { get; set; }
@@ -106,6 +108,8 @@ public class GoodsReceiptLine
     public decimal Quantity { get; set; }
     public string? BatchNo { get; set; }
     public DateOnly? ExpiryDate { get; set; }
+    /// <summary>Serial-tracked items: exactly one serial per stock unit received.</summary>
+    public List<string> SerialNos { get; set; } = [];
     /// <summary>PO rate at receipt; GRNI is accrued at this rate.</summary>
     public decimal Rate { get; set; }
     public decimal Amount { get; set; }

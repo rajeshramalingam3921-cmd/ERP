@@ -6,7 +6,10 @@ public enum ItemType { Stock, Service }
 public enum ValuationMethod { WeightedAverage, Fifo }
 public enum StockAdjustmentKind { Opening, Receipt, Issue, Count }
 public enum StockAdjustmentStatus { Draft, PendingApproval, Posted, Cancelled }
-public enum StockTransferStatus { Draft, Posted, Cancelled }
+/// <summary>Posted = one-step transfer done; InTransit = two-step transfer dispatched, waiting (partly) for receipt; Received = two-step closed.</summary>
+public enum StockTransferStatus { Draft, Posted, Cancelled, InTransit, Received }
+/// <summary>OneStep: stock leaves and arrives at once (no journal). TwoStep: dispatch to goods in transit, then receive (journals through the transit ledger).</summary>
+public enum StockTransferMode { OneStep, TwoStep }
 
 public class Unit : Entity, ICompanyOwned
 {
@@ -47,6 +50,8 @@ public class Item : Entity, ICompanyOwned
     public decimal? PurchaseRate { get; set; }
     public bool TrackBatch { get; set; }
     public bool TrackExpiry { get; set; }
+    /// <summary>Every unit carries a serial number (whole-number unit, not combined with batch tracking).</summary>
+    public bool TrackSerial { get; set; }
     public decimal ReorderLevel { get; set; }
     public decimal ReorderQuantity { get; set; }
     /// <summary>Stock items: the inventory (asset) ledger that carries their value.</summary>
@@ -191,6 +196,8 @@ public class StockAdjustmentLine
     public decimal? UnitCost { get; set; }
     public string? BatchNo { get; set; }
     public DateOnly? ExpiryDate { get; set; }
+    /// <summary>Serial-tracked items: one serial per unit moved (inward lines: new serials; issues: serials in stock).</summary>
+    public List<string> SerialNos { get; set; } = [];
     /// <summary>Count: book quantity when posted.</summary>
     public decimal? BookQuantity { get; set; }
     /// <summary>Signed quantity actually moved when posted.</summary>
@@ -206,6 +213,7 @@ public class StockAdjustmentLine
 public class StockTransfer : Entity, ICompanyOwned
 {
     public Guid CompanyId { get; set; }
+    public StockTransferMode Mode { get; set; }
     public Guid BranchId { get; set; }
     public Guid FromWarehouseId { get; set; }
     public Guid ToWarehouseId { get; set; }
@@ -216,6 +224,15 @@ public class StockTransfer : Entity, ICompanyOwned
     public decimal TotalValue { get; set; }
     public Guid? PostedBy { get; set; }
     public DateTimeOffset? PostedAt { get; set; }
+    /// <summary>Two-step: Dr goods in transit / Cr inventory, posted at dispatch in the source branch.</summary>
+    public Guid? DispatchJournalId { get; set; }
+    /// <summary>Two-step: quantity never received, written off by an approver (Dr adjustment ledger / Cr goods in transit).</summary>
+    public Guid? ShortageJournalId { get; set; }
+    public Guid? ShortageAccountId { get; set; }
+    public decimal ShortageValue { get; set; }
+    public string? ShortageReason { get; set; }
+    public Guid? ShortageApprovedBy { get; set; }
+    public DateTimeOffset? ShortageApprovedAt { get; set; }
     public string? IdempotencyKey { get; set; }
     public uint Version { get; set; }
     public List<StockTransferLine> Lines { get; set; } = [];
@@ -229,5 +246,13 @@ public class StockTransferLine
     public Guid ItemId { get; set; }
     public decimal Quantity { get; set; }
     public string? BatchNo { get; set; }
+    public List<string> SerialNos { get; set; } = [];
+    /// <summary>Value that left the source warehouse.</summary>
     public decimal PostedValue { get; set; }
+    /// <summary>Two-step: quantity and value received at the destination so far.</summary>
+    public decimal ReceivedQuantity { get; set; }
+    public decimal ReceivedValue { get; set; }
+    /// <summary>Two-step: quantity and value written off as lost in transit.</summary>
+    public decimal ShortageQuantity { get; set; }
+    public decimal ShortageValue { get; set; }
 }

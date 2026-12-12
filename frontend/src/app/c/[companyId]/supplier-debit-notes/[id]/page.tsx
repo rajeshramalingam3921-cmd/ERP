@@ -61,7 +61,7 @@ export default function SupplierDebitNoteDetail() {
           <div className="table-wrap"><table>
             <thead><tr><th>#</th><th>Description</th><th>Ledger</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">GST %</th><th className="num">Taxable</th>{posted && n.reason === "PurchaseReturn" && <th className="num">Stock cost</th>}</tr></thead>
             <tbody>{n.lines.map((l) => (
-              <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="small">{accName(l.accountId)}</td><td className="num">{qtyFmt(l.quantity)}</td>
+              <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}{l.serialNos && l.serialNos.length > 0 && <div className="muted small">Serials: {l.serialNos.join(", ")}</div>}</td><td className="small">{accName(l.accountId)}</td><td className="num">{qtyFmt(l.quantity)}</td>
                 <td className="num">{money(l.rate)}</td><td className="num">{l.gstRate}</td><td className="num">{money(l.taxableAmount)}</td>
                 {posted && n.reason === "PurchaseReturn" && <td className="num">{l.costValue ? money(l.costValue) : "—"}</td>}</tr>
             ))}</tbody>

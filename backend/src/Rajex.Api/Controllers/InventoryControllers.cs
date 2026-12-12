@@ -95,6 +95,54 @@ public class StockTransfersController(StockTransferService svc) : PurchasingCont
     [HttpPut("{id:guid}")] public Task<StockTransferView> Update(Guid companyId, Guid id, StockTransferInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/post")] public Task<StockTransferView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
     [HttpPost("{id:guid}/cancel")] public Task<StockTransferView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+
+    /// <summary>Two-step transfers: receive (part of) the goods at the destination.</summary>
+    [HttpPost("{id:guid}/receive")]
+    public Task<StockTransferView> Receive(Guid companyId, Guid id, StockTransferReceiveInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct) =>
+        svc.ReceiveAsync(Actor, id, b, Key(key), ct);
+
+    /// <summary>Two-step transfers: an approver writes off what never arrived.</summary>
+    [HttpPost("{id:guid}/write-off-shortage")]
+    public Task<StockTransferView> WriteOffShortage(Guid companyId, Guid id, StockTransferShortageInput b, CancellationToken ct) => svc.WriteOffShortageAsync(Actor, id, b, ct);
+
+    [HttpGet("~/api/v1/companies/{companyId:guid}/inventory/in-transit")]
+    public Task<InTransitReport> InTransit(Guid companyId, CancellationToken ct) => svc.InTransitAsync(Actor, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/landed-costs")]
+public class LandedCostsController(LandedCostService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<LandedCostView>> List(Guid companyId, [FromQuery] LandedCostStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<LandedCostView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<LandedCostView>> Create(Guid companyId, LandedCostInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<LandedCostView> Update(Guid companyId, Guid id, LandedCostInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/post")] public Task<LandedCostView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<LandedCostView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/serial-numbers")]
+public class SerialNumbersController(SerialNumberService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<SerialView>> List(Guid companyId, [FromQuery] Guid? itemId, [FromQuery] Guid? warehouseId, [FromQuery] SerialStatus? status, [FromQuery] string? search,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 100, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, itemId, warehouseId, status, search, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("history")]
+    public Task<List<SerialHistory>> History(Guid companyId, [FromQuery] string serialNo, [FromQuery] Guid? itemId, CancellationToken ct) =>
+        svc.HistoryAsync(Actor, serialNo, itemId, ct);
 }
 
 [ApiController, Authorize, CompanyAccess]

@@ -47,7 +47,9 @@ export default function GoodsReceiptDetail() {
         <div className="table-wrap"><table>
           <thead><tr><th>#</th><th>Description</th><th className="num">Qty</th><th>UoM</th><th className="num">PO rate</th><th className="num">Value</th><th className="num">Invoiced qty</th>{batched && <><th>Batch</th><th>Expiry</th></>}</tr></thead>
           <tbody>{g.lines.map((l) => (
-            <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="num">{qtyFmt(l.quantity)}</td><td>{l.uom}</td>
+            <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}
+              {(l.unitFactor ?? 1) !== 1 && l.stockQuantity !== undefined && <div className="muted small">= {qtyFmt(l.stockQuantity)} in stock units (1 {l.uom} = {qtyFmt(l.unitFactor ?? 1)})</div>}
+              {(l.serialNos ?? []).length > 0 && <div className="mono small">Serials: {(l.serialNos ?? []).join(", ")}</div>}</td><td className="num">{qtyFmt(l.quantity)}</td><td>{l.uom}</td>
               <td className="num">{money(l.rate)}</td><td className="num">{money(l.amount)}</td><td className="num">{qtyFmt(l.invoicedQuantity)}</td>{batched && <><td className="mono">{l.batchNo}</td><td>{date(l.expiryDate)}</td></>}</tr>
           ))}</tbody>
           <tfoot><tr><td colSpan={5}>Total</td><td className="num">{money(g.totalAmount)}</td><td />{batched && <><td /><td /></>}</tr></tfoot>
