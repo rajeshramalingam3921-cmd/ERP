@@ -7,21 +7,23 @@ Integrated business management for Indian small, medium and large businesses.
 > app's bundle id (`in.rajex.rajex_mobile`). Changing those would sign every user out, break existing deployment
 > configuration and make the phone app a different app to the app stores, so they are kept on purpose.
 
-> **Status: Phases 1–11 delivered — not yet deployed to production.**
+> **Status: Phases 1–12 delivered — ready for staging/production deployment.**
 > Core accounting (GL, contra vouchers, budgets, cash flow, year-end closing, bank reconciliation, cost-centre P&amp;L,
-> multi-currency &amp; forex gain/loss), procure-to-pay (requisitions, supplier quotations, POs, GRNs, 3-way matched
-> bills with RCM, payments with CTS-2010 cheque printing, purchase returns/debit notes, landed cost), order-to-cash
-> (CRM leads/pipeline &amp; AMC service tickets, customers, tiered price lists, quotations, sales orders, deliveries,
-> GST/TCS tax invoices, Retail POS with 80mm thermal receipts, receipts, overdue bill interest calculation, credit/debit
-> notes, refunds), inventory (multi-warehouse, warehouse bins, FIFO/weighted-average, batches/expiry, serial numbers,
-> alternate units, two-step transfers, hard reservations), manufacturing (BOMs, production/work orders with WIP
-> accounting, MRP), Indian tax compliance (effective-dated GST/TDS, RCM, TCS, GSTR-1 JSON, GSTR-3B summary, GSTR-2B
-> reconciliation), HR/payroll (attendance, payslips, provisions, full &amp; final settlement), fixed assets, Tally-style
-> keyboard shortcuts (`Alt+G`, `F4`–`F9`), bulk CSV master import, multi-level approval workflows, server-side document
-> PDFs, Excel/PDF exports, notifications, SHA-256 verified attachments, Flutter mobile app, TOTP 2FA and production
-> deployment/backup automation all work end to end. **E-invoice / e-way bill and live bank feeds remain provider
-> interfaces (no external provider connected — nothing is simulated).** See [docs/STATUS.md](docs/STATUS.md) and
-> [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) for verification details and owner go-live actions.
+> multi-currency &amp; forex gain/loss, multi-company group consolidation with eliminations), procure-to-pay
+> (requisitions, supplier quotations, POs, GRNs, 3-way matched bills with RCM, payments with CTS-2010 cheque printing,
+> purchase returns/debit notes, landed cost), order-to-cash (CRM leads/pipeline &amp; AMC service tickets, customers,
+> tiered price lists, quotations, sales orders, deliveries, GST/TCS tax invoices, Retail POS with 80mm thermal receipts,
+> receipts, overdue bill interest calculation, credit/debit notes, refunds), inventory (multi-warehouse, warehouse bins,
+> FIFO/weighted-average, batches/expiry, serial numbers, alternate units, two-step transfers, hard reservations),
+> manufacturing &amp; projects (BOMs, production/work orders with WIP accounting, MRP, job work / subcontracting with
+> GST ITC-04, project/job costing &amp; milestones), Indian tax compliance (effective-dated GST/TDS, RCM, TCS, GSTR-1
+> JSON, GSTR-3B summary, GSTR-2B reconciliation, ITC-04), HR/payroll (attendance, payslips, provisions, full &amp; final
+> settlement), fixed assets, Tally-style keyboard shortcuts (`Alt+G`, `F4`–`F9`), bulk CSV &amp; Tally XML import/export,
+> multi-level approval workflows, server-side document PDFs, Excel/PDF exports, notifications, SHA-256 verified
+> attachments, Flutter mobile app (Dashboard, Approvals, Notifications, CRM &amp; POS), TOTP 2FA and production
+> deployment/preflight/backup automation all work end to end. **E-invoice / e-way bill and live bank feeds remain
+> provider interfaces (no external provider connected — nothing is simulated).** See [docs/STATUS.md](docs/STATUS.md)
+> and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) for verification details and owner go-live actions.
 
 | Layer | Technology |
 |---|---|

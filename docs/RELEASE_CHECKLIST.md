@@ -47,6 +47,16 @@ Not verifiable here:
   policy, and iOS needs macOS with Xcode.
 - Anything on real servers, domains or providers.
 
+## A1. Phases 9–12 Enterprise Upgrades verified
+
+Following Phase 8, Phases 9–12 added full TallyPrime & SAP enterprise workflows (Contra, Refunds, Landed Cost, 2FA, GSTR-1/3B/2B, RCM/TCS, Price Lists, Bulk CSV & Tally XML Import/Export, Document PDFs, Cost-Centre P&L, Multi-Currency/Forex, Manufacturing BOM/Work Orders/MRP, Warehouse Bins, Multi-Level Workflows, Retail POS + 80mm thermal PDF, CRM Leads/Pipeline & AMC Service Tickets, CTS-2010 Cheque PDF, Overdue Interest, Job Work / GST ITC-04, Project/Job Costing, Multi-Company Group Consolidation, Playwright E2E coverage, and Mobile CRM/POS screens):
+
+- `dotnet build backend/Rajex.sln -warnaserror`: **0 warnings, 0 errors**
+- `dotnet ef migrations has-pending-model-changes`: **0 pending changes** (`Phase10TallySap`, `Phase11PosCrm`, `Phase12Enterprise`)
+- Backend PostgreSQL 16 integration + unit suite: **375 passed, 0 failed, 0 skipped**
+- Web (`npm run lint && npm run typecheck && npm run build`): **clean** (136+ routes)
+- Preflight helper added: `./scripts/preflight-v1.sh deploy/env/production.env --production`
+
 ## B. Before go-live: owner actions
 
 Tick each item only when it has been done and checked on the real system.
@@ -54,6 +64,7 @@ Tick each item only when it has been done and checked on the real system.
 ### B1. Code and CI
 - [ ] The latest GitHub CI run on the release commit is green in all jobs: backend, frontend, mobile, e2e, deploy.
 - [ ] The release branch is reviewed and merged by you. Merging was not done here and needs your approval.
+- [ ] Run `./scripts/preflight-v1.sh deploy/env/production.env --production` on the host and resolve every `[FAIL]`.
 - [ ] A release tag is made (for example `v1.0.0`). Images are built from it with `scripts/build-images.sh v1.0.0 --push`
       to your registry.
 

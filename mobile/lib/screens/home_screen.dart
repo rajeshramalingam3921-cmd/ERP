@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/common.dart';
 import 'approvals_screen.dart';
+import 'crm_pos_screen.dart';
 import 'dashboard_screen.dart';
 import 'devices_screen.dart';
 import 'notifications_screen.dart';
@@ -65,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const DashboardScreen(),
           const ApprovalsScreen(),
           NotificationsScreen(onUnreadChanged: (n) => setState(() => _unread = n)),
+          const CrmPosHubScreen(),
         ]),
       ),
       bottomNavigationBar: NavigationBar(
@@ -81,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIcon: const Icon(Icons.notifications),
             label: 'Notifications',
           ),
+          const NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'CRM & POS'),
         ],
       ),
     );

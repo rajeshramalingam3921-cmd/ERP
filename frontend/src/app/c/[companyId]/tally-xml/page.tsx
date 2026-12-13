@@ -1,0 +1,129 @@
+"use client";
+import { useState } from "react";
+import { api, download } from "@/lib/api";
+import { useCompany } from "@/lib/company";
+import { fyRange } from "@/lib/format";
+import { useAction } from "@/lib/hooks";
+import type { TallyXmlImportResult } from "@/lib/phase12Types";
+import { Alert, Button, Field, PageHeader } from "@/components/ui";
+
+const SAMPLE_XML = `<ENVELOPE>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDATA>
+        <TALLYMESSAGE>
+          <LEDGER NAME="Sample Tally Customer" ACTION="Create">
+            <PARENT>Sundry Debtors</PARENT>
+            <LEDSTATENAME>33</LEDSTATENAME>
+          </LEDGER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+
+export default function TallyXmlPage() {
+  const c = useCompany();
+  const def = fyRange(c.company.financialYearStartMonth);
+  const [from, setFrom] = useState(def.from);
+  const [to, setTo] = useState(def.to);
+  const [xmlContent, setXmlContent] = useState("");
+  const [skipExisting, setSkipExisting] = useState(true);
+  const [result, setResult] = useState<TallyXmlImportResult | null>(null);
+  const act = useAction();
+
+  const onFile = async (file: File | null) => {
+    if (!file) return;
+    setXmlContent(await file.text());
+  };
+
+  const runImport = (dryRun: boolean) => act.run(async () => {
+    const r = await api<TallyXmlImportResult>(`${c.base}/tally-xml/import/masters`, {
+      method: "POST",
+      body: JSON.stringify({ xmlContent, dryRun, skipExisting }),
+    });
+    setResult(r);
+  }, dryRun ? "Tally XML dry-run completed." : "Tally XML masters imported.");
+
+  return (
+    <>
+      <PageHeader title="Tally XML Import & Export" subtitle="Direct TallyPrime / Tally.ERP 9 XML exchange for Masters and Vouchers" />
+      <Alert kind="error">{act.error}</Alert>
+      <Alert kind="success">{act.notice}</Alert>
+
+      <div className="grid grid-2">
+        <div className="card">
+          <div className="card-head"><h2>Export to TallyPrime XML</h2></div>
+          <div className="card-body">
+            <p className="muted small">Download genuine Tally Import Envelope XML files ready for <strong>Gateway of Tally → Import Data</strong>.</p>
+            <div style={{ marginBottom: 16 }}>
+              <Button variant="primary" busy={act.busy}
+                onClick={() => void act.run(() => download(`${c.base}/tally-xml/export/masters`, `tally-masters_${c.company.code}.xml`))}>
+                Export Masters XML (Ledgers, Parties, Stock Items)
+              </Button>
+            </div>
+            <hr />
+            <div className="grid grid-2" style={{ marginTop: 12 }}>
+              <Field label="Vouchers from"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+              <Field label="Vouchers to"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <Button variant="ghost" busy={act.busy}
+                onClick={() => void act.run(() => download(`${c.base}/tally-xml/export/vouchers?from=${from}&to=${to}`, `tally-vouchers_${c.company.code}_${from}_${to}.xml`))}>
+                Export Posted Vouchers XML
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head">
+            <h2>Import Masters from Tally XML</h2>
+            <Button variant="ghost" onClick={() => setXmlContent(SAMPLE_XML)}>Load sample</Button>
+          </div>
+          <div className="card-body">
+            <Field label="Upload Tally .xml file">
+              <input type="file" accept=".xml,text/xml,application/xml" onChange={(e) => void onFile(e.target.files?.[0] ?? null)} />
+            </Field>
+            <Field label="Tally XML content">
+              <textarea rows={8} className="mono small" value={xmlContent} onChange={(e) => setXmlContent(e.target.value)}
+                placeholder="Paste <ENVELOPE>…</ENVELOPE> exported from TallyPrime" />
+            </Field>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+              <input type="checkbox" checked={skipExisting} onChange={(e) => setSkipExisting(e.target.checked)} />
+              <span>Skip duplicate codes / ledger names</span>
+            </label>
+            <div className="btn-row">
+              <Button variant="ghost" busy={act.busy} disabled={!xmlContent.trim()} onClick={() => void runImport(true)}>Validate (Dry Run)</Button>
+              <Button variant="primary" busy={act.busy} disabled={!xmlContent.trim()} onClick={() => void runImport(false)}>Import Masters</Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {result && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <div className="card-head"><h2>{result.dryRun ? "Dry-Run Validation Result" : "Import Summary"}</h2></div>
+          <div className="card-body">
+            <div className="grid grid-3" style={{ marginBottom: 12 }}>
+              <div><div className="muted small">Accounts</div><strong>{result.accountsImported}</strong></div>
+              <div><div className="muted small">Customers (Debtors)</div><strong>{result.customersImported}</strong></div>
+              <div><div className="muted small">Suppliers (Creditors)</div><strong>{result.suppliersImported}</strong></div>
+              <div><div className="muted small">Stock Items</div><strong>{result.itemsImported}</strong></div>
+              <div><div className="muted small">Skipped Duplicates</div><strong>{result.skippedDuplicates}</strong></div>
+              <div><div className="muted small">Errors</div><strong>{result.errors.length}</strong></div>
+            </div>
+            {result.errors.length > 0 && (
+              <div className="table-wrap"><table>
+                <thead><tr><th>#</th><th>Type</th><th>Name</th><th>Error</th></tr></thead>
+                <tbody>{result.errors.map((e, i) => (
+                  <tr key={i}><td>{e.index}</td><td>{e.kind}</td><td>{e.name}</td><td>{e.message}</td></tr>
+                ))}</tbody>
+              </table></div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

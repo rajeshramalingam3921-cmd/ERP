@@ -487,6 +487,29 @@ Delivered end-to-end with migration `Phase11PosCrm` (tables `crm_leads`, `crm_le
 | Backend tests (`dotnet test`) on PostgreSQL 16 | **372 passed, 0 failed, 0 skipped** (all 369 existing + 3 end-to-end Phase 11 integration suites) |
 | Web (`npm run lint`, `npm run typecheck`, `npm run build`) | **Clean** (all 132+ routes compiled) |
 
+## 7f. Phase 12 — Tally XML, Job Work (ITC-04), Project Costing, Group Consolidation, E2E & Mobile CRM/POS: delivered
+
+Delivered end-to-end with migration `Phase12Enterprise` (tables `job_work_orders`, `job_work_issue_lines`, `job_work_receipts`, `projects`, `project_milestones`, plus system ledger backfill `1149 Stock with Job Worker`):
+
+| Area | Delivered |
+|---|---|
+| Tally XML Import & Export | Genuine TallyPrime / Tally.ERP 9 `<ENVELOPE>` XML export for Masters (Units, Ledgers, Sundry Debtors/Creditors, Stock Items) and Posted Vouchers (`ISDEEMEDPOSITIVE` Debit negative / Credit positive), plus dry-run & atomic Tally XML master import through domain services + UI (`/tally-xml`) |
+| Job Work / Subcontracting & GST ITC-04 | GST Section 143 job work challans (`Draft → Dispatched → PartiallyReceived → Completed`), issuing raw materials via `StockEngine` into `1149 Stock with Job Worker` (`Dr 1149 / Cr 1140`), receiving finished goods with optional processing charges (`Dr 1140 / Cr 1149 + Processing`), 1-year / 3-year statutory return deadline tracking, and GST ITC-04 register with CSV/Excel/PDF exports + UI (`/job-work`) |
+| Project / Job Costing | Turnkey project master, billing milestones, and live GL Cost-Centre Profitability P&L (`ActualRevenue`, `ActualCost`, `GrossMargin`, `MarginPercent`, `BudgetVariance`) with CSV/Excel/PDF exports + UI (`/projects`) |
+| Multi-Company Consolidation (SAP Group Reporting) | Cross-company Trial Balance, Profit & Loss, and Balance Sheet (`POST /api/v1/consolidation`) enforcing per-company `reports.view` access, per-company breakdown columns, optional inter-company eliminations, and Current Period Profit roll-up so consolidated Balance Sheets balance + UI (`/reports/consolidation`) |
+| Browser E2E & Mobile CRM/POS | Added Playwright browser E2E suite (`frontend/e2e/p10-12-enterprise.spec.ts`) covering Tally `Alt+G`, CRM Lead→Customer conversion, Tally XML import, Projects, and Consolidation; added **CRM & POS** 4th tab to Flutter mobile app (`mobile/lib/screens/crm_pos_screen.dart` + widget tests `mobile/test/crm_pos_test.dart`) for Mobile CRM Leads, Service/AMC Tickets, and Retail POS Quick Billing |
+| Go-Live v1.0.0 Preflight | Added executable `scripts/preflight-v1.sh` validating env permissions (`chmod 600`), secret entropy, placeholders, ACME TLS email, backup directory, and Docker readiness without printing secrets, and updated `docs/RELEASE_CHECKLIST.md` |
+
+### Phase 12 verification (this session)
+
+| Check | Result |
+|---|---|
+| `dotnet ef migrations has-pending-model-changes` | No pending changes (`Phase12Enterprise`) |
+| `dotnet build Rajex.sln -warnaserror` | **0 warnings, 0 errors** |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **375 passed, 0 failed, 0 skipped** (all 372 existing + 3 end-to-end Phase 12 integration suites) |
+| Web (`npm run lint`, `npm run typecheck`, `npm run build`) | **Clean** (all 136+ routes compiled) |
+| Preflight script (`bash -n` & smoke test on example env) | **Passed** |
+
 ## 8. Verification actually performed (this session, end of Phase 6)
 
 | Check | Result |

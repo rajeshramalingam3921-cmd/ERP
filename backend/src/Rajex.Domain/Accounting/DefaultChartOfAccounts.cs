@@ -21,6 +21,7 @@ public static class DefaultChartOfAccounts
         new("1145", "Goods in Transit", AccountType.Asset, "1100", false, AccountSubtype.GoodsInTransit),
         new("1146", "Landed Cost Clearing", AccountType.Asset, "1100", false, AccountSubtype.LandedCostClearing),
         new("1148", "Work in Progress (Manufacturing)", AccountType.Asset, "1100", false, AccountSubtype.WorkInProgress),
+        new("1149", "Stock with Job Worker", AccountType.Asset, "1100", false, AccountSubtype.JobWorkStock),
         new("1150", "Advances and Prepayments", AccountType.Asset, "1100", false),
         new("1160", "GST Input Tax Credit", AccountType.Asset, "1100", true),
         new("1161", "Input CGST", AccountType.Asset, "1160", false, AccountSubtype.InputCgst),
