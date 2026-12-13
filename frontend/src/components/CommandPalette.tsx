@@ -23,6 +23,7 @@ const QUICK_VOUCHERS: CommandEntry[] = [
   { id: "v-so", section: "Quick Vouchers (Tally Keys)", label: "New Sales Order", href: "sales-orders/new", keywords: "order customer", perm: "sales.create" },
   { id: "v-po", section: "Quick Vouchers (Tally Keys)", label: "New Purchase Order", href: "purchase-orders/new", keywords: "order vendor", perm: "purchase.create" },
   { id: "v-quote", section: "Quick Vouchers (Tally Keys)", label: "New Quotation", href: "quotations/new", keywords: "estimate quote", perm: "sales.create" },
+  { id: "v-pos", section: "Quick Vouchers (Tally Keys)", label: "Open Retail POS Counter", href: "pos", keywords: "pos billing barcode thermal receipt cash counter", perm: ["sales.invoice", "receipts.create"] },
   { id: "v-prod", section: "Quick Vouchers (Tally Keys)", label: "New Production Order", href: "production-orders/new", keywords: "manufacturing work order bom", perm: "inventory.adjust" },
 ];
 

@@ -98,6 +98,11 @@ public static class DependencyInjection
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
         services.AddScoped<WarehouseBinService>();
         services.AddScoped<WorkflowService>();
+        // Phase 11: Retail POS, CRM & Service Tickets, CTS-2010 Cheque PDF, Overdue Interest
+        services.AddScoped<PosService>();
+        services.AddScoped<Services.Crm.CrmService>();
+        services.AddScoped<Documents.ChequePdfService>();
+        services.AddScoped<InterestCalculationService>();
         return services;
     }
 }

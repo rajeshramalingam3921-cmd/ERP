@@ -162,12 +162,20 @@ public class SupplierInvoicesController(SupplierInvoiceService svc) : Purchasing
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/supplier-payments")]
-public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
+public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs,
+    Rajex.Infrastructure.Documents.ChequePdfService cheques) : PurchasingControllerBase
 {
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
     {
         var (pdf, name) = await pdfs.SupplierPaymentAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
+    [HttpGet("{id:guid}/cheque-pdf")]
+    public async Task<IActionResult> ChequePdf(Guid companyId, Guid id, [FromQuery] bool accountPayee = true, CancellationToken ct = default)
+    {
+        var (pdf, name) = await cheques.SupplierChequeAsync(Actor, id, accountPayee, ct);
         return File(pdf, "application/pdf", name);
     }
 

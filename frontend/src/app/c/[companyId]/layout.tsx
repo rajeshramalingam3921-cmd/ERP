@@ -33,6 +33,9 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view" },
   ] },
   { section: "Sales", items: [
+    { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"] },
+    { href: "crm", label: "CRM leads", icon: "★", perm: "sales.view" },
+    { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view" },
     { href: "customers", label: "Customers", icon: "☺", perm: "customers.view" },
     { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"] },
     { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view" },
@@ -96,6 +99,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "reports/customer-ledger", label: "Customer ledger", icon: "▤", perm: "sales.view" },
     { href: "reports/sales-register", label: "Sales register", icon: "☰", perm: "sales.view" },
     { href: "reports/pending-orders", label: "Pending orders", icon: "⧖", perm: "sales.view" },
+    { href: "reports/interest-calculation", label: "Overdue interest", icon: "%", perm: "sales.view" },
   ] },
   { section: "Administration", items: [
     { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view" },

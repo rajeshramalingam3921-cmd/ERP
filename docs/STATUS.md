@@ -467,6 +467,26 @@ Progress (Manufacturing)**, **2135 TCS Payable**, and **4310 Foreign Exchange Ga
 | Backend tests (`dotnet test`) on PostgreSQL 16 | **369 passed, 0 failed, 0 skipped** (all 364 existing + 5 end-to-end Phase 10 integration suites) |
 | Web (`npm run lint`, `npm run typecheck`, `npm run build`) | **Clean** (all 128+ routes compiled) |
 
+## 7e. Phase 11 — Retail POS, CRM, CTS-2010 Cheque Printing & Overdue Interest: delivered
+
+Delivered end-to-end with migration `Phase11PosCrm` (tables `crm_leads`, `crm_lead_activities`, `crm_service_tickets`):
+
+| Area | Delivered |
+|---|---|
+| Retail POS (Tally POS) | Quick billing screen (`/pos`, barcode/SKU/name lookup via `GET /pos/items`, price-list resolution, on-hand stock badge, tax-inclusive toggle, tendered & change calculation). `POST /pos/checkout` atomically issues stock (`StockEngine` FIFO/WeightedAvg/FEFO + COGS journal `Dr 5100 / Cr 1140`), auto-creates/reuses `WALKIN` B2C customer when omitted, posts a GST `SalesInvoice` (included in GSTR-1/3B/Sales Register), and settles a `CustomerReceipt` into Cash/Bank in one transaction. Generates 80mm thermal PDF receipts (`GET /pos/receipt/{invoiceId}/pdf`) |
+| CRM Leads, Pipeline & Service Tickets (SAP SD/CRM) | Sales Leads & Opportunity Pipeline (`/crm`, `GET/POST/PUT /crm/leads`, weighted pipeline `GET /crm/pipeline`, follow-up activity log `POST /crm/leads/{id}/activities`, one-click conversion into a real ERP Customer `POST /crm/leads/{id}/convert`), plus AMC & Warranty Service Tickets (`/service-tickets`, auto-numbered `SRV-YYYY-NNNNN`, linked to Customer/Item/Serial/Contract) |
+| CTS-2010 Cheque Printing (Tally) | Indian CTS-2010 202mm × 92mm cheque leaf PDF (`GET /supplier-payments/{id}/cheque-pdf`) with A/C PAYEE crossing, DDMMYYYY spaced date, payee name, Indian-wording Rupees amount, framed figures box, and authorised signatory block + **Print Cheque** button on Supplier Payment detail |
+| Overdue Bill Interest Calculation (Tally) | Bill-by-bill overdue simple interest calculator on open posted sales invoices (`GET /reports/sales/interest-calculation` with `asOf`, `annualRate`, `graceDays`, `customerId`, and CSV/Excel/PDF export via `ReportExport`) + UI (`/reports/interest-calculation`) |
+
+### Phase 11 verification (this session)
+
+| Check | Result |
+|---|---|
+| `dotnet ef migrations has-pending-model-changes` | No pending changes |
+| `dotnet build Rajex.sln -warnaserror` | **0 warnings, 0 errors** |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **372 passed, 0 failed, 0 skipped** (all 369 existing + 3 end-to-end Phase 11 integration suites) |
+| Web (`npm run lint`, `npm run typecheck`, `npm run build`) | **Clean** (all 132+ routes compiled) |
+
 ## 8. Verification actually performed (this session, end of Phase 6)
 
 | Check | Result |
