@@ -299,6 +299,21 @@ class _MobilePosScreenState extends State<MobilePosScreen> {
     final cartSub = _cart.values.fold<double>(0, (a, e) => a + (e.item.rate * e.qty));
     return Scaffold(
       appBar: AppBar(title: const Text('Retail POS')),
+      bottomNavigationBar: cartCount > 0
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const Key('pos-checkout'),
+                    onPressed: _checkingOut ? null : _checkout,
+                    child: Text(_checkingOut ? 'Posting…' : 'Checkout $cartCount item(s) · Est. ${money(cartSub)} + GST'),
+                  ),
+                ),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
@@ -357,20 +372,6 @@ class _MobilePosScreenState extends State<MobilePosScreen> {
                     },
                   ),
           ),
-          if (cartCount > 0)
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const Key('pos-checkout'),
-                    onPressed: _checkingOut ? null : _checkout,
-                    child: Text(_checkingOut ? 'Posting…' : 'Checkout $cartCount item(s) · Est. ${money(cartSub)} + GST'),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

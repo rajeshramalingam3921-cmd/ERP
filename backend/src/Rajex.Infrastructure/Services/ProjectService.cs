@@ -9,12 +9,26 @@ using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services;
 
-public record ProjectInput([MaxLength(40)] string? Code, [Required, MaxLength(200)] string Name, Guid? BranchId,
-    Guid? CustomerId, Guid? CostCentreId, ProjectStatus Status, DateOnly StartDate, DateOnly? TargetEndDate,
-    DateOnly? ActualEndDate, [Range(0, 999999999999)] decimal ContractValue, [Range(0, 999999999999)] decimal BudgetCost,
-    [MaxLength(2000)] string? Notes);
-public record MilestoneInput([Required, MaxLength(200)] string Title, DateOnly DueDate, [Range(0, 999999999999)] decimal BillingAmount,
-    bool IsCompleted, DateOnly? CompletedOn, [MaxLength(1000)] string? Notes);
+public record ProjectInput(
+    [Required, MaxLength(200)] string Name,
+    DateOnly StartDate,
+    [MaxLength(40)] string? Code = null,
+    Guid? BranchId = null,
+    Guid? CustomerId = null,
+    Guid? CostCentreId = null,
+    ProjectStatus Status = ProjectStatus.Active,
+    DateOnly? TargetEndDate = null,
+    DateOnly? ActualEndDate = null,
+    [Range(0, 999999999999)] decimal ContractValue = 0m,
+    [Range(0, 999999999999)] decimal BudgetCost = 0m,
+    [MaxLength(2000)] string? Notes = null);
+public record MilestoneInput(
+    [Required, MaxLength(200)] string Title,
+    DateOnly DueDate,
+    [Range(0, 999999999999)] decimal BillingAmount = 0m,
+    bool IsCompleted = false,
+    DateOnly? CompletedOn = null,
+    [MaxLength(1000)] string? Notes = null);
 
 public record MilestoneView(Guid Id, string Title, DateOnly DueDate, decimal BillingAmount, bool IsCompleted, DateOnly? CompletedOn, Guid? SalesInvoiceId, string? Notes);
 public record ProjectView(Guid Id, string Code, string Name, Guid? BranchId, Guid? CustomerId, string? CustomerName,

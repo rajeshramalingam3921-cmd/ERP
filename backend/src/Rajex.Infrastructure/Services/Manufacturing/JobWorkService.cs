@@ -11,13 +11,13 @@ using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Manufacturing;
 
-public record JobWorkLineInput(Guid ItemId, [Range(0.0001, 999999999)] decimal Quantity, [MaxLength(500)] string? Notes);
+public record JobWorkLineInput(Guid ItemId, [Range(0.0001, 999999999)] decimal Quantity, [MaxLength(500)] string? Notes = null);
 public record JobWorkCreateInput(Guid BranchId, Guid SupplierId, Guid SourceWarehouseId, Guid TargetWarehouseId,
     Guid FinishedItemId, [Range(0.0001, 999999999)] decimal PlannedOutputQty, DateOnly DispatchDate,
-    JobWorkMaterialKind MaterialKind, Guid? ProcessingExpenseAccountId, [MaxLength(2000)] string? Notes,
-    [Required, MinLength(1), MaxLength(100)] List<JobWorkLineInput> Lines);
+    [Required, MinLength(1), MaxLength(100)] List<JobWorkLineInput> Lines,
+    JobWorkMaterialKind MaterialKind = JobWorkMaterialKind.Input, Guid? ProcessingExpenseAccountId = null, [MaxLength(2000)] string? Notes = null);
 public record JobWorkReceiveInput(DateOnly ReceiptDate, [Range(0.0001, 999999999)] decimal ReceivedQuantity,
-    [Range(0, 999999999)] decimal ScrapQuantity, [Range(0, 999999999)] decimal ProcessingCharges, [MaxLength(1000)] string? Notes);
+    [Range(0, 999999999)] decimal ScrapQuantity = 0m, [Range(0, 999999999)] decimal ProcessingCharges = 0m, [MaxLength(1000)] string? Notes = null);
 
 public record JobWorkLineView(Guid Id, int LineNo, Guid ItemId, string ItemCode, string ItemName, decimal Quantity, decimal UnitCost, decimal TotalCost, string? Notes);
 public record JobWorkReceiptView(Guid Id, string ReceiptNumber, DateOnly ReceiptDate, decimal ReceivedQuantity, decimal ScrapQuantity,
