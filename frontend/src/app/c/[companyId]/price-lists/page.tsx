@@ -54,7 +54,7 @@ export default function PriceListsPage() {
       items: rows.filter((r) => r.itemId).map((r) => ({ itemId: r.itemId, minQuantity: Number(r.minQuantity) || 0, rate: Number(r.rate) || 0, discountPercent: Number(r.discountPercent) || 0 })),
     };
     const path = editing === "new" ? `${c.base}/price-lists` : `${c.base}/price-lists/${(editing as PriceList).id}`;
-    const res = await act.run(() => api<PriceList>(path, { method: editing === "new" ? "POST" : "PUT", body: JSON.stringify(body) }), "Price list saved.");
+    const res = await act.run(() => api<PriceList>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "Price list saved.");
     if (res) { setEditing(null); reload(); }
   };
 

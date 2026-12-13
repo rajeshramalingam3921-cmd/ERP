@@ -28,7 +28,7 @@ export default function ProductionOrderDetailPage() {
 
   const runAction = async (path: string, body?: unknown, msg?: string) => {
     const res = await act.run(() => api<ProductionOrder>(`${c.base}/manufacturing/orders/${id}/${path}`, {
-      method: "POST", body: body ? JSON.stringify(body) : undefined,
+      method: "POST", body: body ? body : undefined,
     }), msg);
     if (res) { setCompleteOpen(false); setCancelOpen(false); reload(); }
   };

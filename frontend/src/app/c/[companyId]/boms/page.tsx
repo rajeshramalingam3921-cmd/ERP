@@ -51,7 +51,7 @@ export default function BomsPage() {
       })),
     };
     const path = editing === "new" ? `${c.base}/manufacturing/boms` : `${c.base}/manufacturing/boms/${(editing as Bom).id}`;
-    const res = await act.run(() => api<Bom>(path, { method: editing === "new" ? "POST" : "PUT", body: JSON.stringify(body) }), "BOM saved.");
+    const res = await act.run(() => api<Bom>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "BOM saved.");
     if (res) { setEditing(null); reload(); }
   };
 

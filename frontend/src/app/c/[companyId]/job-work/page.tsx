@@ -54,20 +54,20 @@ export default function JobWorkPage() {
     const whTgt = targetWarehouseId || activeWhs[0]?.id || "";
     await api(`${c.base}/job-work`, {
       method: "POST",
-      body: JSON.stringify({
+      body: {
         branchId: branchId || c.branches[0]?.id,
         supplierId, sourceWarehouseId: whSrc, targetWarehouseId: whTgt,
         finishedItemId, plannedOutputQty: Number(plannedOutputQty),
         dispatchDate, materialKind, notes: notes || null,
         lines: [{ itemId: rawItemId, quantity: Number(rawQty) }],
-      }),
+      },
     });
     setShowNew(false);
     await reload();
   }, "Job work challan created.");
 
   const dispatch = (id: string) => act.run(async () => {
-    await api(`${c.base}/job-work/${id}/dispatch`, { method: "POST", body: JSON.stringify({}) });
+    await api(`${c.base}/job-work/${id}/dispatch`, { method: "POST", body: {} });
     await reload();
   }, "Materials dispatched to job worker (posted to 1149 Stock with Job Worker).");
 
@@ -75,10 +75,10 @@ export default function JobWorkPage() {
     if (!recvTarget) return;
     await api(`${c.base}/job-work/${recvTarget.id}/receive`, {
       method: "POST",
-      body: JSON.stringify({
+      body: {
         receiptDate: recvDate, receivedQuantity: Number(recvQty), scrapQuantity: Number(scrapQty),
         processingCharges: Number(procCharges), notes: recvNotes || null,
-      }),
+      },
     });
     setRecvTarget(null);
     await reload();

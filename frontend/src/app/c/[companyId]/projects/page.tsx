@@ -44,11 +44,11 @@ export default function ProjectsPage() {
   const saveProject = () => act.run(async () => {
     await api(`${c.base}/projects`, {
       method: "POST",
-      body: JSON.stringify({
+      body: {
         code: code || null, name, customerId: customerId || null, costCentreId: costCentreId || null,
         status, startDate, targetEndDate: targetEndDate || null,
         contractValue: Number(contractValue), budgetCost: Number(budgetCost), notes: notes || null,
-      }),
+      },
     });
     setShowNew(false); setCode(""); setName("");
     await reload();
@@ -58,7 +58,7 @@ export default function ProjectsPage() {
     if (!msProject) return;
     await api(`${c.base}/projects/${msProject.id}/milestones`, {
       method: "POST",
-      body: JSON.stringify({ title: msTitle, dueDate: msDue, billingAmount: Number(msAmt), isCompleted: false }),
+      body: { title: msTitle, dueDate: msDue, billingAmount: Number(msAmt), isCompleted: false },
     });
     setMsTitle(""); setMsAmt("0"); setMsProject(null);
     await reload();
@@ -68,7 +68,7 @@ export default function ProjectsPage() {
   const toggleMs = (projectId: string, milestoneId: string, isCompleted: boolean) => act.run(async () => {
     await api(`${c.base}/projects/${projectId}/milestones/${milestoneId}/toggle`, {
       method: "POST",
-      body: JSON.stringify({ isCompleted }),
+      body: { isCompleted },
     });
     await reload();
   });

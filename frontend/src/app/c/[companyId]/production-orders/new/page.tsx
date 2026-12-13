@@ -34,11 +34,11 @@ export default function NewProductionOrderPage() {
     const res = await act.run(() => api<ProductionOrder>(`${c.base}/manufacturing/orders`, {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({
+      body: {
         branchId, bomId, sourceWarehouseId, targetWarehouseId, orderDate, plannedDate: plannedDate || null,
         plannedQuantity: Number(plannedQuantity) || 1, overheadCost: Number(overheadCost) || 0,
         overheadAccountId: overheadAccountId || null, notes: notes || null,
-      }),
+      },
     }));
     if (res) router.push(`${c.path}/production-orders/${res.id}`);
   };

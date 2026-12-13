@@ -47,7 +47,7 @@ export default function ServiceTicketsPage() {
       subject, description: description || null, priority, status, openedOn, dueOn: dueOn || null, resolutionNotes: resolutionNotes || null,
     };
     const path = editing === "new" ? `${c.base}/crm/tickets` : `${c.base}/crm/tickets/${(editing as ServiceTicket).id}`;
-    const res = await act.run(() => api<ServiceTicket>(path, { method: editing === "new" ? "POST" : "PUT", body: JSON.stringify(body) }), "Service ticket saved.");
+    const res = await act.run(() => api<ServiceTicket>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "Service ticket saved.");
     if (res) { setEditing(null); reload(); }
   };
 

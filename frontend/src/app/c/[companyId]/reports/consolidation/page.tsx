@@ -30,11 +30,11 @@ export default function ConsolidationPage() {
   const run = () => act.run(async () => {
     const r = await api<ConsolidationReport>("/api/v1/consolidation", {
       method: "POST",
-      body: JSON.stringify({
+      body: {
         companyIds: selected, reportType, from, to,
         eliminations: elims.filter((e) => e.accountCode.trim() && Number(e.amount) !== 0)
           .map((e) => ({ accountCode: e.accountCode.trim(), amount: Number(e.amount), description: e.description || null })),
-      }),
+      },
     });
     setReport(r);
   });

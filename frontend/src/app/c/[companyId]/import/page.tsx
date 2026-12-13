@@ -32,7 +32,7 @@ export default function BulkImportPage() {
   const run = async (dryRun: boolean) => {
     const res = await act.run(() => api<BulkImportResult>(`${c.base}/import/${entity}`, {
       method: "POST",
-      body: JSON.stringify({ csvContent: csv, dryRun, skipExisting }),
+      body: { csvContent: csv, dryRun, skipExisting },
     }), dryRun ? "Dry-run validation completed." : undefined);
     if (res) {
       setResult(res);

@@ -40,7 +40,7 @@ export default function TallyXmlPage() {
   const runImport = (dryRun: boolean) => act.run(async () => {
     const r = await api<TallyXmlImportResult>(`${c.base}/tally-xml/import/masters`, {
       method: "POST",
-      body: JSON.stringify({ xmlContent, dryRun, skipExisting }),
+      body: { xmlContent, dryRun, skipExisting },
     });
     setResult(r);
   }, dryRun ? "Tally XML dry-run completed." : "Tally XML masters imported.");
