@@ -44,7 +44,7 @@ export default function WorkflowsPage() {
       steps: steps.map((s, idx) => ({ stepOrder: idx + 1, roleId: s.roleId, label: s.label })),
     };
     const path = editing === "new" ? `${c.base}/workflows` : `${c.base}/workflows/${(editing as ApprovalWorkflow).id}`;
-    const res = await act.run(() => api<ApprovalWorkflow>(path, { method: editing === "new" ? "POST" : "PUT", body: JSON.stringify(body) }), "Workflow saved.");
+    const res = await act.run(() => api<ApprovalWorkflow>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "Workflow saved.");
     if (res) { setEditing(null); reload(); }
   };
 

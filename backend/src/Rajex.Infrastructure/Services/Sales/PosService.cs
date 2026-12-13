@@ -19,10 +19,11 @@ namespace Rajex.Infrastructure.Services.Sales;
 public record PosLineInput(Guid ItemId, [Range(0.001, 999999)] decimal Quantity, decimal? Rate = null,
     [Range(0, 100)] decimal DiscountPercent = 0m, bool PriceIncludesTax = false, string? BatchNo = null, List<string>? SerialNos = null);
 
-public record PosCheckoutInput(Guid BranchId, Guid WarehouseId, Guid? CustomerId, DateOnly SaleDate,
-    Guid DepositAccountId, PaymentMode PaymentMode, [MaxLength(100)] string? PaymentReference,
-    decimal? AmountTendered, [MaxLength(500)] string? Notes,
-    [Required, MinLength(1), MaxLength(200)] List<PosLineInput> Lines);
+public record PosCheckoutInput(Guid BranchId, Guid WarehouseId, DateOnly SaleDate,
+    Guid DepositAccountId, PaymentMode PaymentMode,
+    [Required, MinLength(1), MaxLength(200)] List<PosLineInput> Lines,
+    Guid? CustomerId = null, [MaxLength(100)] string? PaymentReference = null,
+    decimal? AmountTendered = null, [MaxLength(500)] string? Notes = null);
 
 public record PosCheckoutResult(Guid InvoiceId, string InvoiceNumber, Guid ReceiptId, string ReceiptNumber,
     Guid CustomerId, string CustomerName, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst,

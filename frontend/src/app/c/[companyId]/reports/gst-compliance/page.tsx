@@ -33,7 +33,7 @@ export default function GstCompliancePage() {
   const run2b = async () => {
     const res = await act.run(() => api<Gstr2bReconcileReport>(`${c.base}/reports/tax/gstr2b-reconcile`, {
       method: "POST",
-      body: JSON.stringify({ from, to, csvContent: csv2b, tolerance: Number(tol) || 1 }),
+      body: { from, to, csvContent: csv2b, tolerance: Number(tol) || 1 },
     }), "GSTR-2B reconciliation completed.");
     if (res) setRecon(res);
   };

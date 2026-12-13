@@ -26,10 +26,10 @@ export default function WarehouseBinsPage() {
     e.preventDefault();
     const ok = await act.run(() => api(`${c.base}/warehouse-bins`, {
       method: "POST",
-      body: JSON.stringify({
+      body: {
         warehouseId: warehouseId || warehouses?.[0]?.id, code, zone: zone || null, aisle: aisle || null,
         rack: rack || null, bin: bin || null, maxCapacity: maxCapacity ? Number(maxCapacity) : null, isActive: true,
-      }),
+      },
     }), "Warehouse bin saved.");
     if (ok) { setCode(""); setZone(""); setAisle(""); setRack(""); setBin(""); setMaxCapacity(""); reload(); }
   };

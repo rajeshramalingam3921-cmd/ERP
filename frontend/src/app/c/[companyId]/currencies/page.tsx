@@ -36,13 +36,13 @@ export default function CurrenciesPage() {
 
   const addCurrency = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await act.run(() => api(`${c.base}/currencies`, { method: "POST", body: JSON.stringify({ code, name, symbol, decimalPlaces: 2, isActive: true }) }), "Currency saved.");
+    const ok = await act.run(() => api(`${c.base}/currencies`, { method: "POST", body: { code, name, symbol, decimalPlaces: 2, isActive: true } }), "Currency saved.");
     if (ok) { reload(); setRCode(code.toUpperCase()); }
   };
 
   const addRate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await act.run(() => api(`${c.base}/currencies/rates`, { method: "POST", body: JSON.stringify({ currencyCode: rCode, effectiveDate: rDate, rateToBase: Number(rVal) }) }), "Exchange rate saved.");
+    const ok = await act.run(() => api(`${c.base}/currencies/rates`, { method: "POST", body: { currencyCode: rCode, effectiveDate: rDate, rateToBase: Number(rVal) } }), "Exchange rate saved.");
     if (ok) { reload(); reloadRates(); }
   };
 
@@ -50,7 +50,7 @@ export default function CurrenciesPage() {
     e.preventDefault();
     const res = await act.run(() => api<ForexGainLossResult>(`${c.base}/currencies/forex-gain-loss`, {
       method: "POST",
-      body: JSON.stringify({ branchId: fxBranch, entryDate: fxDate, currencyCode: fxCode, foreignAmount: Number(fxAmt), originalRate: Number(fxOrig), settlementRate: Number(fxSettle), counterAccountId: fxAccount }),
+      body: { branchId: fxBranch, entryDate: fxDate, currencyCode: fxCode, foreignAmount: Number(fxAmt), originalRate: Number(fxOrig), settlementRate: Number(fxSettle), counterAccountId: fxAccount },
     }), "Forex journal posted.");
     if (res) setFxRes(res);
   };

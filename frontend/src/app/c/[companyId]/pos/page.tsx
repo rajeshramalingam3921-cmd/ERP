@@ -79,12 +79,12 @@ export default function PosPage() {
     const res = await act.run(() => api<PosCheckoutResult>(`${c.base}/pos/checkout`, {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({
+      body: {
         branchId, warehouseId: effectiveWh, customerId: customerId || null, saleDate: todayIso(),
         depositAccountId: effectiveDeposit, paymentMode, paymentReference: paymentReference || null,
         amountTendered: tenderedNum,
         lines: cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity, rate: l.rate, discountPercent: l.discountPercent })),
-      }),
+      },
     }), "POS bill posted & paid.");
     if (res) {
       setLastSale(res);

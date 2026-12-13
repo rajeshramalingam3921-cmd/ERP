@@ -34,6 +34,8 @@ public enum AccountSubtype
     WorkInProgress,
     /// <summary>Realized foreign exchange gain or loss on multi-currency settlements.</summary>
     ForexGainLoss,
+    /// <summary>Materials lying with external job-workers / subcontractors (GST Section 143 / ITC-04).</summary>
+    JobWorkStock,
 }
 
 public class Account : Entity, ICompanyOwned

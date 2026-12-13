@@ -60,19 +60,19 @@ export default function CrmLeadsPage() {
       expectedCloseDate: expectedClose || null, lostReason: lostReason || null, notes: notes || null,
     };
     const path = editing === "new" ? `${c.base}/crm/leads` : `${c.base}/crm/leads/${(editing as Lead).id}`;
-    const res = await act.run(() => api<Lead>(path, { method: editing === "new" ? "POST" : "PUT", body: JSON.stringify(body) }), "Lead saved.");
+    const res = await act.run(() => api<Lead>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "Lead saved.");
     if (res) { setEditing(null); reload(); reloadPipe(); }
   };
 
   const convert = async (l: Lead) => {
-    const res = await act.run(() => api(`${c.base}/crm/leads/${l.id}/convert`, { method: "POST", body: JSON.stringify({}) }), `Converted ${l.code} to Customer.`);
+    const res = await act.run(() => api(`${c.base}/crm/leads/${l.id}/convert`, { method: "POST", body: {} }), `Converted ${l.code} to Customer.`);
     if (res) { reload(); reloadPipe(); }
   };
 
   const addActivity = async () => {
     if (!activityLead || !actSummary.trim()) return;
     const res = await act.run(() => api(`${c.base}/crm/leads/${activityLead.id}/activities`, {
-      method: "POST", body: JSON.stringify({ kind: actKind, summary: actSummary, nextFollowUp: actFollowUp || null }),
+      method: "POST", body: { kind: actKind, summary: actSummary, nextFollowUp: actFollowUp || null },
     }), "Activity logged.");
     if (res) { setActivityLead(null); setActSummary(""); setActFollowUp(""); reload(); }
   };

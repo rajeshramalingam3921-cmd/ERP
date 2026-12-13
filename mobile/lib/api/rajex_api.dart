@@ -63,5 +63,42 @@ class RajexApi {
   Future<List<Map<String, dynamic>>> sessions() async => ((await client.get('/api/v1/auth/sessions')) as List).cast<Map<String, dynamic>>();
   Future<void> endSession(String id) => client.delete('/api/v1/auth/sessions/$id');
 
+  // Phase 11 Mobile CRM & POS endpoints
+  Future<List<CrmLead>> crmLeads(String companyId) async =>
+      ((await client.get('${_c(companyId)}/crm/leads')) as List).map((e) => CrmLead.fromJson(e as Map<String, dynamic>)).toList();
+
+  Future<CrmPipeline> crmPipeline(String companyId) async =>
+      CrmPipeline.fromJson(await client.get('${_c(companyId)}/crm/pipeline') as Map<String, dynamic>);
+
+  Future<CrmLead> createLead(String companyId, {required String name, String? companyName, String? phone, double expectedValue = 0, int probability = 25}) async =>
+      CrmLead.fromJson(await client.post('${_c(companyId)}/crm/leads', {
+        'name': name.trim(),
+        'companyName': companyName?.trim().isEmpty == true ? null : companyName?.trim(),
+        'phone': phone?.trim().isEmpty == true ? null : phone?.trim(),
+        'stage': 'New',
+        'expectedValue': expectedValue,
+        'probabilityPercent': probability,
+      }) as Map<String, dynamic>);
+
+  Future<List<ServiceTicketItem>> serviceTickets(String companyId) async =>
+      ((await client.get('${_c(companyId)}/crm/tickets')) as List).map((e) => ServiceTicketItem.fromJson(e as Map<String, dynamic>)).toList();
+
+  Future<List<Map<String, dynamic>>> branches(String companyId) async =>
+      ((await client.get('${_c(companyId)}/branches')) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> warehouses(String companyId) async =>
+      ((await client.get('${_c(companyId)}/warehouses')) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> accounts(String companyId) async =>
+      ((await client.get('${_c(companyId)}/accounts')) as List).cast<Map<String, dynamic>>();
+
+  Future<List<PosItem>> posItems(String companyId, String warehouseId, {String? search}) async =>
+      ((await client.get('${_c(companyId)}/pos/items', query: {'warehouseId': warehouseId, if (search != null && search.trim().isNotEmpty) 'search': search.trim()})) as List)
+          .map((e) => PosItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  Future<PosCheckoutOutcome> posCheckout(String companyId, Map<String, dynamic> body) async =>
+      PosCheckoutOutcome.fromJson(await client.post('${_c(companyId)}/pos/checkout', body) as Map<String, dynamic>);
+
   static String _d(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }

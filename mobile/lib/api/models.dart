@@ -151,3 +151,71 @@ class DashboardSummary {
   final List<String> notes;
   int get waiting => approvals.fold(0, (a, x) => a + x.count);
 }
+
+class CrmLead {
+  CrmLead.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        code = j['code'] as String,
+        name = j['name'] as String,
+        companyName = j['companyName'] as String?,
+        contactName = j['contactName'] as String?,
+        phone = j['phone'] as String?,
+        stage = j['stage'] as String,
+        expectedValue = _num(j['expectedValue']) ?? 0,
+        probabilityPercent = j['probabilityPercent'] as int,
+        weightedValue = _num(j['weightedValue']) ?? 0,
+        convertedCustomerId = j['convertedCustomerId'] as String?;
+  final String id, code, name, stage;
+  final String? companyName, contactName, phone, convertedCustomerId;
+  final num expectedValue, weightedValue;
+  final int probabilityPercent;
+}
+
+class CrmPipeline {
+  CrmPipeline.fromJson(Map<String, dynamic> j)
+      : totalLeads = j['totalLeads'] as int,
+        openLeads = j['openLeads'] as int,
+        wonLeads = j['wonLeads'] as int,
+        totalOpenValue = _num(j['totalOpenValue']) ?? 0,
+        weightedOpenValue = _num(j['weightedOpenValue']) ?? 0;
+  final int totalLeads, openLeads, wonLeads;
+  final num totalOpenValue, weightedOpenValue;
+}
+
+class ServiceTicketItem {
+  ServiceTicketItem.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        number = j['number'] as String,
+        customerName = j['customerName'] as String,
+        subject = j['subject'] as String,
+        priority = j['priority'] as String,
+        status = j['status'] as String,
+        contractRef = j['contractRef'] as String?;
+  final String id, number, customerName, subject, priority, status;
+  final String? contractRef;
+}
+
+class PosItem {
+  PosItem.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        code = j['code'] as String,
+        name = j['name'] as String,
+        uom = j['uom'] as String,
+        gstRate = _num(j['gstRate']) ?? 0,
+        rate = _num(j['rate']) ?? 0,
+        onHand = _num(j['onHand']) ?? 0;
+  final String id, code, name, uom;
+  final num gstRate, rate, onHand;
+}
+
+class PosCheckoutOutcome {
+  PosCheckoutOutcome.fromJson(Map<String, dynamic> j)
+      : invoiceId = j['invoiceId'] as String,
+        invoiceNumber = j['invoiceNumber'] as String,
+        receiptNumber = j['receiptNumber'] as String,
+        totalAmount = _num(j['totalAmount']) ?? 0,
+        changeDue = _num(j['changeDue']) ?? 0;
+  final String invoiceId, invoiceNumber, receiptNumber;
+  final num totalAmount, changeDue;
+}
+

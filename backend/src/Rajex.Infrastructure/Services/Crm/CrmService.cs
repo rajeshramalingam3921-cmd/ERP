@@ -9,13 +9,25 @@ using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure.Services.Crm;
 
-public record LeadInput([MaxLength(40)] string? Code, [Required, MaxLength(200)] string Name, [MaxLength(200)] string? CompanyName,
-    [MaxLength(150)] string? ContactName, [MaxLength(254)] string? Email, [MaxLength(30)] string? Phone,
-    [MaxLength(2)] string? StateCode, [MaxLength(15)] string? Gstin, [MaxLength(60)] string? Source,
-    LeadStage Stage, [Range(0, 999999999999)] decimal ExpectedValue, [Range(0, 100)] int ProbabilityPercent,
-    DateOnly? ExpectedCloseDate, Guid? SalespersonId, [MaxLength(500)] string? LostReason, [MaxLength(2000)] string? Notes);
+public record LeadInput(
+    [Required, MaxLength(200)] string Name,
+    [MaxLength(40)] string? Code = null,
+    [MaxLength(200)] string? CompanyName = null,
+    [MaxLength(150)] string? ContactName = null,
+    [MaxLength(254)] string? Email = null,
+    [MaxLength(30)] string? Phone = null,
+    [MaxLength(2)] string? StateCode = null,
+    [MaxLength(15)] string? Gstin = null,
+    [MaxLength(60)] string? Source = null,
+    LeadStage Stage = LeadStage.New,
+    [Range(0, 999999999999)] decimal ExpectedValue = 0m,
+    [Range(0, 100)] int ProbabilityPercent = 25,
+    DateOnly? ExpectedCloseDate = null,
+    Guid? SalespersonId = null,
+    [MaxLength(500)] string? LostReason = null,
+    [MaxLength(2000)] string? Notes = null);
 
-public record LeadActivityInput([Required, MaxLength(30)] string Kind, [Required, MaxLength(1000)] string Summary, DateOnly? NextFollowUp);
+public record LeadActivityInput([Required, MaxLength(30)] string Kind, [Required, MaxLength(1000)] string Summary, DateOnly? NextFollowUp = null);
 public record LeadActivityView(Guid Id, DateTimeOffset ActivityAt, string Kind, string Summary, DateOnly? NextFollowUp, Guid? LoggedBy);
 public record LeadView(Guid Id, string Code, string Name, string? CompanyName, string? ContactName, string? Email, string? Phone,
     string? StateCode, string? Gstin, string? Source, LeadStage Stage, decimal ExpectedValue, int ProbabilityPercent, decimal WeightedValue,
@@ -25,10 +37,20 @@ public record LeadView(Guid Id, string Code, string Name, string? CompanyName, s
 public record PipelineStageSummary(LeadStage Stage, int Count, decimal ExpectedValue, decimal WeightedValue);
 public record PipelineSummary(int TotalLeads, int OpenLeads, int WonLeads, decimal TotalOpenValue, decimal WeightedOpenValue, IReadOnlyList<PipelineStageSummary> ByStage);
 
-public record ServiceTicketInput(Guid CustomerId, Guid? ItemId, [MaxLength(100)] string? SerialNumber,
-    [Required, MaxLength(200)] string Subject, [MaxLength(2000)] string? Description, [MaxLength(100)] string? ContractRef,
-    TicketPriority Priority, TicketStatus Status, DateOnly OpenedOn, DateOnly? DueOn, DateOnly? ResolvedOn,
-    [MaxLength(2000)] string? ResolutionNotes, Guid? AssignedToUserId);
+public record ServiceTicketInput(
+    Guid CustomerId,
+    [Required, MaxLength(200)] string Subject,
+    DateOnly OpenedOn,
+    Guid? ItemId = null,
+    [MaxLength(100)] string? SerialNumber = null,
+    [MaxLength(2000)] string? Description = null,
+    [MaxLength(100)] string? ContractRef = null,
+    TicketPriority Priority = TicketPriority.Medium,
+    TicketStatus Status = TicketStatus.Open,
+    DateOnly? DueOn = null,
+    DateOnly? ResolvedOn = null,
+    [MaxLength(2000)] string? ResolutionNotes = null,
+    Guid? AssignedToUserId = null);
 
 public record ServiceTicketView(Guid Id, string Number, Guid CustomerId, string CustomerName, Guid? ItemId, string? ItemCode,
     string? SerialNumber, string Subject, string? Description, string? ContractRef, TicketPriority Priority, TicketStatus Status,
