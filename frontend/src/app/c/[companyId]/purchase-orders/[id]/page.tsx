@@ -12,6 +12,7 @@ import { Alert, Button, Loading, Modal, PageHeader, StatusBadge } from "@/compon
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
 import { Attachments } from "@/components/Attachments";
+import { PdfButton } from "@/components/ExportButtons";
 
 export default function PurchaseOrderDetail() {
   const { id } = useParams<{ id: string }>();
@@ -42,6 +43,7 @@ export default function PurchaseOrderDetail() {
     <>
       <PageHeader title={po.number ?? "Purchase order"} subtitle={<><StatusBadge status={po.status} /> &nbsp;{po.supplierName} · {date(po.orderDate)}</>}
         actions={<>
+          <PdfButton path={`${c.base}/purchase-orders/${po.id}/pdf`} name={`purchase-order_${(po.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {po.status === "Draft" && c.has("purchase.create") && <>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, c.company.requirePurchaseApproval ? "Submitted for approval." : "Approved.")}>Submit</Button>

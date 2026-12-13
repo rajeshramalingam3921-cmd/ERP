@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Loading, Modal, PageHeader, StatusBadge } from "@
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { SalesLinesTable } from "@/components/sales";
 import { SalesDocForm } from "@/components/SalesDocForm";
+import { PdfButton } from "@/components/ExportButtons";
 import { Attachments } from "@/components/Attachments";
 
 export default function SalesOrderDetail() {
@@ -45,6 +46,7 @@ export default function SalesOrderDetail() {
     <>
       <PageHeader title={o.number ?? "Sales order"} subtitle={<><StatusBadge status={o.status} /> &nbsp;{o.customerName} · {date(o.orderDate)}{o.customerPoNumber && <> · PO {o.customerPoNumber}</>}</>}
         actions={<>
+          <PdfButton path={`${c.base}/sales-orders/${o.id}/pdf`} name={`sales-order_${(o.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {o.status === "Draft" && c.has("sales.create") && <>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Approved" ? "Order approved." : "Submitted for approval."))}>Submit</Button>

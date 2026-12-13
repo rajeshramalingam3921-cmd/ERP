@@ -9,6 +9,7 @@ import type { CustomerReceipt } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
+import { PdfButton } from "@/components/ExportButtons";
 
 export default function ReceiptDetail() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +29,7 @@ export default function ReceiptDetail() {
     <>
       <PageHeader title={r.number ?? "Receipt"} subtitle={<><StatusBadge status={r.status} /> &nbsp;{r.customerName} · {date(r.receiptDate)}</>}
         actions={<>
+          <PdfButton path={`${c.base}/customer-receipts/${r.id}/pdf`} name={`receipt_${(r.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {r.status === "Draft" && c.has("receipts.create") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, "Receipt posted.")}>Post receipt</Button>}
           {((r.status === "Draft" && c.has("receipts.create")) || (posted && c.has("sales.approve"))) && <Button variant="ghost" onClick={() => setCancelling(true)}>Cancel receipt</Button>}
           <Button variant="ghost" onClick={() => window.print()}>Print</Button>

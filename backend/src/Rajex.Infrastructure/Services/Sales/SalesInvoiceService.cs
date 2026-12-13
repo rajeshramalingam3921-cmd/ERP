@@ -19,13 +19,15 @@ public record SalesInvoiceLineInput(Guid? DeliveryLineId, Guid? SalesOrderLineId
     bool PriceIncludesTax = false);
 public record SalesInvoiceInput(Guid BranchId, Guid CustomerId, Guid? SalespersonId, [MaxLength(2)] string? PlaceOfSupply, DateOnly InvoiceDate,
     DateOnly? DueDate, [MaxLength(50)] string? CustomerPoNumber, [MaxLength(1000)] string? BillingAddress, [MaxLength(1000)] string? ShippingAddress,
-    [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SalesInvoiceLineInput> Lines);
+    [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<SalesInvoiceLineInput> Lines,
+    [MaxLength(40)] string? TcsSection = null, decimal TcsRate = 0m, [MaxLength(10)] string? CurrencyCode = null, decimal ExchangeRate = 1m);
 
 public record SalesInvoiceView(Guid Id, string? Number, Guid BranchId, Guid CustomerId, string CustomerName, Guid? SalespersonId, DateOnly InvoiceDate,
     DateOnly DueDate, string? CustomerPoNumber, string? BillingAddress, string? ShippingAddress, SalesInvoiceStatus Status, string? PlaceOfSupply,
     bool IsInterState, decimal DiscountAmount, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string AmountInWords,
     decimal ReceivedAmount, decimal CreditedAmount, decimal DebitedAmount, decimal Outstanding, string? CreditHoldNote, Guid? JournalId, string? Notes,
-    string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<SalesLineView> Lines);
+    string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<SalesLineView> Lines,
+    string? TcsSection = null, decimal TcsRate = 0m, decimal TcsAmount = 0m, string? CurrencyCode = null, decimal ExchangeRate = 1m);
 
 public record SalesInvoiceFilter(SalesInvoiceStatus? Status, Guid? CustomerId, bool? OpenOnly, string? Search);
 
@@ -289,6 +291,9 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
         if (inv.Cgst > 0) lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputCgst, ct), 0, inv.Cgst, "Output CGST"));
         if (inv.Sgst > 0) lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputSgst, ct), 0, inv.Sgst, "Output SGST"));
         if (inv.Igst > 0) lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputIgst, ct), 0, inv.Igst, "Output IGST"));
+        if (inv.TcsAmount > 0)
+            lines.Add(new JournalLineInput(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.TcsPayable, ct), 0, inv.TcsAmount,
+                $"TCS ({inv.TcsSection ?? "TCS"} @ {inv.TcsRate:0.###}%)", null, PartyType.Customer, customer.Id));
         var j = await journals.PostSystemJournalAsync(actor, inv.BranchId, inv.InvoiceDate, $"Sales invoice {inv.Number} to {customer.Name}", inv.Number, Source, inv.Id, lines, ct);
         inv.JournalId = j.Id;
         inv.Status = SalesInvoiceStatus.Posted;
@@ -368,6 +373,14 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
         }
         await support.CheckTaxAsync(actor.CompanyId, customer, input.InvoiceDate, inv.Lines, taxInvoice: true, ct);
         SalesSupport.Totals(inv, inv.Lines);
+        if (input.TcsRate < 0 || input.TcsRate > 50) throw new BusinessRuleException("sales_invoice.tcs_rate", "TCS rate must be between 0% and 50%.");
+        if (input.ExchangeRate <= 0) throw new BusinessRuleException("sales_invoice.exchange_rate", "Exchange rate must be positive.");
+        inv.TcsRate = input.TcsRate;
+        inv.TcsSection = input.TcsRate > 0 ? SalesSupport.Clean(input.TcsSection, 40) ?? "206C(1H)" : null;
+        inv.TcsAmount = input.TcsRate > 0 ? Math.Round(inv.TotalAmount * input.TcsRate / 100m, 2, MidpointRounding.AwayFromZero) : 0m;
+        inv.TotalAmount += inv.TcsAmount;
+        inv.CurrencyCode = string.IsNullOrWhiteSpace(input.CurrencyCode) ? null : input.CurrencyCode.Trim().ToUpperInvariant();
+        inv.ExchangeRate = inv.CurrencyCode is null ? 1m : input.ExchangeRate;
         if (inv.TotalAmount <= 0) throw new BusinessRuleException("sales_invoice.zero", "The invoice total must be greater than zero.");
         await CheckLinkedAsync(actor, inv, lockRows: false, apply: false, ct); // early feedback; re-checked under lock at posting
     }
@@ -409,7 +422,8 @@ public class SalesInvoiceService(RajexDbContext db, SalesSupport support, Journa
                 i.Igst, i.TotalAmount, SalesRules.AmountInWords(i.TotalAmount), s.Received, s.Credited, s.Debited,
                 i.Status == SalesInvoiceStatus.Posted ? Outstanding(i, s) : 0, i.CreditHoldNote, i.JournalId, i.Notes, i.RejectionReason, i.CreatedBy, i.CreatedAt,
                 i.ApprovedBy, i.ApprovedAt,
-                i.Lines.OrderBy(l => l.LineNo).Select(l => SalesSupport.View(l, l.SalesOrderLineId, l.DeliveryLineId)).ToList());
+                i.Lines.OrderBy(l => l.LineNo).Select(l => SalesSupport.View(l, l.SalesOrderLineId, l.DeliveryLineId)).ToList(),
+                i.TcsSection, i.TcsRate, i.TcsAmount, i.CurrencyCode, i.ExchangeRate);
         }).ToList();
     }
 }

@@ -407,8 +407,9 @@ export interface NotificationSettings {
 }
 
 export type AttachmentEntityType =
-  | "Journal" | "PurchaseRequisition" | "PurchaseOrder" | "SupplierInvoice" | "SupplierPayment" | "SalesOrder" | "SalesInvoice"
-  | "CustomerNote" | "CustomerReceipt" | "StockAdjustment" | "TdsChallan" | "FixedAsset";
+  | "Journal" | "PurchaseRequisition" | "SupplierQuotation" | "PurchaseOrder" | "GoodsReceipt" | "SupplierInvoice" | "SupplierPayment" | "SupplierDebitNote"
+  | "Quotation" | "SalesOrder" | "Delivery" | "SalesInvoice" | "CustomerNote" | "CustomerReceipt" | "CustomerRefund" | "ContraVoucher"
+  | "StockAdjustment" | "LandedCostVoucher" | "ProductionOrder" | "TdsChallan" | "FixedAsset";
 
 export type Attachment = {
   id: string; entityType: AttachmentEntityType; entityId: string; fileName: string; contentType: string; sizeBytes: number; sha256: string;

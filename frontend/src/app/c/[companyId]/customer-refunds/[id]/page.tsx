@@ -10,6 +10,7 @@ import type { CustomerRefund } from "@/lib/p9AccountingTypes";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { CustomerRefundForm } from "@/components/AccountingDocForms";
+import { Attachments } from "@/components/Attachments";
 
 export default function CustomerRefundDetail() {
   const { id } = useParams<{ id: string }>();
@@ -67,6 +68,7 @@ export default function CustomerRefundDetail() {
         </dl>
         <p><JournalLink id={r.journalId} /> &nbsp; <Link href={`${c.path}/reports/customer-ledger?customer=${r.customerId}`}>Customer ledger</Link></p>
       </div></div>
+      <div className="no-print"><Attachments entityType="CustomerRefund" entityId={id} /></div>
       <ReasonModal title="Reject refund" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={r.refundDate} what="refund"
         onConfirm={(body) => void call("cancel", body, () => "Refund cancelled.")} />

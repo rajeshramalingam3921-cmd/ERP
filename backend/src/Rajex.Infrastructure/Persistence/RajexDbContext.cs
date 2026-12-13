@@ -689,7 +689,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.ShippingAddress).HasMaxLength(1000);
             e.Property(x => x.CreditHoldNote).HasMaxLength(500);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SalesInvoiceId).OnDelete(DeleteBehavior.Cascade);
-            e.ToTable(t => t.HasCheckConstraint("ck_sales_invoices_total", "total_amount = taxable_amount + cgst + sgst + igst AND total_amount >= 0"));
+            e.ToTable(t => t.HasCheckConstraint("ck_sales_invoices_total", "total_amount = taxable_amount + cgst + sgst + igst + tcs_amount AND total_amount >= 0 AND tcs_amount >= 0 AND tcs_rate >= 0"));
         });
         m.Entity<SalesInvoiceLine>(e =>
         {
@@ -1477,6 +1477,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
         });
 
         HrSettlementModel.Configure(m);
+        Phase10Model.Configure(m);
+        Phase11Model.Configure(m);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)

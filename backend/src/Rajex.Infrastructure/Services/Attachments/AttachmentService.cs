@@ -31,25 +31,34 @@ public record AttachmentDownload(Stream Content, string FileName, string Content
 /// </summary>
 public class AttachmentService(RajexDbContext db, AuditWriter audit, IFileStorage storage, IOptions<AttachmentOptions> options)
 {
-    private sealed record Target(string View, string Attach, Func<RajexDbContext, Guid, Guid, Task<Guid?>> Branch);
+    private sealed record Target(string[] ViewAny, string Attach, Func<RajexDbContext, Guid, Guid, Task<Guid?>> Branch);
 
     private static Func<RajexDbContext, Guid, Guid, Task<Guid?>> Of<T>(Func<RajexDbContext, IQueryable<T>> set) where T : class, IBranchDocument =>
         async (d, company, id) => await set(d).Where(x => x.Id == id && x.CompanyId == company).Select(x => (Guid?)x.BranchId).FirstOrDefaultAsync();
 
     private static readonly Dictionary<string, Target> Targets = new(StringComparer.Ordinal)
     {
-        ["Journal"] = new(Permissions.JournalView, Permissions.JournalCreate, Of(d => d.Journals)),
-        ["PurchaseRequisition"] = new(Permissions.PurchaseView, Permissions.PurchaseCreate, Of(d => d.PurchaseRequisitions)),
-        ["PurchaseOrder"] = new(Permissions.PurchaseView, Permissions.PurchaseCreate, Of(d => d.PurchaseOrders)),
-        ["SupplierInvoice"] = new(Permissions.PurchaseView, Permissions.PurchaseInvoice, Of(d => d.SupplierInvoices)),
-        ["SupplierPayment"] = new(Permissions.PurchaseView, Permissions.PaymentsCreate, Of(d => d.SupplierPayments)),
-        ["SalesOrder"] = new(Permissions.SalesView, Permissions.SalesCreate, Of(d => d.SalesOrders)),
-        ["SalesInvoice"] = new(Permissions.SalesView, Permissions.SalesInvoice, Of(d => d.SalesInvoices)),
-        ["CustomerNote"] = new(Permissions.SalesView, Permissions.SalesInvoice, Of(d => d.CustomerNotes)),
-        ["CustomerReceipt"] = new(Permissions.SalesView, Permissions.ReceiptsCreate, Of(d => d.CustomerReceipts)),
-        ["StockAdjustment"] = new(Permissions.InventoryView, Permissions.InventoryAdjust, Of(d => d.StockAdjustments)),
-        ["TdsChallan"] = new(Permissions.TaxView, Permissions.TdsDeposit, Of(d => d.TdsChallans)),
-        ["FixedAsset"] = new(Permissions.AssetsView, Permissions.AssetsManage, Of(d => d.FixedAssets)),
+        ["Journal"] = new([Permissions.JournalView], Permissions.JournalCreate, Of(d => d.Journals)),
+        ["PurchaseRequisition"] = new([Permissions.PurchaseView], Permissions.PurchaseCreate, Of(d => d.PurchaseRequisitions)),
+        ["SupplierQuotation"] = new([Permissions.PurchaseView], Permissions.PurchaseCreate, Of(d => d.SupplierQuotations)),
+        ["PurchaseOrder"] = new([Permissions.PurchaseView], Permissions.PurchaseCreate, Of(d => d.PurchaseOrders)),
+        ["GoodsReceipt"] = new([Permissions.PurchaseView], Permissions.PurchaseReceive, Of(d => d.GoodsReceipts)),
+        ["SupplierInvoice"] = new([Permissions.PurchaseView], Permissions.PurchaseInvoice, Of(d => d.SupplierInvoices)),
+        ["SupplierPayment"] = new([Permissions.PurchaseView], Permissions.PaymentsCreate, Of(d => d.SupplierPayments)),
+        ["SupplierDebitNote"] = new([Permissions.PurchaseView], Permissions.PurchaseInvoice, Of(d => d.SupplierDebitNotes)),
+        ["Quotation"] = new([Permissions.SalesView], Permissions.SalesCreate, Of(d => d.SalesQuotations)),
+        ["SalesOrder"] = new([Permissions.SalesView], Permissions.SalesCreate, Of(d => d.SalesOrders)),
+        ["Delivery"] = new([Permissions.SalesView], Permissions.SalesDeliver, Of(d => d.Deliveries)),
+        ["SalesInvoice"] = new([Permissions.SalesView], Permissions.SalesInvoice, Of(d => d.SalesInvoices)),
+        ["CustomerNote"] = new([Permissions.SalesView], Permissions.SalesInvoice, Of(d => d.CustomerNotes)),
+        ["CustomerReceipt"] = new([Permissions.SalesView], Permissions.ReceiptsCreate, Of(d => d.CustomerReceipts)),
+        ["CustomerRefund"] = new([Permissions.SalesView], Permissions.ReceiptsCreate, Of(d => d.CustomerRefunds)),
+        ["ContraVoucher"] = new([Permissions.PaymentsCreate, Permissions.PaymentsApprove, Permissions.BankView], Permissions.PaymentsCreate, Of(d => d.ContraVouchers)),
+        ["StockAdjustment"] = new([Permissions.InventoryView], Permissions.InventoryAdjust, Of(d => d.StockAdjustments)),
+        ["LandedCostVoucher"] = new([Permissions.InventoryView], Permissions.InventoryAdjust, Of(d => d.LandedCostVouchers)),
+        ["ProductionOrder"] = new([Permissions.InventoryView], Permissions.InventoryAdjust, Of(d => d.ProductionOrders)),
+        ["TdsChallan"] = new([Permissions.TaxView], Permissions.TdsDeposit, Of(d => d.TdsChallans)),
+        ["FixedAsset"] = new([Permissions.AssetsView], Permissions.AssetsManage, Of(d => d.FixedAssets)),
     };
 
     public static IReadOnlyCollection<string> EntityTypes => Targets.Keys;
@@ -63,7 +72,8 @@ public class AttachmentService(RajexDbContext db, AuditWriter audit, IFileStorag
     {
         if (!Targets.TryGetValue(entityType ?? "", out var rule))
             throw new BusinessRuleException("attachment.entity_type", $"Attachments are not supported for '{entityType}'.");
-        actor.Require(rule.View);
+        if (!rule.ViewAny.Any(actor.Has))
+            actor.Require(rule.ViewAny[0]);
         var branch = await rule.Branch(db, actor.CompanyId, entityId) ?? throw new NotFoundException("Document not found.");
         actor.RequireBranch(branch);
         return (rule, branch);

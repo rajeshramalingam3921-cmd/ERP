@@ -54,11 +54,11 @@ public class TaxPolicy(RajexDbContext db)
             foreach (var l in list) TaxRules.ValidateHsn(l.HsnCode, company.MinHsnDigits, $"Line {l.LineNo}");
     }
 
-    /// <summary>Purchase lines: configured rates; only registered suppliers can charge GST that we book as input tax.</summary>
-    public async Task CheckPurchaseAsync(Company company, Supplier supplier, DateOnly date, IEnumerable<TaxLine> lines, CancellationToken ct)
+    /// <summary>Purchase lines: configured rates; only registered suppliers can charge GST unless Reverse Charge (RCM) applies.</summary>
+    public async Task CheckPurchaseAsync(Company company, Supplier supplier, DateOnly date, IEnumerable<TaxLine> lines, CancellationToken ct, bool isReverseCharge = false)
     {
         var list = lines.ToList();
-        if (!TaxRules.SupplierMayChargeGst(supplier.GstTreatment))
+        if (!isReverseCharge && !TaxRules.SupplierMayChargeGst(supplier.GstTreatment))
             foreach (var l in list.Where(l => l.GstRate != 0))
                 throw new BusinessRuleException("gst.supplier_not_registered",
                     $"Line {l.LineNo}: {supplier.Name} is {supplier.GstTreatment.ToString().ToLowerInvariant()} for GST and cannot charge GST we can claim; use GST 0% and include any tax in the rate.");

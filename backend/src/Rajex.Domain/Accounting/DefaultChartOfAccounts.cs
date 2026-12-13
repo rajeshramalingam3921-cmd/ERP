@@ -20,6 +20,7 @@ public static class DefaultChartOfAccounts
         new("1140", "Inventory", AccountType.Asset, "1100", false, AccountSubtype.Inventory),
         new("1145", "Goods in Transit", AccountType.Asset, "1100", false, AccountSubtype.GoodsInTransit),
         new("1146", "Landed Cost Clearing", AccountType.Asset, "1100", false, AccountSubtype.LandedCostClearing),
+        new("1148", "Work in Progress (Manufacturing)", AccountType.Asset, "1100", false, AccountSubtype.WorkInProgress),
         new("1150", "Advances and Prepayments", AccountType.Asset, "1100", false),
         new("1160", "GST Input Tax Credit", AccountType.Asset, "1100", true),
         new("1161", "Input CGST", AccountType.Asset, "1160", false, AccountSubtype.InputCgst),
@@ -38,6 +39,7 @@ public static class DefaultChartOfAccounts
         new("2122", "Output SGST", AccountType.Liability, "2120", false, AccountSubtype.OutputSgst),
         new("2123", "Output IGST", AccountType.Liability, "2120", false, AccountSubtype.OutputIgst),
         new("2130", "TDS Payable", AccountType.Liability, "2100", false, AccountSubtype.TdsPayable),
+        new("2135", "TCS Payable", AccountType.Liability, "2100", false, AccountSubtype.TcsPayable),
         new("2140", "Salaries Payable", AccountType.Liability, "2100", false),
         new("2150", "Other Current Liabilities", AccountType.Liability, "2100", false),
         new("2160", "Goods Received Not Invoiced", AccountType.Liability, "2100", false, AccountSubtype.GrniClearing),
@@ -53,6 +55,7 @@ public static class DefaultChartOfAccounts
         new("4100", "Sales Revenue", AccountType.Income, "4000", false),
         new("4200", "Service Revenue", AccountType.Income, "4000", false),
         new("4300", "Other Income", AccountType.Income, "4000", false),
+        new("4310", "Foreign Exchange Gain / Loss", AccountType.Income, "4000", false, AccountSubtype.ForexGainLoss),
         new("4400", "Interest Income", AccountType.Income, "4000", false),
 
         new("5000", "Expenses", AccountType.Expense, null, true),

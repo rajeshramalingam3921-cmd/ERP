@@ -10,6 +10,7 @@ import { QUOTATION_STATUS, type SupplierQuotation } from "@/lib/p9AccountingType
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { docAction } from "@/components/purchasing";
 import { SupplierQuotationForm } from "@/components/AccountingDocForms";
+import { Attachments } from "@/components/Attachments";
 
 export default function SupplierQuotationDetail() {
   const { id } = useParams<{ id: string }>();
@@ -70,6 +71,7 @@ export default function SupplierQuotationDetail() {
           </dl>
         </div></div>
       </div>
+      <div className="no-print"><Attachments entityType="SupplierQuotation" entityId={id} /></div>
       <Modal title="Select this quotation" open={dialog === "select"} onClose={() => setDialog(null)}
         footer={<><Button onClick={() => setDialog(null)}>Back</Button><Button variant="primary" busy={act.busy}
           onClick={() => void call("select", { orderDate }, (x) => <>Selected. Draft purchase order <Link href={`${c.path}/purchase-orders/${x.purchaseOrderId}`}>{x.purchaseOrderNumber ?? "created"}</Link> — submit it for approval.</>)}>Create draft PO</Button></>}>

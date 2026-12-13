@@ -78,8 +78,15 @@ public class PurchaseRequisitionsController(RequisitionService svc) : Purchasing
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/purchase-orders")]
-public class PurchaseOrdersController(PurchaseOrderService svc) : PurchasingControllerBase
+public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.PurchaseOrderAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<PurchaseOrderView>> List(Guid companyId, [FromQuery] PurchaseOrderStatus? status, [FromQuery] Guid? supplierId, [FromQuery] string? search,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
@@ -155,8 +162,23 @@ public class SupplierInvoicesController(SupplierInvoiceService svc) : Purchasing
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/supplier-payments")]
-public class SupplierPaymentsController(SupplierPaymentService svc) : PurchasingControllerBase
+public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs,
+    Rajex.Infrastructure.Documents.ChequePdfService cheques) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.SupplierPaymentAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
+    [HttpGet("{id:guid}/cheque-pdf")]
+    public async Task<IActionResult> ChequePdf(Guid companyId, Guid id, [FromQuery] bool accountPayee = true, CancellationToken ct = default)
+    {
+        var (pdf, name) = await cheques.SupplierChequeAsync(Actor, id, accountPayee, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<SupplierPaymentView>> List(Guid companyId, [FromQuery] PaymentStatus? status, [FromQuery] Guid? supplierId,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>

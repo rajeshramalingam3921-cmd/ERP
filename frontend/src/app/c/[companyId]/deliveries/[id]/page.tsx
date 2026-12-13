@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, StatusBadge } 
 import { docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { DocumentMovements } from "@/components/inventory";
 import { DeliveryForm } from "@/components/DeliveryForm";
+import { PdfButton } from "@/components/ExportButtons";
 
 export default function DeliveryDetail() {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +42,7 @@ export default function DeliveryDetail() {
       <PageHeader title={d.number ?? "Delivery"}
         subtitle={<><StatusBadge status={d.status} /> {shipped && (d.fullyInvoiced ? <Badge tone="good">Invoiced</Badge> : <Badge tone="warn">To invoice</Badge>)} &nbsp;{d.customerName} · {date(d.deliveryDate)}</>}
         actions={<>
+          <PdfButton path={`${c.base}/deliveries/${d.id}/pdf`} name={`delivery-challan_${(d.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {d.status === "Draft" && canDeliver && <>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void call("dispatch", undefined, "Dispatched.")}>Dispatch</Button>

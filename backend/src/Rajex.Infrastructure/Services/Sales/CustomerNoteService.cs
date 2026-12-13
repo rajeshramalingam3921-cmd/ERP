@@ -46,7 +46,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         if (invoiceId is { } i) q = q.Where(n => n.SalesInvoiceId == i);
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(n => n.NoteDate).ThenByDescending(n => n.CreatedAt).Skip(page.Skip).Take(page.SafeSize).ToListAsync(ct);
-        return new Paged<CustomerNoteView>(await ViewsAsync(items, ct), page.SafePage, page.SafeSize, total);
+        return new Paged<CustomerNoteView>(await ViewsAsync(actor, items, ct), page.SafePage, page.SafeSize, total);
     }
 
     public async Task<CustomerNoteView> GetAsync(Actor actor, Guid id, CancellationToken ct = default)
@@ -54,14 +54,14 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         actor.Require(Permissions.SalesView);
         var n = await db.CustomerNotes.AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct);
         if (n is null || !actor.CanAccessBranch(n.BranchId)) throw new NotFoundException("Note not found.");
-        return (await ViewsAsync([n], ct))[0];
+        return (await ViewsAsync(actor, [n], ct))[0];
     }
 
     public async Task<(CustomerNoteView View, bool Replayed)> CreateAsync(Actor actor, CustomerNoteInput input, string? key, CancellationToken ct = default)
     {
         actor.Require(Permissions.SalesInvoice);
         if (key is not null && await db.CustomerNotes.AsNoTracking().Include(r => r.Lines).FirstOrDefaultAsync(r => r.CompanyId == actor.CompanyId && r.IdempotencyKey == key, ct) is { } existing)
-            return ((await ViewsAsync([existing], ct))[0], true);
+            return ((await ViewsAsync(actor, [existing], ct))[0], true);
         var n = new CustomerNote { CompanyId = actor.CompanyId, Status = NoteStatus.Draft, IdempotencyKey = key };
         await ApplyAsync(actor, n, input, ct);
         db.CustomerNotes.Add(n);
@@ -71,9 +71,9 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         {
             db.ChangeTracker.Clear();
             var winner = await db.CustomerNotes.AsNoTracking().Include(x => x.Lines).FirstAsync(x => x.CompanyId == actor.CompanyId && x.IdempotencyKey == key, ct);
-            return ((await ViewsAsync([winner], ct))[0], true);
+            return ((await ViewsAsync(actor, [winner], ct))[0], true);
         }
-        return ((await ViewsAsync([n], ct))[0], false);
+        return ((await ViewsAsync(actor, [n], ct))[0], false);
     }
 
     public async Task<CustomerNoteView> UpdateAsync(Actor actor, Guid id, CustomerNoteInput input, CancellationToken ct = default)
@@ -90,7 +90,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         audit.Add(actor.CompanyId, "customer_note.updated", nameof(CustomerNote), n.Id, new { n.TotalAmount });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([n], ct))[0];
+        return (await ViewsAsync(actor, [n], ct))[0];
     }
 
     /// <summary>Debit notes post immediately; credit notes go to a different user with sales.approve.</summary>
@@ -99,7 +99,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         actor.Require(Permissions.SalesInvoice);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var n = await LockAsync(actor, id, ct);
-        if (n.Status is NoteStatus.Posted or NoteStatus.PendingApproval) return (await ViewsAsync([n], ct))[0];
+        if (n.Status is NoteStatus.Posted or NoteStatus.PendingApproval) return (await ViewsAsync(actor, [n], ct))[0];
         if (n.Status != NoteStatus.Draft) throw new BusinessRuleException("note.state", $"Only drafts can be submitted (current: {n.Status}).");
         n.SubmittedBy = actor.UserId; n.SubmittedAt = DateTimeOffset.UtcNow; n.RejectionReason = null;
         if (n.Kind == NoteKind.CreditNote)
@@ -111,7 +111,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         else await PostCoreAsync(actor, n, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([n], ct))[0];
+        return (await ViewsAsync(actor, [n], ct))[0];
     }
 
     public async Task<CustomerNoteView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
@@ -119,7 +119,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         actor.Require(Permissions.SalesApprove);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var n = await LockAsync(actor, id, ct);
-        if (n.Status == NoteStatus.Posted && n.ApprovedBy == actor.UserId) return (await ViewsAsync([n], ct))[0];
+        if (n.Status == NoteStatus.Posted && n.ApprovedBy == actor.UserId) return (await ViewsAsync(actor, [n], ct))[0];
         if (n.Status != NoteStatus.PendingApproval) throw new BusinessRuleException("note.state", $"Only notes awaiting approval can be approved (current: {n.Status}).");
         SalesSupport.EnsureNotMaker(actor, n, "credit note");
         SalesSupport.EnsureWithinLimit(actor, n.TotalAmount, "Credit note");
@@ -128,7 +128,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         audit.Add(actor.CompanyId, "customer_note.approved", nameof(CustomerNote), n.Id, new { n.TotalAmount });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([n], ct))[0];
+        return (await ViewsAsync(actor, [n], ct))[0];
     }
 
     public async Task<CustomerNoteView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
@@ -143,14 +143,14 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         audit.Add(actor.CompanyId, "customer_note.rejected", nameof(CustomerNote), n.Id, new { reason });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([n], ct))[0];
+        return (await ViewsAsync(actor, [n], ct))[0];
     }
 
     public async Task<CustomerNoteView> CancelAsync(Actor actor, Guid id, DateOnly? reversalDate, string? reason, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var n = await LockAsync(actor, id, ct);
-        if (n.Status == NoteStatus.Cancelled) return (await ViewsAsync([n], ct))[0];
+        if (n.Status == NoteStatus.Cancelled) return (await ViewsAsync(actor, [n], ct))[0];
         if (n.Status is NoteStatus.Draft or NoteStatus.PendingApproval)
         {
             actor.Require(Permissions.SalesInvoice);
@@ -184,7 +184,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([n], ct))[0];
+        return (await ViewsAsync(actor, [n], ct))[0];
     }
 
     private static string Label(CustomerNote n) => n.Kind == NoteKind.CreditNote ? "Credit note" : "Debit note";
@@ -386,8 +386,9 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
         return n;
     }
 
-    private async Task<List<CustomerNoteView>> ViewsAsync(IReadOnlyList<CustomerNote> list, CancellationToken ct)
+    private async Task<List<CustomerNoteView>> ViewsAsync(Actor actor, IReadOnlyList<CustomerNote> list, CancellationToken ct)
     {
+        var showCost = actor.Has(Permissions.InventoryView);
         var names = await support.CustomerNamesAsync(list.Select(x => x.CustomerId), ct);
         var invIds = list.Select(n => n.SalesInvoiceId).Distinct().ToList();
         var invs = await db.SalesInvoices.AsNoTracking().Where(i => invIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Number, ct);
@@ -398,6 +399,6 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
             n.TotalAmount, SalesRules.AmountInWords(n.TotalAmount), n.JournalId, n.Notes, n.RejectionReason, n.CreatedBy, n.CreatedAt, n.ApprovedBy, n.ApprovedAt,
             n.WarehouseId, n.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new CustomerNoteLineView(l.Id, l.LineNo, l.SalesInvoiceLineId, l.AccountId, l.Description, l.Quantity, l.Rate,
-                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, l.CostValue, l.PriceIncludesTax, l.SerialNos)).ToList())).ToList();
+                l.TaxableAmount, l.GstRate, l.Cgst, l.Sgst, l.Igst, l.ItemId, showCost ? l.CostValue : 0m, l.PriceIncludesTax, l.SerialNos)).ToList())).ToList();
     }
 }

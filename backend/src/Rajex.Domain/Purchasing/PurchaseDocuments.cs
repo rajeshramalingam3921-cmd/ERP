@@ -133,6 +133,12 @@ public class SupplierInvoice : PurchaseDocument
     public MatchStatus MatchStatus { get; set; }
     public string? MatchNotes { get; set; }
     public bool IsInterState { get; set; }
+    /// <summary>When true, GST is paid directly to the government under Reverse Charge (Dr Input GST / Cr Output GST; excluded from supplier payable).</summary>
+    public bool IsReverseCharge { get; set; }
+    /// <summary>Optional foreign currency code (null = company base currency INR).</summary>
+    public string? CurrencyCode { get; set; }
+    /// <summary>Exchange rate to company base currency (1 for base currency).</summary>
+    public decimal ExchangeRate { get; set; } = 1m;
     public decimal TaxableAmount { get; set; }
     public decimal Cgst { get; set; }
     public decimal Sgst { get; set; }
@@ -149,8 +155,8 @@ public class SupplierInvoice : PurchaseDocument
     public string? TdsNote { get; set; }
     public Guid? JournalId { get; set; }
     public List<SupplierInvoiceLine> Lines { get; set; } = [];
-    /// <summary>What the supplier is owed after TDS.</summary>
-    public decimal PayableAmount => TotalAmount - TdsAmount;
+    /// <summary>What the supplier is owed after TDS (under Reverse Charge, GST is payable to the government instead of the supplier).</summary>
+    public decimal PayableAmount => (IsReverseCharge ? TaxableAmount : TotalAmount) - TdsAmount;
 }
 
 public class SupplierInvoiceLine

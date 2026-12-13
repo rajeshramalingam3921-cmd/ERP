@@ -62,6 +62,8 @@ public class Item : Entity, ICompanyOwned
     public Guid? IncomeAccountId { get; set; }
     /// <summary>Service items: default expense ledger on purchase lines.</summary>
     public Guid? ExpenseAccountId { get; set; }
+    /// <summary>Optional default storage bin for this item.</summary>
+    public Guid? DefaultBinId { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

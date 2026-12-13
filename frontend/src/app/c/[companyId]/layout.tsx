@@ -8,6 +8,7 @@ import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre } from "@/lib/types";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
+import { CommandPalette, type CommandEntry } from "@/components/CommandPalette";
 
 type NavItem = { href: string; label: string; icon: string; perm?: string | string[] };
 const NAV: { section: string; items: NavItem[] }[] = [
@@ -19,6 +20,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"] },
     { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view" },
     { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"] },
+    { href: "currencies", label: "Multi-currency & Forex", icon: "¤", perm: "company.view" },
   ] },
   { section: "Purchasing", items: [
     { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },
@@ -31,7 +33,11 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view" },
   ] },
   { section: "Sales", items: [
+    { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"] },
+    { href: "crm", label: "CRM leads", icon: "★", perm: "sales.view" },
+    { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view" },
     { href: "customers", label: "Customers", icon: "☺", perm: "customers.view" },
+    { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"] },
     { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view" },
     { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view" },
     { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view" },
@@ -42,6 +48,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
   ] },
   { section: "Inventory", items: [
     { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view" },
+    { href: "warehouse-bins", label: "Warehouse bins", icon: "◰", perm: "inventory.view" },
     { href: "stock-adjustments", label: "Stock adjustments", icon: "±", perm: "inventory.view" },
     { href: "stock-transfers", label: "Stock transfers", icon: "⇄", perm: "inventory.view" },
     { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
@@ -53,10 +60,16 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
     { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view" },
   ] },
+  { section: "Manufacturing", items: [
+    { href: "boms", label: "Bills of materials", icon: "❖", perm: "inventory.view" },
+    { href: "production-orders", label: "Production orders", icon: "⚙", perm: "inventory.view" },
+    { href: "mrp", label: "MRP planning", icon: "∑", perm: "inventory.view" },
+  ] },
   { section: "Tax", items: [
     { href: "tax", label: "Tax setup", icon: "%", perm: "tax.view" },
     { href: "tds-challans", label: "TDS challans", icon: "⇱", perm: ["tax.view", "tds.deposit"] },
     { href: "reports/tax", label: "GST & TDS reports", icon: "☰", perm: "tax.view" },
+    { href: "reports/gst-compliance", label: "GST returns & 2B", icon: "✓", perm: "tax.view" },
   ] },
   { section: "People", items: [
     { href: "employees", label: "Employees", icon: "☻", perm: "hr.view" },
@@ -74,6 +87,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
     { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
     { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
+    { href: "reports/cost-centres", label: "Cost centre P&L", icon: "◎", perm: "reports.view" },
     { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
     { href: "reports/cash-flow", label: "Cash flow", icon: "⇅", perm: "reports.view" },
     { href: "reports/budget-vs-actual", label: "Budget vs actual", icon: "◩", perm: "budget.view" },
@@ -85,9 +99,12 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "reports/customer-ledger", label: "Customer ledger", icon: "▤", perm: "sales.view" },
     { href: "reports/sales-register", label: "Sales register", icon: "☰", perm: "sales.view" },
     { href: "reports/pending-orders", label: "Pending orders", icon: "⧖", perm: "sales.view" },
+    { href: "reports/interest-calculation", label: "Overdue interest", icon: "%", perm: "sales.view" },
   ] },
   { section: "Administration", items: [
     { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view" },
+    { href: "workflows", label: "Approval workflows", icon: "⇶", perm: "company.view" },
+    { href: "import", label: "Bulk CSV import", icon: "⇪", perm: ["items.manage", "customers.manage", "suppliers.manage", "accounts.manage"] },
     { href: "users", label: "Users & roles", icon: "👥", perm: "users.view" },
     { href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" },
   ] },
@@ -137,6 +154,9 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   if (!ctx) return <Loading label="Loading company…" />;
 
   const current = pathname.replace(`/c/${companyId}/`, "");
+  const navEntries: CommandEntry[] = NAV.flatMap((s) =>
+    s.items.map((i) => ({ id: `nav-${i.href}`, section: s.section, label: i.label, href: i.href, perm: i.perm }))
+  );
   return (
     <CompanyContext.Provider value={ctx}>
       <div className="shell">
@@ -171,6 +191,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               </select>
             </div>
             <div className="spacer" />
+            <CommandPalette navItems={navEntries} />
             <NotificationBell />
             <label className="sr-only" htmlFor="theme-select">Theme</label>
             <select id="theme-select" className="hide-sm" style={{ width: "auto" }} value={theme} onChange={(e) => changeTheme(e.target.value)}>

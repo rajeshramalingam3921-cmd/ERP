@@ -22,6 +22,8 @@ public class Customer : Entity, ICompanyOwned
     /// <summary>Receivables control account for this customer (defaults to the company's trade receivables ledger).</summary>
     public Guid ReceivableAccountId { get; set; }
     public Guid? SalespersonId { get; set; }
+    /// <summary>Optional default price list for this customer.</summary>
+    public Guid? PriceListId { get; set; }
     public Rajex.Domain.Tax.CustomerGstTreatment GstTreatment { get; set; }
     public bool IsActive { get; set; } = true;
 }

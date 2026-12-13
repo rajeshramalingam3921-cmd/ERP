@@ -31,13 +31,18 @@ export function useApi<T>(path: string | null) {
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const running = useRef(false);
-  const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+  const run = useCallback(async <T,>(fn: () => Promise<T>, successMessage?: string): Promise<T | undefined> => {
     if (running.current) return undefined;
-    running.current = true; setBusy(true); setError(null);
-    try { return await fn(); }
+    running.current = true; setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fn();
+      if (successMessage) setNotice(successMessage);
+      return res;
+    }
     catch (e) { setError(e instanceof ApiError ? e.message : "Could not reach the server."); return undefined; }
     finally { running.current = false; setBusy(false); }
   }, []);
-  return { busy, error, setError, run };
+  return { busy, error, setError, notice, setNotice, run };
 }

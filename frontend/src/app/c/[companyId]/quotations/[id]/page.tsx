@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Loading, Modal, PageHeader, StatusBadge } from "@
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { SalesLinesTable } from "@/components/sales";
 import { SalesDocForm } from "@/components/SalesDocForm";
+import { PdfButton } from "@/components/ExportButtons";
 
 export default function QuotationDetail() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +37,7 @@ export default function QuotationDetail() {
       <PageHeader title={q.number ?? "Quotation"}
         subtitle={<><StatusBadge status={q.status} /> {q.isExpired && open && <Badge tone="warn">Expired</Badge>} &nbsp;{q.customerName} · {date(q.quoteDate)}{q.validUntil && <> · valid until {date(q.validUntil)}</>}</>}
         actions={<>
+          <PdfButton path={`${c.base}/quotations/${q.id}/pdf`} name={`quotation_${(q.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {q.status === "Draft" && can && <Button onClick={() => setEditing(true)}>Edit</Button>}
           {q.status === "Draft" && can && <Button variant="primary" busy={act.busy} onClick={() => void call("send", undefined, "Marked as sent to the customer.")}>Mark as sent</Button>}
           {q.status === "Sent" && !q.isExpired && can && <Button variant="primary" onClick={() => router.push(`${c.path}/sales-orders/new?quotation=${q.id}`)}>Convert to order</Button>}

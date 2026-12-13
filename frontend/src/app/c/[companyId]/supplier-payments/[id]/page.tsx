@@ -10,6 +10,7 @@ import type { SupplierPayment } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
+import { PdfButton } from "@/components/ExportButtons";
 
 export default function PaymentDetail() {
   const { id } = useParams<{ id: string }>();
@@ -32,6 +33,8 @@ export default function PaymentDetail() {
     <>
       <PageHeader title={p.number ?? "Payment"} subtitle={<><StatusBadge status={p.status} /> &nbsp;{p.supplierName} · {date(p.paymentDate)} · {money(p.amount)}</>}
         actions={<>
+          <PdfButton path={`${c.base}/supplier-payments/${p.id}/pdf`} name={`payment_${(p.number ?? "draft").replace(/\//g, "-")}.pdf`} />
+          <PdfButton path={`${c.base}/supplier-payments/${p.id}/cheque-pdf`} name={`cheque_${(p.number ?? "draft").replace(/\//g, "-")}.pdf`} label="Print Cheque" />
           {p.status === "Draft" && c.has("payments.create") && <Button variant="primary" busy={act.busy}
             onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? "Payment posted." : "Submitted for approval."))}>{c.company.requirePaymentApproval ? "Submit for approval" : "Post payment"}</Button>}
           {p.status === "PendingApproval" && c.has("payments.approve") && !isMaker && <>
