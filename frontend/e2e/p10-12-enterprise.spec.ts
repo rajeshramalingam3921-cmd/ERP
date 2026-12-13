@@ -26,8 +26,9 @@ test("Phases 10–12: Tally Go-To, CRM conversion, Tally XML import, Projects, a
 
   // 1. Phase 10 Tally Go-To (Alt+G) command palette opens and jumps to CRM leads.
   await page.keyboard.press("Alt+g");
-  await expect(page.getByPlaceholder(/Go To/i)).toBeVisible();
-  await page.getByPlaceholder(/Go To/i).fill("CRM leads");
+  const palette = page.getByRole("dialog", { name: "Go To command palette" });
+  await expect(palette).toBeVisible();
+  await palette.getByRole("textbox").fill("CRM leads");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /CRM — Leads & Sales Pipeline/i })).toBeVisible();
 

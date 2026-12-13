@@ -232,10 +232,11 @@ class _MobilePosScreenState extends State<MobilePosScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final cid = context.companyId;
+      final api = context.api;
       final res = await Future.wait([
-        context.api.branches(cid),
-        context.api.warehouses(cid),
-        context.api.accounts(cid),
+        api.branches(cid),
+        api.warehouses(cid),
+        api.accounts(cid),
       ]);
       final branches = res[0];
       final whs = res[1];
@@ -245,7 +246,7 @@ class _MobilePosScreenState extends State<MobilePosScreen> {
       final cashOrBank = accts.where((a) => a['isGroup'] == false && (a['subtype'] == 'Cash' || a['subtype'] == 'Bank')).toList();
       _depositAccountId = cashOrBank.isNotEmpty ? cashOrBank.first['id'] as String : null;
       if (_warehouseId != null) {
-        _items = await context.api.posItems(cid, _warehouseId!);
+        _items = await api.posItems(cid, _warehouseId!);
       }
       if (mounted) setState(() => _loading = false);
     } catch (e) {
