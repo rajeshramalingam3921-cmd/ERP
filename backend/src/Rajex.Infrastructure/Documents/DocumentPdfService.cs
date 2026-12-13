@@ -95,6 +95,7 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
         if (v.DiscountAmount != 0) Total("Discount", v.DiscountAmount);
         Total("Taxable value", v.TaxableAmount);
         if (v.IsInterState) Total("IGST", v.Igst); else { Total("CGST", v.Cgst); Total("SGST", v.Sgst); }
+        if (v.TcsAmount > 0) Total($"TCS ({v.TcsSection ?? "TCS"} @ {v.TcsRate:0.###}%)", v.TcsAmount);
         Total("Invoice total (₹)", v.TotalAmount, bold: true);
         var words = sec.AddParagraph($"Amount in words: {v.AmountInWords}");
         words.Format.SpaceBefore = Unit.FromPoint(4);

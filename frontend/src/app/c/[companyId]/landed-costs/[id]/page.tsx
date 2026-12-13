@@ -10,6 +10,7 @@ import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { DocumentMovements } from "@/components/inventory";
 import { LandedCostForm } from "@/components/LandedCostForm";
+import { Attachments } from "@/components/Attachments";
 
 export default function LandedCostDetail() {
   const { id } = useParams<{ id: string }>();
@@ -72,6 +73,7 @@ export default function LandedCostDetail() {
           {v.journalId && <> · <Link href={`${c.path}/journals/${v.journalId}`}>journal</Link></>}</div>
       </div>
       <DocumentMovements sourceType="LandedCost" sourceId={v.id} refreshKey={v.status} />
+      <div className="no-print"><Attachments entityType="LandedCostVoucher" entityId={id} /></div>
       <ReasonModal title="Reverse landed cost" action="Reverse voucher" open={cancel} onClose={() => setCancel(false)} busy={act.busy}
         note="Stock values and the journal are reversed. This is refused once the stock that carries the cost has moved again."
         onConfirm={(reason) => void call("cancel", { reason }, "Voucher reversed.")} />

@@ -11,6 +11,7 @@ import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { DocumentMovements } from "@/components/inventory";
 import { CustomerNoteForm } from "@/components/CustomerNoteForm";
+import { PdfButton } from "@/components/ExportButtons";
 import { TaxDocument } from "@/components/TaxDocument";
 import { Attachments } from "@/components/Attachments";
 
@@ -44,6 +45,7 @@ export default function CustomerNoteDetail() {
       <PageHeader title={n.number ?? `Draft ${label.toLowerCase()}`}
         subtitle={<><StatusBadge status={n.status} /> &nbsp;{label} · {n.customerName} · against <Link href={`${c.path}/sales-invoices/${n.salesInvoiceId}`}>{n.invoiceNumber}</Link> · {NOTE_REASON_LABEL[n.reason]}{n.reasonText && ` — ${n.reasonText}`}</>}
         actions={<>
+          <PdfButton path={`${c.base}/customer-notes/${n.id}/pdf`} name={`customer-note_${(n.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {n.status === "Draft" && canInvoice && <>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? `${label} ${x.number} posted.` : "Submitted for approval."))}>

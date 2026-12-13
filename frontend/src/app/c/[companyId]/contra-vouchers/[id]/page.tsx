@@ -9,6 +9,7 @@ import { CONTRA_KIND_LABEL, type ContraVoucher } from "@/lib/p9AccountingTypes";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { ContraVoucherForm } from "@/components/AccountingDocForms";
+import { Attachments } from "@/components/Attachments";
 
 export default function ContraVoucherDetail() {
   const { id } = useParams<{ id: string }>();
@@ -63,6 +64,7 @@ export default function ContraVoucherDetail() {
         </dl>
         <p><JournalLink id={v.journalId} /></p>
       </div></div>
+      <div className="no-print"><Attachments entityType="ContraVoucher" entityId={id} /></div>
       <ReasonModal title="Reject contra voucher" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={v.voucherDate} what="voucher"
         onConfirm={(body) => void call("cancel", body, () => "Voucher cancelled.")} />

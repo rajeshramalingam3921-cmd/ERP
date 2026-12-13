@@ -45,8 +45,15 @@ public class SalespersonsController(CustomerService customers) : PurchasingContr
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/quotations")]
-public class QuotationsController(QuotationService svc) : PurchasingControllerBase
+public class QuotationsController(QuotationService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.QuotationAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<QuotationView>> List(Guid companyId, [FromQuery] QuotationStatus? status, [FromQuery] Guid? customerId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
         svc.ListAsync(Actor, status, customerId, new PageRequest(page, pageSize), ct);
@@ -68,8 +75,15 @@ public class QuotationsController(QuotationService svc) : PurchasingControllerBa
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/sales-orders")]
-public class SalesOrdersController(SalesOrderService svc) : PurchasingControllerBase
+public class SalesOrdersController(SalesOrderService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.SalesOrderAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<SalesOrderView>> List(Guid companyId, [FromQuery] SalesOrderStatus? status, [FromQuery] Guid? customerId, [FromQuery] bool? openOnly,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
@@ -94,8 +108,15 @@ public class SalesOrdersController(SalesOrderService svc) : PurchasingController
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/deliveries")]
-public class DeliveriesController(DeliveryService svc) : PurchasingControllerBase
+public class DeliveriesController(DeliveryService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.DeliveryChallanAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<DeliveryView>> List(Guid companyId, [FromQuery] DeliveryStatus? status, [FromQuery] Guid? customerId, [FromQuery] Guid? salesOrderId,
         [FromQuery] bool? uninvoiced, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
@@ -150,8 +171,15 @@ public class SalesInvoicesController(SalesInvoiceService svc, Rajex.Infrastructu
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/customer-receipts")]
-public class CustomerReceiptsController(CustomerReceiptService svc) : PurchasingControllerBase
+public class CustomerReceiptsController(CustomerReceiptService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.CustomerReceiptAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<CustomerReceiptView>> List(Guid companyId, [FromQuery] CustomerReceiptStatus? status, [FromQuery] Guid? customerId,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
@@ -173,8 +201,15 @@ public class CustomerReceiptsController(CustomerReceiptService svc) : Purchasing
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/customer-notes")]
-public class CustomerNotesController(CustomerNoteService svc) : PurchasingControllerBase
+public class CustomerNotesController(CustomerNoteService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var (pdf, name) = await pdfs.CustomerNoteAsync(Actor, id, ct);
+        return File(pdf, "application/pdf", name);
+    }
+
     [HttpGet]
     public Task<Paged<CustomerNoteView>> List(Guid companyId, [FromQuery] NoteKind? kind, [FromQuery] NoteStatus? status, [FromQuery] Guid? customerId,
         [FromQuery] Guid? invoiceId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>

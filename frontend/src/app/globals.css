@@ -269,3 +269,18 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .serials textarea { min-width: 160px; }
 .badge-intransit { background: var(--warn-soft); color: var(--warn); }
 .badge-received { background: var(--good-soft); color: var(--good); }
+
+/* Phase 10: Tally Go-To command palette & shortcuts */
+kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); }
+.goto-btn { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: pointer; font: inherit; font-size: 13px; }
+.goto-btn:hover { border-color: var(--border-strong); color: var(--text); }
+.cmd-palette { width: min(600px, 94vw); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 16px 40px rgb(0 0 0 / 28%); overflow: hidden; display: flex; flex-direction: column; max-height: 75vh; }
+.cmd-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.cmd-head input { flex: 1; border: 0; background: transparent; color: var(--text); font: 15px var(--font); outline: none; }
+.cmd-list { overflow-y: auto; max-height: 52vh; padding: 6px; }
+.cmd-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); cursor: pointer; text-align: left; font: inherit; }
+.cmd-item.active, .cmd-item:hover { background: var(--accent-soft); color: var(--accent); }
+.cmd-label { font-weight: 500; }
+.cmd-empty { padding: 24px; text-align: center; }
+.cmd-foot { display: flex; gap: 16px; flex-wrap: wrap; padding: 8px 14px; border-top: 1px solid var(--border); background: var(--surface-2); }
+

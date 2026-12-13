@@ -88,6 +88,16 @@ public static class DependencyInjection
         services.AddScoped<Services.Notifications.EmailDispatcher>();
         services.TryAddSingleton<Services.Attachments.IFileStorage, Services.Attachments.UnconfiguredFileStorage>();
         services.AddScoped<Services.Attachments.AttachmentService>();
+        // Phase 10: Tally + SAP enterprise modules
+        services.AddScoped<Documents.ExtraDocumentPdfService>();
+        services.AddScoped<PriceListService>();
+        services.AddScoped<BulkImportService>();
+        services.AddScoped<Services.Tax.GstComplianceService>();
+        services.AddScoped<MultiCurrencyService>();
+        services.AddScoped<CostCentreReportService>();
+        services.AddScoped<Services.Manufacturing.ManufacturingService>();
+        services.AddScoped<WarehouseBinService>();
+        services.AddScoped<WorkflowService>();
         return services;
     }
 }

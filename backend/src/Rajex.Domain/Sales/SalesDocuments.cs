@@ -168,6 +168,14 @@ public class SalesInvoice : PricedDocument
     public Rajex.Domain.Tax.EwayBillStatus EwayBillStatus { get; set; }
     public string? EwayBillNumber { get; set; }
     public DateTimeOffset? EwayBillDate { get; set; }
+    /// <summary>Tax Collected at Source (e.g. 206C(1H)), added to customer receivable and credited to TCS Payable.</summary>
+    public string? TcsSection { get; set; }
+    public decimal TcsRate { get; set; }
+    public decimal TcsAmount { get; set; }
+    /// <summary>Optional foreign currency code (null = company base currency INR).</summary>
+    public string? CurrencyCode { get; set; }
+    /// <summary>Exchange rate to company base currency (1 for base currency).</summary>
+    public decimal ExchangeRate { get; set; } = 1m;
     public DateTimeOffset? EwayBillValidUntil { get; set; }
     public Guid? JournalId { get; set; }
     public List<SalesInvoiceLine> Lines { get; set; } = [];

@@ -28,6 +28,12 @@ public enum AccountSubtype
     GoodsInTransit,
     /// <summary>Freight, duty and similar charges booked from bills, waiting to be apportioned to stock by landed-cost vouchers.</summary>
     LandedCostClearing,
+    /// <summary>Tax collected at source on sales invoices, payable to the government.</summary>
+    TcsPayable,
+    /// <summary>Manufacturing work in progress: raw materials issued to open production orders.</summary>
+    WorkInProgress,
+    /// <summary>Realized foreign exchange gain or loss on multi-currency settlements.</summary>
+    ForexGainLoss,
 }
 
 public class Account : Entity, ICompanyOwned

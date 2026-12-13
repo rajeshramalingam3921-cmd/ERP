@@ -1,0 +1,48 @@
+"use client";
+import { useCompany } from "@/lib/company";
+import { qtyFmt } from "@/lib/format";
+import { useApi } from "@/lib/hooks";
+import type { MrpReport } from "@/lib/phase10Types";
+import { ExportButtons } from "@/components/ExportButtons";
+import { Alert, Badge, Loading, PageHeader } from "@/components/ui";
+
+export default function MrpPage() {
+  const c = useCompany();
+  const path = `${c.base}/manufacturing/mrp`;
+  const { data, loading, error } = useApi<MrpReport>(path);
+
+  return (
+    <div className="stack">
+      <PageHeader title="Material requirements planning (MRP)" subtitle="SAP PP-style net demand explosion from open sales orders, reorder levels, active BOMs and open orders"
+        actions={<ExportButtons path={path} name="mrp_plan" />} />
+      {error && <Alert>{error}</Alert>}
+      {loading ? <Loading /> : data && (
+        <div className="stack">
+          <div className="grid grid-2">
+            <div className="stat card"><div className="stat-label">Items with net shortage</div><div className={`stat-value ${data.shortageCount > 0 ? "text-bad" : ""}`}>{data.shortageCount}</div></div>
+            <div className="stat card"><div className="stat-label">Total planned items</div><div className="stat-value">{data.rows.length}</div></div>
+          </div>
+          <div className="card"><div className="table-wrap"><table className="table">
+            <thead><tr><th>Item</th><th>BOM</th><th className="num">Sales demand</th><th className="num">BOM demand</th><th className="num">Reorder</th><th className="num">Gross req.</th><th className="num">On hand</th><th className="num">On PO/MO</th><th className="num">Shortage</th><th>Action</th></tr></thead>
+            <tbody>
+              {data.rows.length === 0 ? <tr><td colSpan={10} className="muted">No active stock requirements.</td></tr> : data.rows.map((r) => (
+                <tr key={r.itemId}>
+                  <td><strong>{r.itemCode}</strong> · {r.itemName}</td>
+                  <td className="mono">{r.bomCode ?? "—"}</td>
+                  <td className="num">{qtyFmt(r.salesDemand)}</td>
+                  <td className="num">{qtyFmt(r.bomComponentDemand)}</td>
+                  <td className="num">{qtyFmt(r.reorderTarget)}</td>
+                  <td className="num"><strong>{qtyFmt(r.grossRequirement)}</strong> {r.uom}</td>
+                  <td className="num">{qtyFmt(r.onHand)}</td>
+                  <td className="num">{qtyFmt(r.onOrderPurchase + r.onOrderProduction)}</td>
+                  <td className={`num ${r.netShortage > 0 ? "text-bad" : ""}`}><strong>{qtyFmt(r.netShortage)}</strong></td>
+                  <td><Badge tone={r.suggestedAction === "Sufficient" ? "good" : r.suggestedAction === "Manufacture" ? "info" : "warn"}>{r.suggestedAction}</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div></div>
+        </div>
+      )}
+    </div>
+  );
+}

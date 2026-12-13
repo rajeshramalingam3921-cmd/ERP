@@ -7,25 +7,20 @@ Integrated business management for Indian small, medium and large businesses.
 > app's bundle id (`in.rajex.rajex_mobile`). Changing those would sign every user out, break existing deployment
 > configuration and make the phone app a different app to the app stores, so they are kept on purpose.
 
-> **Status: Phase 6 (HR, payroll and fixed assets) complete — not yet production-ready.**
-> Organisation setup, users/roles, chart of accounts, double-entry general ledger, financial reports,
-> procure-to-pay (suppliers, requisitions, purchase orders, goods receipts, supplier invoices with three-way
-> matching, supplier payments, payables reports), order-to-cash (customers with credit limits, quotations,
-> sales orders, delivery challans, GST tax invoices, customer receipts, credit/debit notes, receivables and
-> sales reports) and inventory (items, warehouses, batches/expiry, opening stock, adjustments, physical counts,
-> transfers, weighted-average or FIFO valuation with cost-of-goods-sold accounting, stock reports) and tax
-> (effective-dated GST rate slabs and TDS sections entered by the company, CGST/SGST/IGST with place of supply,
-> tax-inclusive pricing, TDS deduction and challan deposits, customer TDS, GST/HSN/TDS registers with ledger
-> reconciliation and CSV export) work end to end. **E-invoice and e-way bill have an integration interface only:
-> no GST service provider is connected, so every request is refused and logged — nothing is simulated.** No
-> statutory rates are pre-loaded; verify the tax setup against current law. HR and payroll (employees with
-> restricted personal data, leave and attendance with month locking, company-defined pay components with dated
-> rates and slabs, salary revisions, payroll approved by a second person and posted per branch, salary payments,
-> advances, reimbursements, payslips) and fixed assets (categories with book and separate tax rates,
-> capitalisation, transfers, impairment, disposal, monthly depreciation, asset register and tax depreciation
-> reports) also work end to end; PF/ESI/PT and salary-TDS rates must be entered by the company and no statutory
-> return files are produced. Advanced MIS, notifications, integrations and the mobile app are **not built yet**. See
-> [docs/STATUS.md](docs/STATUS.md) for exactly what exists, what was tested, and what remains.
+> **Status: Phases 1–10 delivered — not yet deployed to production.**
+> Core accounting (GL, contra vouchers, budgets, cash flow, year-end closing, bank reconciliation, cost-centre P&amp;L,
+> multi-currency &amp; forex gain/loss), procure-to-pay (requisitions, supplier quotations, POs, GRNs, 3-way matched
+> bills with RCM, payments, purchase returns/debit notes, landed cost), order-to-cash (customers, tiered price lists,
+> quotations, sales orders, deliveries, GST/TCS tax invoices, receipts, credit/debit notes, refunds), inventory
+> (multi-warehouse, warehouse bins, FIFO/weighted-average, batches/expiry, serial numbers, alternate units, two-step
+> transfers, hard reservations), manufacturing (BOMs, production/work orders with WIP accounting, MRP), Indian tax
+> compliance (effective-dated GST/TDS, RCM, TCS, GSTR-1 JSON, GSTR-3B summary, GSTR-2B reconciliation), HR/payroll
+> (attendance, payslips, provisions, full &amp; final settlement), fixed assets, Tally-style keyboard shortcuts (`Alt+G`,
+> `F4`–`F9`), bulk CSV master import, multi-level approval workflows, server-side document PDFs, Excel/PDF exports,
+> notifications, SHA-256 verified attachments, Flutter mobile app, TOTP 2FA and production deployment/backup automation
+> all work end to end. **E-invoice / e-way bill and live bank feeds remain provider interfaces (no external provider
+> connected — nothing is simulated).** See [docs/STATUS.md](docs/STATUS.md) and
+> [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) for verification details and owner go-live actions.
 
 | Layer | Technology |
 |---|---|

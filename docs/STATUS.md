@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-12 — Phases 1–9 delivered (Phase 9: the deferred features, see 7c). Not yet deployed: go-live needs the owner actions in `docs/RELEASE_CHECKLIST.md`._
+_Last updated: 2026-12-13 — Phases 1–10 delivered (Phase 10: Tally + SAP enterprise upgrades, see 7d). Not yet deployed: go-live needs the owner actions in `docs/RELEASE_CHECKLIST.md`._
 
 ## 1. Starting point (repository inspection)
 The repository was **empty** (no commits, no files; the remote had no branches). There was no existing code,
@@ -435,8 +435,37 @@ backup before applying them in production, as for every release.
 
 Still not built (and why): real e-invoice / e-way bill provider and portal filings (need an authorised provider and
 credentials); statutory payroll returns; bank-specific salary file formats; two-factor setup inside the mobile app;
-SMS or passkey factors; requesting quotations from suppliers; splitting an award across suppliers; attachments on
-the new documents; serial-level costing.
+SMS or passkey factors; requesting quotations from suppliers; splitting an award across suppliers; serial-level costing.
+
+## 7d. Phase 10 — Tally & SAP enterprise upgrades: delivered
+
+Delivered end-to-end across Track C (hardening & polish), Track A (Tally Power Pack), and Track B (SAP Core Pack) with
+one cohesive migration (`Phase10TallySap`) that backfills three system ledgers for existing companies — **1148 Work in
+Progress (Manufacturing)**, **2135 TCS Payable**, and **4310 Foreign Exchange Gain / Loss** — updates the
+`ck_sales_invoices_total` check constraint for TCS, and adds an append-only PostgreSQL trigger on
+`document_approval_records`.
+
+| Area | Delivered |
+|---|---|
+| Hardening & attachments | Server-side COGS masking on Delivery & Customer Note API responses when the caller lacks `inventory.view`; attachments expanded to Phase 9 & 10 documents (`SupplierDebitNote`, `SupplierQuotation`, `ContraVoucher`, `CustomerRefund`, `LandedCostVoucher`, `Quotation`, `Delivery`, `GoodsReceipt`, `ProductionOrder`) with UI panels added; `README.md` updated |
+| Tally keyboard UX | Global **Go To (`Alt+G` / `Ctrl+K`)** fuzzy command palette across all permitted screens & quick vouchers, plus Tally voucher hotkeys (`F4` Contra, `F5` Payment, `F6` Receipt, `F7` Journal, `F8` Sales Invoice, `F9` Supplier Invoice, `?` shortcut help) |
+| Server-side document PDFs | MigraDoc/PDFsharp server-generated PDFs (`GET …/{id}/pdf`) + **Download PDF** buttons for Quotations, Sales Orders, Delivery Challans, Purchase Orders, Customer Receipts, Supplier Payments, and Customer Credit/Debit Notes (in addition to Tax Invoice with TCS and Payslip) |
+| Tally Price Lists | Named Sales/Purchase price lists with effective validity dates, quantity tiers (`MinQuantity`, `Rate`, `DiscountPercent`), customer assignment, and live price resolver (`/price-lists/resolve`) + UI (`/price-lists`) |
+| Tally/Excel Bulk CSV Import | CSV template download, dry-run row-by-row validation preview, and atomic transaction commit for **Items, Customers, Suppliers, and Chart of Accounts** delegating through existing domain services + UI (`/import`) |
+| GST Returns, 2B, RCM & TCS | **Reverse Charge (RCM)** on supplier invoices (self-assessed Dr Input GST / Cr Output GST; excluded from supplier payable); **TCS** on sales invoices (Cr `2135` TCS Payable); **GSTR-1 JSON** export; **GSTR-3B** working summary (Tables 3.1a–d & 4A, JSON/CSV/Excel/PDF); **GSTR-2B reconciliation** matching portal CSV/JSON against posted bills with at-risk ITC calculation + UI (`/reports/gst-compliance`) |
+| SAP Controlling (CO) | **Cost Centre & Profit Centre P&L** report reconciled to main P&L (excluding year-end closing journals) with CSV/Excel/PDF export + UI (`/reports/cost-centres`) |
+| SAP Multi-Currency & Forex | Foreign currency master, dated exchange rates, rate resolver, optional currency/rate on sales & supplier invoices, and realized **Forex Gain/Loss** posting against `4310` + UI (`/currencies`) |
+| SAP Manufacturing (PP) & MRP | **Bills of Materials (BOM)** with scrap % & standard overhead; **Production / Work Orders** (`Draft → Released → InProgress → Completed / Cancelled`) issuing raw materials via `StockEngine` into **1148 WIP** (`Dr 1148 / Cr Inventory`) and receiving finished goods at actual material + absorbed overhead cost (`Dr FG Inventory / Cr 1148 + Overhead`) with full reversal on cancel; **MRP** demand explosion across open sales orders, reorder targets, BOMs and open POs/MOs + UI (`/boms`, `/production-orders`, `/mrp`) |
+| SAP Warehouse Bins & Multi-Level Workflows | **Warehouse Bins** (`Zone / Aisle / Rack / Bin`, capacity, default item bin) + UI (`/warehouse-bins`); **Multi-Level Approval Workflows** by document type & amount band with sequential role enforcement and PostgreSQL append-only decision log (`trg_document_approval_records_immutable`) + UI (`/workflows`) |
+
+### Phase 10 verification (this session)
+
+| Check | Result |
+|---|---|
+| `dotnet ef migrations has-pending-model-changes` | No pending changes |
+| `dotnet build Rajex.sln -warnaserror` | **0 warnings, 0 errors** |
+| Backend tests (`dotnet test`) on PostgreSQL 16 | **369 passed, 0 failed, 0 skipped** (all 364 existing + 5 end-to-end Phase 10 integration suites) |
+| Web (`npm run lint`, `npm run typecheck`, `npm run build`) | **Clean** (all 128+ routes compiled) |
 
 ## 8. Verification actually performed (this session, end of Phase 6)
 

@@ -11,10 +11,10 @@ export function Button({ variant = "secondary", busy, children, ...p }: React.Bu
   );
 }
 
-export function Field({ label, hint, error, children, wide }: { label: string; hint?: string; error?: string; children: React.ReactNode; wide?: boolean }) {
+export function Field({ label, hint, error, children, wide, required }: { label: string; hint?: string; error?: string; children: React.ReactNode; wide?: boolean; required?: boolean }) {
   return (
     <label className={`field ${wide ? "wide" : ""}`}>
-      <span className="field-label">{label}</span>
+      <span className="field-label">{label}{required && <span aria-hidden="true"> *</span>}</span>
       {children}
       {hint && !error && <span className="field-hint">{hint}</span>}
       {error && <span className="field-error">{error}</span>}
@@ -34,10 +34,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Alert({ kind = "error", children }: { kind?: "error" | "success" | "info" | "warning"; children: React.ReactNode }) {
+export function Alert({ kind, tone, children }: { kind?: "error" | "success" | "info" | "warning"; tone?: "good" | "info" | "warn" | "bad"; children: React.ReactNode }) {
   if (!children) return null;
-  const icon = { error: "⛔", success: "✓", info: "ℹ", warning: "⚠" }[kind];
-  return <div className={`alert alert-${kind}`} role={kind === "error" ? "alert" : "status"}><span aria-hidden>{icon}</span><div>{children}</div></div>;
+  const resolved: "error" | "success" | "info" | "warning" = kind ?? (tone ? ({ good: "success", info: "info", warn: "warning", bad: "error" } as const)[tone] : "error");
+  const icon = { error: "⛔", success: "✓", info: "ℹ", warning: "⚠" }[resolved];
+  return <div className={`alert alert-${resolved}`} role={resolved === "error" ? "alert" : "status"}><span aria-hidden>{icon}</span><div>{children}</div></div>;
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {

@@ -49,7 +49,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
             q = q.Where(x => (x.Status == DeliveryStatus.Dispatched || x.Status == DeliveryStatus.Delivered) && x.Lines.Any(l => l.InvoicedQuantity < l.Quantity));
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(x => x.DeliveryDate).ThenByDescending(x => x.CreatedAt).Skip(page.Skip).Take(page.SafeSize).ToListAsync(ct);
-        return new Paged<DeliveryView>(await ViewsAsync(items, ct), page.SafePage, page.SafeSize, total);
+        return new Paged<DeliveryView>(await ViewsAsync(actor, items, ct), page.SafePage, page.SafeSize, total);
     }
 
     public async Task<DeliveryView> GetAsync(Actor actor, Guid id, CancellationToken ct = default)
@@ -57,14 +57,14 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         actor.Require(Permissions.SalesView);
         var x = await db.Deliveries.AsNoTracking().Include(q => q.Lines).FirstOrDefaultAsync(q => q.Id == id && q.CompanyId == actor.CompanyId, ct);
         if (x is null || !actor.CanAccessBranch(x.BranchId)) throw new NotFoundException("Delivery not found.");
-        return (await ViewsAsync([x], ct))[0];
+        return (await ViewsAsync(actor, [x], ct))[0];
     }
 
     public async Task<(DeliveryView View, bool Replayed)> CreateAsync(Actor actor, DeliveryInput input, string? key, CancellationToken ct = default)
     {
         actor.Require(Permissions.SalesDeliver);
         if (key is not null && await db.Deliveries.AsNoTracking().Include(r => r.Lines).FirstOrDefaultAsync(r => r.CompanyId == actor.CompanyId && r.IdempotencyKey == key, ct) is { } existing)
-            return ((await ViewsAsync([existing], ct))[0], true);
+            return ((await ViewsAsync(actor, [existing], ct))[0], true);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var d = new Delivery { CompanyId = actor.CompanyId, Status = DeliveryStatus.Draft, IdempotencyKey = key };
         await ApplyAsync(actor, d, input, ct);
@@ -77,9 +77,9 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
             await tx.RollbackAsync(ct);
             db.ChangeTracker.Clear();
             var winner = await db.Deliveries.AsNoTracking().Include(x => x.Lines).FirstAsync(x => x.CompanyId == actor.CompanyId && x.IdempotencyKey == key, ct);
-            return ((await ViewsAsync([winner], ct))[0], true);
+            return ((await ViewsAsync(actor, [winner], ct))[0], true);
         }
-        return ((await ViewsAsync([d], ct))[0], false);
+        return ((await ViewsAsync(actor, [d], ct))[0], false);
     }
 
     public async Task<DeliveryView> UpdateAsync(Actor actor, Guid id, DeliveryInput input, CancellationToken ct = default)
@@ -96,7 +96,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         audit.Add(actor.CompanyId, "delivery.updated", nameof(Delivery), d.Id);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([d], ct))[0];
+        return (await ViewsAsync(actor, [d], ct))[0];
     }
 
     /// <summary>Dispatch: quantities are checked against the open order quantity under a lock on the order, then counted as delivered.</summary>
@@ -105,7 +105,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         actor.Require(Permissions.SalesDeliver);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var d = await LockAsync(actor, id, ct);
-        if (d.Status is DeliveryStatus.Dispatched or DeliveryStatus.Delivered) return (await ViewsAsync([d], ct))[0];
+        if (d.Status is DeliveryStatus.Dispatched or DeliveryStatus.Delivered) return (await ViewsAsync(actor, [d], ct))[0];
         if (d.Status != DeliveryStatus.Draft) throw new BusinessRuleException("delivery.state", $"Only drafts can be dispatched (current: {d.Status}).");
         await support.LockAsync("sales_orders", d.SalesOrderId, ct);
         var so = await db.SalesOrders.Include(o => o.Lines).FirstAsync(o => o.Id == d.SalesOrderId, ct);
@@ -124,7 +124,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         audit.Add(actor.CompanyId, "delivery.dispatched", nameof(Delivery), d.Id, new { d.Number });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([d], ct))[0];
+        return (await ViewsAsync(actor, [d], ct))[0];
     }
 
     /// <summary>Proof of delivery: date received and by whom.</summary>
@@ -139,7 +139,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         audit.Add(actor.CompanyId, "delivery.delivered", nameof(Delivery), d.Id, new { d.DeliveredOn, d.ReceivedBy });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([d], ct))[0];
+        return (await ViewsAsync(actor, [d], ct))[0];
     }
 
     /// <summary>Drafts are cancelled; a dispatched delivery that has not been invoiced is cancelled (goods returned) and the order re-opened.</summary>
@@ -147,7 +147,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var d = await LockAsync(actor, id, ct);
-        if (d.Status == DeliveryStatus.Cancelled) return (await ViewsAsync([d], ct))[0];
+        if (d.Status == DeliveryStatus.Cancelled) return (await ViewsAsync(actor, [d], ct))[0];
         if (d.Status == DeliveryStatus.Draft)
         {
             actor.Require(Permissions.SalesDeliver);
@@ -184,7 +184,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (await ViewsAsync([d], ct))[0];
+        return (await ViewsAsync(actor, [d], ct))[0];
     }
 
     private async Task ApplyAsync(Actor actor, Delivery d, DeliveryInput input, CancellationToken ct)
@@ -281,8 +281,9 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         return d;
     }
 
-    private async Task<List<DeliveryView>> ViewsAsync(IReadOnlyList<Delivery> list, CancellationToken ct)
+    private async Task<List<DeliveryView>> ViewsAsync(Actor actor, IReadOnlyList<Delivery> list, CancellationToken ct)
     {
+        var showCost = actor.Has(Permissions.InventoryView);
         var names = await support.CustomerNamesAsync(list.Select(x => x.CustomerId), ct);
         var soIds = list.Select(d => d.SalesOrderId).Distinct().ToList();
         var orders = await db.SalesOrders.AsNoTracking().Where(o => soIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, ct);
@@ -298,7 +299,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
             {
                 var sl = soLines[l.SalesOrderLineId];
                 return new DeliveryLineView(l.Id, l.LineNo, l.SalesOrderLineId, sl.Description, sl.HsnCode, sl.Uom, l.Quantity, l.InvoicedQuantity, sl.Rate,
-                    sl.DiscountPercent, sl.GstRate, sl.ItemId, l.BatchNo, l.CostValue, sl.UnitFactor, l.SerialNos);
+                    sl.DiscountPercent, sl.GstRate, sl.ItemId, l.BatchNo, showCost ? l.CostValue : 0m, sl.UnitFactor, l.SerialNos);
             }).ToList())).ToList();
     }
 }
