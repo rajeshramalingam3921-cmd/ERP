@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pro ERP v1.0.0 — Go-Live Preflight Verification Script
+# Vornlo v1.0.0 — Go-Live Preflight Verification Script
 # Validates a staging or production env file and host readiness without printing secret values.
 # Usage: ./scripts/preflight-v1.sh deploy/env/production.env [--production]
 set -euo pipefail
@@ -20,7 +20,7 @@ ok()   { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
 warn() { echo "  [WARN] $1"; WARN=$((WARN + 1)); }
 fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
 
-echo "=== Pro ERP v1.0.0 Preflight Check: $ENV_FILE ==="
+echo "=== Vornlo v1.0.0 Preflight Check: $ENV_FILE ==="
 
 # 1. File permissions (must not be world-readable).
 PERM=$(stat -c "%a" "$ENV_FILE" 2>/dev/null || stat -f "%Lp" "$ENV_FILE")

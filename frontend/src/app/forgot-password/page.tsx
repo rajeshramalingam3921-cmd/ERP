@@ -19,7 +19,7 @@ export default function ForgotPasswordPage() {
     <main className="auth-page">
       <div className="card auth-card">
         <div className="card-body">
-          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">P</span>Pro ERP</div>
+          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">V</span>Vornlo</div>
           <h1 style={{ marginBottom: 4 }}>Forgot password</h1>
           {answer ? (
             <div className="stack">

@@ -38,7 +38,7 @@ export function SetupInstructions({ setup }: { setup: TwoFactorSetup }) {
 /** Shows new recovery codes once, with copy and download. */
 export function RecoveryCodes({ codes }: { codes: string[] }) {
   const [copied, setCopied] = useState(false);
-  const text = `Pro ERP recovery codes (each works once)\n\n${codes.join("\n")}\n`;
+  const text = `Vornlo recovery codes (each works once)\n\n${codes.join("\n")}\n`;
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = document.createElement("a");

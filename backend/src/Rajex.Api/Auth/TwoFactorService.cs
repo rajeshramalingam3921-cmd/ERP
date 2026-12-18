@@ -16,7 +16,7 @@ namespace Rajex.Api.Auth;
 public class TwoFactorOptions
 {
     /// <summary>Name shown in the authenticator app next to the account.</summary>
-    public string Issuer { get; set; } = "Pro ERP";
+    public string Issuer { get; set; } = "Vornlo";
     /// <summary>How long the second step of a sign-in may take.</summary>
     public int ChallengeMinutes { get; set; } = 5;
     /// <summary>Wrong codes allowed on one sign-in before the password must be entered again.</summary>

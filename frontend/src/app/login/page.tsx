@@ -82,7 +82,7 @@ export default function LoginPage() {
     <main className="auth-page">
       <div className="card auth-card" style={setup || enrolled ? { width: "min(480px, 100%)" } : undefined}>
         <div className="card-body">
-          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">P</span>Pro ERP</div>
+          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">V</span>Vornlo</div>
 
           {enrolled ? (
             <div className="stack">
