@@ -1,20 +1,28 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import vornloLogo from "@/assets/vornlo-logo.png";
 import { api, ApiError } from "@/lib/api";
 import { SIGNED_OUT_KEY, useAuth, type SignInChallenge } from "@/lib/auth";
+import { submitDemoRequest, type DemoRequestOutcome } from "@/lib/demoRequest";
 import { useAction } from "@/lib/hooks";
 import { Alert, Button, Field } from "@/components/ui";
 import { CodeInput, RecoveryCodes, SetupInstructions, type TwoFactorSetup } from "@/components/security";
+import s from "@/components/vornlo/vornlo.module.css";
 
 type AuthBody = { accessToken: string };
 
-export default function LoginPage() {
+function LoginContent() {
   const { login, finishLogin, me, ready } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isDemoMode = searchParams.get("mode") === "demo";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const { busy, error, setError, run } = useAction();
   const [notice, setNotice] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
@@ -25,6 +33,12 @@ export default function LoginPage() {
   // Forced setup: tokens arrive with the recovery codes, which are shown before continuing.
   const [enrolled, setEnrolled] = useState<{ codes: string[]; accessToken: string } | null>(null);
 
+  // Demo mode state (when visiting /login?mode=demo)
+  const [demoName, setDemoName] = useState("");
+  const [demoCompany, setDemoCompany] = useState("");
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoOutcome, setDemoOutcome] = useState<DemoRequestOutcome | null>(null);
+
   useEffect(() => {
     const reason = sessionStorage.getItem(SIGNED_OUT_KEY);
     sessionStorage.removeItem(SIGNED_OUT_KEY);
@@ -33,12 +47,17 @@ export default function LoginPage() {
       : reason === "reset" ? "Your password was reset. Sign in with the new password." : null);
   }, []);
 
-  useEffect(() => { if (ready && me && !enrolled) router.replace("/"); }, [ready, me, router, enrolled]);
+  useEffect(() => {
+    if (!ready || !me || enrolled || isDemoMode) return;
+    if (me.companies.length === 1) router.replace(`/c/${me.companies[0].id}/dashboard`);
+    else router.replace("/companies");
+  }, [ready, me, router, enrolled, isDemoMode]);
 
   const restart = (message?: string) => {
     setChallenge(null); setSetup(null); setCode(""); setRecovery(""); setUseRecovery(false); setPassword("");
     setError(message ?? null);
   };
+
   // An expired or used challenge means starting again from the password.
   const guard = async (fn: () => Promise<void>) => {
     await run(async () => {
@@ -53,85 +72,286 @@ export default function LoginPage() {
     e.preventDefault();
     void run(async () => {
       const c = await login(email, password);
-      if (!c) { router.replace("/"); return; }
+      if (!c) return;
       setChallenge(c);
-      if (c.enrolmentRequired) setSetup(await api<TwoFactorSetup>("/api/v1/auth/2fa/enrol/start", { method: "POST", body: { challengeToken: c.challengeToken } }));
+      if (c.enrolmentRequired) {
+        setSetup(await api<TwoFactorSetup>("/api/v1/auth/2fa/enrol/start", { method: "POST", body: { challengeToken: c.challengeToken } }));
+      }
     });
   };
 
   const verify = (e: React.FormEvent) => {
     e.preventDefault();
     void guard(async () => {
-      const r = await api<AuthBody>("/api/v1/auth/2fa/verify", { method: "POST",
-        body: { challengeToken: challenge!.challengeToken, code: useRecovery ? null : code, recoveryCode: useRecovery ? recovery : null } });
+      const r = await api<AuthBody>("/api/v1/auth/2fa/verify", {
+        method: "POST",
+        body: { challengeToken: challenge!.challengeToken, code: useRecovery ? null : code, recoveryCode: useRecovery ? recovery : null },
+      });
       await finishLogin(r.accessToken);
-      router.replace("/");
     });
   };
 
   const enrol = (e: React.FormEvent) => {
     e.preventDefault();
     void guard(async () => {
-      const r = await api<{ recoveryCodes: string[]; auth: AuthBody }>("/api/v1/auth/2fa/enrol/confirm", { method: "POST",
-        body: { challengeToken: challenge!.challengeToken, code } });
+      const r = await api<{ recoveryCodes: string[]; auth: AuthBody }>("/api/v1/auth/2fa/enrol/confirm", {
+        method: "POST",
+        body: { challengeToken: challenge!.challengeToken, code },
+      });
       setEnrolled({ codes: r.recoveryCodes, accessToken: r.auth.accessToken });
     });
   };
 
-  return (
-    <main className="auth-page">
-      <div className="card auth-card" style={setup || enrolled ? { width: "min(480px, 100%)" } : undefined}>
-        <div className="card-body">
-          <div className="brand" style={{ padding: "0 0 18px" }}><span className="brand-mark">V</span>Vornlo</div>
+  const submitDemo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDemoBusy(true);
+    try {
+      const res = await submitDemoRequest({
+        fullName: demoName,
+        workEmail: email,
+        companyName: demoCompany,
+        focusArea: "Manufacturing ERP (Full Suite)",
+        source: "vornlo-login-demo",
+      });
+      setDemoOutcome(res);
+    } finally {
+      setDemoBusy(false);
+    }
+  };
 
-          {enrolled ? (
-            <div className="stack">
-              <h1 style={{ marginBottom: 4 }}>Two-factor sign-in is on</h1>
-              <RecoveryCodes codes={enrolled.codes} />
-              <Button variant="primary" busy={busy} style={{ width: "100%" }} onClick={() => void run(async () => { await finishLogin(enrolled.accessToken); router.replace("/"); })}>
-                I have saved my recovery codes — continue</Button>
+  const year = new Date().getFullYear();
+
+  return (
+    <div className={s.loginBody}>
+      <main className={s.loginLayout}>
+        <section className={s.loginVisual} aria-label="VORNLO platform overview">
+          <div className={s.loginVisualGrid} aria-hidden="true" />
+          <Link className={s.brand} href="/">
+            <span className={s.brandLogoWrap}>
+              <Image src={vornloLogo} alt="VORNLO logo" className={s.brandLogoImg} unoptimized priority />
+            </span>
+            <span>
+              <span className={s.brandWord}>
+                VORNLO<span className={s.reg}>®</span>
+              </span>
+              <span className={s.brandSub}>Manufacturing Technologies</span>
+            </span>
+          </Link>
+
+          <div className={s.loginVisualCopy}>
+            <div className={s.eyebrow}>
+              <span className={s.eyebrowLine} /> MANUFACTURING. REIMAGINED.
             </div>
-          ) : challenge?.enrolmentRequired ? (
-            <form onSubmit={enrol} className="stack" noValidate>
-              <h1 style={{ marginBottom: 4 }}>Set up two-factor sign-in</h1>
-              <p className="muted" style={{ marginTop: 0 }}>Your company requires two-factor sign-in. Set it up now to continue.</p>
-              <Alert>{error}</Alert>
-              {setup && <SetupInstructions setup={setup} />}
-              <CodeInput value={code} onChange={setCode} autoFocus />
-              <Button variant="primary" type="submit" busy={busy} disabled={!setup || code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>Turn on and sign in</Button>
-              <Button variant="ghost" type="button" onClick={() => restart()} style={{ width: "100%" }}>Cancel</Button>
-            </form>
-          ) : challenge ? (
-            <form onSubmit={verify} className="stack" noValidate>
-              <h1 style={{ marginBottom: 4 }}>Two-factor sign-in</h1>
-              <p className="muted" style={{ marginTop: 0 }}>{useRecovery ? "Enter one of your recovery codes. Each works once." : "Enter the code from your authenticator app."}</p>
-              <Alert>{error}</Alert>
-              {useRecovery
-                ? <Field label="Recovery code"><input autoComplete="off" autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} /></Field>
-                : <CodeInput value={code} onChange={setCode} label="Authentication code" autoFocus />}
-              <Button variant="primary" type="submit" busy={busy} disabled={useRecovery ? !recovery.trim() : code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>Verify</Button>
-              <div className="row gap-sm" style={{ justifyContent: "space-between" }}>
-                <Button variant="ghost" type="button" onClick={() => { setUseRecovery(!useRecovery); setError(null); }}>
-                  {useRecovery ? "Use the authenticator app" : "Use a recovery code"}</Button>
-                <Button variant="ghost" type="button" onClick={() => restart()}>Back</Button>
+            <h1>
+              Clarity for<br />every <span>operation.</span>
+            </h1>
+            <p>
+              Connect your production lines, inventory, quality controls, supply chain and financial ledgers in one
+              intelligent ERP workspace.
+            </p>
+            <div className={s.loginFeature}>
+              <span aria-hidden="true">✓</span> One connected manufacturing &amp; finance view
+            </div>
+            <div className={s.loginFeature}>
+              <span aria-hidden="true">✓</span> Role-based security with two-factor authentication
+            </div>
+            <div className={s.loginFeature}>
+              <span aria-hidden="true">✓</span> Designed to scale across branches &amp; companies
+            </div>
+          </div>
+
+          <div className={s.visualFooter}>VORNLO · MANUFACTURING TECHNOLOGIES</div>
+        </section>
+
+        <section className={s.loginPanel}>
+          <Link className={s.backLink} href="/">← Back to website</Link>
+
+          <div className={`${s.loginCard} ${setup || enrolled ? s.loginCardWide : ""}`}>
+            <Image className={s.loginLogo} src={vornloLogo} alt="VORNLO Manufacturing Technologies logo" unoptimized priority />
+
+            {enrolled ? (
+              <div className="stack">
+                <div className={s.loginHeading}>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>TWO-FACTOR ENABLED</span>
+                  <h1>Two-factor sign-in is on</h1>
+                </div>
+                <RecoveryCodes codes={enrolled.codes} />
+                <Button
+                  variant="primary"
+                  busy={busy}
+                  style={{ width: "100%" }}
+                  onClick={() => void run(async () => { await finishLogin(enrolled.accessToken); setEnrolled(null); })}
+                >
+                  I have saved my recovery codes — continue
+                </Button>
               </div>
-            </form>
-          ) : (
-            <>
-              <h1 style={{ marginBottom: 4 }}>Sign in</h1>
-              <p className="muted" style={{ marginTop: 0 }}>Use the account your administrator created for you.</p>
-              <form onSubmit={submit} className="stack" noValidate>
-                {notice && !error && <Alert kind="info">{notice}</Alert>}
+            ) : challenge?.enrolmentRequired ? (
+              <form onSubmit={enrol} className="stack" noValidate>
+                <div className={s.loginHeading}>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>SECURITY SETUP</span>
+                  <h1>Set up two-factor sign-in</h1>
+                  <p>Your company requires two-factor sign-in. Set it up now to continue.</p>
+                </div>
                 <Alert>{error}</Alert>
-                <Field label="Email"><input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-                <Field label="Password"><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-                <Button variant="primary" type="submit" busy={busy} disabled={!email || !password} style={{ width: "100%" }}>Sign in</Button>
-                <div className="small" style={{ textAlign: "center" }}><Link href="/forgot-password">Forgot password?</Link></div>
+                {setup && <SetupInstructions setup={setup} />}
+                <CodeInput value={code} onChange={setCode} autoFocus />
+                <Button variant="primary" type="submit" busy={busy} disabled={!setup || code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>
+                  Turn on and sign in
+                </Button>
+                <Button variant="ghost" type="button" onClick={() => restart()} style={{ width: "100%" }}>Cancel</Button>
               </form>
-            </>
-          )}
-        </div>
-      </div>
-    </main>
+            ) : challenge ? (
+              <form onSubmit={verify} className="stack" noValidate>
+                <div className={s.loginHeading}>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>VERIFICATION</span>
+                  <h1>Two-factor sign-in</h1>
+                  <p>{useRecovery ? "Enter one of your recovery codes. Each works once." : "Enter the code from your authenticator app."}</p>
+                </div>
+                <Alert>{error}</Alert>
+                {useRecovery
+                  ? <Field label="Recovery code"><input autoComplete="off" autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} /></Field>
+                  : <CodeInput value={code} onChange={setCode} label="Authentication code" autoFocus />}
+                <Button variant="primary" type="submit" busy={busy} disabled={useRecovery ? !recovery.trim() : code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>
+                  Verify
+                </Button>
+                <div className="row gap-sm" style={{ justifyContent: "space-between" }}>
+                  <Button variant="ghost" type="button" onClick={() => { setUseRecovery(!useRecovery); setError(null); }}>
+                    {useRecovery ? "Use the authenticator app" : "Use a recovery code"}
+                  </Button>
+                  <Button variant="ghost" type="button" onClick={() => restart()}>Back</Button>
+                </div>
+              </form>
+            ) : isDemoMode ? (
+              <>
+                <div className={s.loginHeading}>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>PRODUCT WALKTHROUGH</span>
+                  <h1>Request a demo</h1>
+                  <p>Share your details and our manufacturing specialists will follow up.</p>
+                </div>
+                <form onSubmit={submitDemo} className={s.loginForm} noValidate>
+                  <div>
+                    <label htmlFor="demo-login-name" className={s.loginFieldLabel}>Full name</label>
+                    <input id="demo-login-name" className={s.loginInput} type="text" required placeholder="Anitha Krishnan" value={demoName} onChange={(e) => setDemoName(e.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="demo-login-company" className={s.loginFieldLabel}>Company name</label>
+                    <input id="demo-login-company" className={s.loginInput} type="text" required placeholder="Apex Precision Manufacturing" value={demoCompany} onChange={(e) => setDemoCompany(e.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="demo-login-email" className={s.loginFieldLabel}>Work email</label>
+                    <input id="demo-login-email" className={s.loginInput} type="email" required placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  {demoOutcome && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={`${s.demoStatus} ${
+                        demoOutcome.status === "submitted"
+                          ? s.demoStatusOk
+                          : demoOutcome.status === "error"
+                            ? s.demoStatusError
+                            : s.demoStatusInfo
+                      }`}
+                    >
+                      <div>{demoOutcome.message}</div>
+                      {demoOutcome.status === "unconfigured" && (
+                        <a href={demoOutcome.mailtoHref} className={s.demoMailLink}>Send request via email →</a>
+                      )}
+                    </div>
+                  )}
+                  <button className={`${s.button} ${s.buttonGold} ${s.loginSubmit}`} type="submit" disabled={demoBusy}>
+                    {demoBusy ? "Sending…" : "Request a demo"} <span aria-hidden="true">→</span>
+                  </button>
+                </form>
+                <div className={s.loginDivider}><span /><small>ALREADY A CUSTOMER?</small><span /></div>
+                <p className={s.loginHelp}>Have an account? <Link href="/login">Sign in to workspace</Link></p>
+              </>
+            ) : (
+              <>
+                <div className={s.loginHeading}>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>SECURE WORKSPACE</span>
+                  <h1>Sign in</h1>
+                  <p>Use the account your administrator created for you.</p>
+                </div>
+                <form onSubmit={submit} className={s.loginForm} noValidate>
+                  {notice && !error && <Alert kind="info">{notice}</Alert>}
+                  <Alert>{error}</Alert>
+                  <div>
+                    <label htmlFor="email" className={s.loginFieldLabel}>Email</label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      className={s.loginInput}
+                      placeholder="you@company.com"
+                      autoComplete="username"
+                      required
+                      autoFocus
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <div className={s.passwordHeader}>
+                      <label htmlFor="password">Password</label>
+                      <Link href="/forgot-password" className={s.forgotLink}>Forgot password?</Link>
+                    </div>
+                    <div className={s.passwordWrap}>
+                      <input
+                        id="password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        className={`${s.loginInput} ${s.passwordInput}`}
+                        placeholder="Enter your password"
+                        autoComplete="current-password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className={s.togglePassword}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowPassword((v) => !v)}
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    className={`${s.button} ${s.buttonGold} ${s.loginSubmit}`}
+                    type="submit"
+                    disabled={busy || !email || !password}
+                    aria-busy={busy || undefined}
+                  >
+                    {busy ? "Signing in…" : "Sign in"} <span aria-hidden="true">→</span>
+                  </button>
+                </form>
+
+                <div className={s.loginDivider}><span /><small>SECURE ACCESS</small><span /></div>
+                <p className={s.loginHelp}>
+                  Need access to VORNLO? <Link href="/#request-demo">Request a demo</Link>
+                </p>
+                <p className={s.loginNote}>
+                  <span aria-hidden="true">▣</span> Your sessions use encrypted HTTP-only cookies and optional TOTP two-factor sign-in.
+                </p>
+              </>
+            )}
+          </div>
+
+          <footer className={s.loginFooter}>
+            © {year} VORNLO Manufacturing Technologies · <Link href="/">Home</Link>
+          </footer>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginContent />
+    </Suspense>
   );
 }
