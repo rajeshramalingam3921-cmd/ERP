@@ -2,8 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "Vornlo", description: "Integrated business management" };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const metadata: Metadata = {
+  title: "VORNLO | Manufacturing ERP & AI",
+  description: "VORNLO Manufacturing Technologies — AI-powered manufacturing ERP for production, inventory, quality, supply chain and finance.",
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#06172a" };
 
 // Applies the saved theme before first paint to avoid a flash.
 const themeScript = `try{var t=localStorage.getItem("rajex-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}`;
@@ -11,7 +14,17 @@ const themeScript = `try{var t=localStorage.getItem("rajex-theme");if(t==="dark"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Loaded via stylesheet in the root App Router layout so offline/Docker builds never fail fetching fonts. */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body><AuthProvider>{children}</AuthProvider></body>
     </html>
   );
