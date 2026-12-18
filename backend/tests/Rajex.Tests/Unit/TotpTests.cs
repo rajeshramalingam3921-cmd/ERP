@@ -59,7 +59,7 @@ public class TotpTests
     [Fact]
     public void Builds_the_authenticator_uri()
     {
-        var uri = Totp.Uri("Pro ERP", "asha@example.com", Encoding.ASCII.GetBytes("foobar"));
-        Assert.Equal("otpauth://totp/Pro%20ERP:asha%40example.com?secret=MZXW6YTBOI&issuer=Pro%20ERP&algorithm=SHA1&digits=6&period=30", uri);
+        var uri = Totp.Uri("Vornlo", "asha@example.com", Encoding.ASCII.GetBytes("foobar"));
+        Assert.Equal("otpauth://totp/Vornlo:asha%40example.com?secret=MZXW6YTBOI&issuer=Vornlo&algorithm=SHA1&digits=6&period=30", uri);
     }
 }

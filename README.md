@@ -1,8 +1,8 @@
-# Pro ERP
+# Vornlo
 
 Integrated business management for Indian small, medium and large businesses.
 
-> **Name:** the product is called Pro ERP (formerly RAJEX ERP). Internal technical names still use `rajex`: code
+> **Name:** the product is called Vornlo (formerly Pro ERP, and before that RAJEX ERP). Internal technical names still use `rajex`: code
 > namespaces (`Rajex.*`), `RAJEX_*` settings, database and image names, the sign-in cookie, metric names and the mobile
 > app's bundle id (`in.rajex.rajex_mobile`). Changing those would sign every user out, break existing deployment
 > configuration and make the phone app a different app to the app stores, so they are kept on purpose.

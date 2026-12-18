@@ -60,7 +60,7 @@ public class PasswordResetService(RajexDbContext db, PasswordService passwords, 
         var message = new EmailMessage
         {
             UserId = user.Id, ToAddress = user.Email, Status = EmailStatus.Pending, CreatedAt = now, NextAttemptAt = now,
-            Subject = "Reset your Pro ERP password", Body = Body(user, raw, token.ExpiresAt),
+            Subject = "Reset your Vornlo password", Body = Body(user, raw, token.ExpiresAt),
         };
         token.EmailMessageId = message.Id;
         db.PasswordResetTokens.Add(token);
@@ -79,10 +79,10 @@ public class PasswordResetService(RajexDbContext db, PasswordService passwords, 
         return string.Join("\n", new[]
         {
             $"Hello {user.FullName},", "",
-            $"Someone asked to reset the password of the Pro ERP account {user.Email}.", "",
+            $"Someone asked to reset the password of the Vornlo account {user.Email}.", "",
             baseUrl is not null
                 ? $"Choose a new password here: {baseUrl}/reset-password#token={raw}"
-                : $"Open the Pro ERP sign-in page, choose \"Forgot password?\", then \"I have a reset code\", and enter this code:\n{raw}",
+                : $"Open the Vornlo sign-in page, choose \"Forgot password?\", then \"I have a reset code\", and enter this code:\n{raw}",
             "",
             $"The link works once and expires at {expires:yyyy-MM-dd HH:mm} UTC ({Minutes} minutes). Setting a new password signs the account out on every device.",
             "If you did not ask for this, ignore this e-mail: your password stays the same.",

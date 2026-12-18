@@ -211,7 +211,7 @@ public class SecurityTests(ApiFixture fx)
         Assert.Equal("password.current_invalid", (await web.PostAsync("/api/v1/auth/2fa/setup", new { password = "Wrong-Pass-123" })).Code);
         var setup = await web.PostAsync("/api/v1/auth/2fa/setup", new { password = ApiFixture.UserPassword });
         setup.EnsureOk();
-        Assert.StartsWith("otpauth://totp/Pro%20ERP:", setup.Body!["otpAuthUri"]!.GetValue<string>());
+        Assert.StartsWith("otpauth://totp/Vornlo:", setup.Body!["otpAuthUri"]!.GetValue<string>());
         Assert.StartsWith("data:image/svg+xml;base64,", setup.Body!["qrCodeDataUrl"]!.GetValue<string>());
         var secret = SecretOf(setup.Body!);
         var s0 = Totp.StepAt(DateTimeOffset.UtcNow);

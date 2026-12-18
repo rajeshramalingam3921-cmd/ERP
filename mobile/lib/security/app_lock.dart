@@ -137,7 +137,7 @@ class AppLock extends ChangeNotifier {
     busy = true;
     message = null;
     notifyListeners();
-    final r = await auth.authenticate('Unlock Pro ERP');
+    final r = await auth.authenticate('Unlock Vornlo');
     busy = false;
     switch (r) {
       case UnlockResult.success:
