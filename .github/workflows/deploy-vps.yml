@@ -1,13 +1,11 @@
 name: Deploy VORNLO to VPS
 
 on:
-  push:
+  # Deploy only a main commit that CI has fully passed (backend, frontend, mobile, e2e, deploy test).
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - "frontend/**"
-      - "backend/**"
-      - "docker-compose.yml"
-      - ".github/workflows/deploy-vps.yml"
   workflow_dispatch:
     inputs:
       target:
@@ -33,6 +31,9 @@ jobs:
     name: Deploy to Hostinger VPS (/opt/pro-erp)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
@@ -40,6 +41,8 @@ jobs:
       VPS_PORT: ${{ secrets.VPS_PORT }}
       VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
       DEPLOY_TARGET: ${{ inputs.target || 'auto' }}
+      # The exact commit CI tested; empty on a manual run, which deploys the latest main.
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || '' }}
     steps:
       - name: Check deployment secrets
         id: check_secrets
@@ -80,7 +83,7 @@ jobs:
             -o ServerAliveInterval=30 \
             -o ServerAliveCountMax=20 \
             "${VPS_USER}@${VPS_HOST}" \
-            "APP_DIR='$APP_DIR' DEPLOY_TARGET='$DEPLOY_TARGET' bash -s" <<'REMOTE_EOF'
+            "APP_DIR='$APP_DIR' DEPLOY_TARGET='$DEPLOY_TARGET' DEPLOY_SHA='$DEPLOY_SHA' bash -s" <<'REMOTE_EOF'
           set -euo pipefail
 
           echo "==> Switching to ${APP_DIR}"
@@ -102,8 +105,16 @@ jobs:
           echo "==> Current VPS commit: ${PREV_SHA}"
 
           git fetch origin main --tags
-          TARGET_SHA="$(git rev-parse origin/main)"
-          echo "==> Target origin/main commit: ${TARGET_SHA}"
+          if [ -n "${DEPLOY_SHA}" ]; then
+            TARGET_SHA="${DEPLOY_SHA}"
+            if ! git merge-base --is-ancestor "${TARGET_SHA}" origin/main; then
+              echo "ERROR: ${TARGET_SHA} is not on origin/main; refusing to deploy it." >&2
+              exit 1
+            fi
+          else
+            TARGET_SHA="$(git rev-parse origin/main)"
+          fi
+          echo "==> Target commit (CI-verified on main): ${TARGET_SHA}"
 
           CHANGED=""
           if [ "${PREV_SHA}" != "${TARGET_SHA}" ]; then

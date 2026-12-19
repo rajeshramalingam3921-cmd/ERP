@@ -31,7 +31,7 @@ test("VORNLO landing page sections, 9-module suite, Request a Demo, Sign In flow
   // Clicking a module tile updates the interactive spotlight panel.
   await page.getByRole("tab", { name: "Quality Management" }).click();
   await expect(page.getByRole("tabpanel", { name: "Quality Management" })).toBeVisible();
-  await expect(page.getByText(/AI & AUTOMATION/i)).toBeVisible();
+  await expect(page.getByText("AI & AUTOMATION", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Build a more connected/i })).toBeVisible();
 
   const headerLogo = page.locator("header img").first();
@@ -64,7 +64,7 @@ test("VORNLO landing page sections, 9-module suite, Request a Demo, Sign In flow
   if (shots) await page.screenshot({ path: `${shots}/vornlo-login-desktop.png`, fullPage: true });
 
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 });

@@ -1,118 +1,23 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CompanyContext, type CompanyCtx } from "@/lib/company";
-import type { Account, Branch, Company, CostCentre } from "@/lib/types";
+import type { Account, Branch, Company, CostCentre, FinancialYear } from "@/lib/types";
+import { locate, visibleModules } from "@/lib/modules";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CommandPalette, type CommandEntry } from "@/components/CommandPalette";
 
-type NavItem = { href: string; label: string; icon: string; perm?: string | string[] };
-const NAV: { section: string; items: NavItem[] }[] = [
-  { section: "Overview", items: [{ href: "dashboard", label: "Dashboard", icon: "◧" }, { href: "notifications", label: "Notifications", icon: "◔" }] },
-  { section: "Accounting", items: [
-    { href: "journals", label: "Journals", icon: "≡", perm: "journal.view" },
-    { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view" },
-    { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view" },
-    { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"] },
-    { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view" },
-    { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"] },
-    { href: "currencies", label: "Multi-currency & Forex", icon: "¤", perm: "company.view" },
-  ] },
-  { section: "Purchasing", items: [
-    { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view" },
-    { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view" },
-    { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view" },
-    { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view" },
-    { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view" },
-    { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view" },
-    { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view" },
-    { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view" },
-  ] },
-  { section: "Sales", items: [
-    { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"] },
-    { href: "crm", label: "CRM leads", icon: "★", perm: "sales.view" },
-    { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view" },
-    { href: "customers", label: "Customers", icon: "☺", perm: "customers.view" },
-    { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"] },
-    { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view" },
-    { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view" },
-    { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view" },
-    { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view" },
-    { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view" },
-    { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view" },
-    { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
-  ] },
-  { section: "Inventory", items: [
-    { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view" },
-    { href: "warehouse-bins", label: "Warehouse bins", icon: "◰", perm: "inventory.view" },
-    { href: "stock-adjustments", label: "Stock adjustments", icon: "±", perm: "inventory.view" },
-    { href: "stock-transfers", label: "Stock transfers", icon: "⇄", perm: "inventory.view" },
-    { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
-    { href: "inventory/movements", label: "Movement ledger", icon: "▤", perm: "inventory.view" },
-    { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view" },
-    { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view" },
-    { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view" },
-    { href: "inventory/in-transit", label: "Goods in transit", icon: "⇢", perm: "inventory.view" },
-    { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
-    { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view" },
-  ] },
-  { section: "Manufacturing", items: [
-    { href: "boms", label: "Bills of materials", icon: "❖", perm: "inventory.view" },
-    { href: "production-orders", label: "Production orders", icon: "⚙", perm: "inventory.view" },
-    { href: "mrp", label: "MRP planning", icon: "∑", perm: "inventory.view" },
-    { href: "job-work", label: "Job work & ITC-04", icon: "⇄", perm: "inventory.view" },
-    { href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view" },
-  ] },
-  { section: "Tax", items: [
-    { href: "tax", label: "Tax setup", icon: "%", perm: "tax.view" },
-    { href: "tds-challans", label: "TDS challans", icon: "⇱", perm: ["tax.view", "tds.deposit"] },
-    { href: "reports/tax", label: "GST & TDS reports", icon: "☰", perm: "tax.view" },
-    { href: "reports/gst-compliance", label: "GST returns & 2B", icon: "✓", perm: "tax.view" },
-  ] },
-  { section: "People", items: [
-    { href: "employees", label: "Employees", icon: "☻", perm: "hr.view" },
-    { href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" },
-    { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view" },
-    { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view" },
-    { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
-  ] },
-  { section: "Fixed assets", items: [
-    { href: "assets", label: "Assets", icon: "⌂", perm: "assets.view" },
-    { href: "depreciation", label: "Depreciation", icon: "↘", perm: "assets.view" },
-    { href: "reports/assets", label: "Asset reports", icon: "☰", perm: "assets.view" },
-  ] },
-  { section: "Reports", items: [
-    { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
-    { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
-    { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
-    { href: "reports/cost-centres", label: "Cost centre P&L", icon: "◎", perm: "reports.view" },
-    { href: "reports/consolidation", label: "Group consolidation", icon: "⊞", perm: "reports.view" },
-    { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
-    { href: "reports/cash-flow", label: "Cash flow", icon: "⇅", perm: "reports.view" },
-    { href: "reports/budget-vs-actual", label: "Budget vs actual", icon: "◩", perm: "budget.view" },
-    { href: "reports/supplier-aging", label: "Payables aging", icon: "⧗", perm: "purchase.view" },
-    { href: "reports/supplier-ledger", label: "Supplier ledger", icon: "▤", perm: "purchase.view" },
-    { href: "reports/grni", label: "Received not invoiced", icon: "⇄", perm: "purchase.view" },
-    { href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" },
-    { href: "reports/customer-aging", label: "Receivables aging", icon: "⧗", perm: "sales.view" },
-    { href: "reports/customer-ledger", label: "Customer ledger", icon: "▤", perm: "sales.view" },
-    { href: "reports/sales-register", label: "Sales register", icon: "☰", perm: "sales.view" },
-    { href: "reports/pending-orders", label: "Pending orders", icon: "⧖", perm: "sales.view" },
-    { href: "reports/interest-calculation", label: "Overdue interest", icon: "%", perm: "sales.view" },
-  ] },
-  { section: "Administration", items: [
-    { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view" },
-    { href: "workflows", label: "Approval workflows", icon: "⇶", perm: "company.view" },
-    { href: "import", label: "Bulk CSV import", icon: "⇪", perm: ["items.manage", "customers.manage", "suppliers.manage", "accounts.manage"] },
-    { href: "tally-xml", label: "Tally XML exchange", icon: "⇆", perm: ["reports.view", "items.manage", "customers.manage"] },
-    { href: "users", label: "Users & roles", icon: "👥", perm: "users.view" },
-    { href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" },
-  ] },
-];
+const COLLAPSED_KEY = "vornlo-sidebar-collapsed";
+const CLOSED_GROUPS_KEY = "vornlo-nav-closed";
+
+function readClosedGroups(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(CLOSED_GROUPS_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; }
+  catch { return []; }
+}
 
 export default function CompanyLayout({ children }: { children: React.ReactNode }) {
   const { companyId } = useParams<{ companyId: string }>();
@@ -122,7 +27,11 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   const [ctx, setCtx] = useState<CompanyCtx | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [filter, setFilter] = useState("");
   const [theme, setTheme] = useState<string>("system");
+  const [year, setYear] = useState<FinancialYear | null>(null);
 
   const membership = me?.companies.find((c) => c.id === companyId);
   const base = `/api/v1/companies/${companyId}`;
@@ -141,15 +50,46 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     } catch (e) { setError(e instanceof Error ? e.message : "Failed to load company."); }
   }, [base, companyId, membership]);
 
+  // The financial year shown in the top bar is the one that contains today. It is context only;
+  // every posting is still dated and validated against open periods by the API.
+  useEffect(() => {
+    if (!membership?.permissions.includes("company.view")) { setYear(null); return; }
+    let live = true;
+    api<FinancialYear[]>(`${base}/financial-years`).then((ys) => {
+      const today = new Date().toISOString().slice(0, 10);
+      if (live) setYear(ys.find((y) => y.startDate <= today && today <= y.endDate) ?? null);
+    }).catch(() => { if (live) setYear(null); });
+    return () => { live = false; };
+  }, [base, membership]);
+
   useEffect(() => { if (ready && !me) router.replace("/login"); }, [ready, me, router]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
-  useEffect(() => { setTheme(localStorage.getItem("rajex-theme") ?? "system"); }, []);
+  useEffect(() => {
+    setTheme(localStorage.getItem("rajex-theme") ?? "system");
+    setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
+    setClosedGroups(readClosedGroups());
+  }, []);
+
+  const modules = useMemo(
+    () => (membership ? visibleModules((p) => membership.permissions.includes(p)) : []),
+    [membership]
+  );
 
   const changeTheme = (t: string) => {
     setTheme(t);
     if (t === "system") { localStorage.removeItem("rajex-theme"); delete document.documentElement.dataset.theme; }
     else { localStorage.setItem("rajex-theme", t); document.documentElement.dataset.theme = t; }
+  };
+  const toggleCollapsed = () => {
+    setCollapsed((c) => { localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1"); return !c; });
+  };
+  const toggleGroup = (code: string) => {
+    setClosedGroups((g) => {
+      const next = g.includes(code) ? g.filter((x) => x !== code) : [...g, code];
+      localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      return next;
+    });
   };
 
   if (!ready || !me) return <Loading />;
@@ -158,31 +98,60 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   if (!ctx) return <Loading label="Loading company…" />;
 
   const current = pathname.replace(`/c/${companyId}/`, "");
-  const navEntries: CommandEntry[] = NAV.flatMap((s) =>
-    s.items.map((i) => ({ id: `nav-${i.href}`, section: s.section, label: i.label, href: i.href, perm: i.perm }))
+  const here = locate(current);
+  const q = filter.trim().toLowerCase();
+  const navEntries: CommandEntry[] = modules.flatMap((m) =>
+    m.items.map((i) => ({ id: `nav-${i.href}`, section: m.name, label: i.label, href: i.href, perm: i.perm, keywords: `${m.code} ${i.keywords ?? ""}` }))
   );
+  const isActive = (href: string) => here?.item.href === href;
+
   return (
     <CompanyContext.Provider value={ctx}>
-      <div className="shell">
+      <div className={`shell ${collapsed ? "shell-collapsed" : ""}`}>
+        <a className="skip-link" href="#main">Skip to content</a>
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
         <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
-          <div className="brand"><span className="brand-mark">V</span>Vornlo</div>
+          <div className="brand">
+            <span className="brand-mark">V</span><span className="brand-name">Vornlo</span>
+            <button className="icon-btn sidebar-collapse hide-sm" onClick={toggleCollapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+              {collapsed ? "»" : "«"}
+            </button>
+          </div>
+          <div className="nav-filter">
+            <label className="sr-only" htmlFor="nav-filter">Filter menu</label>
+            <input id="nav-filter" type="search" placeholder="Filter menu…" value={filter} onChange={(e) => setFilter(e.target.value)} autoComplete="off" />
+          </div>
           <nav className="nav">
-            {NAV.map((s) => {
-              const items = s.items.filter((i) => !i.perm || (Array.isArray(i.perm) ? i.perm.some(ctx.has) : ctx.has(i.perm)));
+            {modules.map((m) => {
+              const items = q
+                ? m.items.filter((i) => `${i.label} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q))
+                : m.items;
               if (!items.length) return null;
+              const open = q !== "" || collapsed || !closedGroups.includes(m.code) || here?.module.code === m.code;
+              const groupId = `nav-group-${m.code.replace(/\W/g, "")}`;
               return (
-                <div key={s.section}>
-                  <div className="nav-section">{s.section}</div>
-                  {items.map((i) => (
-                    <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={current === i.href || current.startsWith(i.href + "/") ? "active" : ""}
-                      aria-current={current === i.href ? "page" : undefined}>
-                      <span aria-hidden style={{ width: 18, textAlign: "center" }}>{i.icon}</span>{i.label}
-                    </Link>
-                  ))}
+                <div key={m.code} className="nav-group">
+                  <button type="button" className="nav-section" aria-expanded={open} aria-controls={groupId} onClick={() => toggleGroup(m.code)}>
+                    <span className="nav-code" aria-hidden>{m.code}</span><span className="nav-section-name">{m.name}</span>
+                    <span className="nav-caret" aria-hidden>{open ? "▾" : "▸"}</span>
+                  </button>
+                  {open && (
+                    <div id={groupId}>
+                      {items.map((i) => (
+                        <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={isActive(i.href) ? "active" : ""}
+                          aria-current={isActive(i.href) ? "page" : undefined} title={collapsed ? i.label : undefined}>
+                          <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{i.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
+            {q && !modules.some((m) => m.items.some((i) => `${i.label} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q))) && (
+              <p className="muted small" style={{ padding: "8px 10px" }}>No menu items match “{filter}”.</p>
+            )}
           </nav>
         </aside>
         <div className="main">
@@ -194,7 +163,13 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                 {me.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
+            {year && (
+              <span className={`context-chip hide-sm ${year.status === "Closed" ? "context-chip-warn" : ""}`} title={`Financial year ${year.startDate} to ${year.endDate}`}>
+                FY {year.code}{year.status === "Closed" ? " · closed" : ""}
+              </span>
+            )}
             <div className="spacer" />
+            <Link href={`/c/${companyId}/modules`} className="icon-btn hide-sm" aria-label="All modules" title="All modules">▦</Link>
             <CommandPalette navItems={navEntries} />
             <NotificationBell />
             <label className="sr-only" htmlFor="theme-select">Theme</label>
@@ -204,6 +179,16 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
             <Link className="muted hide-sm" href="/account" title="Account and signed-in devices">{me.user.fullName}</Link>
             <button className="btn btn-ghost" onClick={() => void logout()}>Sign out</button>
           </header>
+          {here && here.item.href !== "dashboard" && (
+            <nav className="breadcrumbs" aria-label="Breadcrumb">
+              <ol>
+                <li><Link href={`/c/${companyId}/dashboard`}>{ctx.company.name}</Link></li>
+                <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{here.module.name}</Link></li>
+                <li>{current === here.item.href ? <span aria-current="page">{here.item.label}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{here.item.label}</Link>}</li>
+                {current !== here.item.href && <li><span aria-current="page">{current.endsWith("/new") ? "New" : "Details"}</span></li>}
+              </ol>
+            </nav>
+          )}
           <main className="content" id="main">{children}</main>
         </div>
       </div>
