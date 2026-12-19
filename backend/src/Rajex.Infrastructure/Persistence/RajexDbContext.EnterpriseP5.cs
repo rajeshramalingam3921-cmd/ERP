@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Enterprise;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Logistics;
 using Rajex.Domain.Manufacturing;
 using Rajex.Domain.Planning;
 using Rajex.Domain.Organization;
@@ -24,6 +25,9 @@ public partial class RajexDbContext
     public DbSet<BomRevisionLine> BomRevisionLines => Set<BomRevisionLine>();
     public DbSet<EngineeringChange> EngineeringChanges => Set<EngineeringChange>();
     public DbSet<EngineeringChangeLine> EngineeringChangeLines => Set<EngineeringChangeLine>();
+    public DbSet<Carrier> Carriers => Set<Carrier>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<ShipmentDelivery> ShipmentDeliveries => Set<ShipmentDelivery>();
 
     private static void ConfigureEnterpriseP5(ModelBuilder m)
     {
@@ -157,6 +161,49 @@ public partial class RajexDbContext
             e.Property(x => x.ScrapPercent).HasPrecision(6, 2);
             e.Property(x => x.Notes).HasMaxLength(300);
             e.ToTable(t => t.HasCheckConstraint("ck_engineering_change_lines", "quantity > 0 AND scrap_percent >= 0 AND scrap_percent < 100"));
+        });
+        m.Entity<Carrier>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Gstin).HasMaxLength(15);
+            e.Property(x => x.Phone).HasMaxLength(30);
+        });
+        m.Entity<Shipment>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Carrier>().WithMany().HasForeignKey(x => x.CarrierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Deliveries).WithOne().HasForeignKey(x => x.ShipmentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(40);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.FreightTerms).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.FreightAmount).HasPrecision(18, 2);
+            e.Property(x => x.VehicleNumber).HasMaxLength(20);
+            e.Property(x => x.DriverName).HasMaxLength(100);
+            e.Property(x => x.DriverPhone).HasMaxLength(30);
+            e.Property(x => x.LrNumber).HasMaxLength(50);
+            e.Property(x => x.PodReceivedBy).HasMaxLength(100);
+            e.Property(x => x.PodNote).HasMaxLength(500);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_shipments", "freight_amount >= 0 AND expected_delivery_date >= planned_date"));
+        });
+        m.Entity<ShipmentDelivery>(e =>
+        {
+            e.ToTable("shipment_deliveries");
+            // A delivery rides on at most one planned, moving or delivered shipment.
+            e.HasIndex(x => x.DeliveryId).IsUnique().HasFilter("active");
+            e.HasIndex(x => x.ShipmentId);
+            e.HasOne<Rajex.Domain.Sales.Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

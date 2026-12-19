@@ -196,3 +196,56 @@ test("PLM: change control, engineering change with diff, second-person approval"
   const versions = await call("GET", `/engineering-changes/boms/${bom.id}/versions`);
   expect(versions.revision).toBe(1);
 });
+
+test("transport: carrier, shipment of dispatched deliveries, proof of delivery", async ({ page }) => {
+  const code = `TM${Date.now().toString(36).toUpperCase()}`;
+  const companyId = await newCompany(page, code, "E2E Transport");
+  const call = await apiClient(page.request, companyId);
+  const company = await call("GET", "");
+  await call("PUT", "", { name: company.name, stateCode: "33", requireJournalApproval: false, inventoryValuationMethod: "WeightedAverage", requireStockAdjustmentApproval: false });
+  const nos = (await call("GET", "/units")).find((u: { code: string }) => u.code === "NOS").id;
+  const wh = (await call("GET", "/warehouses")).find((w: { code: string }) => w.code === "MAIN").id;
+  const branch = (await call("GET", "/branches"))[0].id;
+  const income = (await call("GET", "/accounts")).find((a: { code: string }) => a.code === "4100").id;
+  const item = await call("POST", "/items", { code: "PUMP", name: "Pump", unitId: nos, type: "Stock", hsnCode: "8413", gstRate: 18, salesRate: 500 });
+  const today = new Date().toISOString().slice(0, 10);
+  const adj = await call("POST", "/stock-adjustments", { warehouseId: wh, kind: "Opening", adjustmentDate: today, reason: "opening", lines: [{ itemId: item.id, quantity: 50, unitCost: 100 }] });
+  await call("POST", `/stock-adjustments/${adj.id}/submit`);
+  const customer = await call("POST", "/customers", { code: "C1", name: "Acme Traders", stateCode: "33", creditDays: 30 });
+  let so = await call("POST", "/sales-orders", { branchId: branch, customerId: customer.id, orderDate: today,
+    lines: [{ itemId: item.id, accountId: income, quantity: 10, rate: 500, discountPercent: 0, gstRate: 18 }] });
+  so = await call("POST", `/sales-orders/${so.id}/submit`);
+  const dc = await call("POST", "/deliveries", { salesOrderId: so.id, deliveryDate: today, warehouseId: wh, lines: [{ salesOrderLineId: so.lines[0].id, quantity: 10 }] });
+  const dispatched = await call("POST", `/deliveries/${dc.id}/dispatch`);
+
+  await page.goto(`/c/${companyId}`);
+  await nav(page, "Carriers").click();
+  await page.getByRole("button", { name: "New carrier" }).click();
+  let dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Code").fill("VRL");
+  await dlg.getByLabel("Name").fill("VRL Logistics");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("row", { name: /VRL Logistics/ })).toBeVisible();
+
+  await nav(page, "Shipments & POD").click();
+  await page.getByRole("button", { name: "Plan shipment" }).click();
+  dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Vehicle number").fill("TN 01 AB 1234");
+  await dlg.getByRole("textbox", { name: /^Freight/ }).fill("2500");
+  await dlg.getByLabel(`Ship ${dispatched.number}`).check();
+  await dlg.getByRole("button", { name: "Save shipment" }).click();
+  await expect(page.getByRole("heading", { name: /Shipment SHP/ })).toBeVisible();
+  await expect(page.getByText("TN01AB1234")).toBeVisible();
+  await page.getByRole("button", { name: "Dispatch" }).click();
+  await expect(page.getByText("Shipment dispatched.")).toBeVisible();
+  await page.getByRole("button", { name: "Record proof of delivery" }).click();
+  dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Received by").fill("Stores - Raman");
+  await dlg.getByRole("button", { name: "Confirm delivery" }).click();
+  await expect(page.getByText(/Delivered; every delivery on it is confirmed/)).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(dispatched.number) })).toContainText("Delivered");
+  if (shots) await page.screenshot({ path: `${shots}/p5-shipment.png`, fullPage: true });
+
+  await nav(page, "Carrier performance").click();
+  await expect(page.getByRole("row", { name: /VRL Logistics/ })).toContainText("2,500");
+});

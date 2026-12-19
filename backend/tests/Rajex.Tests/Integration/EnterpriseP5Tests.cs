@@ -315,4 +315,109 @@ public class EnterpriseP5Tests(ApiFixture fx)
         cmd2.Parameters.AddWithValue("id", e1Id);
         Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd2.ExecuteNonQueryAsync())).MessageText);
     }
+
+    [Fact]
+    public async Task Shipments_carry_dispatched_deliveries_to_proof_of_delivery_and_rate_carriers()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var a = co.Admin;
+        var company = Ok(await a.GetAsync(co.Base));
+        Ok(await a.PutAsync(co.Base, new { name = S(company, "name"), stateCode = "33", requireJournalApproval = false,
+            inventoryValuationMethod = "WeightedAverage", requireStockAdjustmentApproval = false }));
+        var nos = Id(Ok(await a.GetAsync($"{co.Base}/units")).AsArray().Single(u => S(u!, "code") == "NOS")!);
+        var wh = Id(Ok(await a.GetAsync($"{co.Base}/warehouses")).AsArray().Single(x => S(x!, "code") == "MAIN")!);
+        var item = Id(Ok(await a.PostAsync($"{co.Base}/items", new { code = "PUMP", name = "Pump", unitId = nos, type = "Stock", hsnCode = "8413", gstRate = 18m, salesRate = 500m })));
+        var adj = Ok(await a.PostAsync($"{co.Base}/stock-adjustments", new { warehouseId = wh, kind = "Opening", adjustmentDate = "2026-10-01", reason = "opening",
+            lines = new[] { new { itemId = item, quantity = 100m, unitCost = 100m } } }));
+        Ok(await a.PostAsync($"{co.Base}/stock-adjustments/{Id(adj)}/submit"));
+        var approver = (await co.UserAsync("Approver")).Api;
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        var so = Ok(await a.PostAsync($"{co.Base}/sales-orders", new { branchId = co.HeadOffice, customerId = await co.CustomerAsync(), orderDate = "2026-11-01",
+            lines = new[] { new { itemId = item, accountId = co.Accounts["4100"], quantity = 40m, rate = 500m, discountPercent = 0m, gstRate = 18m } } }));
+        so = Ok(await a.PostAsync($"{co.Base}/sales-orders/{Id(so)}/submit"));
+        if (S(so, "status") == "PendingApproval") so = Ok(await approver.PostAsync($"{co.Base}/sales-orders/{Id(so)}/approve"));
+        async Task<Guid> DeliveryAsync(string date, decimal qty, bool dispatch = true)
+        {
+            var dc = Ok(await a.PostAsync($"{co.Base}/deliveries", new { salesOrderId = Id(so), deliveryDate = date, warehouseId = wh,
+                lines = new[] { new { salesOrderLineId = Id(so["lines"]![0]!), quantity = qty } } }));
+            if (dispatch) Ok(await a.PostAsync($"{co.Base}/deliveries/{Id(dc)}/dispatch"));
+            return Id(dc);
+        }
+        var d1 = await DeliveryAsync("2026-11-02", 10m);
+        var d2 = await DeliveryAsync("2026-11-02", 10m);
+        var d3 = await DeliveryAsync("2026-11-03", 5m);
+        var d4 = await DeliveryAsync("2026-11-03", 5m, dispatch: false);
+
+        var t = $"{co.Base}/transport";
+        Assert.Equal("carrier.gstin", (await a.PostAsync($"{t}/carriers", new { code = "VRL", name = "VRL Logistics", mode = "Road", gstin = "33ABC" })).Code);
+        var vrl = Id(Ok(await a.PostAsync($"{t}/carriers", new { code = "vrl", name = "VRL Logistics", mode = "Road", gstin = "33ABCDE1234F1Z5", phone = "9000000000" })));
+        Assert.Equal("carrier.duplicate_code", (await a.PostAsync($"{t}/carriers", new { code = "VRL", name = "Other", mode = "Road" })).Code);
+        var courier = Id(Ok(await a.PostAsync($"{t}/carriers", new { code = "EXP", name = "Express Courier", mode = "Courier" })));
+
+        var open = Ok(await a.GetAsync($"{t}/open-deliveries")).AsArray().Select(x => Id(x!)).ToList();
+        Assert.Equal(new[] { d1, d2, d3 }.Order(), open.Order());
+
+        object Body(Guid carrier, string planned, string expected, decimal freight, string? vehicle, string? lr, params Guid[] ids) => new
+        {
+            branchId = co.HeadOffice, carrierId = carrier, plannedDate = planned, expectedDeliveryDate = expected, vehicleNumber = vehicle, driverName = "Murugan",
+            lrNumber = lr, freightAmount = freight, freightTerms = "Paid", deliveryIds = ids,
+        };
+        var key = new Dictionary<string, string> { ["Idempotency-Key"] = "shp-1" };
+        var s1 = Ok(await a.SendAsync(HttpMethod.Post, $"{t}/shipments", Body(vrl, "2026-11-03", "2026-11-05", 4500m, "tn 01 ab 1234", null, d1, d2), key));
+        var s1Id = Id(s1);
+        Assert.Equal("TN01AB1234", S(s1, "vehicleNumber"));
+        Assert.Equal(s1Id, Id(Ok(await a.SendAsync(HttpMethod.Post, $"{t}/shipments", Body(vrl, "2026-11-03", "2026-11-05", 4500m, "TN01AB1234", null, d1, d2), key))));
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"{t}/shipments", Body(courier, "2026-11-04", "2026-11-06", 1m, null, "X", d3))).Status);
+        Assert.Equal("shipment.delivery_taken", (await a.PostAsync($"{t}/shipments", Body(courier, "2026-11-04", "2026-11-06", 1m, null, "X", d1))).Code);
+        Assert.Equal("shipment.delivery_state", (await a.PostAsync($"{t}/shipments", Body(courier, "2026-11-04", "2026-11-06", 1m, null, "X", d4))).Code);
+        Assert.Equal("shipment.dates", (await a.PostAsync($"{t}/shipments", Body(courier, "2026-11-01", "2026-11-06", 1m, null, "X", d3))).Code);
+        Assert.Equal("delivery.on_shipment", (await a.PostAsync($"{co.Base}/deliveries/{d1}/cancel", new { reason = "x" })).Code);
+
+        // Taking a delivery off a planned shipment frees it.
+        Assert.Single(Ok(await a.PutAsync($"{t}/shipments/{s1Id}", Body(vrl, "2026-11-03", "2026-11-05", 4500m, "TN01AB1234", null, d1)))["deliveries"]!.AsArray());
+        Assert.Contains(Ok(await a.GetAsync($"{t}/open-deliveries")).AsArray(), x => Id(x!) == d2);
+        Ok(await a.PutAsync($"{t}/shipments/{s1Id}", Body(vrl, "2026-11-03", "2026-11-05", 4500m, "TN01AB1234", "LR-778", d1, d2)));
+
+        Assert.Equal("InTransit", S(Ok(await a.PostAsync($"{t}/shipments/{s1Id}/dispatch")), "status"));
+        var del1 = Ok(await a.GetAsync($"{co.Base}/deliveries/{d1}"));
+        Assert.Equal("TN01AB1234", S(del1, "vehicleNumber"));
+        Assert.Equal("VRL Logistics", S(del1, "transporter"));
+        Assert.Equal("LR-778", S(del1, "trackingNumber"));
+        Assert.Equal("shipment.state", (await a.PutAsync($"{t}/shipments/{s1Id}", Body(vrl, "2026-11-03", "2026-11-05", 1m, "TN01AB1234", null, d1, d2))).Code);
+        Assert.Equal("shipment.dates", (await a.PostAsync($"{t}/shipments/{s1Id}/deliver", new { deliveredOn = "2026-11-01", receivedBy = "Stores" })).Code);
+        var done = Ok(await a.PostAsync($"{t}/shipments/{s1Id}/deliver", new { deliveredOn = "2026-11-07", receivedBy = "Stores - Raman", note = "2 cartons dented" }));
+        Assert.Equal("Delivered", S(done, "status"));
+        Assert.True(done["late"]!.GetValue<bool>());
+        Assert.All(done["deliveries"]!.AsArray(), d => Assert.Equal("Delivered", S(d!, "status")));
+        Assert.Equal("Stores - Raman", S(Ok(await a.GetAsync($"{co.Base}/deliveries/{d2}")), "receivedBy"));
+
+        // A cancelled shipment frees its delivery; the next one needs a vehicle or LR number before it leaves.
+        var s2 = Id(Ok(await a.PostAsync($"{t}/shipments", Body(courier, "2026-11-04", "2026-11-06", 900m, null, null, d3))));
+        Assert.Equal("shipment.vehicle", (await a.PostAsync($"{t}/shipments/{s2}/dispatch")).Code);
+        Assert.Equal("Cancelled", S(Ok(await a.PostAsync($"{t}/shipments/{s2}/cancel", new { reason = "Customer asked to hold" })), "status"));
+        var s3 = Id(Ok(await a.PostAsync($"{t}/shipments", Body(courier, "2026-11-04", "2026-11-06", 800m, null, "AWB-55", d3))));
+        Ok(await a.PostAsync($"{t}/shipments/{s3}/dispatch"));
+        Ok(await a.PostAsync($"{t}/shipments/{s3}/deliver", new { deliveredOn = "2026-11-05", receivedBy = "Front desk" }));
+
+        var rep = Ok(await viewer.GetAsync($"{t}/report?from=2026-11-01&to=2026-11-30"));
+        Assert.Equal(5300m, D(rep, "freight"));
+        var road = rep["carriers"]!.AsArray().Single(r => r!["carrierId"]!.GetValue<Guid>() == vrl)!;
+        Assert.Equal(1, road["shipments"]!.GetValue<int>());
+        Assert.Equal(0m, D(road, "onTimePercent"));
+        Assert.Equal(4m, D(road, "averageTransitDays"));
+        Assert.Equal(2250m, D(road, "freightPerDelivery"));
+        var exp = rep["carriers"]!.AsArray().Single(r => r!["carrierId"]!.GetValue<Guid>() == courier)!;
+        Assert.Equal(1, exp["shipments"]!.GetValue<int>());
+        Assert.Equal(100m, D(exp, "onTimePercent"));
+        Assert.Equal(1m, D(exp, "averageTransitDays"));
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE shipments SET freight_amount = 1 WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("id", s1Id);
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
+        await using var cmd2 = new NpgsqlCommand("DELETE FROM shipment_deliveries WHERE shipment_id = @id", conn);
+        cmd2.Parameters.AddWithValue("id", s3);
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd2.ExecuteNonQueryAsync())).MessageText);
+    }
 }

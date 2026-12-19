@@ -184,8 +184,11 @@ export const MODULES: ErpModule[] = [
       { href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", keywords: "hours resource" }],
     planned: [{ label: "Resource capacity planning" }],
   },
-  { code: "TM", name: "Logistics", icon: "⛟", summary: "Transport planning and freight.", items: [],
-    planned: [{ label: "Carrier management" }, { label: "Transport orders and route planning" }, { label: "Proof of delivery" }] },
+  { code: "TM", name: "Logistics", icon: "⛟", summary: "Transport planning and freight.", 
+    items: [{ href: "shipments", label: "Shipments & POD", icon: "⛟", perm: "sales.view", keywords: "transport order lr lorry vehicle proof of delivery freight" },
+      { href: "carriers", label: "Carriers", icon: "⚑", perm: "sales.view", keywords: "transporter courier" },
+      { href: "transport-report", label: "Carrier performance", icon: "◔", perm: "sales.view", keywords: "freight on time transit" }],
+    planned: [{ label: "Route planning and load optimisation" }] },
   {
     code: "CRM", name: "Customer Service", icon: "★", summary: "Leads, follow-ups, service tickets and AMC.",
     items: [

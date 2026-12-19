@@ -148,6 +148,8 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var d = await LockAsync(actor, id, ct);
         if (d.Status == DeliveryStatus.Cancelled) return (await ViewsAsync(actor, [d], ct))[0];
+        if (await db.ShipmentDeliveries.AnyAsync(x => x.DeliveryId == d.Id && x.Active, ct))
+            throw new BusinessRuleException("delivery.on_shipment", "This delivery is on a shipment; take it off the shipment or cancel the shipment first.");
         if (d.Status == DeliveryStatus.Draft)
         {
             actor.Require(Permissions.SalesDeliver);

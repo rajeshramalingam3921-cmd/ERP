@@ -104,3 +104,48 @@ public class EngineeringChangesController(Rajex.Infrastructure.Services.Manufact
     public Task<Rajex.Infrastructure.Services.Manufacturing.BomVersionsView> ChangeControl(Guid companyId, Guid bomId, Rajex.Infrastructure.Services.Manufacturing.ChangeControlInput b, CancellationToken ct) =>
         svc.SetChangeControlAsync(Actor, bomId, b.Enabled, ct);
 }
+
+/// <summary>Transport management: carriers, shipments carrying dispatched deliveries, proof of delivery and carrier performance.</summary>
+[ApiController, Authorize, CompanyAccess, Route("api/v1/companies/{companyId:guid}/transport")]
+public class TransportController(Rajex.Infrastructure.Services.Logistics.TransportService svc) : PurchasingControllerBase
+{
+    [HttpGet("carriers")]
+    public Task<List<Rajex.Infrastructure.Services.Logistics.CarrierView>> Carriers(Guid companyId, CancellationToken ct) => svc.CarriersAsync(Actor, ct);
+    [HttpPost("carriers")]
+    public Task<Rajex.Infrastructure.Services.Logistics.CarrierView> CreateCarrier(Guid companyId, Rajex.Infrastructure.Services.Logistics.CarrierInput b, CancellationToken ct) =>
+        svc.SaveCarrierAsync(Actor, null, b, ct);
+    [HttpPut("carriers/{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Logistics.CarrierView> UpdateCarrier(Guid companyId, Guid id, Rajex.Infrastructure.Services.Logistics.CarrierInput b, CancellationToken ct) =>
+        svc.SaveCarrierAsync(Actor, id, b, ct);
+
+    [HttpGet("open-deliveries")]
+    public Task<List<Rajex.Infrastructure.Services.Logistics.OpenDeliveryView>> OpenDeliveries(Guid companyId, [FromQuery] Guid? branchId, CancellationToken ct) =>
+        svc.OpenDeliveriesAsync(Actor, branchId, ct);
+    [HttpGet("report")]
+    public Task<Rajex.Infrastructure.Services.Logistics.TransportReport> Report(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        svc.ReportAsync(Actor, from, to, ct);
+
+    [HttpGet("shipments")]
+    public Task<Paged<Rajex.Infrastructure.Services.Logistics.ShipmentView>> Shipments(Guid companyId, [FromQuery] Rajex.Domain.Logistics.ShipmentStatus? status,
+        [FromQuery] Guid? carrierId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, carrierId, new PageRequest(page, pageSize), ct);
+    [HttpGet("shipments/{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Logistics.ShipmentView> Shipment(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+    [HttpPost("shipments")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Logistics.ShipmentView>> CreateShipment(Guid companyId, Rajex.Infrastructure.Services.Logistics.ShipmentInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Shipment), companyId, v.Id, v, replayed);
+    }
+    [HttpPut("shipments/{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Logistics.ShipmentView> UpdateShipment(Guid companyId, Guid id, Rajex.Infrastructure.Services.Logistics.ShipmentInput b, CancellationToken ct) =>
+        svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("shipments/{id:guid}/dispatch")]
+    public Task<Rajex.Infrastructure.Services.Logistics.ShipmentView> Dispatch(Guid companyId, Guid id, CancellationToken ct) => svc.DispatchAsync(Actor, id, ct);
+    [HttpPost("shipments/{id:guid}/deliver")]
+    public Task<Rajex.Infrastructure.Services.Logistics.ShipmentView> Deliver(Guid companyId, Guid id, Rajex.Infrastructure.Services.Logistics.PodInput b, CancellationToken ct) =>
+        svc.DeliverAsync(Actor, id, b, ct);
+    [HttpPost("shipments/{id:guid}/cancel")]
+    public Task<Rajex.Infrastructure.Services.Logistics.ShipmentView> Cancel(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+}

@@ -67,3 +67,22 @@ export type BomRevisionLine = { lineNo: number; componentItemId: string; compone
 export type BomRevision = { revision: number; current: boolean; outputQuantity: number; supersededBy: string | null; engineeringChangeId: string | null; supersededAt: string | null;
   lines: BomRevisionLine[] };
 export type BomVersions = { bomId: string; bomCode: string; revision: number; changeControlled: boolean; versions: BomRevision[] };
+
+export type TransportMode = "Road" | "Rail" | "Air" | "Sea" | "Courier";
+export type Carrier = { id: string; code: string; name: string; mode: TransportMode; gstin: string | null; phone: string | null; isActive: boolean };
+export type ShipmentStatus = "Planned" | "InTransit" | "Delivered" | "Cancelled";
+export const SHIPMENT_STATUS: Record<ShipmentStatus, { label: string; tone: "neutral" | "info" | "good" | "warn" | "bad" }> = {
+  Planned: { label: "Planned", tone: "neutral" }, InTransit: { label: "In transit", tone: "info" }, Delivered: { label: "Delivered", tone: "good" },
+  Cancelled: { label: "Cancelled", tone: "neutral" },
+};
+export type ShipmentDelivery = { deliveryId: string; number: string | null; deliveryDate: string; customerName: string; status: string; shippingAddress: string | null };
+export type Shipment = {
+  id: string; number: string | null; branchId: string; carrierId: string; carrierName: string; mode: TransportMode; plannedDate: string; expectedDeliveryDate: string;
+  vehicleNumber: string | null; driverName: string | null; driverPhone: string | null; lrNumber: string | null; freightAmount: number; freightTerms: "Paid" | "ToPay";
+  status: ShipmentStatus; dispatchedAt: string | null; deliveredOn: string | null; podReceivedBy: string | null; podNote: string | null; cancelReason: string | null;
+  notes: string | null; late: boolean; deliveries: ShipmentDelivery[];
+};
+export type OpenDelivery = { id: string; number: string | null; branchId: string; deliveryDate: string; customerName: string; shippingAddress: string | null };
+export type CarrierPerformance = { carrierId: string; carrierName: string; mode: TransportMode; shipments: number; delivered: number; onTime: number;
+  onTimePercent: number | null; averageTransitDays: number | null; freight: number; deliveries: number; freightPerDelivery: number | null };
+export type TransportReport = { from: string; to: string; carriers: CarrierPerformance[]; inTransit: number; lateInTransit: number; freight: number; explanation: string };
