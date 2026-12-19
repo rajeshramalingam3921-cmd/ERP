@@ -3,16 +3,19 @@ using Rajex.Domain.Accounting;
 using Rajex.Domain.Inventory;
 using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
+using Rajex.Domain.Sales;
 
 namespace Rajex.Infrastructure.Persistence;
 
-/// <summary>Enterprise upgrade, Phase 3: purchase contracts, profit centres and internal orders.</summary>
+/// <summary>Enterprise upgrade, Phase 3: purchase contracts, profit centres, internal orders and sales contracts.</summary>
 public partial class RajexDbContext
 {
     public DbSet<PurchaseContract> PurchaseContracts => Set<PurchaseContract>();
     public DbSet<PurchaseContractLine> PurchaseContractLines => Set<PurchaseContractLine>();
     public DbSet<ProfitCentre> ProfitCentres => Set<ProfitCentre>();
     public DbSet<InternalOrder> InternalOrders => Set<InternalOrder>();
+    public DbSet<SalesContract> SalesContracts => Set<SalesContract>();
+    public DbSet<SalesContractLine> SalesContractLines => Set<SalesContractLine>();
 
     private static void ConfigureEnterpriseP3(ModelBuilder m)
     {
@@ -82,6 +85,50 @@ public partial class RajexDbContext
             e.Property(x => x.OrderType).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
             e.ToTable(t => t.HasCheckConstraint("ck_internal_orders", "budget >= 0 AND (end_date IS NULL OR start_date IS NULL OR end_date >= start_date)"));
+        });
+        m.Entity<SalesContract>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.CustomerId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Salesperson>().WithMany().HasForeignKey(x => x.SalespersonId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
+            e.Property(x => x.PlaceOfSupply).HasMaxLength(2);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Terms).HasMaxLength(2000);
+            e.Property(x => x.CustomerReference).HasMaxLength(100);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ContractId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_sales_contracts_validity", "valid_to >= valid_from"));
+        });
+        m.Entity<SalesContractLine>(e =>
+        {
+            e.HasIndex(x => new { x.ContractId, x.LineNo }).IsUnique();
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.HsnCode).HasMaxLength(10);
+            e.Property(x => x.Uom).HasMaxLength(20);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.ReleasedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Rate).HasPrecision(18, 4);
+            e.Property(x => x.DiscountPercent).HasPrecision(5, 2);
+            e.Property(x => x.GstRate).HasPrecision(5, 2);
+            e.Property(x => x.UnitFactor).HasPrecision(18, 6).HasDefaultValue(1m);
+            e.ToTable(t => t.HasCheckConstraint("ck_sales_contract_lines",
+                "quantity > 0 AND rate >= 0 AND discount_percent BETWEEN 0 AND 100 AND gst_rate BETWEEN 0 AND 100 AND taxable_amount >= 0 " +
+                "AND unit_factor > 0 AND released_quantity >= 0 AND released_quantity <= quantity"));
+        });
+        m.Entity<SalesOrderLine>(e =>
+        {
+            e.HasIndex(x => x.ContractLineId);
+            e.HasOne<SalesContractLine>().WithMany().HasForeignKey(x => x.ContractLineId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<JournalLine>(e =>
         {

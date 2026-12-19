@@ -138,7 +138,7 @@ export type SalesLine = {
   id: string; lineNo: number; description: string; hsnCode: string | null; accountId: string; quantity: number; uom: string; rate: number;
   discountPercent: number; discountAmount: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number; total: number;
   itemId: string | null; sourceLineId: string | null; deliveryLineId: string | null; deliveredQuantity: number | null; invoicedQuantity: number | null;
-  priceIncludesTax: boolean; unitFactor?: number; reservedQuantity?: number;
+  priceIncludesTax: boolean; unitFactor?: number; reservedQuantity?: number; contractLineId?: string | null;
 };
 type PricedDoc = {
   id: string; number: string | null; branchId: string; customerId: string; customerName: string; salespersonId: string | null; placeOfSupply: string | null;

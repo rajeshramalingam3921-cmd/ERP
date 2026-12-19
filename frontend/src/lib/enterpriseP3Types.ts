@@ -1,4 +1,4 @@
-import type { DocAudit } from "./types";
+import type { DocAudit, SalesLine } from "./types";
 
 export type PurchaseContractStatus = "Draft" | "PendingApproval" | "Active" | "Closed" | "Cancelled";
 export const CONTRACT_STATUS: Record<PurchaseContractStatus, { label: string; tone: "neutral" | "good" | "warn" | "bad" | "info" }> = {
@@ -34,3 +34,15 @@ export type InternalOrder = {
   netCost: number; remaining: number; utilisationPercent: number | null; createdAt: string; releasedAt: string | null; closedAt: string | null;
 };
 export type InternalOrderDetail = { order: InternalOrder; postings: { journalId: string; journalNumber: string | null; journalDate: string; accountCode: string; accountName: string; debit: number; credit: number; description: string | null }[] };
+
+export type SalesContractStatus = "Draft" | "PendingApproval" | "Active" | "Closed" | "Cancelled";
+export type SalesContract = DocAudit & {
+  id: string; number: string | null; branchId: string; customerId: string; customerName: string; salespersonId: string | null; contractDate: string;
+  validFrom: string; validTo: string; customerReference: string | null; status: SalesContractStatus; placeOfSupply: string | null; isInterState: boolean;
+  taxableAmount: number; totalAmount: number; releasedValue: number; terms: string | null; notes: string | null;
+  lines: { line: SalesLine; releasedQuantity: number; remainingQuantity: number }[];
+  releases: { salesOrderId: string; orderNumber: string | null; orderDate: string; status: string; contractLineNo: number; quantity: number }[];
+};
+/** A sales contract in the shape the shared sales line editor takes. */
+export type SalesContractDoc = Omit<SalesContract, "lines"> & { lines: SalesLine[] };
+export const asSalesDoc = (c: SalesContract): SalesContractDoc => ({ ...c, lines: c.lines.map((l) => l.line) });

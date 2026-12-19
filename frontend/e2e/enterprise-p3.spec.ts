@@ -139,3 +139,52 @@ test("controlling: profit centre P&L and an internal order collecting a journal"
   await expect(page.getByRole("row", { name: /SOUTH/ })).toContainText("CHN");
   if (shots) await page.screenshot({ path: `${shots}/profit-centre-pnl.png`, fullPage: true });
 });
+
+test("sales contract: agree, activate, release by sales order at the contract price", async ({ page }) => {
+  await newCompany(page, `SC${Date.now().toString(36).toUpperCase()}`, "E2E Sales contracts");
+  await nav(page, "Customers").click();
+  await page.getByRole("button", { name: "New customer" }).click();
+  await page.getByRole("textbox", { name: "Code", exact: true }).fill("ACMEW");
+  await page.getByLabel("Name", { exact: true }).fill("Acme Wires");
+  await page.getByRole("textbox", { name: /GST state code/ }).fill("33");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Customer created.")).toBeVisible();
+
+  // 200 kg at ₹120 less 5%: 22,800 taxable.
+  await nav(page, "Sales contracts").click();
+  await expect(page.getByText("No sales contracts found.")).toBeVisible();
+  await page.getByRole("link", { name: "New contract" }).click();
+  await expect(page.getByRole("heading", { name: "New sales contract" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Customer", exact: true }).selectOption({ label: "ACMEW · Acme Wires (state 33)" });
+  await page.getByLabel("Customer reference").fill("BPA-7");
+  await page.getByLabel("Line 1 description").fill("Copper wire");
+  await page.getByLabel("Line 1 HSN").fill("7408");
+  await page.getByLabel("Line 1 account").selectOption({ label: "4100 · Sales Revenue" });
+  await page.getByLabel("Line 1 quantity").fill("200");
+  await page.getByLabel("Line 1 unit").fill("KG");
+  await page.getByLabel("Line 1 rate").fill("120");
+  await page.getByLabel("Line 1 discount").fill("5");
+  await expect(page.locator("tfoot")).toContainText("22,800.00");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("heading", { name: /^SC\/HO\// })).toBeVisible();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Create order from contract" }).click();
+  await expect(page.getByText(/Releasing against contract SC\//)).toBeVisible();
+  await expect(page.getByLabel("Line 1 rate")).not.toBeEditable();
+  await expect(page.getByLabel("Line 1 discount")).not.toBeEditable();
+  await expect(page.getByLabel("Line 1 quantity")).toHaveValue("200");
+  await page.getByLabel("Line 1 quantity").fill("50");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("heading", { name: /^SO\/HO\// })).toBeVisible();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Order approved.")).toBeVisible();
+
+  await nav(page, "Sales contracts").click();
+  await page.getByRole("link", { name: /^SC\/HO\// }).click();
+  const row = page.locator("table").first().getByRole("row", { name: /Copper wire/ });
+  await expect(row).toContainText("50");
+  await expect(row).toContainText("150");
+  await expect(page.getByRole("link", { name: /^SO\/HO\// })).toBeVisible();
+});

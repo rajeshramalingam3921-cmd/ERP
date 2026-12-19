@@ -5,16 +5,17 @@ import { useCompany } from "@/lib/company";
 import { lineAmount, money, parseDecimal, sumPaise, todayIso } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { Quotation, SalesOrder } from "@/lib/types";
-import { Alert, Button, Field } from "./ui";
+import type { SalesContract, SalesContractDoc } from "@/lib/enterpriseP3Types";
+import { Alert, Badge, Button, Field } from "./ui";
 import { AccountSelect, BranchSelect, defaultBranchId } from "./purchasing";
 import { GST_RATES, gstPreview } from "./PurchaseOrderForm";
 import { CustomerSelect, incomeAccounts, SalespersonSelect, useCustomers, useSalespersons } from "./sales";
 import { ItemSelect, LineUnitInput, useItems } from "./inventory";
 import type { Item } from "@/lib/types";
 
-type Row = { key: number; itemId: string; sourceLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
+type Row = { key: number; itemId: string; sourceLineId: string | null; contractLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
 let k = 0;
-const blank = (accountId = ""): Row => ({ key: ++k, itemId: "", sourceLineId: null, description: "", hsnCode: "", accountId, quantity: "", uom: "NOS", rate: "", discount: "", gstRate: "18", incl: false });
+const blank = (accountId = ""): Row => ({ key: ++k, itemId: "", sourceLineId: null, contractLineId: null, description: "", hsnCode: "", accountId, quantity: "", uom: "NOS", rate: "", discount: "", gstRate: "18", incl: false });
 
 /**
  * Mirrors the server: discount on gross rounded to paise, GST on the discounted (taxable) value. When the rate includes tax, the
@@ -31,11 +32,12 @@ export function priceLine(qty: number, rate: number, discountPct: number, gst: n
   return { gross: sumPaise([net, -tax, discountExcl]), discount: discountExcl, taxable: sumPaise([net, -tax]), tax };
 }
 
-type Kind = "quotation" | "order";
+type Kind = "quotation" | "order" | "contract";
+const plusYear = (d: string) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCFullYear(x.getUTCFullYear() + 1); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
 
-/** Draft form for quotations and sales orders (an order may start from a quotation). */
-export function SalesDocForm({ kind, existing, quotation, onSaved }: {
-  kind: Kind; existing?: Quotation | SalesOrder; quotation?: Quotation; onSaved: (id: string) => void;
+/** Draft form for quotations, sales orders and sales contracts (an order may start from a quotation or release a contract). */
+export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
+  kind: Kind; existing?: Quotation | SalesOrder | SalesContractDoc; quotation?: Quotation; contract?: SalesContract; onSaved: (id: string) => void;
 }) {
   const c = useCompany();
   const { customers } = useCustomers();
@@ -45,17 +47,25 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
   const src = existing ?? quotation;
   const so = kind === "order" ? (existing as SalesOrder | undefined) : undefined;
   const qt = kind === "quotation" ? (existing as Quotation | undefined) : undefined;
-  const [branchId, setBranchId] = useState(src?.branchId ?? defaultBranchId(c.branches));
-  const [customerId, setCustomerId] = useState(src?.customerId ?? "");
-  const [salespersonId, setSalespersonId] = useState(src?.salespersonId ?? "");
-  const [pos, setPos] = useState(src?.placeOfSupply ?? "");
-  const [docDate, setDocDate] = useState(qt?.quoteDate ?? so?.orderDate ?? todayIso());
+  const sc = kind === "contract" ? (existing as SalesContractDoc | undefined) : undefined;
+  const [branchId, setBranchId] = useState(src?.branchId ?? contract?.branchId ?? defaultBranchId(c.branches));
+  const [customerId, setCustomerId] = useState(src?.customerId ?? contract?.customerId ?? "");
+  const [salespersonId, setSalespersonId] = useState(src?.salespersonId ?? contract?.salespersonId ?? "");
+  const [pos, setPos] = useState(src?.placeOfSupply ?? contract?.placeOfSupply ?? "");
+  const [docDate, setDocDate] = useState(qt?.quoteDate ?? so?.orderDate ?? sc?.contractDate ?? todayIso());
   const [secondDate, setSecondDate] = useState(qt?.validUntil ?? so?.expectedDeliveryDate ?? "");
+  const [validFrom, setValidFrom] = useState(sc?.validFrom ?? todayIso());
+  const [validTo, setValidTo] = useState(sc?.validTo ?? plusYear(todayIso()));
+  const [customerRef, setCustomerRef] = useState(sc?.customerReference ?? "");
   const [poNumber, setPoNumber] = useState(so?.customerPoNumber ?? "");
   const [terms, setTerms] = useState(src?.terms ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? (quotation ? `From quotation ${quotation.number}` : ""));
-  const [rows, setRows] = useState<Row[]>(() => src
-    ? src.lines.map((l) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: existing ? l.sourceLineId : l.id, description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId,
+  const [notes, setNotes] = useState(existing?.notes ?? (quotation ? `From quotation ${quotation.number}` : contract ? `Release against contract ${contract.number}` : ""));
+  const [rows, setRows] = useState<Row[]>(() => !src && contract
+    ? contract.lines.filter((l) => l.remainingQuantity > 0).map(({ line: l, remainingQuantity }) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: null, contractLineId: l.id,
+        description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId, quantity: String(remainingQuantity), uom: l.uom, rate: String(l.rate),
+        discount: l.discountPercent ? String(l.discountPercent) : "", gstRate: String(l.gstRate), incl: l.priceIncludesTax }))
+    : src
+    ? src.lines.map((l) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: existing ? l.sourceLineId : l.id, contractLineId: existing ? l.contractLineId ?? null : null, description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId,
         quantity: String(l.quantity), uom: l.uom, rate: String(l.rate), discount: l.discountPercent ? String(l.discountPercent) : "", gstRate: String(l.gstRate), incl: l.priceIncludesTax }))
     : [blank(defaultIncome)]);
   const act = useAction();
@@ -68,6 +78,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
     rate: it.salesRate !== null && !r.rate ? String(it.salesRate) : r.rate, gstRate: String(it.gstRate), accountId: it.incomeAccountId ?? r.accountId,
   } : { itemId: "" });
   const fromQuotation = kind === "order" && !!(quotation ?? so?.quotationId);
+  const fromContract = kind === "order" && (!!contract || rows.some((r) => r.contractLineId));
 
   const customer = customers.find((x) => x.id === customerId);
   const ourState = c.branches.find((b) => b.id === branchId)?.stateCode || c.company.stateCode;
@@ -88,6 +99,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
   const save = () => {
     if (!customerId) return act.setError("Choose a customer.");
     if (pos && !/^\d{2}$/.test(pos)) return act.setError("Place of supply must be a two-digit state code.");
+    if (kind === "contract" && validTo < validFrom) return act.setError("The contract must end on or after its start date.");
     for (const [i, r] of rows.entries()) {
       if (!r.description.trim()) return act.setError(`Line ${i + 1}: description is required.`);
       if (!r.accountId) return act.setError(`Line ${i + 1}: choose the income account.`);
@@ -98,13 +110,15 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
       if (parsed[i].disc === null || (parsed[i].disc ?? 0) > 100) return act.setError(`Line ${i + 1}: discount must be 0–100% (max 2 decimals).`);
     }
     void act.run(async () => {
-      const lines = rows.map((r, i) => ({ sourceLineId: r.sourceLineId, accountId: r.accountId, description: r.description.trim(), hsnCode: r.hsnCode.trim() || null,
+      const lines = rows.map((r, i) => ({ sourceLineId: r.sourceLineId, contractLineId: r.contractLineId, accountId: r.accountId, description: r.description.trim(), hsnCode: r.hsnCode.trim() || null,
         quantity: parsed[i].q, uom: r.uom || "NOS", rate: parsed[i].rate, discountPercent: parsed[i].disc ?? 0, gstRate: parsed[i].gst, itemId: r.itemId || null, priceIncludesTax: r.incl }));
       const common = { branchId, customerId, salespersonId: salespersonId || null, placeOfSupply: pos || null, terms: terms || null, notes: notes || null, lines };
       const body = kind === "quotation"
         ? { ...common, quoteDate: docDate, validUntil: secondDate || null }
+        : kind === "contract"
+        ? { ...common, contractDate: docDate, validFrom, validTo, customerReference: customerRef || null }
         : { ...common, quotationId: quotation?.id ?? so?.quotationId ?? null, orderDate: docDate, expectedDeliveryDate: secondDate || null, customerPoNumber: poNumber || null };
-      const path = kind === "quotation" ? "quotations" : "sales-orders";
+      const path = kind === "quotation" ? "quotations" : kind === "contract" ? "sales-contracts" : "sales-orders";
       const saved = existing
         ? await api<{ id: string }>(`${c.base}/${path}/${existing.id}`, { method: "PUT", body })
         : await api<{ id: string }>(`${c.base}/${path}`, { method: "POST", body, headers: { "Idempotency-Key": key.current } });
@@ -116,14 +130,18 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
     <div className="stack">
       <Alert>{act.error}</Alert>
       <div className="card"><div className="card-body"><div className="form-grid">
-        <CustomerSelect value={customerId} onChange={chooseCustomer} customers={customers} disabled={fromQuotation} />
-        <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing || fromQuotation} />
+        <CustomerSelect value={customerId} onChange={chooseCustomer} customers={customers} disabled={fromQuotation || fromContract} />
+        <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing || fromQuotation || fromContract} />
         <SalespersonSelect value={salespersonId} onChange={setSalespersonId} salespersons={salespersons} />
         <Field label="Place of supply" hint={`State code; defaults to the customer's${customer?.stateCode ? ` (${customer.stateCode})` : ""}.`}>
           <input value={pos} onChange={(e) => setPos(e.target.value.replace(/\D/g, ""))} maxLength={2} inputMode="numeric" placeholder={customer?.stateCode ?? ""} />
         </Field>
-        <Field label={kind === "quotation" ? "Quote date" : "Order date"}><input type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} /></Field>
-        <Field label={kind === "quotation" ? "Valid until" : "Expected delivery"}><input type="date" value={secondDate} min={docDate} onChange={(e) => setSecondDate(e.target.value)} /></Field>
+        <Field label={kind === "quotation" ? "Quote date" : kind === "contract" ? "Contract date" : "Order date"}><input type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} /></Field>
+        {kind === "contract" ? <>
+          <Field label="Valid from"><input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} /></Field>
+          <Field label="Valid to"><input type="date" value={validTo} min={validFrom} onChange={(e) => setValidTo(e.target.value)} /></Field>
+          <Field label="Customer reference"><input value={customerRef} onChange={(e) => setCustomerRef(e.target.value)} maxLength={100} /></Field>
+        </> : <Field label={kind === "quotation" ? "Valid until" : "Expected delivery"}><input type="date" value={secondDate} min={docDate} onChange={(e) => setSecondDate(e.target.value)} /></Field>}
         {kind === "order" && <Field label="Customer PO number"><input value={poNumber} onChange={(e) => setPoNumber(e.target.value)} maxLength={50} /></Field>}
         <Field label="Terms" wide><textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={2000} placeholder="Delivery, payment and warranty terms" /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
@@ -137,16 +155,17 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
         <tbody>{rows.map((r, i) => (
           <tr key={r.key}>
             <td className="muted">{i + 1}</td>
-            <td><ItemSelect ariaLabel={`Line ${i + 1} item`} value={r.itemId} items={items} allowNone onChange={(it) => pickItem(r, it)} /></td>
+            <td>{r.contractLineId ? <span className="small" title="Item, price, discount and GST come from the contract">{itemOf(r)?.name ?? "—"} <Badge tone="info">Contract</Badge></span>
+              : <ItemSelect ariaLabel={`Line ${i + 1} item`} value={r.itemId} items={items} allowNone onChange={(it) => pickItem(r, it)} />}</td>
             <td><input aria-label={`Line ${i + 1} description`} value={r.description} onChange={(e) => upd(r.key, { description: e.target.value })} maxLength={500} /></td>
             <td><input aria-label={`Line ${i + 1} HSN`} value={r.hsnCode} onChange={(e) => upd(r.key, { hsnCode: e.target.value })} maxLength={10} /></td>
             <td><AccountSelect ariaLabel={`Line ${i + 1} account`} value={r.accountId} onChange={(v) => upd(r.key, { accountId: v })} accounts={accounts} /></td>
             <td className="amount"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && !parsed[i].q} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
             <td style={{ width: 80 }}><LineUnitInput ariaLabel={`Line ${i + 1} unit`} item={itemOf(r)} value={r.uom} onChange={(uom) => upd(r.key, { uom })} /></td>
-            <td className="amount"><input aria-label={`Line ${i + 1} rate`} inputMode="decimal" value={r.rate} aria-invalid={r.rate !== "" && parsed[i].rate === null} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
-            <td><input type="checkbox" aria-label={`Line ${i + 1} price includes GST`} checked={r.incl} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
-            <td className="amount"><input aria-label={`Line ${i + 1} discount`} inputMode="decimal" value={r.discount} aria-invalid={parsed[i].disc === null} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
-            <td style={{ width: 90 }}><select aria-label={`Line ${i + 1} GST rate`} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} rate`} inputMode="decimal" value={r.rate} readOnly={!!r.contractLineId} aria-invalid={r.rate !== "" && parsed[i].rate === null} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
+            <td><input type="checkbox" aria-label={`Line ${i + 1} price includes GST`} checked={r.incl} disabled={!!r.contractLineId} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
+            <td className="amount"><input aria-label={`Line ${i + 1} discount`} inputMode="decimal" value={r.discount} readOnly={!!r.contractLineId} aria-invalid={parsed[i].disc === null} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
+            <td style={{ width: 90 }}><select aria-label={`Line ${i + 1} GST rate`} disabled={!!r.contractLineId} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
             <td className="num">{priced[i] ? money(priced[i]!.taxable) : ""}</td>
             <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
           </tr>
@@ -158,7 +177,7 @@ export function SalesDocForm({ kind, existing, quotation, onSaved }: {
           <tr><td colSpan={11}>Total</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td><td /></tr>
         </tfoot>
       </table></div>
-        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank(defaultIncome)])}>+ Add line</Button></div>
+        {!contract && <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank(defaultIncome)])}>+ Add line</Button></div>}
       </div>
       <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
         <span className="muted small">Totals are calculated by the server when saved.</span></div>

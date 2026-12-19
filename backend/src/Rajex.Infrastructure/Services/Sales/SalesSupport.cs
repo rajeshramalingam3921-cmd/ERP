@@ -13,13 +13,14 @@ namespace Rajex.Infrastructure.Services.Sales;
 
 /// <summary>A priced line as entered (quotation/order). SourceLineId: the quotation line an order line comes from.</summary>
 public record SalesLineInput(Guid? SourceLineId, Guid? AccountId, [MaxLength(500)] string? Description, [MaxLength(10)] string? HsnCode,
-    decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null, bool PriceIncludesTax = false);
+    decimal Quantity, [MaxLength(20)] string? Uom, decimal Rate, decimal DiscountPercent, decimal GstRate, Guid? ItemId = null, bool PriceIncludesTax = false,
+    Guid? ContractLineId = null);
 
 /// <summary>Line view shared by quotations, orders and invoices. Progress fields are null where they do not apply.</summary>
 public record SalesLineView(Guid Id, int LineNo, string Description, string? HsnCode, Guid AccountId, decimal Quantity, string Uom, decimal Rate,
     decimal DiscountPercent, decimal DiscountAmount, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal Total,
     Guid? SourceLineId = null, Guid? DeliveryLineId = null, decimal? DeliveredQuantity = null, decimal? InvoicedQuantity = null, Guid? ItemId = null,
-    bool PriceIncludesTax = false, decimal UnitFactor = 1, decimal? ReservedQuantity = null);
+    bool PriceIncludesTax = false, decimal UnitFactor = 1, decimal? ReservedQuantity = null, Guid? ContractLineId = null);
 
 /// <summary>Shared lookups, pricing and guards used by the sales services.</summary>
 public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, InventorySupport inventory, Tax.TaxPolicy tax)
@@ -186,6 +187,7 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
         "customer_receipts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM customer_receipts WHERE id = {id} FOR UPDATE", ct),
         "customer_notes" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM customer_notes WHERE id = {id} FOR UPDATE", ct),
         "customers" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM customers WHERE id = {id} FOR UPDATE", ct),
+        "sales_contracts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM sales_contracts WHERE id = {id} FOR UPDATE", ct),
         _ => throw new ArgumentOutOfRangeException(nameof(table)),
     };
 

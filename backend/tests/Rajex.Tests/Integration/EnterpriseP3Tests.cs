@@ -314,4 +314,80 @@ public class EnterpriseP3Tests(ApiFixture fx)
         var hr = (await co.UserAsync("HR")).Api;
         Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsync($"{co.Base}/internal-orders", new { code = "X2", name = "No", orderType = "Other", budget = 1m })).Status);
     }
+
+    [PgFact]
+    public async Task Sales_contract_releases_quantity_at_the_agreed_price_on_order_approval()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var company = (await co.Admin.GetAsync(co.Base)).Body!;
+        (await co.Admin.PutAsync(co.Base, new { name = company["name"]!.GetValue<string>(), stateCode = "33", requireJournalApproval = false, requireSalesOrderApproval = true })).EnsureOk();
+        var sales = (await co.UserAsync("Sales")).Api;
+        var approver = (await co.UserAsync("Approver")).Api;
+        var customer = await co.CustomerAsync();
+        var other = await co.CustomerAsync();
+
+        // 200 kg at 120 less 5%, 18% GST, valid for the year.
+        var created = await sales.PostAsync($"{co.Base}/sales-contracts", new
+        {
+            branchId = co.HeadOffice, customerId = customer, contractDate = "2026-04-01", validFrom = "2026-04-01", validTo = "2027-03-31", customerReference = "BPA-7",
+            lines = new[] { new { accountId = co.Accounts["4100"], description = "Copper wire", hsnCode = "7408", quantity = 200m, uom = "kg", rate = 120m, discountPercent = 5m, gstRate = 18m } },
+        });
+        created.EnsureStatus(HttpStatusCode.Created);
+        var contractId = Id(created.Body!);
+        Assert.StartsWith("SC/", created.Body!["number"]!.GetValue<string>());
+        Assert.Equal(22800m, created.Body!["taxableAmount"]!.GetValue<decimal>());
+        var contractLine = Id(created.Body!["lines"]![0]!["line"]!);
+
+        object Order(Guid cust, string date, decimal qty, decimal rate = 120m, decimal disc = 5m) => new
+        {
+            branchId = co.HeadOffice, customerId = cust, orderDate = date,
+            lines = new[] { new { contractLineId = (Guid?)contractLine, accountId = co.Accounts["4100"], description = "Copper wire", hsnCode = "7408", quantity = qty, uom = "kg", rate, discountPercent = disc, gstRate = 18m } },
+        };
+        Assert.Equal("sales_order.contract", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-05-01", 10))).Code);
+
+        Assert.Equal("PendingApproval", (await sales.PostAsync($"{co.Base}/sales-contracts/{contractId}/submit")).Body!["status"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsync($"{co.Base}/sales-contracts/{contractId}/approve")).Status);
+        Assert.Equal("Active", (await approver.PostAsync($"{co.Base}/sales-contracts/{contractId}/approve")).Body!["status"]!.GetValue<string>());
+
+        Assert.Equal("sales_order.contract_customer", (await sales.PostAsync($"{co.Base}/sales-orders", Order(other, "2026-05-01", 10))).Code);
+        Assert.Equal("sales_order.contract_validity", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2027-05-01", 10))).Code);
+        Assert.Equal("sales_order.contract_rate", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-05-01", 10, rate: 125m))).Code);
+        Assert.Equal("sales_order.contract_rate", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-05-01", 10, disc: 10m))).Code);
+        Assert.Equal("sales_order.contract_qty", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-05-01", 250))).Code);
+
+        // Two orders of 120 each: both are valid drafts, but only the first approval fits the 200 kg.
+        var a = await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-05-01", 120));
+        var b = await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-05-02", 120));
+        a.EnsureStatus(HttpStatusCode.Created); b.EnsureStatus(HttpStatusCode.Created);
+        Assert.Equal(contractLine, a.Body!["lines"]![0]!["contractLineId"]!.GetValue<Guid>());
+        foreach (var o in new[] { a, b }) (await sales.PostAsync($"{co.Base}/sales-orders/{Id(o.Body!)}/submit")).EnsureOk();
+        Assert.Equal("sales_contract.pending_orders", (await approver.PostAsync($"{co.Base}/sales-contracts/{contractId}/close")).Code);
+        (await approver.PostAsync($"{co.Base}/sales-orders/{Id(a.Body!)}/approve")).EnsureOk();
+        Assert.Equal("sales_order.contract_qty", (await approver.PostAsync($"{co.Base}/sales-orders/{Id(b.Body!)}/approve")).Code);
+
+        var view = (await sales.GetAsync($"{co.Base}/sales-contracts/{contractId}")).Body!;
+        Assert.Equal(120m, view["lines"]![0]!["releasedQuantity"]!.GetValue<decimal>());
+        Assert.Equal(80m, view["lines"]![0]!["remainingQuantity"]!.GetValue<decimal>());
+        Assert.Equal(13680m, view["releasedValue"]!.GetValue<decimal>());
+        Assert.Equal(2, view["releases"]!.AsArray().Count);
+        Assert.Equal("sales_contract.released", (await approver.PostAsync($"{co.Base}/sales-contracts/{contractId}/cancel")).Code);
+
+        // Cancelling the unstarted approved order gives the quantity back.
+        (await approver.PostAsync($"{co.Base}/sales-orders/{Id(a.Body!)}/cancel")).EnsureOk();
+        Assert.Equal(0m, (await sales.GetAsync($"{co.Base}/sales-contracts/{contractId}")).Body!["lines"]![0]!["releasedQuantity"]!.GetValue<decimal>());
+        (await approver.PostAsync($"{co.Base}/sales-orders/{Id(b.Body!)}/approve")).EnsureOk();
+
+        // The database keeps contract terms and the order line's contract link fixed.
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        var ex = await Assert.ThrowsAsync<PostgresException>(async () =>
+            await new NpgsqlCommand($"UPDATE sales_contract_lines SET rate = 1 WHERE id = '{contractLine}'", conn).ExecuteNonQueryAsync());
+        Assert.Contains("ledger_integrity", ex.MessageText);
+        ex = await Assert.ThrowsAsync<PostgresException>(async () =>
+            await new NpgsqlCommand($"UPDATE sales_order_lines SET contract_line_id = NULL WHERE sales_order_id = '{Id(b.Body!)}'", conn).ExecuteNonQueryAsync());
+        Assert.Contains("ledger_integrity", ex.MessageText);
+
+        (await approver.PostAsync($"{co.Base}/sales-contracts/{contractId}/close")).EnsureOk();
+        Assert.Equal("sales_order.contract", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-06-01", 10))).Code);
+    }
 }

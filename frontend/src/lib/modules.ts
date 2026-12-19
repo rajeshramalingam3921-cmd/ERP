@@ -82,6 +82,7 @@ export const MODULES: ErpModule[] = [
       { href: "customers", label: "Customers", icon: "☺", perm: "customers.view", keywords: "customer master credit limit" },
       { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"], keywords: "pricing discount" },
       { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view", keywords: "estimate" },
+      { href: "sales-contracts", label: "Sales contracts", icon: "⚖", perm: "sales.view", keywords: "quantity contract rate contract outline agreement" },
       { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view", keywords: "so" },
       { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view", keywords: "delivery challan dispatch" },
       { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view", keywords: "tax invoice billing" },
@@ -90,7 +91,7 @@ export const MODULES: ErpModule[] = [
       { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
       { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"], keywords: "counter billing barcode" },
     ],
-    planned: [{ label: "Sales contracts" }],
+    planned: [],
   },
   {
     code: "IM", name: "Inventory", icon: "▦", summary: "Items, stock by warehouse and bin, movements, batches, serials and valuation.",

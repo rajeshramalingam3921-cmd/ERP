@@ -66,3 +66,30 @@ public class ControllingController(ControllingService svc) : PurchasingControlle
     [HttpPost("internal-orders/{id:guid}/reopen")] public Task<InternalOrderView> Reopen(Guid companyId, Guid id, CancellationToken ct) => svc.ChangeStatusAsync(Actor, id, InternalOrderStatus.Released, ct);
     [HttpPost("internal-orders/{id:guid}/close")] public Task<InternalOrderView> Close(Guid companyId, Guid id, CancellationToken ct) => svc.ChangeStatusAsync(Actor, id, InternalOrderStatus.Closed, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/sales-contracts")]
+public class SalesContractsController(Rajex.Infrastructure.Services.Sales.SalesContractService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<Paged<Rajex.Infrastructure.Services.Sales.SalesContractView>> List(Guid companyId, [FromQuery] Rajex.Domain.Sales.SalesContractStatus? status,
+        [FromQuery] Guid? customerId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, customerId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Sales.SalesContractView>> Create(Guid companyId, Rajex.Infrastructure.Services.Sales.SalesContractInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Update(Guid companyId, Guid id, Rajex.Infrastructure.Services.Sales.SalesContractInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/close")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Close(Guid companyId, Guid id, CancellationToken ct) => svc.CloseAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}

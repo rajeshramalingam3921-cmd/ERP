@@ -102,6 +102,8 @@ public class SalesOrderLine : PricedLine
 {
     public Guid SalesOrderId { get; set; }
     public Guid? QuotationLineId { get; set; }
+    /// <summary>Sales contract line this order line releases quantity from.</summary>
+    public Guid? ContractLineId { get; set; }
     public decimal DeliveredQuantity { get; set; }
     public decimal InvoicedQuantity { get; set; }
     /// <summary>Hard reservation (stock units) held for this line when the company reserves stock on approval.</summary>
