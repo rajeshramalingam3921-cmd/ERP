@@ -48,3 +48,22 @@ export type LeadTimeRow = { supplierId: string; supplierName: string; itemId: st
   maxDays: number; lastDays: number; onTimeReceipts: number | null; withExpectedDate: number; onTimePercent: number | null; plannedLeadDays: number | null; slowerThanPlanned: boolean };
 export type LeadTimeReport = { from: string; to: string; rows: LeadTimeRow[]; explanation: string };
 export const monthShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
+
+export type EcoStatus = "Draft" | "Submitted" | "Approved" | "Rejected" | "Implemented" | "Cancelled";
+export const ECO_STATUS: Record<EcoStatus, { label: string; tone: "neutral" | "info" | "good" | "warn" | "bad" }> = {
+  Draft: { label: "Draft", tone: "neutral" }, Submitted: { label: "Awaiting approval", tone: "warn" }, Approved: { label: "Approved", tone: "info" },
+  Rejected: { label: "Rejected", tone: "bad" }, Implemented: { label: "Implemented", tone: "good" }, Cancelled: { label: "Cancelled", tone: "neutral" },
+};
+export type EcoLine = { id: string; lineNo: number; componentItemId: string; componentCode: string; componentName: string; quantity: number; scrapPercent: number; notes: string | null };
+export type EcoDiff = { componentItemId: string; componentCode: string; componentName: string; change: "Added" | "Removed" | "Changed" | "Same";
+  currentQuantity: number | null; proposedQuantity: number | null; currentScrap: number | null; proposedScrap: number | null };
+export type Eco = {
+  id: string; number: string | null; branchId: string; bomId: string; bomCode: string; finishedCode: string; baseRevision: number; currentBomRevision: number; stale: boolean;
+  title: string; reason: string; priority: "Normal" | "Urgent"; effectiveDate: string; currentOutputQuantity: number; proposedOutputQuantity: number; status: EcoStatus;
+  submittedBy: string | null; submittedAt: string | null; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; implementedAt: string | null;
+  resultingRevision: number | null; createdAt: string; lines: EcoLine[]; diff: EcoDiff[];
+};
+export type BomRevisionLine = { lineNo: number; componentItemId: string; componentCode: string; componentName: string; quantity: number; scrapPercent: number };
+export type BomRevision = { revision: number; current: boolean; outputQuantity: number; supersededBy: string | null; engineeringChangeId: string | null; supersededAt: string | null;
+  lines: BomRevisionLine[] };
+export type BomVersions = { bomId: string; bomCode: string; revision: number; changeControlled: boolean; versions: BomRevision[] };

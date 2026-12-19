@@ -42,7 +42,7 @@ export type CostCentrePnlReport = { from: string; to: string; branchId: string |
 export type BomLine = { id: string; lineNo: number; componentItemId: string; componentCode: string; componentName: string; uom: string; quantity: number; scrapPercent: number; grossQuantity: number; notes: string | null };
 export type Bom = {
   id: string; code: string; name: string; finishedItemId: string; finishedCode: string; finishedName: string; uom: string;
-  outputQuantity: number; standardOverhead: number; isActive: boolean; notes: string | null; lines: BomLine[];
+  outputQuantity: number; standardOverhead: number; isActive: boolean; notes: string | null; lines: BomLine[]; revision: number; changeControlled: boolean;
 };
 export type ProductionOrderStatus = "Draft" | "Released" | "InProgress" | "Completed" | "Cancelled";
 export type ProductionOrderComponent = {

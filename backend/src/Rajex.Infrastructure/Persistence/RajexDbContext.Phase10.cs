@@ -104,6 +104,7 @@ internal static class Phase10Model
             e.Property(x => x.OutputQuantity).HasPrecision(18, 3);
             e.Property(x => x.StandardOverhead).HasPrecision(18, 2);
             e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.Revision).HasDefaultValue(1);
             e.ToTable(t => t.HasCheckConstraint("ck_boms", "output_quantity > 0 AND standard_overhead >= 0"));
         });
         m.Entity<BomLine>(e =>

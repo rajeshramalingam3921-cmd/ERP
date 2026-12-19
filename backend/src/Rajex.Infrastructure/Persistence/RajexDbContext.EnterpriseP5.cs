@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Enterprise;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Manufacturing;
 using Rajex.Domain.Planning;
 using Rajex.Domain.Organization;
 
@@ -19,6 +20,10 @@ public partial class RajexDbContext
     public DbSet<TrainingRecord> TrainingRecords => Set<TrainingRecord>();
     public DbSet<WbsElement> WbsElements => Set<WbsElement>();
     public DbSet<ItemPlanningProfile> ItemPlanningProfiles => Set<ItemPlanningProfile>();
+    public DbSet<BomRevision> BomRevisions => Set<BomRevision>();
+    public DbSet<BomRevisionLine> BomRevisionLines => Set<BomRevisionLine>();
+    public DbSet<EngineeringChange> EngineeringChanges => Set<EngineeringChange>();
+    public DbSet<EngineeringChangeLine> EngineeringChangeLines => Set<EngineeringChangeLine>();
 
     private static void ConfigureEnterpriseP5(ModelBuilder m)
     {
@@ -110,6 +115,48 @@ public partial class RajexDbContext
             e.Property(x => x.SafetyQuantity).HasPrecision(18, 3);
             e.Property(x => x.Notes).HasMaxLength(500);
             e.ToTable(t => t.HasCheckConstraint("ck_item_planning_profiles", "lead_time_days BETWEEN 0 AND 730 AND safety_quantity >= 0 AND safety_days BETWEEN 0 AND 365"));
+        });
+        m.Entity<BomRevision>(e =>
+        {
+            e.HasIndex(x => new { x.BomId, x.Revision }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Bom>().WithMany().HasForeignKey(x => x.BomId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<EngineeringChange>().WithMany().HasForeignKey(x => x.EngineeringChangeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.BomRevisionId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.OutputQuantity).HasPrecision(18, 3);
+            e.Property(x => x.SupersededBy).HasMaxLength(60);
+        });
+        m.Entity<BomRevisionLine>(e =>
+        {
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ComponentItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.ScrapPercent).HasPrecision(6, 2);
+        });
+        m.Entity<EngineeringChange>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.BomId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Bom>().WithMany().HasForeignKey(x => x.BomId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.EngineeringChangeId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Reason).HasMaxLength(2000);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Priority).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.ProposedOutputQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_engineering_changes_output", "proposed_output_quantity > 0"));
+        });
+        m.Entity<EngineeringChangeLine>(e =>
+        {
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ComponentItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.ScrapPercent).HasPrecision(6, 2);
+            e.Property(x => x.Notes).HasMaxLength(300);
+            e.ToTable(t => t.HasCheckConstraint("ck_engineering_change_lines", "quantity > 0 AND scrap_percent >= 0 AND scrap_percent < 100"));
         });
     }
 }

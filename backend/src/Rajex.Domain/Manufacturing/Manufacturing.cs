@@ -18,6 +18,10 @@ public class Bom : Entity, ICompanyOwned
     public decimal StandardOverhead { get; set; }
     public bool IsActive { get; set; } = true;
     public string? Notes { get; set; }
+    /// <summary>Product version: starts at 1 and goes up each time the components or output quantity change. Earlier versions are kept as BOM revisions.</summary>
+    public int Revision { get; set; } = 1;
+    /// <summary>When set, components and output quantity change only through an approved engineering change.</summary>
+    public bool ChangeControlled { get; set; }
     public List<BomLine> Lines { get; set; } = [];
 }
 

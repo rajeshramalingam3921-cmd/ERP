@@ -236,5 +236,83 @@ public class EnterpriseP5Tests(ApiFixture fx)
         Assert.Equal(50m, D(lt, "onTimePercent"));
         Assert.True(lt["slowerThanPlanned"]!.GetValue<bool>());
     }
-}
 
+    [Fact]
+    public async Task Engineering_changes_need_a_second_person_and_keep_every_bom_revision()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var eng1 = (await co.UserAsync("Engineering")).Api;
+        var eng2 = (await co.UserAsync("Engineering")).Api;
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        var nos = Id(Ok(await co.Admin.GetAsync($"{co.Base}/units")).AsArray().Single(u => S(u!, "code") == "NOS")!);
+        async Task<Guid> Item(string code) =>
+            Id(Ok(await co.Admin.PostAsync($"{co.Base}/items", new { code, name = $"Item {code}", unitId = nos, type = "Stock", hsnCode = "8538", gstRate = 18m })));
+        var rm1 = await Item("RM1"); var rm2 = await Item("RM2"); var rm3 = await Item("RM3"); var fg = await Item("FG");
+        object BomBody(decimal q1) => new { code = "BOM-FG", name = "Panel BOM", finishedItemId = fg, outputQuantity = 1m, isActive = true,
+            lines = new[] { new { componentItemId = rm1, quantity = q1, scrapPercent = 0m }, new { componentItemId = rm2, quantity = 1m, scrapPercent = 0m } } };
+        var bom = Ok(await co.Admin.PostAsync($"{co.Base}/manufacturing/boms", BomBody(2m)));
+        var bomId = Id(bom);
+        Assert.Equal(1, bom["revision"]!.GetValue<int>());
+
+        // A direct edit without change control keeps the earlier version.
+        Assert.Equal(2, Ok(await co.Admin.PutAsync($"{co.Base}/manufacturing/boms/{bomId}", BomBody(3m)))["revision"]!.GetValue<int>());
+        var ec = $"{co.Base}/engineering-changes";
+        var versions = Ok(await eng1.GetAsync($"{ec}/boms/{bomId}/versions"));
+        var v = versions["versions"]!.AsArray();
+        Assert.Equal(2, v.Count);
+        Assert.Contains(v, x => x!["revision"]!.GetValue<int>() == 1 && S(x, "supersededBy") == "Direct edit" && D(x["lines"]![0]!, "quantity") == 2m);
+
+        // Under change control a direct edit is refused.
+        Assert.True(Ok(await eng1.PutAsync($"{ec}/boms/{bomId}/change-control", new { enabled = true }))["changeControlled"]!.GetValue<bool>());
+        Assert.Equal("bom.change_control", (await co.Admin.PutAsync($"{co.Base}/manufacturing/boms/{bomId}", BomBody(4m))).Code);
+
+        object Eco(string title, params object[] lines) => new { branchId = co.HeadOffice, bomId, title, reason = "Field failures", priority = "Normal",
+            effectiveDate = "2026-07-01", proposedOutputQuantity = 1m, lines };
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync(ec, Eco("x", new { componentItemId = rm1, quantity = 3m, scrapPercent = 0m }))).Status);
+        Assert.Equal("eco.circular", (await eng1.PostAsync(ec, Eco("x", new { componentItemId = fg, quantity = 1m, scrapPercent = 0m }))).Code);
+
+        var e1 = Ok(await eng1.PostAsync(ec, Eco("Swap RM2 for RM3", new { componentItemId = rm1, quantity = 3m, scrapPercent = 0m },
+            new { componentItemId = rm3, quantity = 4m, scrapPercent = 2.5m })));
+        var e1Id = Id(e1);
+        Assert.Equal(2, e1["baseRevision"]!.GetValue<int>());
+        var diff = e1["diff"]!.AsArray();
+        Assert.Equal("Same", S(diff.Single(d => S(d!, "componentCode") == "RM1")!, "change"));
+        Assert.Equal("Removed", S(diff.Single(d => S(d!, "componentCode") == "RM2")!, "change"));
+        Assert.Equal("Added", S(diff.Single(d => S(d!, "componentCode") == "RM3")!, "change"));
+
+        Ok(await eng1.PostAsync($"{ec}/{e1Id}/submit"));
+        Assert.Equal("eco.state", (await eng1.PutAsync($"{ec}/{e1Id}", Eco("edit", new { componentItemId = rm1, quantity = 1m, scrapPercent = 0m }))).Code);
+        Assert.Equal("eco.self_approval", (await eng1.PostAsync($"{ec}/{e1Id}/approve", new { })).Code);
+        Assert.Equal("Approved", S(Ok(await eng2.PostAsync($"{ec}/{e1Id}/approve", new { note = "ok" })), "status"));
+
+        // A second change made against the same revision becomes stale once the first is implemented.
+        var e2Id = Id(Ok(await eng2.PostAsync(ec, Eco("More RM1", new { componentItemId = rm1, quantity = 5m, scrapPercent = 0m },
+            new { componentItemId = rm2, quantity = 1m, scrapPercent = 0m }))));
+        Ok(await eng2.PostAsync($"{ec}/{e2Id}/submit"));
+        Ok(await eng1.PostAsync($"{ec}/{e2Id}/approve", new { }));
+
+        var done = Ok(await eng2.PostAsync($"{ec}/{e1Id}/implement"));
+        Assert.Equal("Implemented", S(done, "status"));
+        Assert.Equal(3, done["resultingRevision"]!.GetValue<int>());
+        var cur = Ok(await co.Admin.GetAsync($"{co.Base}/manufacturing/boms/{bomId}"));
+        Assert.Equal(3, cur["revision"]!.GetValue<int>());
+        Assert.Equal(2, cur["lines"]!.AsArray().Count);
+        Assert.True(Ok(await eng1.GetAsync($"{ec}/{e2Id}"))["stale"]!.GetValue<bool>());
+        Assert.Equal("eco.stale", (await eng1.PostAsync($"{ec}/{e2Id}/implement")).Code);
+        Assert.Equal("Cancelled", S(Ok(await eng2.PostAsync($"{ec}/{e2Id}/cancel", new { reason = "Superseded by revision 3" })), "status"));
+        Assert.Equal("eco.state", (await eng2.PostAsync($"{ec}/{e1Id}/cancel", new { reason = "late" })).Code);
+
+        versions = Ok(await viewer.GetAsync($"{ec}/boms/{bomId}/versions"));
+        Assert.Equal(3, versions["versions"]!.AsArray().Count);
+        Assert.Contains(versions["versions"]!.AsArray(), x => x!["revision"]!.GetValue<int>() == 2 && x["engineeringChangeId"]!.GetValue<Guid>() == e1Id);
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE bom_revisions SET output_quantity = 9 WHERE bom_id = @id", conn);
+        cmd.Parameters.AddWithValue("id", bomId);
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
+        await using var cmd2 = new NpgsqlCommand("UPDATE engineering_changes SET title = 'x' WHERE id = @id", conn);
+        cmd2.Parameters.AddWithValue("id", e1Id);
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd2.ExecuteNonQueryAsync())).MessageText);
+    }
+}

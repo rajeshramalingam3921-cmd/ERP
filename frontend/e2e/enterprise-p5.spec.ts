@@ -150,3 +150,49 @@ test("supply chain: demand history, safety stock, reorder point applied", async 
   await expect(page.getByText("Reorder level of VALVE updated.")).toBeVisible();
   await expect(row.getByRole("button", { name: "Apply reorder point" })).toHaveCount(0);
 });
+
+test("PLM: change control, engineering change with diff, second-person approval", async ({ page }) => {
+  const code = `PL${Date.now().toString(36).toUpperCase()}`;
+  const companyId = await newCompany(page, code, "E2E PLM");
+  const call = await apiClient(page.request, companyId);
+  const nos = (await call("GET", "/units")).find((u: { code: string }) => u.code === "NOS").id;
+  const item = (c: string, n: string) => call("POST", "/items", { code: c, name: n, unitId: nos, type: "Stock", hsnCode: "8538", gstRate: 18 });
+  const rm1 = await item("SHEET", "Steel sheet");
+  const rm2 = await item("BOLT", "Bolt M8");
+  const fg = await item("PANEL", "Control panel");
+  const bom = await call("POST", "/manufacturing/boms", { code: "BOM-PANEL", name: "Panel", finishedItemId: fg.id, outputQuantity: 1, isActive: true,
+    lines: [{ componentItemId: rm1.id, quantity: 2, scrapPercent: 0 }, { componentItemId: rm2.id, quantity: 8, scrapPercent: 0 }] });
+
+  await page.goto(`/c/${companyId}/boms`);
+  await expect(page.getByRole("row", { name: /BOM-PANEL/ })).toContainText("rev 1");
+  await page.getByRole("row", { name: /BOM-PANEL/ }).getByRole("link", { name: "Versions" }).click();
+  await expect(page.getByRole("heading", { name: "BOM-PANEL versions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Revision 1/ })).toContainText("Current");
+  await page.getByRole("button", { name: "Put under change control" }).click();
+  await expect(page.getByText(/Change control is on/)).toBeVisible();
+  await expect(page.getByText("Under change control")).toBeVisible();
+
+  await page.getByRole("link", { name: "Raise change" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByLabel("Quantity 1")).toHaveValue("2");
+  await dlg.getByLabel("Title").fill("Thicker sheet, more bolts");
+  await dlg.getByLabel("Reason for the change").fill("Panel door flexes in transit");
+  await dlg.getByLabel("Quantity 2").fill("12");
+  await dlg.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("heading", { name: /Engineering change ECO/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /BOLT/ })).toContainText("Changed");
+  await expect(page.getByRole("row", { name: /SHEET/ })).toContainText("Same");
+
+  await page.getByRole("button", { name: "Submit for approval" }).click();
+  await expect(page.getByText("Awaiting approval")).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("dialog").getByText(/Someone other than the person who submitted it/)).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/p5-eco.png`, fullPage: true });
+  await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
+
+  await page.goto(`/c/${companyId}/engineering-changes`);
+  await expect(page.getByRole("row", { name: /Thicker sheet/ })).toContainText("Awaiting approval");
+  const versions = await call("GET", `/engineering-changes/boms/${bom.id}/versions`);
+  expect(versions.revision).toBe(1);
+});

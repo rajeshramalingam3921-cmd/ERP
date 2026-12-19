@@ -8949,6 +8949,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("ChangeControlled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("change_controlled");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -8990,6 +8994,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("output_quantity");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
 
                     b.Property<decimal>("StandardOverhead")
                         .HasPrecision(18, 2)
@@ -9073,6 +9083,297 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("bom_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_bom_lines", "quantity > 0 AND scrap_percent >= 0 AND scrap_percent < 100");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.BomRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bom_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("EngineeringChangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("engineering_change_id");
+
+                    b.Property<decimal>("OutputQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("output_quantity");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SupersededBy")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("superseded_by");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bom_revisions");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_bom_revisions_company_id");
+
+                    b.HasIndex("EngineeringChangeId")
+                        .HasDatabaseName("ix_bom_revisions_engineering_change_id");
+
+                    b.HasIndex("BomId", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bom_revisions_bom_id_revision");
+
+                    b.ToTable("bom_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.BomRevisionLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BomRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bom_revision_id");
+
+                    b.Property<Guid>("ComponentItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("component_item_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("ScrapPercent")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("scrap_percent");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bom_revision_lines");
+
+                    b.HasIndex("BomRevisionId")
+                        .HasDatabaseName("ix_bom_revision_lines_bom_revision_id");
+
+                    b.HasIndex("ComponentItemId")
+                        .HasDatabaseName("ix_bom_revision_lines_component_item_id");
+
+                    b.ToTable("bom_revision_lines", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.EngineeringChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BaseRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("base_revision");
+
+                    b.Property<Guid>("BomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bom_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_date");
+
+                    b.Property<DateTimeOffset?>("ImplementedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("implemented_at");
+
+                    b.Property<Guid?>("ImplementedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("implemented_by");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("priority");
+
+                    b.Property<decimal>("ProposedOutputQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("proposed_output_quantity");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<int?>("ResultingRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("resulting_revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_engineering_changes");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_engineering_changes_branch_id");
+
+                    b.HasIndex("BomId", "Status")
+                        .HasDatabaseName("ix_engineering_changes_bom_id_status");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_engineering_changes_company_id_number");
+
+                    b.ToTable("engineering_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engineering_changes_output", "proposed_output_quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.EngineeringChangeLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ComponentItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("component_item_id");
+
+                    b.Property<Guid>("EngineeringChangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("engineering_change_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("ScrapPercent")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("scrap_percent");
+
+                    b.HasKey("Id")
+                        .HasName("pk_engineering_change_lines");
+
+                    b.HasIndex("ComponentItemId")
+                        .HasDatabaseName("ix_engineering_change_lines_component_item_id");
+
+                    b.HasIndex("EngineeringChangeId")
+                        .HasDatabaseName("ix_engineering_change_lines_engineering_change_id");
+
+                    b.ToTable("engineering_change_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engineering_change_lines", "quantity > 0 AND scrap_percent >= 0 AND scrap_percent < 100");
                         });
                 });
 
@@ -18749,6 +19050,87 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_bom_lines_items_component_item_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.BomRevision", b =>
+                {
+                    b.HasOne("Rajex.Domain.Manufacturing.Bom", null)
+                        .WithMany()
+                        .HasForeignKey("BomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_revisions_boms_bom_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_revisions_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Manufacturing.EngineeringChange", null)
+                        .WithMany()
+                        .HasForeignKey("EngineeringChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bom_revisions_engineering_changes_engineering_change_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.BomRevisionLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Manufacturing.BomRevision", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("BomRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_revision_lines_bom_revisions_bom_revision_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ComponentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_revision_lines_items_component_item_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.EngineeringChange", b =>
+                {
+                    b.HasOne("Rajex.Domain.Manufacturing.Bom", null)
+                        .WithMany()
+                        .HasForeignKey("BomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engineering_changes_boms_bom_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engineering_changes_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engineering_changes_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.EngineeringChangeLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ComponentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engineering_change_lines_items_component_item_id");
+
+                    b.HasOne("Rajex.Domain.Manufacturing.EngineeringChange", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("EngineeringChangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_engineering_change_lines_engineering_changes_engineering_ch");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Manufacturing.ProductionConfirmation", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Branch", null)
@@ -20528,6 +20910,16 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Rajex.Domain.Manufacturing.Bom", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.BomRevision", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Manufacturing.EngineeringChange", b =>
                 {
                     b.Navigation("Lines");
                 });

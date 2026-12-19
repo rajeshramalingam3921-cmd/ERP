@@ -174,8 +174,10 @@ export const MODULES: ErpModule[] = [
     ],
     planned: [{ label: "Performance appraisals" }],
   },
-  { code: "PLM", name: "Engineering (PLM)", icon: "⌬", summary: "Product versions and engineering change control.", items: [],
-    planned: [{ label: "Engineering BOM and product versions" }, { label: "Engineering change requests and orders" }] },
+  { code: "PLM", name: "Engineering (PLM)", icon: "⌬", summary: "Product versions and engineering change control.", 
+    items: [{ href: "engineering-changes", label: "Engineering changes", icon: "⌬", perm: "inventory.view", keywords: "eco ecr ecn change order revision approval" },
+      { href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", keywords: "revision history change control" }],
+    planned: [{ label: "Document and drawing management" }] },
   {
     code: "PS", name: "Projects", icon: "◫", summary: "Projects, milestones and project costing.",
     items: [{ href: "projects", label: "Projects, WBS & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone" },

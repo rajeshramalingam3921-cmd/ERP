@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
@@ -72,14 +73,14 @@ export default function BomsPage() {
           <tbody>
             {(boms ?? []).length === 0 ? <tr><td colSpan={8} className="muted">No BOMs created yet.</td></tr> : (boms ?? []).map((b) => (
               <tr key={b.id}>
-                <td className="mono">{b.code}</td>
+                <td className="mono">{b.code} <span className="small muted">rev {b.revision}</span>{b.changeControlled && <> <Badge tone="info">Change control</Badge></>}</td>
                 <td>{b.name}</td>
                 <td><strong>{b.finishedCode}</strong> · {b.finishedName}</td>
                 <td className="num">{qtyFmt(b.outputQuantity)} {b.uom}</td>
                 <td className="num">{money(b.standardOverhead)}</td>
                 <td className="small">{b.lines.map((l) => `${l.componentCode} × ${qtyFmt(l.grossQuantity)} ${l.uom}`).join(", ")}</td>
                 <td><Badge tone={b.isActive ? "good" : "neutral"}>{b.isActive ? "Active" : "Inactive"}</Badge></td>
-                <td className="num"><Button variant="ghost" onClick={() => setRoutingFor(b)}>Routing</Button>{canManage && <Button variant="ghost" onClick={() => openEdit(b)}>Edit</Button>}</td>
+                <td className="num"><Button variant="ghost" onClick={() => setRoutingFor(b)}>Routing</Button><Link className="btn btn-ghost" href={`${c.path}/boms/${b.id}/versions`}>Versions</Link>{canManage && !b.changeControlled && <Button variant="ghost" onClick={() => openEdit(b)}>Edit</Button>}</td>
               </tr>
             ))}
           </tbody>

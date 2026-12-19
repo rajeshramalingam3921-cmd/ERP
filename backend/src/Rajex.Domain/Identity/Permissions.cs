@@ -46,6 +46,8 @@ public static class Permissions
     public const string QualityManage = "quality.manage";
     public const string MaintenanceView = "maintenance.view";
     public const string MaintenanceManage = "maintenance.manage";
+    public const string PlmManage = "plm.manage";
+    public const string PlmApprove = "plm.approve";
     public const string TaxView = "tax.view";
     public const string TaxManage = "tax.manage";
     public const string TdsDeposit = "tds.deposit";
@@ -111,6 +113,8 @@ public static class Permissions
         [QualityManage] = "Record inspections and decisions, raise and close non-conformances, record calibrations",
         [MaintenanceView] = "View equipment, maintenance plans and work orders",
         [MaintenanceManage] = "Maintain equipment and plans, and raise, work and close maintenance work orders",
+        [PlmManage] = "Raise, submit and implement engineering changes to BOMs, and put BOMs under change control",
+        [PlmApprove] = "Approve or reject engineering changes raised by others",
         [TaxView] = "View tax configuration, GST and TDS registers and reports",
         [TaxManage] = "Configure GST rate slabs, TDS sections and tax settings",
         [TdsDeposit] = "Record TDS challans (deposits of tax deducted)",
@@ -154,5 +158,6 @@ public static class Permissions
         ["Production"] = [CompanyView, InventoryView, ShopFloorManage, QualityView, MaintenanceView],
         ["Quality"] = [CompanyView, InventoryView, SuppliersView, PurchaseView, QualityView, QualityManage],
         ["Maintenance"] = [CompanyView, InventoryView, AssetsView, MaintenanceView, MaintenanceManage],
+        ["Engineering"] = [CompanyView, InventoryView, PlmManage, PlmApprove],
     };
 }

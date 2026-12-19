@@ -72,3 +72,35 @@ public class SupplyChainController(Rajex.Infrastructure.Services.Inventory.Suppl
     public Task<Rajex.Infrastructure.Services.Inventory.DemandRow> Apply(Guid companyId, Guid itemId, [FromQuery] DateOnly? asOf, [FromQuery] int historyMonths = 12, CancellationToken ct = default) =>
         svc.ApplyReorderPointAsync(Actor, itemId, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), historyMonths, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/engineering-changes")]
+public class EngineeringChangesController(Rajex.Infrastructure.Services.Manufacturing.EngineeringChangeService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<List<Rajex.Infrastructure.Services.Manufacturing.EcoView>> List(Guid companyId, [FromQuery] Rajex.Domain.Manufacturing.EngineeringChangeStatus? status, [FromQuery] Guid? bomId,
+        CancellationToken ct) => svc.ListAsync(Actor, status, bomId, ct);
+    [HttpGet("{id:guid}")] public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+    [HttpPost]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Manufacturing.EcoView>> Create(Guid companyId, Rajex.Infrastructure.Services.Manufacturing.EcoInput b, CancellationToken ct)
+    {
+        var v = await svc.CreateAsync(Actor, b, ct);
+        return Created(nameof(Get), companyId, v.Id, v, false);
+    }
+    [HttpPut("{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Update(Guid companyId, Guid id, Rajex.Infrastructure.Services.Manufacturing.EcoInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")]
+    public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Approve(Guid companyId, Guid id, DecisionBody b, CancellationToken ct) => svc.DecideAsync(Actor, id, true, b.Note, ct);
+    [HttpPost("{id:guid}/reject")]
+    public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.DecideAsync(Actor, id, false, b.Reason, ct);
+    [HttpPost("{id:guid}/implement")] public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Implement(Guid companyId, Guid id, CancellationToken ct) => svc.ImplementAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")]
+    public Task<Rajex.Infrastructure.Services.Manufacturing.EcoView> Cancel(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+
+    [HttpGet("boms/{bomId:guid}/versions")]
+    public Task<Rajex.Infrastructure.Services.Manufacturing.BomVersionsView> Versions(Guid companyId, Guid bomId, CancellationToken ct) => svc.VersionsAsync(Actor, bomId, ct);
+    [HttpPut("boms/{bomId:guid}/change-control")]
+    public Task<Rajex.Infrastructure.Services.Manufacturing.BomVersionsView> ChangeControl(Guid companyId, Guid bomId, Rajex.Infrastructure.Services.Manufacturing.ChangeControlInput b, CancellationToken ct) =>
+        svc.SetChangeControlAsync(Actor, bomId, b.Enabled, ct);
+}
