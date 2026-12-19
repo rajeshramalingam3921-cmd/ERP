@@ -10,10 +10,13 @@ namespace Rajex.Api.Infrastructure;
 /// <summary>
 /// Resolves the caller's permissions in the company named by the {companyId} route value.
 /// Users without access receive 404 so company identifiers cannot be probed.
+/// Runs before the automatic model-validation response (order -2000), so a caller without access gets 404, not a validation error.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public class CompanyAccessAttribute : Attribute, IAsyncActionFilter
+public class CompanyAccessAttribute : Attribute, IAsyncActionFilter, IOrderedFilter
 {
+    public int Order => -3000;
+
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var http = context.HttpContext;

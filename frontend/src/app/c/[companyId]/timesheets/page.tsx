@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, parseDecimal, todayIso } from "@/lib/format";
@@ -25,6 +25,9 @@ export default function TimesheetsPage() {
   const blank = (): Line => ({ workDate: week, projectId: "", wbsElementId: "", hours: "", description: "" });
   const open = (ts?: Timesheet) => setEdit({ employeeId: ts?.employeeId ?? emps.data?.items[0]?.id ?? "",
     lines: ts?.entries.length ? ts.entries.map((x) => ({ workDate: x.workDate, projectId: x.projectId ?? "", wbsElementId: x.wbsElementId ?? "", hours: String(x.hours), description: x.description ?? "" })) : [blank()] });
+  // The employee list can arrive after the editor opens; fill the empty choice then, so the form never shows a person it will not save.
+  const firstEmployee = emps.data?.items[0]?.id;
+  useEffect(() => { if (firstEmployee) setEdit((e) => (e && !e.employeeId ? { ...e, employeeId: firstEmployee } : e)); }, [firstEmployee, edit?.employeeId]);
   const setLine = (i: number, p: Partial<Line>) => edit && setEdit({ ...edit, lines: edit.lines.map((l, j) => (j === i ? { ...l, ...p } : l)) });
   const save = (submit: boolean) => act.run(async () => {
     if (!edit) return;
@@ -71,6 +74,7 @@ export default function TimesheetsPage() {
           <Button variant="primary" busy={act.busy} onClick={() => void save(true)}>Save and submit</Button></>}>
         {edit && <div className="stack"><Alert>{act.error}</Alert>
           <Field label="Employee" required><select aria-label="Employee" value={edit.employeeId} onChange={(e) => setEdit({ ...edit, employeeId: e.target.value })}>
+            <option value="" disabled>{emps.loading ? "Loading employees…" : "Choose an employee"}</option>
             {(emps.data?.items ?? []).map((e) => <option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></Field>
           <div className="table-wrap"><table>
             <thead><tr><th>Day</th><th>Project</th><th>WBS</th><th className="num">Hours</th><th>Note</th><th /></tr></thead>

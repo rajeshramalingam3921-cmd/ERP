@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date } from "@/lib/format";
@@ -14,7 +14,10 @@ export default function MaintenancePlansPage() {
   const c = useCompany();
   const { data, error, loading, reload } = useApi<MaintenancePlan[]>(`${c.base}/maintenance/plans`);
   const eqs = useApi<Equipment[]>(`${c.base}/maintenance/equipment`);
+  const firstEquipment = eqs.data?.[0]?.id;
   const [form, setForm] = useState<Form | null>(null);
+  // Equipment can arrive after the form opens; fill the empty choice then.
+  useEffect(() => { if (firstEquipment) setForm((f) => (f && !f.id && !f.equipmentId ? { ...f, equipmentId: firstEquipment } : f)); }, [firstEquipment, form?.equipmentId]);
   const [ahead, setAhead] = useState("0");
   const act = useAction();
   const can = c.has("maintenance.manage");
@@ -58,6 +61,7 @@ export default function MaintenancePlansPage() {
         footer={<><Button onClick={() => setForm(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save</Button></>}>
         {form && <div className="stack"><Alert>{act.error}</Alert>
           <Field label="Equipment" required><select aria-label="Equipment" value={form.equipmentId} disabled={!!form.id} onChange={(e) => set({ equipmentId: e.target.value })}>
+            <option value="" disabled>{eqs.loading ? "Loading equipment…" : "Choose equipment"}</option>
             {(eqs.data ?? []).map((e) => <option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></Field>
           <Field label="Name" required><input value={form.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} /></Field>
           <Field label="Interval (days)" required><input inputMode="numeric" value={form.interval} onChange={(e) => set({ interval: e.target.value })} /></Field>

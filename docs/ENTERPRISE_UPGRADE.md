@@ -57,7 +57,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Done on branch (WM putaway/picking, capacity scheduling and machine data stay Planned) |
 | 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Done on branch (appraisals, S&OP, drawings, route planning and technician scheduling stay Planned) |
 | 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Done on branch (language-model features stay Planned until an AI service is approved) |
-| 7 | Full regression, permission tests, deploy test | Each phase ends with this |
+| 7 | Full regression, permission tests, deploy test | Done (see section 10) |
 
 Every phase keeps the app working, adds reversible migrations, and keeps decimal types for money.
 
@@ -256,3 +256,20 @@ No API or database changes in this step.
 - Backend: 393 passed, 0 failed (`dotnet test`, real PostgreSQL), including 3 new Phase 6 tests (module switches refused by the API and restored; system health with hidden server details for non-system administrators; assistant permissions, denied topics, idempotent draft requisition, audit of intent only).
 - Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP, needs a mail server). The Phase 6 spec covers switching Transport off and on through the UI (menu and API 403 `module.disabled`), the system health page, and the assistant drafting a requisition.
 - `tsc --noEmit` and ESLint clean. Migration `P6ModuleSwitches` verified up → down → up; no pending model changes.
+
+## 10. Phase 7: regression and release safety
+
+### Permission sweep (new tests, read the routing table, so new endpoints are covered automatically)
+- Every company-scoped endpoint: anonymous callers get 401; an administrator of a different company gets 404 (or 403). JSON bodies sent to file-upload endpoints get 415 from routing; nothing runs.
+- Every write endpoint (378): a Viewer never gets a 2xx or a 5xx. The only writes a Viewer may make touch their own data: asking the assistant, marking their notifications read, their e-mail notification preference.
+- Fix found by the sweep: `CompanyAccess` ran after automatic model validation, so a caller from another company sending an invalid body got a 400 validation error instead of 404. It now runs first (order -3000). No data was exposed by the old order: the 400 carried only field errors.
+
+### Deploy safety (deploy-vps.yml)
+- When a deploy rebuilds the API (which applies pending migrations on startup), it first dumps the production database with `pg_dump` (custom format) to `<app dir>-predeploy-backups/` (mode 700, files 600, newest 10 kept) and reads it back with `pg_restore --list`. If either step fails, the deploy stops before any build or migration.
+- Tested locally with the same `db` service: backup, change data, restore returned the original rows; with the database stopped the step exited 1 and nothing continued.
+- Rollback for a deploy: restore the dump (`docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < <dump>`), then run the previous image (`pro-erp-api:prev-backup`, `pro-erp-web:prev-backup`, tagged by every deploy).
+
+### Phase 7 verification (run on 2026-12-19, local)
+- Backend: 395 passed, 0 failed (`dotnet test`, real PostgreSQL), including the two sweep tests.
+- Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP). The first Phase 7 run failed the workforce test once; it is the same failure seen in Phase 5 on a freshly started server. Cause: a real bug. If the timesheet editor opened before the employee list arrived, the form showed the first employee but held none, and saving was refused. Fixed: the empty choice is now shown as "Choose an employee" and filled when the list arrives. The maintenance-plan form had the same pattern and got the same fix.
+
