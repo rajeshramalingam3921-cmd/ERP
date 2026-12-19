@@ -1,0 +1,37 @@
+export type Shift = { id: string; code: string; name: string; startTime: string; endTime: string; breakMinutes: number; paidHours: number; overnight: boolean; isActive: boolean };
+export type ShiftAssignment = { id: string; employeeId: string; employeeCode: string; employeeName: string; shiftId: string; shiftCode: string; fromDate: string; toDate: string | null };
+export type Roster = { from: string; to: string; shifts: Shift[]; employees: { employeeId: string; code: string; name: string; branchId: string; assignments: ShiftAssignment[] }[] };
+export type CostRate = { id: string; effectiveFrom: string; ratePerHour: number };
+export type TimesheetStatus = "Draft" | "Submitted" | "Approved" | "Rejected";
+export const TS_TONE = { Draft: "neutral", Submitted: "info", Approved: "good", Rejected: "bad" } as const;
+export type TimesheetEntry = { id: string; lineNo: number; workDate: string; projectId: string | null; projectCode: string | null; wbsElementId: string | null; wbsCode: string | null;
+  hours: number; description: string | null };
+export type Timesheet = {
+  id: string; employeeId: string; employeeCode: string; employeeName: string; branchId: string; weekStart: string; status: TimesheetStatus; totalHours: number; projectHours: number;
+  submittedBy: string | null; submittedAt: string | null; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; entries: TimesheetEntry[];
+};
+export type BookableProject = { id: string; code: string; name: string; wbs: { id: string; code: string; name: string }[] };
+export type Course = { id: string; code: string; name: string; validityMonths: number | null; isActive: boolean; notes: string | null; trained: number };
+export type TrainingState = "Valid" | "Expiring" | "Expired" | "Failed" | "Voided";
+export const TRAINING_TONE = { Valid: "good", Expiring: "warn", Expired: "bad", Failed: "bad", Voided: "neutral" } as const;
+export type TrainingRecord = {
+  id: string; employeeId: string; employeeCode: string; employeeName: string; courseId: string; courseCode: string; courseName: string; completedOn: string; passed: boolean;
+  expiresOn: string | null; trainer: string | null; certificateNo: string | null; notes: string | null; isVoided: boolean; voidReason: string | null; state: TrainingState;
+};
+export type WbsRow = { id: string; code: string; name: string; parentId: string | null; level: number; isActive: boolean; budgetHours: number; budgetCost: number;
+  ownHours: number; totalHours: number; totalBudgetHours: number; totalBudgetCost: number; totalLabourCost: number | null; hoursUsedPercent: number | null };
+export type WbsReport = { projectId: string; projectCode: string; projectName: string; elements: WbsRow[]; unassignedHours: number; projectHours: number;
+  projectLabourCost: number | null; uncostedHours: number; costVisible: boolean; pendingHours: number; method: string };
+
+/** Monday of the week holding the date (ISO yyyy-mm-dd, UTC arithmetic). */
+export function mondayOf(iso: string) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+export function addDays(iso: string, n: number) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export const hhmm = (t: string) => t.slice(0, 5);

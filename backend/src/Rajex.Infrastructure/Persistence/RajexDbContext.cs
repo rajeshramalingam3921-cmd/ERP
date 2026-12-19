@@ -364,6 +364,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
         ConfigureP9Accounting(m);
         ConfigureEnterpriseP3(m);
         ConfigureEnterpriseP4(m);
+        ConfigureEnterpriseP5(m);
 
         m.Entity<AuditLog>(e =>
         {
