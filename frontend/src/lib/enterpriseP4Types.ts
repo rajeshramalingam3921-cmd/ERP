@@ -91,6 +91,8 @@ export type MaintenanceWorkOrder = {
   type: MaintenanceType; priority: MaintenancePriority; description: string; status: MaintenanceStatus; plannedDate: string; breakdownAt: string | null;
   startedAt: string | null; completedAt: string | null; completedDate: string | null; downtimeMinutes: number; labourHours: number; partsCost: number;
   workDone: string | null; assignedTo: string | null; cancelReason: string | null; createdAt: string; overdue: boolean;
+  /** Posted spare issues less returns, from stock adjustments linked to this order. */
+  sparesCost: number; spareDocuments: number;
 };
 export type MaintenanceReport = {
   from: string; to: string; openWorkOrders: number; overdueWorkOrders: number; plansDue: number; preventiveShare: number | null; method: string;

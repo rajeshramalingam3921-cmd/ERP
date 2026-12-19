@@ -55,8 +55,8 @@ public class StockAdjustmentsController(StockAdjustmentService svc) : Purchasing
 {
     [HttpGet]
     public Task<Paged<StockAdjustmentView>> List(Guid companyId, [FromQuery] StockAdjustmentStatus? status, [FromQuery] StockAdjustmentKind? kind, [FromQuery] Guid? warehouseId,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
-        svc.ListAsync(Actor, status, kind, warehouseId, new PageRequest(page, pageSize), ct);
+        [FromQuery] Guid? workOrderId = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, kind, warehouseId, new PageRequest(page, pageSize), ct, workOrderId);
 
     [HttpGet("{id:guid}")] public Task<StockAdjustmentView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
 

@@ -355,6 +355,19 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `G4SupplierAdvances` is additive; verified up → down → up with no pending model changes. Down drops the table and trigger; rolling back loses adjustments (bills and payments are untouched), so restore from the pre-migration backup if needed.
 - **Tests**: `SupplierAdvanceTests` (limits, date, idempotent replay, over-settlement refused both ways, open-bill filter, cancel blocked, reversal rights and reason, DB guard, audit count); E2E `supplier-advance.spec.ts`.
 
+### G5 Maintenance spares from stock (Implemented)
+- **Link**: a stock adjustment of kind Issue (spares out) or Receipt (unused spares back) can name a maintenance work order (`maintenanceWorkOrderId`). A database check allows the link only on those two kinds.
+  - The work order must be visible to the user (company and branch) and not cancelled, checked when the draft is saved and again when it is posted.
+  - The adjustment still posts its own journal (Dr the chosen ledger, e.g. repairs and maintenance; Cr inventory) and stock movements exactly as before; nothing is posted twice.
+- **Cost on the order**: `sparesCost` = posted issues less posted returns linked to the order, from the posted stock values; `spareDocuments` counts them. `partsCost` stays the hand-entered figure for outside parts and services. The maintenance report's parts cost per equipment now adds both.
+- **Cancel**: a work order with posted or pending spare documents cannot be cancelled (`work_order.spares`); cancel those stock documents or return the spares first.
+- **Returns** are valued at the unit cost entered on the receipt, like any stock receipt.
+- **API**: stock adjustment input and view carry `maintenanceWorkOrderId` (view also `maintenanceWorkOrderNumber`); `GET stock-adjustments?workOrderId=`; work-order view adds `sparesCost`, `spareDocuments`.
+- **UI**: work order → **Spares from stock** card (cost, linked documents, **Issue spares** opens a new stock issue with the order filled in); the stock adjustment form has a work-order selector for issues and receipts; the adjustment page links back to the order.
+- **Not yet**: no cost-centre dimension on the journal; spare reservation against planned work orders.
+- **Migration** `G5MaintenanceSpares` adds a nullable column, index, foreign key and check; verified up → down → up with no pending model changes. Down drops the column (the stock documents themselves stay).
+- **Tests**: `MaintenanceSparesTests` (kind check, unknown order, issue cost, return, report total, cancel refused, cancelled order refused); E2E `maintenance-spares.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).

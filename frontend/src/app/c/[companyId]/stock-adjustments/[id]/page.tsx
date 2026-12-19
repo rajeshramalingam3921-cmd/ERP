@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
@@ -51,7 +52,9 @@ export default function StockAdjustmentDetail() {
       <Alert>{act.error}</Alert>
       {a.rejectionReason && a.status === "Draft" && <Alert kind="warning">Returned by the approver: {a.rejectionReason}</Alert>}
       <div className="card">
-        <div className="card-body row wrap gap"><span><strong>Reason:</strong> {a.reason}</span><JournalLink id={a.journalId} /></div>
+        <div className="card-body row wrap gap"><span><strong>Reason:</strong> {a.reason}</span>
+          {a.maintenanceWorkOrderId && <span><strong>Work order:</strong> <Link href={`${c.path}/maintenance-orders/${a.maintenanceWorkOrderId}`}>{a.maintenanceWorkOrderNumber}</Link></span>}
+          <JournalLink id={a.journalId} /></div>
         <div className="table-wrap"><table>
           <thead><tr><th>#</th><th>Item</th><th className="num">{a.kind === "Count" ? "Counted" : "Quantity"}</th>{a.kind === "Count" && <th className="num">Book</th>}
             <th className="num">Unit cost</th><th>Batch</th><th>Expiry</th>{done && <><th className="num">Moved</th><th className="num">Value</th></>}</tr></thead>

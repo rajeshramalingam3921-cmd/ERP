@@ -220,6 +220,7 @@ export type StockAdjustment = {
   status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; offsetAccountId: string | null; reason: string; notes: string | null; totalValue: number;
   journalId: string | null; rejectionReason: string | null; createdBy: string | null; createdAt: string; submittedBy: string | null; approvedBy: string | null;
   approvedAt: string | null; lines: StockAdjustmentLine[];
+  maintenanceWorkOrderId: string | null; maintenanceWorkOrderNumber: string | null;
 };
 export type StockTransferLine = { id: string; lineNo: number; itemId: string; itemCode: string; itemName: string; unit: string; quantity: number; batchNo: string | null; postedValue: number;
   serialNos: string[] | null; receivedQuantity: number; receivedValue: number; shortageQuantity: number; shortageValue: number; outstandingQuantity: number; outstandingValue: number; trackSerial: boolean };

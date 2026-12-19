@@ -1477,6 +1477,9 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.OffsetAccountId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Rajex.Domain.Maintenance.MaintenanceWorkOrder>().WithMany().HasForeignKey(x => x.MaintenanceWorkOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.MaintenanceWorkOrderId).HasFilter("maintenance_work_order_id IS NOT NULL");
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_adjustments_work_order", "maintenance_work_order_id IS NULL OR kind IN ('Issue', 'Receipt')"));
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Number).HasMaxLength(60);

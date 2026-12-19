@@ -7662,6 +7662,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("kind");
 
+                    b.Property<Guid?>("MaintenanceWorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("maintenance_work_order_id");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -7733,6 +7737,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("JournalId")
                         .HasDatabaseName("ix_stock_adjustments_journal_id");
 
+                    b.HasIndex("MaintenanceWorkOrderId")
+                        .HasDatabaseName("ix_stock_adjustments_maintenance_work_order_id")
+                        .HasFilter("maintenance_work_order_id IS NOT NULL");
+
                     b.HasIndex("OffsetAccountId")
                         .HasDatabaseName("ix_stock_adjustments_offset_account_id");
 
@@ -7750,7 +7758,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "Status")
                         .HasDatabaseName("ix_stock_adjustments_company_id_status");
 
-                    b.ToTable("stock_adjustments", (string)null);
+                    b.ToTable("stock_adjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_adjustments_work_order", "maintenance_work_order_id IS NULL OR kind IN ('Issue', 'Receipt')");
+                        });
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.StockAdjustmentLine", b =>
@@ -19328,6 +19339,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("JournalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_stock_adjustments_journals_journal_id");
+
+                    b.HasOne("Rajex.Domain.Maintenance.MaintenanceWorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("MaintenanceWorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_adjustments_maintenance_work_orders_maintenance_work_");
 
                     b.HasOne("Rajex.Domain.Accounting.Account", null)
                         .WithMany()

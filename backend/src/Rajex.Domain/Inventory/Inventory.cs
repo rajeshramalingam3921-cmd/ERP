@@ -184,6 +184,8 @@ public class StockAdjustment : Entity, IBranchDocument
     public StockAdjustmentStatus Status { get; set; }
     /// <summary>Receipt/Issue: the ledger on the other side (e.g. samples, scrap). Opening and Count use system accounts.</summary>
     public Guid? OffsetAccountId { get; set; }
+    /// <summary>Spares issued to (or returned from) a maintenance work order. Only on Issue and Receipt adjustments.</summary>
+    public Guid? MaintenanceWorkOrderId { get; set; }
     public string Reason { get; set; } = "";
     public string? Notes { get; set; }
     public decimal TotalValue { get; set; }
