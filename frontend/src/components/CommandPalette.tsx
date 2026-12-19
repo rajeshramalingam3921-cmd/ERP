@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCompany } from "@/lib/company";
 
@@ -74,8 +74,13 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
     if (open) setTimeout(() => inputRef.current?.focus(), 0);
   }, [open]);
 
-  useEffect(() => {
+  // Registered once, before the first paint, so the shortcuts work as soon as the page is visible; the handler reads the
+  // latest state through a ref instead of re-subscribing on every change.
+  const latest = useRef({ c, open, helpOpen, router });
+  latest.current = { c, open, helpOpen, router };
+  useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const { c, open, helpOpen, router } = latest.current;
       // Alt+G (Tally Go To) or Ctrl/Cmd+K
       if ((e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "g")
         || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k")) {
@@ -107,7 +112,7 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [c, open, helpOpen, router]);
+  }, []);
 
   const go = (item: CommandEntry) => {
     setOpen(false);
