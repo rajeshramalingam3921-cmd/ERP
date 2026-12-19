@@ -180,7 +180,7 @@ export const MODULES: ErpModule[] = [
     planned: [{ label: "Document and drawing management" }] },
   {
     code: "PS", name: "Projects", icon: "◫", summary: "Projects, milestones and project costing.",
-    items: [{ href: "projects", label: "Projects, WBS & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone" },
+    items: [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone" },
       { href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", keywords: "hours resource" }],
     planned: [{ label: "Resource capacity planning" }],
   },

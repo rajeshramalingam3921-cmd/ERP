@@ -25,18 +25,18 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | Tax (India) | Implemented | GST and TDS setup, challans, GST returns and 2B reconciliation, e-invoice and e-way bill interface (no live government credentials) | — |
 | MM procurement | Implemented | Suppliers, requisitions, supplier quotations, purchase contracts, POs (including releases against contracts), GRN, supplier invoices with matching, payments, debit notes and returns, landed cost, supplier evaluation scorecard | — |
 | SD | Implemented | Customers and credit limits, price lists, quotations, sales contracts, orders (including releases against contracts), deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | — |
-| IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials, ABC cycle counting | Safety-stock policies; cycle counting of batch/serial items |
+| IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials, ABC cycle counting, safety stock and reorder points (under SCM) | Cycle counting of batch/serial items |
 | WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units (need stock kept per bin; stock is kept per warehouse today) |
 | PP production | Partial | BOMs, MRP, production orders, job work and ITC-04, work centres, routings, operation confirmations with scrap/rework/downtime, order variance | Finite capacity planning, production scheduling |
 | MES | Partial | Shop-floor dashboard (utilisation, OEE, downtime by reason) from operator confirmations, labelled as such | Machine/IoT data integration: none is connected and none is simulated |
 | QM quality | Implemented | Inspection plans, inspection lots (incoming from GRN, in-process/final from production orders), results against limits, usage decision, NCR with CAPA, gauges and calibration, quality overview with supplier reject rates | AQL sampling tables (Planned) |
 | PM maintenance | Implemented | Equipment (linked to work centre and fixed asset), interval preventive plans, generated preventive work orders, breakdown/corrective work orders, MTTR/MTBF report | Spare-parts reservation on work orders, counter-based maintenance (Planned) |
-| SCM | Planned | (MRP and availability live under PP/IM) | Demand planning, S&OP, lead-time monitoring |
-| HR | Partial | Employees, leave and attendance, payroll with payslips, provisions, full-and-final | Shifts, timesheets, performance, training |
-| PLM | Planned | (BOMs under PP) | Product versions, ECR/ECO |
-| PS projects | Partial | Projects, milestones, costing | WBS, resources, timesheets |
-| TM logistics | Planned | (deliveries and e-way bills under SD) | Carriers, transport orders, POD |
-| CRM / service | Partial | Leads, activities, service tickets and AMC | Service contracts |
+| SCM | Partial | Demand history and forecast (3-month average or linear trend), safety stock (fixed or days of demand), reorder point applied to the item, supplier lead-time and on-time report; MRP and availability under PP/IM | S&OP, multi-echelon planning |
+| HR | Partial | Employees, leave and attendance, payroll with payslips, provisions, full-and-final, shifts and roster, weekly timesheets with second-person approval, costing rates, training courses and records with expiry | Performance appraisals |
+| PLM | Partial | BOM revisions with history, change control, engineering changes (draft, second-person approval, implement) with a component diff | Document and drawing management |
+| PS projects | Partial | Projects, milestones, costing, WBS with budget hours/cost, timesheet hours and labour cost rolled up | Resource capacity planning |
+| TM logistics | Partial | Carriers, shipments carrying dispatched deliveries, dispatch, proof of delivery confirming the deliveries, carrier performance (on time, transit days, freight) | Route planning, load optimisation |
+| CRM / service | Partial | Leads, activities, service tickets, warranty/AMC service contracts with covered serials, visits, second-person activation, renewal and expiry list | Field technician scheduling |
 | AI | Planned | — | Assistant, forecasting, extraction; must respect permissions and need human approval for postings |
 | Administration | Partial | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML | System health page, module switches |
 
@@ -55,7 +55,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | 2 | Enterprise shell: module-grouped navigation, launcher, breadcrumbs, context, navy/gold theme, permission-aware menu | Started: shell delivered (below) |
 | 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Done on branch (cost allocation cycles, CO-PA and safety-stock policies stay Planned) |
 | 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Done on branch (WM putaway/picking, capacity scheduling and machine data stay Planned) |
-| 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Planned |
+| 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Done on branch (appraisals, S&OP, drawings, route planning and technician scheduling stay Planned) |
 | 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Planned |
 | 7 | Full regression, permission tests, deploy test | Each phase ends with this |
 
@@ -173,4 +173,50 @@ No API or database changes in this step.
 ### Phase 4 verification (run on 2026-12-19, local)
 - Backend: 384 passed, 0 failed (`dotnet test`, real PostgreSQL).
 - Web E2E on a fresh database: 37 passed, 1 failed, 1 skipped (SMTP). The failure was the Phase 2 shell test, which expected the Quality module to have no pages; it was updated for the built QM pages and then passed on re-run.
+- `tsc --noEmit` and ESLint clean.
+
+## 8. Phase 5 delivered (branch, not merged)
+
+### Permissions and roles
+- New permissions: `plm.manage`, `plm.approve`. Administrator gets both. New template role for new companies: Engineering. Transport uses `sales.view` / `sales.deliver`; service contracts use `sales.create` to draft and `sales.approve` to activate or cancel; workforce uses `hr.view` / `hr.manage`, costing rates `payroll.view` / `payroll.manage`.
+
+### HR: shifts, timesheets, training (Implemented)
+- Shifts (overnight allowed, paid hours net of break) and a roster: a new assignment ends the open one the day before; overlapping periods are refused.
+- Weekly timesheets (Monday start) per employee, hours against a project and WBS element or general. Checks: dates inside the week and employment, at most 24 hours a day, no hours on approved leave. Submit, then a different person approves or rejects with a reason; a rejected sheet can be corrected and resubmitted. Approved sheets are final (database guard).
+- Costing rates per employee with effective dates; seen only with payroll permission. Training courses with validity; records show Valid, Expiring, Expired or Failed, and are voided rather than edited.
+
+### PS: work breakdown structure (Implemented)
+- WBS per project (up to 6 levels, no cycles) with budget hours and cost. Report rolls up approved hours and, for payroll viewers, labour cost at the rate in force on each day; it also shows hours pending approval, hours with no rate and hours not on a WBS element.
+
+### SCM: demand and reorder points (Partial)
+- Demand by month from deliveries and sales invoices less customer returns; forecast by 3-month moving average or linear trend; months of cover from stock on hand and open purchase orders.
+- Planning profile per item: lead time and safety stock (fixed, or days of average demand). Reorder point = demand over lead time + safety stock, shown with the arithmetic; "apply" sets the item's reorder level (audited).
+- Supplier lead times from purchase order to goods receipt: average, minimum, maximum, on-time share against the expected date, and items slower than planned.
+
+### PLM: engineering change control (Partial)
+- Every BOM has a revision. Changing components or output keeps the earlier version ("Direct edit"); under change control direct edits are refused.
+- Engineering changes: drafted against the current revision with a component diff (Added/Removed/Changed/Same), submitted, approved or rejected by someone other than the submitter, then implemented, which snapshots the old version and raises the revision. A change raised against an older revision is stale and cannot be implemented. Revisions and decided changes are final (database guard).
+- Fix found here: editing a BOM's lines failed with a concurrency error (new lines with preset keys were taken for existing rows). Fixed in `ManufacturingService.SaveBomAsync`.
+
+### TM: transport (Partial)
+- Carriers (mode, optional GSTIN). Shipments carry one or more dispatched deliveries of one branch; a delivery is on at most one active shipment (unique index) and cannot be cancelled while on one.
+- Planned → In transit (vehicle or LR number required; fills the deliveries' transporter, vehicle and LR when empty) → Delivered with proof of delivery, which confirms every delivery on it; or Cancelled, freeing the deliveries. Delivered and cancelled shipments are final (database guard).
+- Freight is recorded for planning and carrier comparison; the transporter's bill is booked in purchasing, so nothing is posted. Carrier performance: shipments, on-time %, average transit days, freight per delivery.
+
+### CRM: service contracts (Partial)
+- Warranty, AMC and comprehensive AMC contracts for a customer: period, value (reference only; billed by sales invoice), visits included, response time, covered items and serials (none = all equipment).
+- Drafted with `sales.create`; activated by a different person with `sales.approve`; overlapping cover for the same equipment is refused. Renewal drafts the next period with the same terms. Active terms and cover cannot change (database guard).
+- Service tickets can be raised under an active contract that covers the customer, item and serial on the opening date; each ticket uses a visit, and once the visits are used further tickets are refused. The ticket form lists the covering contracts.
+
+### Not done in Phase 5
+- Performance appraisals (HR), S&OP (SCM), document and drawing management (PLM), resource capacity planning (PS), route planning and load optimisation (TM), field technician scheduling (CRM): Planned.
+
+### Migrations (additive; each verified up → down → up on a throwaway database, no pending model changes)
+- `20261219143910_P5Workforce`, `20261219145305_P5SupplyChain`, `20261219150725_P5Plm`, `20261219152031_P5Transport`, `20261219153152_P5ServiceContracts` (adds a nullable `service_contract_id` to service tickets; everything else is new tables, triggers and grants).
+- Rollback: `dotnet ef database update <previous migration>` drops only what each migration added; take a backup first in production.
+
+
+### Phase 5 verification (run on 2026-12-19, local)
+- Backend: 390 passed, 0 failed (`dotnet test`, real PostgreSQL). The first full run had 1 failure in `NotificationTests`: it asserted that a second pass over the shared notification queue processed nothing, which tests running in parallel can break. It passed alone; the test now relies on its existing single-notification check, which is what proves nothing is sent twice.
+- Web E2E on a fresh database: 42 passed, 1 failed, 1 skipped (SMTP). The failure was the Phase 10–12 test: Phase 5 had renamed the sidebar link "Projects & costing"; the original label is restored and the test passed. The Phase 5 spec then failed once on a freshly started dev server (workforce test) and passed on three re-runs (5/5 twice).
 - `tsc --noEmit` and ESLint clean.

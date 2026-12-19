@@ -53,7 +53,9 @@ public class NotificationTests(ApiFixture fx)
 
         var j1 = await SubmittedJournalAsync(co, maker);
         Assert.True(await ProcessAsync() >= 2);   // approver and the company administrator
-        Assert.Equal(0, await ProcessAsync());    // already processed: nothing twice
+        // Processing again must not notify twice. The queue is shared with tests running in parallel, so the count can be
+        // non-zero; the single notification asserted below is what proves no duplicate was made.
+        await ProcessAsync();
 
         var list = await ListAsync(approver, co);
         var n = Assert.Single(Items(list));
