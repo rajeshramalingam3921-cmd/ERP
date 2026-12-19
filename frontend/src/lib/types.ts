@@ -5,7 +5,7 @@ export type Me = { user: UserInfo; companies: Membership[] };
 export type Company = {
   id: string; code: string; name: string; legalName?: string | null; gstin?: string | null; pan?: string | null;
   stateCode?: string | null; address?: string | null; baseCurrency: string; financialYearStartMonth: number;
-  requireJournalApproval: boolean; requirePurchaseApproval: boolean; requirePaymentApproval: boolean; requireSalesOrderApproval: boolean; purchasePriceTolerancePercent: number; isActive: boolean;
+  requireJournalApproval: boolean; requirePurchaseApproval: boolean; requirePaymentApproval: boolean; requireSalesOrderApproval: boolean; purchasePriceTolerancePercent: number; isActive: boolean; disabledModules?: string;
   inventoryValuationMethod: "WeightedAverage" | "Fifo"; requireStockAdjustmentApproval: boolean;
   hardStockReservations?: boolean;
 };

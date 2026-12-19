@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Organization;
 using Rajex.Infrastructure.Persistence;
@@ -34,6 +35,36 @@ public class CompaniesController(CompanyService companies, RajexDbContext db) : 
         companies.UpdateAsync(HttpContext.GetActor(), new UpdateCompanyRequest(b.Name, b.LegalName, b.Gstin, b.Pan, b.StateCode, b.Address, b.RequireJournalApproval,
             b.RequirePurchaseApproval, b.RequirePaymentApproval, b.PurchasePriceTolerancePercent, b.RequireSalesOrderApproval,
             b.InventoryValuationMethod, b.RequireStockAdjustmentApproval, b.HardStockReservations), ct);
+
+    public record ModuleSwitchBody(IReadOnlyList<string> Disabled);
+    public record ModuleSwitchView(string Code, string Name, bool Enabled);
+
+    /// <summary>Optional modules and whether each is on for this company.</summary>
+    [HttpGet("{companyId:guid}/modules"), CompanyAccess]
+    public async Task<IEnumerable<ModuleSwitchView>> Modules(Guid companyId, CancellationToken ct)
+    {
+        HttpContext.GetActor().Require(Permissions.CompanyView);
+        var off = ModuleSwitches.Parse(await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.DisabledModules).FirstAsync(ct));
+        return ModuleSwitches.Optional.Select(m => new ModuleSwitchView(m.Code, m.Name, !off.Contains(m.Code)));
+    }
+
+    /// <summary>Switches optional modules off or back on. Data is kept; a module switched back on shows it again.</summary>
+    [HttpPut("{companyId:guid}/modules"), CompanyAccess]
+    public async Task<IEnumerable<ModuleSwitchView>> SetModules(Guid companyId, ModuleSwitchBody b, CancellationToken ct, [FromServices] AuditWriter audit)
+    {
+        var actor = HttpContext.GetActor();
+        actor.Require(Permissions.CompanyManage);
+        var requested = (b.Disabled ?? []).Select(x => x.Trim().ToUpperInvariant()).Distinct().ToList();
+        if (requested.FirstOrDefault(x => ModuleSwitches.Optional.All(m => m.Code != x)) is { } unknown)
+            throw new BusinessRuleException("modules.unknown", $"'{unknown}' is not an optional module; core modules cannot be switched off.");
+        var company = await db.Companies.FirstAsync(c => c.Id == companyId, ct);
+        var before = company.DisabledModules;
+        company.DisabledModules = string.Join(',', ModuleSwitches.Optional.Select(m => m.Code).Where(requested.Contains));
+        audit.Add(companyId, "company.modules", nameof(Company), companyId, new { before, after = company.DisabledModules });
+        await db.SaveChangesAsync(ct);
+        var off = ModuleSwitches.Parse(company.DisabledModules);
+        return ModuleSwitches.Optional.Select(m => new ModuleSwitchView(m.Code, m.Name, !off.Contains(m.Code)));
+    }
 
     [HttpGet("~/api/v1/permissions"), AllowAnonymous]
     public IEnumerable<object> PermissionCatalog() => Permissions.All.Select(p => new { code = p.Key, description = p.Value });

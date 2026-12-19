@@ -109,6 +109,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Manufacturing.EngineeringChangeService>();
         services.AddScoped<Services.Logistics.TransportService>();
         services.AddScoped<Services.Crm.ServiceContractService>();
+        services.AddScoped<Services.Assistant.AssistantService>();
         services.AddScoped<WarehouseBinService>();
         services.AddScoped<WorkflowService>();
         // Phase 11: Retail POS, CRM & Service Tickets, CTS-2010 Cheque PDF, Overdue Interest

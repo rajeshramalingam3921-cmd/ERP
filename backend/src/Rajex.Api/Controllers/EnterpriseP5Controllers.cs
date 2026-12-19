@@ -183,3 +183,22 @@ public class ServiceContractsController(Rajex.Infrastructure.Services.Crm.Servic
         return Created(nameof(Get), companyId, v.Id, v, false);
     }
 }
+
+/// <summary>Business assistant: answers from the user's own permitted data inside Vornlo; no external AI service is called.</summary>
+[ApiController, Authorize, CompanyAccess, Route("api/v1/companies/{companyId:guid}/assistant")]
+public class AssistantController(Rajex.Infrastructure.Services.Assistant.AssistantService svc) : PurchasingControllerBase
+{
+    [HttpGet("topics")]
+    public Task<IReadOnlyList<Rajex.Infrastructure.Services.Assistant.AssistantTopic>> Topics(Guid companyId, CancellationToken ct) => svc.TopicsAsync(Actor, ct);
+    [HttpPost("ask")]
+    public Task<Rajex.Infrastructure.Services.Assistant.AssistantAnswer> Ask(Guid companyId, Rajex.Infrastructure.Services.Assistant.AssistantQuestion b, CancellationToken ct) =>
+        svc.AskAsync(Actor, b.Question, ct);
+    [HttpPost("actions/draft-requisition")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Purchasing.RequisitionView>> DraftRequisition(Guid companyId,
+        Rajex.Infrastructure.Services.Assistant.DraftRequisitionInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.DraftRequisitionAsync(Actor, b, Key(key), ct);
+        if (replayed) { Response.Headers["Idempotent-Replayed"] = "true"; return Ok(v); }
+        return Created($"/api/v1/companies/{companyId}/purchase-requisitions/{v.Id}", v);
+    }
+}

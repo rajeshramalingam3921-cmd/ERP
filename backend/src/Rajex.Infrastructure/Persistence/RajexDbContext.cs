@@ -163,6 +163,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.B2clThreshold).HasPrecision(18, 2);
             e.Property(x => x.LutNumber).HasMaxLength(50);
             e.Property(x => x.WeeklyOffDays).HasMaxLength(80);
+            e.Property(x => x.DisabledModules).HasMaxLength(200).HasDefaultValue("");
             e.Property(x => x.UnmarkedAttendance).HasConversion<string>().HasMaxLength(20);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.SalaryPayableAccountId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.EmployeeAdvanceAccountId).OnDelete(DeleteBehavior.Restrict);

@@ -50,6 +50,8 @@ public class Company : Entity
     public Guid? SalaryPayableAccountId { get; set; }
     /// <summary>Asset ledger debited when an employee advance is paid and credited as payroll recovers it.</summary>
     public Guid? EmployeeAdvanceAccountId { get; set; }
+    /// <summary>Comma-separated codes of optional modules switched off (see <see cref="ModuleSwitches"/>).</summary>
+    public string DisabledModules { get; set; } = "";
     public bool IsActive { get; set; } = true;
 }
 

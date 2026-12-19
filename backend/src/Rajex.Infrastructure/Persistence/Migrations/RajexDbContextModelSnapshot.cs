@@ -10725,6 +10725,14 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("DisabledModules")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasDefaultValue("")
+                        .HasColumnName("disabled_modules");
+
                     b.Property<Guid?>("EmployeeAdvanceAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("employee_advance_account_id");

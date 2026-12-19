@@ -6,7 +6,8 @@
 export type Perm = string | string[];
 export type FeatureStatus = "implemented" | "partial" | "planned";
 
-export type ModuleItem = { href: string; label: string; icon: string; perm?: Perm; status?: FeatureStatus; keywords?: string };
+/** `module`: the switchable module (see the module switches page) this page belongs to, when it differs from the module it is listed under. */
+export type ModuleItem = { href: string; label: string; icon: string; perm?: Perm; status?: FeatureStatus; keywords?: string; module?: string };
 export type PlannedFeature = { label: string; note?: string };
 
 export type ErpModule = {
@@ -106,7 +107,7 @@ export const MODULES: ErpModule[] = [
       { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view", keywords: "dead stock" },
       { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view", keywords: "lot" },
       { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
-      { href: "supply-chain", label: "Safety stock & reorder points", icon: "⇶", perm: "inventory.view", keywords: "safety stock policy reorder level" },
+      { href: "supply-chain", label: "Safety stock & reorder points", icon: "⇶", perm: "inventory.view", module: "SCM", keywords: "safety stock policy reorder level" },
     ],
     planned: [{ label: "Cycle counting of batch and serial items", note: "count them with a stock adjustment" }],
   },
@@ -176,7 +177,7 @@ export const MODULES: ErpModule[] = [
   },
   { code: "PLM", name: "Engineering (PLM)", icon: "⌬", summary: "Product versions and engineering change control.", 
     items: [{ href: "engineering-changes", label: "Engineering changes", icon: "⌬", perm: "inventory.view", keywords: "eco ecr ecn change order revision approval" },
-      { href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", keywords: "revision history change control" }],
+      { href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", module: "PP", keywords: "revision history change control" }],
     planned: [{ label: "Document and drawing management" }] },
   {
     code: "PS", name: "Projects", icon: "◫", summary: "Projects, milestones and project costing.",
@@ -198,9 +199,11 @@ export const MODULES: ErpModule[] = [
     ],
     planned: [{ label: "Field technician scheduling" }],
   },
-  { code: "AI", name: "AI & Automation", icon: "✦", summary: "Assistant, forecasting and document extraction.", items: [],
-    planned: [{ label: "AI business assistant", note: "permission-aware; human approval for postings" },
-      { label: "Demand forecasting" }, { label: "Invoice and document extraction" }] },
+  { code: "AI", name: "AI & Automation", icon: "✦", summary: "Assistant, forecasting and document extraction.",
+    items: [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat" },
+      { href: "supply-chain", label: "Demand forecasting", icon: "⇶", perm: "inventory.view", module: "SCM", keywords: "forecast trend" }],
+    planned: [{ label: "Invoice and document extraction", note: "needs an AI service the company approves; none is connected" },
+      { label: "Free-form questions via a language model", note: "only with an approved service and data controls" }] },
   {
     code: "RPT", name: "Reports", icon: "☰", summary: "Financial statements, ledgers, aging, registers and variance reports.",
     items: [
@@ -234,8 +237,10 @@ export const MODULES: ErpModule[] = [
       { href: "tally-xml", label: "Tally XML exchange", icon: "⇆", perm: ["reports.view", "items.manage", "customers.manage"] },
       { href: "users", label: "Users & roles", icon: "👥", perm: "users.view", keywords: "permissions rbac" },
       { href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" },
+      { href: "module-switches", label: "Module switches", icon: "⏻", perm: "company.view", keywords: "enable disable modules" },
+      { href: "system-health", label: "System health", icon: "♥", perm: "company.manage", keywords: "backup status database migrations monitoring" },
     ],
-    planned: [{ label: "System health and backup status page" }, { label: "Module enable/disable per company" }],
+    planned: [],
   },
 ];
 
@@ -244,9 +249,21 @@ export function allowed(perm: Perm | undefined, has: (p: string) => boolean): bo
   return Array.isArray(perm) ? perm.some(has) : has(perm);
 }
 
-/** Modules with only the items this user may open; modules with nothing open are dropped. */
-export function visibleModules(has: (p: string) => boolean): ErpModule[] {
-  return MODULES.map((m) => ({ ...m, items: m.items.filter((i) => allowed(i.perm, has)) })).filter((m) => m.items.length > 0);
+/** Catalogue modules that a company can switch off, mapped to the switch code the API enforces. Others are always on. */
+export const SWITCH_OF: Record<string, string> = { PP: "PP", MES: "PP", QM: "QM", PM: "PM", PLM: "PLM", SCM: "SCM", PS: "PS", TM: "TM", CRM: "CRM" };
+
+/** Parses the company's comma-separated list of switched-off modules. */
+export const disabledSet = (stored: string | null | undefined) => new Set((stored ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean));
+
+/** Whether a page is on for the company: its own switch, else its module's switch. */
+export function switchedOn(m: ErpModule, i: ModuleItem, disabled: Set<string>): boolean {
+  const code = i.module ?? SWITCH_OF[m.code];
+  return !code || !disabled.has(code);
+}
+
+/** Modules with only the items this user may open and the company has switched on; modules with nothing open are dropped. */
+export function visibleModules(has: (p: string) => boolean, disabled: Set<string> = new Set()): ErpModule[] {
+  return MODULES.map((m) => ({ ...m, items: m.items.filter((i) => allowed(i.perm, has) && switchedOn(m, i, disabled)) })).filter((m) => m.items.length > 0);
 }
 
 /** Longest catalogue href matching the current path, for breadcrumbs and active state. */

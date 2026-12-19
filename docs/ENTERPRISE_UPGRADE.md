@@ -37,8 +37,8 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | PS projects | Partial | Projects, milestones, costing, WBS with budget hours/cost, timesheet hours and labour cost rolled up | Resource capacity planning |
 | TM logistics | Partial | Carriers, shipments carrying dispatched deliveries, dispatch, proof of delivery confirming the deliveries, carrier performance (on time, transit days, freight) | Route planning, load optimisation |
 | CRM / service | Partial | Leads, activities, service tickets, warranty/AMC service contracts with covered serials, visits, second-person activation, renewal and expiry list | Field technician scheduling |
-| AI | Planned | — | Assistant, forecasting, extraction; must respect permissions and need human approval for postings |
-| Administration | Partial | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML | System health page, module switches |
+| AI | Partial | Business assistant (rule-based, runs inside Vornlo, no external AI): answers about approvals, receivables, payables, stock, cash, profit, sales, contracts, shipments and maintenance within the asker's permissions and branches; drafts purchase requisitions for a person to submit. Demand forecasting via the supply-chain demand page | Free-form language-model questions, invoice/document extraction (need an approved AI service) |
+| Administration | Implemented | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML, per-company module switches (enforced by the API), system health (checks, database, migrations, integrity guards, backup status) | — |
 
 ## 3. Findings on `main` before this work
 
@@ -56,7 +56,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Done on branch (cost allocation cycles, CO-PA and safety-stock policies stay Planned) |
 | 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Done on branch (WM putaway/picking, capacity scheduling and machine data stay Planned) |
 | 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Done on branch (appraisals, S&OP, drawings, route planning and technician scheduling stay Planned) |
-| 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Planned |
+| 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Done on branch (language-model features stay Planned until an AI service is approved) |
 | 7 | Full regression, permission tests, deploy test | Each phase ends with this |
 
 Every phase keeps the app working, adds reversible migrations, and keeps decimal types for money.
@@ -220,3 +220,39 @@ No API or database changes in this step.
 - Backend: 390 passed, 0 failed (`dotnet test`, real PostgreSQL). The first full run had 1 failure in `NotificationTests`: it asserted that a second pass over the shared notification queue processed nothing, which tests running in parallel can break. It passed alone; the test now relies on its existing single-notification check, which is what proves nothing is sent twice.
 - Web E2E on a fresh database: 42 passed, 1 failed, 1 skipped (SMTP). The failure was the Phase 10–12 test: Phase 5 had renamed the sidebar link "Projects & costing"; the original label is restored and the test passed. The Phase 5 spec then failed once on a freshly started dev server (workforce test) and passed on three re-runs (5/5 twice).
 - `tsc --noEmit` and ESLint clean.
+
+## 9. Phase 6 delivered (branch, not merged)
+
+### Module switches (Implemented)
+- Optional modules can be switched off per company: PP (manufacturing, job work), QM, PM, PLM, SCM, PS, TM and CRM. Accounting, purchasing, sales, inventory, tax, HR and administration are core and always on.
+- Enforced by the API, not only the menu: every company route whose area belongs to a switched-off module returns 403 with code `module.disabled`, for every user including administrators. Data is kept; switching back on restores access.
+- Viewing needs `company.view`; changing needs `company.manage`. Every change is audited (`company.modules`, before and after). The menu, launcher and modules page hide switched-off modules.
+
+### System health (Implemented)
+- Page and `GET /companies/{id}/system/health` (`company.manage`): the same checks as `/health/ready`, database connection, applied and pending migrations, the number of integrity-guard triggers, and backup status.
+- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed.
+- The server and database are shared by every company on the installation, so server version, database size, environment and migration names are shown only to system administrators. Company administrators see the overall status.
+
+### Business assistant (Partial)
+- Runs entirely inside Vornlo: keyword matching over a fixed set of questions, answered from the company's own data through the existing services. Nothing is sent to an external AI service.
+- Each topic needs the permission its report needs (and its module switched on); a refused topic answers "not available" with no figures. Answers apply the asker's branch scope and name their source.
+- It never posts, approves or submits. Its one action drafts a purchase requisition for items below reorder level (needs `purchase.create` and `inventory.view`, takes an Idempotency-Key); the draft then goes through the normal submit and approval flow.
+- The audit log records the intent of each question (`assistant.asked`), not the answer.
+
+### Security review (Phase 6 endpoints)
+- `module.disabled` is checked in `CompanyAccess` after the company and actor are resolved, so it cannot be bypassed by calling the API directly. The module switch endpoint accepts only known optional codes (`modules.unknown`).
+- System health needs `company.manage`, hides shared-server details from non-system administrators, and returns no connection strings or secrets (asserted in tests). Database errors are logged, not returned.
+- Assistant: permission and module checks per topic, branch scope via the actor, draft-only action with idempotency, question length capped at 500 characters. Free text is matched, never executed or sent anywhere.
+
+### Not done in Phase 6
+- Free-form questions through a language model, invoice and document extraction: Planned. They need a company-approved AI service and data controls; none is connected.
+- Backup status depends on the host mounting the backup status files into the API container; until then it reads Unknown.
+
+### Migrations (additive; verified up → down → up on a throwaway database, no pending model changes)
+- `P6ModuleSwitches`: adds `companies.disabled_modules` (varchar(200), default ''). Rollback: `dotnet ef database update 20261219153152_P5ServiceContracts` drops the column (switches are lost, data is not).
+
+
+### Phase 6 verification (run on 2026-12-19, local)
+- Backend: 393 passed, 0 failed (`dotnet test`, real PostgreSQL), including 3 new Phase 6 tests (module switches refused by the API and restored; system health with hidden server details for non-system administrators; assistant permissions, denied topics, idempotent draft requisition, audit of intent only).
+- Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP, needs a mail server). The Phase 6 spec covers switching Transport off and on through the UI (menu and API 403 `module.disabled`), the system health page, and the assistant drafting a requisition.
+- `tsc --noEmit` and ESLint clean. Migration `P6ModuleSwitches` verified up → down → up; no pending model changes.
