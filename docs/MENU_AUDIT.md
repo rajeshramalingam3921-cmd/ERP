@@ -11,6 +11,7 @@
 > - G1: the deploy now waits for API health.
 > - G2: quality stock: hold, block, release. This closes the P1 items "Quality hold and quarantine", "Usage decision → stock" and "Rejected material".
 > - G3: supplier bank accounts (masked, `suppliers.bank`, second-person approval, audited). This closes P1-b "Vendor bank details".
+> - G4: supplier advance adjustment. **Correction to this audit:** it said every supplier payment must be allocated to invoices. That was wrong: a payment could already be posted with no or partial allocation, and the rest stayed on the supplier as an advance (see `SupplierPaymentService.PostCoreAsync`). The real gap was that such an advance could not be matched to a bill that arrived later. G4 adds that (adjust, reverse with reason), which closes P1-c except TDS on advances (see below).
 
 ### How to read the status labels
 
@@ -59,7 +60,7 @@
 P1 (blocks a core workflow):
 1. **The quality usage decision does not change stock status.** Rejected or under-inspection material is not quarantined or blocked; `QualityService` makes no stock calls.
 2. **Vendor bank details are missing**: the supplier record has no bank fields. Payments to suppliers cannot carry verified bank data.
-3. **Supplier (vendor) advance payments are missing.** Every supplier payment must be allocated to invoices.
+3. **Supplier (vendor) advance payments are missing.** Every supplier payment must be allocated to invoices. *(Corrected later: on-account payments existed; adjusting them against later bills was the gap. See the update log.)*
 4. **Maintenance work orders do not issue spare parts from stock.** There is only a manually entered `PartsCost`.
 5. **Production orders cannot be put on hold or rescheduled.** The status list is Draft → Released → InProgress → Completed / Cancelled.
 

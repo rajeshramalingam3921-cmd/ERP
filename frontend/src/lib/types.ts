@@ -114,7 +114,15 @@ export type SupplierPayment = DocAudit & {
   id: string; number: string | null; branchId: string; supplierId: string; supplierName: string; paymentDate: string; paidFromAccountId: string; amount: number;
   allocatedAmount: number; mode: (typeof PAYMENT_MODES)[number]; reference: string | null; status: "Draft" | "PendingApproval" | "Posted" | "Cancelled";
   journalId: string | null; notes: string | null; allocations: PaymentAllocation[];
+  /** Advance settled later against invoices (active adjustments). */
+  adjustedAmount: number;
 };
+export type AdvanceAdjustment = {
+  id: string; supplierId: string; paymentId: string; paymentNumber: string | null; supplierInvoiceId: string; invoiceNumber: string | null; supplierInvoiceNumber: string;
+  amount: number; adjustmentDate: string; note: string | null; status: "Active" | "Reversed"; createdBy: string | null; createdAt: string;
+  reversedBy: string | null; reversedAt: string | null; reversalReason: string | null;
+};
+export type OpenAdvance = { paymentId: string; number: string | null; supplierId: string; supplierName: string; paymentDate: string; amount: number; allocated: number; adjusted: number; balance: number };
 
 export type SupplierAgingRow = { supplierId: string; code: string; name: string; notDue: number; days1To30: number; days31To60: number; days61To90: number; over90: number; openInvoices: number; ledgerBalance: number; unallocated: number };
 export type SupplierAging = { asOf: string; rows: SupplierAgingRow[]; totalNotDue: number; totalDays1To30: number; totalDays31To60: number; totalDays61To90: number; totalOver90: number; totalOpenInvoices: number; totalLedgerBalance: number; totalUnallocated: number; controlAccountBalance: number; isReconciled: boolean };

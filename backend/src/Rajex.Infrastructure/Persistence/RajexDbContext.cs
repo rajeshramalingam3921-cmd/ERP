@@ -59,6 +59,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+    public DbSet<SupplierAdvanceAdjustment> SupplierAdvanceAdjustments => Set<SupplierAdvanceAdjustment>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Salesperson> Salespersons => Set<Salesperson>();
     public DbSet<SalesQuotation> SalesQuotations => Set<SalesQuotation>();
@@ -562,6 +563,23 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasIndex(x => x.SupplierInvoiceId);
             e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("ck_payment_allocations_amount", "amount > 0"));
+        });
+        m.Entity<SupplierAdvanceAdjustment>(e =>
+        {
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierPayment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.PaymentId);
+            e.HasIndex(x => x.SupplierInvoiceId);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.AdjustmentDate });
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.ReversalReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.ToTable(t => t.HasCheckConstraint("ck_supplier_advance_adjustments",
+                "amount > 0 AND (status = 'Active' OR (reversed_at IS NOT NULL AND length(btrim(coalesce(reversal_reason, ''))) > 0))"));
         });
     }
 

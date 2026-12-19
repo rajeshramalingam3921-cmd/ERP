@@ -338,6 +338,23 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `G3SupplierBank` is additive; verified up → down → up with no pending model changes. Down drops the table, trigger and permission grant, so rolling back loses any bank accounts entered; restore them from the pre-migration backup the deploy takes.
 - **Tests**: `SupplierBankTests` (validation, masking per permission, maker-checker on approve and reject, supersede, history, DB guard, audit has no full numbers); E2E `supplier-bank.spec.ts`.
 
+### G4 Supplier advances: adjust against later bills (Implemented)
+- **What existed**: a supplier payment can be posted with no or partial allocation (Dr supplier payable, Cr bank); the remainder is an advance on the supplier's sub-ledger.
+- **What was missing and is now added**: adjusting that advance against posted bills that arrive later.
+  - `SupplierAdvanceAdjustment`: payment, bill, amount, date, note, status `Active → Reversed` (who, when, reason).
+  - Matching only, no journal: both sides already sit on the supplier's payables account, so nothing is posted twice.
+  - Limits, checked under row locks (payment, then bill): amount ≤ the payment's remaining advance and ≤ the bill's outstanding; same supplier; both posted; date not before either document.
+  - Bill outstanding, open-bill filter, supplier aging (by adjustment date), debit-note limits and payment allocation limits all count active adjustments.
+  - A payment or bill with an active adjustment cannot be cancelled until the adjustment is reversed.
+  - `Idempotency-Key` on the adjust call; a retried request returns the first adjustment.
+  - Guard trigger `rajex_guard_supplier_advance_adjustment`: no deletes, amounts and links immutable, a reversal is final.
+- **Permissions**: adjust needs `payments.create`; reverse needs `payments.approve` and a reason. Both audited (`supplier_advance.adjusted / reversed`).
+- **API**: `GET supplier-payments/advances?supplierId=`, `GET supplier-payments/adjustments?supplierInvoiceId=`, `GET/POST supplier-payments/{id}/adjustments`, `POST .../{adjustmentId}/reverse`. The payment view adds `adjustedAmount`.
+- **UI**: payment screen → **Advance adjustments** card (advance left, history, adjust form, reverse).
+- **Not yet**: TDS deducted at the time of an advance (sections where TDS is due on payment) is not computed on the advance; it is still taken on the bill. A separate "advances to suppliers" asset account is not used; the advance stays as a debit on the supplier's payables account, which the aging report shows as unallocated.
+- **Migration** `G4SupplierAdvances` is additive; verified up → down → up with no pending model changes. Down drops the table and trigger; rolling back loses adjustments (bills and payments are untouched), so restore from the pre-migration backup if needed.
+- **Tests**: `SupplierAdvanceTests` (limits, date, idempotent replay, over-settlement refused both ways, open-bill filter, cancel blocked, reversal rights and reason, DB guard, audit count); E2E `supplier-advance.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).

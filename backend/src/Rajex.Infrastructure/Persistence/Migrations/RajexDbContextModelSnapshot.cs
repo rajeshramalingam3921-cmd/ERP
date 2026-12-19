@@ -12320,6 +12320,101 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierAdvanceAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AdjustmentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("adjustment_date");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reversal_reason");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<Guid?>("ReversedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversed_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("SupplierInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_invoice_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_advance_adjustments");
+
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("ix_supplier_advance_adjustments_payment_id");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_supplier_advance_adjustments_supplier_id");
+
+                    b.HasIndex("SupplierInvoiceId")
+                        .HasDatabaseName("ix_supplier_advance_adjustments_supplier_invoice_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_advance_adjustments_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "SupplierId", "AdjustmentDate")
+                        .HasDatabaseName("ix_supplier_advance_adjustments_company_id_supplier_id_adjustm");
+
+                    b.ToTable("supplier_advance_adjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_advance_adjustments", "amount > 0 AND (status = 'Active' OR (reversed_at IS NOT NULL AND length(btrim(coalesce(reversal_reason, ''))) > 0))");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierBankAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -20380,6 +20475,37 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TdsSectionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_suppliers_tds_sections_tds_section_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierAdvanceAdjustment", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_advance_adjustments_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierPayment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_advance_adjustments_supplier_payments_payment_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_advance_adjustments_suppliers_supplier_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_advance_adjustments_supplier_invoices_supplier_inv");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierBankAccount", b =>

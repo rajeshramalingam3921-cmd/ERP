@@ -176,8 +176,31 @@ public class SupplierInvoicesController(SupplierInvoiceService svc) : Purchasing
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/supplier-payments")]
 public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs,
-    Rajex.Infrastructure.Documents.ChequePdfService cheques) : PurchasingControllerBase
+    Rajex.Infrastructure.Documents.ChequePdfService cheques, SupplierAdvanceService advances) : PurchasingControllerBase
 {
+    /// <summary>Posted payments with an unadjusted (advance) balance.</summary>
+    [HttpGet("advances")]
+    public Task<List<OpenAdvanceView>> OpenAdvances(Guid companyId, [FromQuery] Guid? supplierId, CancellationToken ct) => advances.OpenAsync(Actor, supplierId, ct);
+
+    [HttpGet("adjustments")]
+    public Task<List<AdvanceAdjustmentView>> Adjustments(Guid companyId, [FromQuery] Guid? supplierInvoiceId, CancellationToken ct) =>
+        advances.ListAsync(Actor, null, supplierInvoiceId, ct);
+
+    [HttpGet("{id:guid}/adjustments")]
+    public Task<List<AdvanceAdjustmentView>> PaymentAdjustments(Guid companyId, Guid id, CancellationToken ct) => advances.ListAsync(Actor, id, null, ct);
+
+    [HttpPost("{id:guid}/adjustments")]
+    public async Task<ActionResult<AdvanceAdjustmentView>> Adjust(Guid companyId, Guid id, AdvanceAdjustmentInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await advances.AdjustAsync(Actor, id, b, Key(key), ct);
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("{id:guid}/adjustments/{adjustmentId:guid}/reverse")]
+    public Task<AdvanceAdjustmentView> ReverseAdjustment(Guid companyId, Guid id, Guid adjustmentId, ReasonBody b, CancellationToken ct) =>
+        advances.ReverseAsync(Actor, id, adjustmentId, b.Reason, ct);
+
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
     {
