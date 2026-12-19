@@ -269,6 +269,12 @@ No API or database changes in this step.
 - Tested locally with the same `db` service: backup, change data, restore returned the original rows; with the database stopped the step exited 1 and nothing continued.
 - Rollback for a deploy: restore the dump (`docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < <dump>`), then run the previous image (`pro-erp-api:prev-backup`, `pro-erp-web:prev-backup`, tagged by every deploy).
 
+### Deploy incident on 2026-12-19 and fix
+- The first deploy of PR #10 (main 0886a12) took and verified the database backup (712K, `/opt/pro-erp-predeploy-backups/`), then stopped silently: the deploy script reaches the VPS on stdin (`ssh … bash -s`), and `docker compose exec` (the backup command) read the rest of the script from stdin. Bash saw the end of input and exited 0, so the job showed success. **Nothing was rebuilt and no migration ran**; the site kept serving the previous version. Only the VPS checkout moved to 0886a12.
+- Fix: the remote script is one `{ … }` block, so bash reads all of it before running any of it; the dump's stdin is `/dev/null`; and the job now fails unless the script's last line ("Deploy script completed.") appears in its output.
+- Tested locally by sending the script through `bash -s` on stdin, as ssh does, against a compose project with `db`, `api` and `web`: the old script stopped after the backup (exit 0) and the new wrapper turned that into a failure (exit 1); the new script ran backup, both rebuilds and the live check to completion.
+- Because the VPS checkout is already at 0886a12, an automatic deploy of the fix sees only the workflow file as changed and rebuilds nothing. The API and web are rebuilt with a manual run of the deploy workflow (`target: both`), which takes a fresh backup first.
+
 ### Phase 7 verification (run on 2026-12-19, local)
 - Backend: 395 passed, 0 failed (`dotnet test`, real PostgreSQL), including the two sweep tests.
 - Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP). The first Phase 7 run failed the workforce test once; it is the same failure seen in Phase 5 on a freshly started server. Cause: a real bug. If the timesheet editor opened before the employee list arrived, the form showed the first employee but held none, and saving was refused. Fixed: the empty choice is now shown as "Choose an employee" and filled when the list arrives. The maintenance-plan form had the same pattern and got the same fix.
