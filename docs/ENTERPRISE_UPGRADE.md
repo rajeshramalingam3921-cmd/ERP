@@ -324,6 +324,20 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
   - `QualityStockTests`, 2 tests: hold, availability, refusal to issue held or blocked stock, GRN cancel with an open lot, decided-lot cancel refusal, release, scrap from blocked, supplier return from blocked and its cancellation, manual-lot rejection.
   - E2E `quality-stock.spec.ts`.
 
+### G3 Supplier bank accounts: masked, maker-checker, audited (Implemented)
+- **Model**: `SupplierBankAccount` per supplier, status `Pending → Active / Rejected`, `Active → Superseded`.
+  - At most one pending and one active account per supplier (unique filtered index).
+  - Database checks: IFSC format, account number 6–34 letters or digits, decided fields present once decided, decider ≠ requester.
+  - Guard trigger `rajex_guard_supplier_bank_account`: no deletes, account fields immutable, only the transitions above, an approval is final (`ledger_integrity`).
+- **Permission** `suppliers.bank`: see full account numbers and request changes. Granted to Administrator in existing companies by the migration; new companies also give it to Accountant. Other users with `suppliers.view` see only the last four digits; the server masks, not the screen.
+- **Approval**: a different user with `payments.approve` approves or rejects (reason required). The requester cannot decide their own request (403). Approval supersedes the previous active account in the same transaction.
+- **Audit**: `supplier_bank.requested / approved / rejected`, with the number masked; full numbers are never written to the audit log (tested).
+- **API**: `GET/POST suppliers/{id}/bank-accounts`, `POST .../{bankId}/approve`, `POST .../{bankId}/reject`.
+- **UI**: Suppliers → **Bank** opens current, pending and history, the request form, and Approve/Reject for payment approvers.
+- **Not yet**: supplier payments do not yet print or export the active account (bank-file export is a later item).
+- **Migration** `G3SupplierBank` is additive; verified up → down → up with no pending model changes. Down drops the table, trigger and permission grant, so rolling back loses any bank accounts entered; restore them from the pre-migration backup the deploy takes.
+- **Tests**: `SupplierBankTests` (validation, masking per permission, maker-checker on approve and reject, supersede, history, DB guard, audit has no full numbers); E2E `supplier-bank.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).

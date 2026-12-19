@@ -12320,6 +12320,98 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierBankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_name");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)")
+                        .HasColumnName("account_number");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("branch_name");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("Ifsc")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("ifsc");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid?>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_bank_accounts");
+
+                    b.HasIndex("SupplierId", "Status")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_bank_accounts_supplier_id_status")
+                        .HasFilter("status IN ('Pending', 'Active')");
+
+                    b.HasIndex("CompanyId", "SupplierId", "RequestedAt")
+                        .HasDatabaseName("ix_supplier_bank_accounts_company_id_supplier_id_requested_at");
+
+                    b.ToTable("supplier_bank_accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_bank_accounts", "ifsc ~ '^[A-Z]{4}0[A-Z0-9]{6}$' AND account_number ~ '^[0-9A-Z]{6,34}$' AND (status = 'Pending' OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)) AND (decided_by IS NULL OR decided_by <> requested_by)");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -20288,6 +20380,23 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TdsSectionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_suppliers_tds_sections_tds_section_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierBankAccount", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_bank_accounts_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_bank_accounts_suppliers_supplier_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Purchasing.SupplierDebitNote", b =>

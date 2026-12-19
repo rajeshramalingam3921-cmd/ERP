@@ -48,6 +48,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<SupplierBankAccount> SupplierBankAccounts => Set<SupplierBankAccount>();
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
     public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
@@ -383,6 +384,24 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
 
     private static void ConfigurePurchasing(ModelBuilder m)
     {
+        m.Entity<SupplierBankAccount>(e =>
+        {
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.RequestedAt });
+            // At most one pending request and one active account per supplier.
+            e.HasIndex(x => new { x.SupplierId, x.Status }).IsUnique().HasFilter("status IN ('Pending', 'Active')");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.AccountName).HasMaxLength(200);
+            e.Property(x => x.AccountNumber).HasMaxLength(34);
+            e.Property(x => x.Ifsc).HasMaxLength(11);
+            e.Property(x => x.BankName).HasMaxLength(200);
+            e.Property(x => x.BranchName).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("ck_supplier_bank_accounts",
+                "ifsc ~ '^[A-Z]{4}0[A-Z0-9]{6}$' AND account_number ~ '^[0-9A-Z]{6,34}$' AND (status = 'Pending' OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)) AND (decided_by IS NULL OR decided_by <> requested_by)"));
+        });
         m.Entity<Supplier>(e =>
         {
             e.Property(x => x.GstTreatment).HasConversion<string>().HasMaxLength(20);

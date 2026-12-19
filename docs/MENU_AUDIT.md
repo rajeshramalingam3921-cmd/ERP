@@ -10,6 +10,7 @@
 > **Update log.** This audit records the state at `0b1112e`. Gaps closed since then are listed in `docs/ENTERPRISE_UPGRADE.md`, section 11. So far:
 > - G1: the deploy now waits for API health.
 > - G2: quality stock: hold, block, release. This closes the P1 items "Quality hold and quarantine", "Usage decision → stock" and "Rejected material".
+> - G3: supplier bank accounts (masked, `suppliers.bank`, second-person approval, audited). This closes P1-b "Vendor bank details".
 
 ### How to read the status labels
 
