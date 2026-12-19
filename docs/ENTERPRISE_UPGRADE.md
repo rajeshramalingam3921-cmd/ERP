@@ -45,7 +45,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 1. **CI was red on `main`.** The `frontend` job failed at type check: the landing and login pages import images, and their type declarations come from the git-ignored `next-env.d.ts`, so a fresh checkout could not type-check. Because of that the `e2e` and `deploy` jobs were skipped. Fixed here with `src/types/static-assets.d.ts`.
 2. **The new login page broke every end-to-end test.** The "Show password" button's label also matches `getByLabel("Password")`. Fixed in the tests with an exact label match; the page itself is right.
 3. **The landing-page test had an ambiguous locator** ("AI & AUTOMATION" matched three elements). Fixed.
-4. **Every merge to `main` deploys to the VPS** (`deploy-vps.yml` runs on push to `main` for `frontend/**` and `backend/**`), and it does not wait for CI. That is how the red build above was deployed. Recommendation: make the deploy job depend on a green CI run, or deploy only on tags. Until then, **merging to `main` is a production deployment** and needs explicit approval.
+4. **Every push to `main` deployed to the VPS without waiting for CI**, which is how the red build above reached production. Fixed: `deploy-vps.yml` now starts only when the CI workflow finishes successfully for a push to `main`, and deploys exactly the commit CI tested (it refuses a commit that is not on `main`). A manual run still deploys the latest `main`. Merging to `main` is still a production deployment and needs explicit approval.
 
 ## 4. Plan
 
