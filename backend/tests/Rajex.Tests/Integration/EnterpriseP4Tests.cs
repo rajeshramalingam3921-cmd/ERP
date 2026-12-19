@@ -123,4 +123,92 @@ public class EnterpriseP4Tests(ApiFixture fx)
         Assert.Equal("confirmation.order_status", (await prod.PostAsync($"{m}/orders/{order}/confirmations", new { workCentreId = asm, confirmationDate = "2026-05-12",
             goodQuantity = 1m, scrapQuantity = 0m, reworkQuantity = 0m, setupMinutes = 0m, runMinutes = 1m, downtimeMinutes = 0m })).Code);
     }
+
+    [Fact]
+    public async Task Incoming_inspection_decision_ncr_with_capa_and_gauge_calibration()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var qa = (await co.UserAsync("Quality")).Api;
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        var q = $"{co.Base}/quality";
+        var nos = Id(Ok(await co.Admin.GetAsync($"{co.Base}/units")).AsArray().Single(u => S(u!, "code") == "NOS")!);
+        var item = Id(Created(await co.Admin.PostAsync($"{co.Base}/items", new { code = "BRG", name = "Bearing 6204", unitId = nos, type = "Stock", hsnCode = "8482", gstRate = 18m })));
+        var supplier = await co.SupplierAsync(code: "BRGSUP", registered: true);
+        var po = Created(await co.Admin.PostAsync($"{co.Base}/purchase-orders", new { branchId = co.HeadOffice, supplierId = supplier, orderDate = "2026-05-02",
+            lines = new[] { new { itemId = item, description = "Bearing", accountId = co.Accounts["1140"], quantity = 100m, uom = "NOS", rate = 50m, gstRate = 18m } } }));
+        var sub = Ok(await co.Admin.PostAsync($"{co.Base}/purchase-orders/{Id(po)}/submit"));
+        if (S(sub, "status") == "PendingApproval") Ok(await (await co.UserAsync("Approver")).Api.PostAsync($"{co.Base}/purchase-orders/{Id(po)}/approve"));
+        var poFull = Ok(await co.Admin.GetAsync($"{co.Base}/purchase-orders/{Id(po)}"));
+        var wh = Id(Ok(await co.Admin.GetAsync($"{co.Base}/warehouses")).AsArray().Single(w => S(w!, "code") == "MAIN")!);
+        var grn = Created(await co.Admin.PostAsync($"{co.Base}/goods-receipts", new { purchaseOrderId = Id(po), receiptDate = "2026-05-05", warehouseId = wh,
+            lines = new[] { new { purchaseOrderLineId = Id(poFull["lines"]![0]!), quantity = 100m } } }));
+        Ok(await co.Admin.PostAsync($"{co.Base}/goods-receipts/{Id(grn)}/post"));
+
+        // Plan: bore diameter 19.99–20.01 mm and a visual pass/fail check.
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsync($"{q}/plans/{item}", new { characteristics = Array.Empty<object>() })).Status);
+        Assert.Equal("inspection.limits", (await qa.PutAsync($"{q}/plans/{item}", new { characteristics = new[] {
+            new { name = "Bore", kind = "Measured", lowerLimit = (decimal?)20.01m, upperLimit = (decimal?)19.99m, unit = "mm" } } })).Code);
+        Ok(await qa.PutAsync($"{q}/plans/{item}", new { characteristics = new object[] {
+            new { name = "Bore", kind = "Measured", lowerLimit = 19.99m, upperLimit = 20.01m, unit = "mm" }, new { name = "Visual", kind = "PassFail" } } }));
+
+        object Lot(decimal qty) => new { origin = "Incoming", itemId = item, goodsReceiptId = Id(grn), quantity = qty, sampleSize = Math.Min(5m, qty), inspectionDate = "2026-05-06" };
+        Assert.Equal("inspection.receipt_quantity", (await qa.PostAsync($"{q}/lots", Lot(101m))).Code);
+        var lot = Created(await qa.PostAsync($"{q}/lots", Lot(100m)));
+        Assert.Equal("inspection.receipt_quantity", (await qa.PostAsync($"{q}/lots", Lot(1m))).Code); // all 100 already in a lot
+        Assert.StartsWith("QL/", S(lot, "number"));
+        var chars = lot["characteristics"]!.AsArray();
+        Assert.Equal(2, chars.Count);
+        Guid C(string name) => Id(chars.Single(c => S(c!, "name") == name)!);
+
+        Assert.Equal("inspection.pending", (await qa.PostAsync($"{q}/lots/{Id(lot)}/decision", new { acceptedQuantity = 100m, rejectedQuantity = 0m })).Code);
+        var recorded = Ok(await qa.PutAsync($"{q}/lots/{Id(lot)}/results", new { results = new object[] {
+            new { characteristicId = C("Bore"), measuredValue = 20.03m }, new { characteristicId = C("Visual"), passed = true } } }));
+        Assert.Equal(1, recorded["failed"]!.GetValue<int>());
+        Assert.Equal("inspection.deviation_note", (await qa.PostAsync($"{q}/lots/{Id(lot)}/decision", new { acceptedQuantity = 90m, rejectedQuantity = 10m })).Code);
+        Assert.Equal("inspection.decision_quantity", (await qa.PostAsync($"{q}/lots/{Id(lot)}/decision", new { acceptedQuantity = 90m, rejectedQuantity = 5m, note = "x" })).Code);
+        var decided = Ok(await qa.PostAsync($"{q}/lots/{Id(lot)}/decision", new { acceptedQuantity = 90m, rejectedQuantity = 10m, note = "90 re-measured in tolerance" }));
+        Assert.Equal("PartiallyAccepted", S(decided, "status"));
+        Assert.Equal("inspection.decided", (await qa.PutAsync($"{q}/lots/{Id(lot)}/results", new { results = Array.Empty<object>() })).Code);
+
+        // NCR from the lot picks up the item and the supplier.
+        var ncr = Created(await qa.PostAsync($"{q}/ncrs", new { inspectionLotId = Id(lot), quantity = 10m, reportedDate = "2026-05-06", title = "Oversize bore", severity = "Major" }));
+        Assert.Equal("BRG", S(ncr, "itemCode"));
+        Assert.Equal(supplier, ncr["supplierId"]!.GetValue<Guid>());
+        var nid = Id(ncr);
+        Assert.Equal("ncr.root_cause", (await qa.PostAsync($"{q}/ncrs/{nid}/close", new { })).Code);
+        Ok(await qa.PutAsync($"{q}/ncrs/{nid}", new { severity = "Major", disposition = "ReturnToSupplier", rootCause = "Supplier grinding wheel worn" }));
+        Assert.Equal("ncr.no_corrective_action", (await qa.PostAsync($"{q}/ncrs/{nid}/close", new { })).Code);
+        var withAction = Ok(await qa.PostAsync($"{q}/ncrs/{nid}/actions", new { kind = "Corrective", description = "Supplier to replace wheel and 100% check", owner = "Supplier QA", dueDate = "2026-01-01" }));
+        Assert.True(withAction["actions"]![0]!["overdue"]!.GetValue<bool>());
+        Assert.Equal("ncr.open_actions", (await qa.PostAsync($"{q}/ncrs/{nid}/close", new { })).Code);
+        var aid = Id(withAction["actions"]![0]!);
+        Ok(await qa.PostAsync($"{q}/ncrs/{nid}/actions/{aid}/complete", new { outcome = "New wheel fitted, certificate received" }));
+        var closed = Ok(await qa.PostAsync($"{q}/ncrs/{nid}/close", new { note = "Verified on next lot" }));
+        Assert.Equal("Closed", S(closed, "status"));
+        Assert.Equal("ncr.closed", (await qa.PostAsync($"{q}/ncrs/{nid}/actions", new { kind = "Preventive", description = "late" })).Code);
+
+        // Gauges: new gauges are due until calibrated; a fail takes them out of calibration.
+        var gauge = Ok(await qa.PostAsync($"{q}/gauges", new { code = "MIC-01", name = "Micrometer 0-25", intervalDays = 180 }));
+        Assert.True(gauge["due"]!.GetValue<bool>());
+        var passed = Ok(await qa.PostAsync($"{q}/gauges/{Id(gauge)}/calibrations", new { calibrationDate = DateTime.UtcNow.ToString("yyyy-MM-dd"), passed = true, certificateNo = "CAL-778" }));
+        Assert.Equal("Active", S(passed, "status"));
+        Assert.False(passed["due"]!.GetValue<bool>());
+        var failed = Ok(await qa.PostAsync($"{q}/gauges/{Id(gauge)}/calibrations", new { calibrationDate = DateTime.UtcNow.ToString("yyyy-MM-dd"), passed = false }));
+        Assert.Equal("OutOfCalibration", S(failed, "status"));
+        Assert.True(failed["due"]!.GetValue<bool>());
+        Assert.Equal(2, failed["history"]!.AsArray().Count);
+
+        var summary = Ok(await viewer.GetAsync($"{q}/summary?from=2026-05-01&to=2026-05-31"));
+        Assert.Equal(90m, D(summary, "acceptancePercent"));
+        Assert.Equal(10m, D(summary["suppliers"]![0]!, "rejectPercent"));
+        Assert.Equal(1, summary["suppliers"]![0]!["ncrs"]!.GetValue<int>());
+        Assert.Equal(1, summary["gaugesDue"]!.GetValue<int>());
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE inspection_lots SET accepted_quantity = 100, rejected_quantity = 0 WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("id", Id(lot));
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
+    }
 }
+

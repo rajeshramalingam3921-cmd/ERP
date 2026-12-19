@@ -29,3 +29,39 @@ export type ShopFloorReport = {
     performancePercent: number | null; qualityPercent: number | null; oeePercent: number | null; downtime: DowntimeByReason[] }[];
 };
 export const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n.toFixed(1)}%`);
+
+export type CharacteristicKind = "Measured" | "PassFail";
+export type CharacteristicInput = { name: string; kind: CharacteristicKind; lowerLimit: number | null; upperLimit: number | null; unit: string | null };
+export type InspectionPlan = { itemId: string; itemCode: string; itemName: string; characteristics: CharacteristicInput[] };
+export type InspectionStatus = "Open" | "Accepted" | "PartiallyAccepted" | "Rejected";
+export const LOT_STATUS: Record<InspectionStatus, { label: string; tone: "neutral" | "good" | "warn" | "bad" | "info" }> = {
+  Open: { label: "Open", tone: "info" }, Accepted: { label: "Accepted", tone: "good" }, PartiallyAccepted: { label: "Partly accepted", tone: "warn" }, Rejected: { label: "Rejected", tone: "bad" },
+};
+export type InspectionLot = {
+  id: string; number: string | null; branchId: string; origin: "Incoming" | "InProcess" | "Final" | "Other"; goodsReceiptId: string | null; receiptNumber: string | null;
+  productionOrderId: string | null; productionOrderNumber: string | null; itemId: string; itemCode: string; itemName: string; quantity: number; sampleSize: number;
+  inspectionDate: string; status: InspectionStatus; acceptedQuantity: number; rejectedQuantity: number; decisionNote: string | null; decidedAt: string | null; notes: string | null;
+  failed: number; pending: number; nonConformanceIds: string[];
+  characteristics: { id: string; lineNo: number; name: string; kind: CharacteristicKind; lowerLimit: number | null; upperLimit: number | null; unit: string | null;
+    measuredValue: number | null; passed: boolean | null; result: "Pending" | "Pass" | "Fail"; remarks: string | null }[];
+};
+export type NcrStatus = "Open" | "Closed" | "Cancelled";
+export const NCR_DISPOSITIONS = ["None", "UseAsIs", "Rework", "Scrap", "ReturnToSupplier"] as const;
+export const DISPOSITION_LABEL: Record<string, string> = { None: "Not decided", UseAsIs: "Use as is", Rework: "Rework", Scrap: "Scrap", ReturnToSupplier: "Return to supplier" };
+export type Ncr = {
+  id: string; number: string | null; branchId: string; inspectionLotId: string | null; lotNumber: string | null; itemId: string | null; itemCode: string | null;
+  supplierId: string | null; supplierName: string | null; quantity: number | null; reportedDate: string; title: string; description: string | null;
+  severity: "Minor" | "Major" | "Critical"; status: NcrStatus; disposition: (typeof NCR_DISPOSITIONS)[number]; rootCause: string | null; closureNote: string | null;
+  closedAt: string | null; createdAt: string;
+  actions: { id: string; lineNo: number; kind: "Corrective" | "Preventive"; description: string; owner: string | null; dueDate: string | null; status: "Open" | "Done"; outcome: string | null; completedAt: string | null; overdue: boolean }[];
+};
+export type Gauge = {
+  id: string; code: string; name: string; location: string | null; intervalDays: number; lastCalibrated: string | null; nextDue: string | null;
+  status: "Active" | "OutOfCalibration" | "Retired"; due: boolean; notes: string | null;
+  history: { id: string; calibrationDate: string; passed: boolean; certificateNo: string | null; performedBy: string | null; notes: string | null }[];
+};
+export type QualitySummary = {
+  openLots: number; lotsDecided: number; acceptedQuantity: number; rejectedQuantity: number; acceptancePercent: number | null; openNcrs: number; overdueActions: number; gaugesDue: number;
+  suppliers: { supplierId: string; supplierName: string; lots: number; accepted: number; rejected: number; rejectPercent: number | null; ncrs: number }[];
+};
+export const SEVERITY_TONE = { Minor: "neutral", Major: "warn", Critical: "bad" } as const;

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
+using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Manufacturing;
 
 namespace Rajex.Api.Controllers;
@@ -36,4 +37,61 @@ public class ShopFloorController(ShopFloorService svc) : PurchasingControllerBas
     [HttpGet("shop-floor")]
     public Task<ShopFloorReport> ShopFloor(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? branchId, CancellationToken ct) =>
         svc.PerformanceAsync(Actor, from, to, branchId, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/quality")]
+public class QualityController(Rajex.Infrastructure.Services.Quality.QualityService svc) : PurchasingControllerBase
+{
+    [HttpGet("plans/{itemId:guid}")] public Task<Rajex.Infrastructure.Services.Quality.InspectionPlanView> Plan(Guid companyId, Guid itemId, CancellationToken ct) => svc.PlanAsync(Actor, itemId, ct);
+    [HttpPut("plans/{itemId:guid}")]
+    public Task<Rajex.Infrastructure.Services.Quality.InspectionPlanView> SavePlan(Guid companyId, Guid itemId, Rajex.Infrastructure.Services.Quality.InspectionPlanInput b, CancellationToken ct) =>
+        svc.SavePlanAsync(Actor, itemId, b, ct);
+
+    [HttpGet("lots")]
+    public Task<Paged<Rajex.Infrastructure.Services.Quality.InspectionLotView>> Lots(Guid companyId, [FromQuery] Rajex.Domain.Quality.InspectionStatus? status, [FromQuery] Guid? itemId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) => svc.LotsAsync(Actor, status, itemId, new PageRequest(page, pageSize), ct);
+    [HttpGet("lots/{id:guid}")] public Task<Rajex.Infrastructure.Services.Quality.InspectionLotView> Lot(Guid companyId, Guid id, CancellationToken ct) => svc.LotAsync(Actor, id, ct);
+    [HttpPost("lots")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Quality.InspectionLotView>> CreateLot(Guid companyId, Rajex.Infrastructure.Services.Quality.InspectionLotInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateLotAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Lot), companyId, v.Id, v, replayed);
+    }
+    [HttpPut("lots/{id:guid}/results")]
+    public Task<Rajex.Infrastructure.Services.Quality.InspectionLotView> Results(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.ResultsInput b, CancellationToken ct) =>
+        svc.RecordResultsAsync(Actor, id, b, ct);
+    [HttpPost("lots/{id:guid}/decision")]
+    public Task<Rajex.Infrastructure.Services.Quality.InspectionLotView> Decide(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.DecisionInput b, CancellationToken ct) =>
+        svc.DecideAsync(Actor, id, b, ct);
+
+    [HttpGet("ncrs")] public Task<List<Rajex.Infrastructure.Services.Quality.NcrView>> Ncrs(Guid companyId, [FromQuery] Rajex.Domain.Quality.NcrStatus? status, CancellationToken ct) => svc.NcrsAsync(Actor, status, ct);
+    [HttpGet("ncrs/{id:guid}")] public Task<Rajex.Infrastructure.Services.Quality.NcrView> Ncr(Guid companyId, Guid id, CancellationToken ct) => svc.NcrAsync(Actor, id, ct);
+    [HttpPost("ncrs")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Quality.NcrView>> CreateNcr(Guid companyId, Rajex.Infrastructure.Services.Quality.NcrInput b, CancellationToken ct)
+    {
+        var v = await svc.CreateNcrAsync(Actor, b, ct);
+        return Created(nameof(Ncr), companyId, v.Id, v, false);
+    }
+    [HttpPut("ncrs/{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Quality.NcrView> UpdateNcr(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.NcrUpdateInput b, CancellationToken ct) => svc.UpdateNcrAsync(Actor, id, b, ct);
+    [HttpPost("ncrs/{id:guid}/actions")]
+    public Task<Rajex.Infrastructure.Services.Quality.NcrView> AddAction(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.CapaInput b, CancellationToken ct) => svc.AddActionAsync(Actor, id, b, ct);
+    [HttpPost("ncrs/{id:guid}/actions/{actionId:guid}/complete")]
+    public Task<Rajex.Infrastructure.Services.Quality.NcrView> CompleteAction(Guid companyId, Guid id, Guid actionId, Rajex.Infrastructure.Services.Quality.CapaDoneInput b, CancellationToken ct) =>
+        svc.CompleteActionAsync(Actor, id, actionId, b, ct);
+    [HttpPost("ncrs/{id:guid}/close")]
+    public Task<Rajex.Infrastructure.Services.Quality.NcrView> CloseNcr(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.CloseNcrInput b, CancellationToken ct) => svc.CloseNcrAsync(Actor, id, b, ct);
+    [HttpPost("ncrs/{id:guid}/cancel")]
+    public Task<Rajex.Infrastructure.Services.Quality.NcrView> CancelNcr(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelNcrAsync(Actor, id, b.Reason, ct);
+
+    [HttpGet("gauges")] public Task<List<Rajex.Infrastructure.Services.Quality.GaugeView>> Gauges(Guid companyId, CancellationToken ct) => svc.GaugesAsync(Actor, ct);
+    [HttpPost("gauges")] public Task<Rajex.Infrastructure.Services.Quality.GaugeView> CreateGauge(Guid companyId, Rajex.Infrastructure.Services.Quality.GaugeInput b, CancellationToken ct) => svc.SaveGaugeAsync(Actor, null, b, ct);
+    [HttpPut("gauges/{id:guid}")] public Task<Rajex.Infrastructure.Services.Quality.GaugeView> UpdateGauge(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.GaugeInput b, CancellationToken ct) => svc.SaveGaugeAsync(Actor, id, b, ct);
+    [HttpPost("gauges/{id:guid}/calibrations")]
+    public Task<Rajex.Infrastructure.Services.Quality.GaugeView> Calibrate(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.CalibrationInput b, CancellationToken ct) => svc.CalibrateAsync(Actor, id, b, ct);
+
+    [HttpGet("summary")]
+    public Task<Rajex.Infrastructure.Services.Quality.QualitySummary> Summary(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) => svc.SummaryAsync(Actor, from, to, ct);
 }

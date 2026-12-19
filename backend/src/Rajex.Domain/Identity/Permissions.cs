@@ -141,7 +141,7 @@ public static class Permissions
             CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit, BudgetView, BudgetManage, BankView, BankReconcile],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
             SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView, BudgetView, BudgetApprove, BankView],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView, BankView],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView, BankView, QualityView, MaintenanceView],
         ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate, InventoryView],
         ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer],
         ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],

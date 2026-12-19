@@ -106,3 +106,83 @@ test("shop floor: routing, confirmations with downtime, variance and OEE", async
   await expect(page.getByRole("cell", { name: "Changeover" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/shop-floor.png`, fullPage: true });
 });
+
+test("quality: inspection plan, in-process lot, decision with deviation, NCR with CAPA to closure, gauge", async ({ page }) => {
+  const code = `QM${Date.now().toString(36).toUpperCase()}`;
+  const companyId = await newCompany(page, code, "E2E Quality");
+  const call = await apiClient(page.request, companyId);
+  const nos = (await call("GET", "/units")).find((u: { code: string }) => u.code === "NOS").id;
+  await call("POST", "/items", { code: "SHAFT", name: "Drive shaft", unitId: nos, type: "Stock", hsnCode: "8483", gstRate: 18 });
+  await page.reload();
+
+  // Plan: length 99.5–100.5 mm and a visual check.
+  await nav(page, "Inspection plans").click();
+  await page.getByLabel("Item").selectOption({ label: "SHAFT · Drive shaft" });
+  await page.getByRole("button", { name: "Add characteristic" }).click();
+  await page.getByLabel("Characteristic 1 name").fill("Length");
+  await page.getByLabel("Characteristic 1 lower limit").fill("99.5");
+  await page.getByLabel("Characteristic 1 upper limit").fill("100.5");
+  await page.getByLabel("Characteristic 1 unit").fill("mm");
+  await page.getByRole("button", { name: "Add characteristic" }).click();
+  await page.getByLabel("Characteristic 2 name").fill("Visual");
+  await page.getByLabel("Characteristic 2 kind").selectOption("PassFail");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByText("Inspection plan saved.")).toBeVisible();
+
+  // Lot of 20, length out of tolerance.
+  await nav(page, "Inspection lots").click();
+  await page.getByRole("button", { name: "New inspection lot" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Origin").selectOption("Other");
+  await dlg.getByLabel("Item").selectOption({ label: "SHAFT · Drive shaft" });
+  await dlg.getByLabel("Lot quantity").fill("20");
+  await dlg.getByLabel("Sample size").fill("5");
+  await dlg.getByRole("button", { name: "Create lot" }).click();
+  await expect(page.getByRole("heading", { name: /^Inspection lot QL\/HO\// })).toBeVisible();
+  await page.getByLabel("Length measured").fill("100.8");
+  await page.getByLabel("Visual result").selectOption("true");
+  await page.getByRole("button", { name: "Save results" }).click();
+  await expect(page.getByText("Results saved.")).toBeVisible();
+  await expect(page.locator(".badge", { hasText: "Fail" })).toBeVisible();
+  await page.getByLabel("Accepted quantity").fill("15");
+  await page.getByLabel("Rejected quantity").fill("5");
+  await page.getByRole("button", { name: "Record decision" }).click();
+  await expect(page.getByText(/explain why any quantity is accepted/)).toBeVisible();
+  await page.getByLabel(/^Note/).fill("15 re-measured within tolerance");
+  await page.getByRole("button", { name: "Record decision" }).click();
+  await expect(page.getByText("Partly accepted")).toBeVisible();
+
+  // NCR → root cause, disposition, corrective action → close.
+  await page.getByRole("button", { name: "Raise non-conformance" }).click();
+  await expect(page.getByRole("heading", { name: /^NCR\/HO\/.*SHAFT: failed Length/ })).toBeVisible();
+  await page.getByLabel("Disposition").selectOption("Rework");
+  await page.getByLabel("Root cause").fill("Stop collar set 0.3 mm long");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.getByLabel("Action description").fill("Reset stop collar and add first-off check");
+  await page.getByLabel("Action owner").fill("Line lead");
+  await page.getByRole("button", { name: "Add action" }).click();
+  await expect(page.getByText("Action added.")).toBeVisible();
+  await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Collar reset, first-off check added to routing card");
+  await page.getByRole("dialog").getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByText("Action completed.")).toBeVisible();
+  await page.getByRole("button", { name: "Close non-conformance" }).click();
+  await expect(page.getByText("Non-conformance closed.")).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/ncr.png`, fullPage: true });
+
+  // Gauge: due until calibrated.
+  await nav(page, "Gauges & calibration").click();
+  await page.getByRole("button", { name: "New gauge" }).click();
+  await page.getByRole("dialog").getByLabel("Code").fill("VC-01");
+  await page.getByRole("dialog").getByLabel("Name").fill("Vernier caliper");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Out of calibration")).toBeVisible();
+  await page.getByRole("button", { name: "Record calibration" }).click();
+  await page.getByRole("dialog").getByLabel("Certificate number").fill("CAL-2026-11");
+  await page.getByRole("dialog").getByRole("button", { name: "Record" }).click();
+  await expect(page.getByText("In calibration")).toBeVisible();
+
+  await nav(page, "Quality overview").click();
+  await expect(page.getByText("Open non-conformances")).toBeVisible();
+});
