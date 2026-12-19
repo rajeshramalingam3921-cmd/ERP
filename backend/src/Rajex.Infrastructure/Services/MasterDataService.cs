@@ -9,7 +9,7 @@ namespace Rajex.Infrastructure.Services;
 
 public record BranchInput(string Code, string Name, string? Gstin, string? StateCode, string? Address, bool IsActive = true);
 public record DepartmentInput(string Code, string Name, bool IsActive = true);
-public record CostCentreInput(string Code, string Name, bool IsProfitCentre, bool IsActive = true);
+public record CostCentreInput(string Code, string Name, bool IsProfitCentre, bool IsActive = true, Guid? ProfitCentreId = null);
 public record AccountInput(string Code, string Name, AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, string? Description, bool IsActive = true,
     CashFlowCategory? CashFlowCategory = null);
 
@@ -73,10 +73,12 @@ public class MasterDataService(RajexDbContext db, AuditWriter audit)
         var code = input.Code.Trim().ToUpperInvariant();
         if (await db.CostCentres.AnyAsync(c => c.CompanyId == actor.CompanyId && c.Code == code && c.Id != id, ct))
             throw new ConflictException("costcentre.duplicate_code", $"Cost centre code '{code}' is already used.");
+        if (input.ProfitCentreId is { } pcId && !await db.ProfitCentres.AnyAsync(p => p.Id == pcId && p.CompanyId == actor.CompanyId && p.IsActive, ct))
+            throw new BusinessRuleException("costcentre.profit_centre", "The profit centre was not found or is inactive.");
         CostCentre c;
         if (id is null) { c = new CostCentre { CompanyId = actor.CompanyId }; db.CostCentres.Add(c); }
         else c = await db.CostCentres.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct) ?? throw new NotFoundException("Cost centre not found.");
-        c.Code = code; c.Name = input.Name.Trim(); c.IsProfitCentre = input.IsProfitCentre; c.IsActive = input.IsActive;
+        c.Code = code; c.Name = input.Name.Trim(); c.IsProfitCentre = input.IsProfitCentre; c.IsActive = input.IsActive; c.ProfitCentreId = input.ProfitCentreId;
         audit.Add(actor.CompanyId, id is null ? "costcentre.created" : "costcentre.updated", nameof(CostCentre), c.Id, input);
         await db.SaveChangesAsync(ct);
         return c;

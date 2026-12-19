@@ -62,7 +62,7 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
     public async Task<JournalView> Reverse(Guid companyId, Guid id, ReverseBody b, CancellationToken ct) => await ViewAsync(await journals.ReverseAsync(Actor, id, b.ReversalDate, b.Reason, ct), ct);
 
     private static JournalInput Map(JournalBody b) => new(b.BranchId, b.JournalDate, b.Narration, b.Reference, b.Type,
-        b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId)).ToList());
+        b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId, l.InternalOrderId)).ToList());
 
     private async Task<JournalView> ViewAsync(Journal j, CancellationToken ct)
     {
@@ -81,6 +81,6 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
             j.SubmittedBy, j.SubmittedAt, j.ApprovedBy, N(j.ApprovedBy), j.ApprovedAt, j.PostedBy, N(j.PostedBy), j.PostedAt,
             j.Lines.OrderBy(l => l.LineNo).Select(l => new JournalLineView(l.Id, l.LineNo, l.AccountId, accounts[l.AccountId].Code, accounts[l.AccountId].Name,
                 l.CostCentreId, l.Debit, l.Credit, l.Description, l.PartyType, l.PartyId,
-                l.PartyId is { } pid ? parties.GetValueOrDefault(pid) : null)).ToList());
+                l.PartyId is { } pid ? parties.GetValueOrDefault(pid) : null, l.InternalOrderId)).ToList());
     }
 }

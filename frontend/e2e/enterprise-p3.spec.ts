@@ -8,7 +8,7 @@ const shots = process.env.E2E_SCREENSHOTS;
 const code = `PC${Date.now().toString(36).toUpperCase()}`;
 const nav = (page: Page, name: string) => page.getByRole("complementary").getByRole("link", { name, exact: true });
 
-test("purchase contract: agree, activate, release by PO at the contract rate", async ({ page }) => {
+async function newCompany(page: Page, companyCode: string, name: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
@@ -16,12 +16,16 @@ test("purchase contract: agree, activate, release by PO at the contract rate", a
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto("/companies");
   await page.getByRole("button", { name: "New company" }).click();
-  await page.getByRole("textbox", { name: /^Code/ }).fill(code);
-  await page.getByLabel("Display name").fill(`E2E Contracts ${code}`);
+  await page.getByRole("textbox", { name: /^Code/ }).fill(companyCode);
+  await page.getByLabel("Display name").fill(`${name} ${companyCode}`);
   await page.getByRole("textbox", { name: /GST state code/ }).fill("33");
   await page.getByLabel("Require a second person").uncheck();
   await page.getByRole("button", { name: "Create company" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+}
+
+test("purchase contract: agree, activate, release by PO at the contract rate", async ({ page }) => {
+  await newCompany(page, code, "E2E Contracts");
 
   await nav(page, "Company setup").click();
   await page.getByLabel("Require approval for purchase requisitions and orders").uncheck();
@@ -76,4 +80,62 @@ test("purchase contract: agree, activate, release by PO at the contract rate", a
   await expect(lines.getByRole("row", { name: /MS sheet 2mm/ })).toContainText("60");
   await expect(page.getByRole("link", { name: /^PO\/HO\// })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/purchase-contract.png`, fullPage: true });
+});
+
+test("controlling: profit centre P&L and an internal order collecting a journal", async ({ page }) => {
+  await newCompany(page, `CO${Date.now().toString(36).toUpperCase()}`, "E2E Controlling");
+
+  await nav(page, "Profit centres").click();
+  await page.getByRole("button", { name: "New profit centre" }).click();
+  await page.getByLabel("Code").fill("SOUTH");
+  await page.getByLabel("Name").fill("Southern region");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("cell", { name: "Southern region" })).toBeVisible();
+
+  // A cost centre reporting to the profit centre.
+  await nav(page, "Company setup").click();
+  await page.getByRole("tab", { name: "Cost centres" }).click();
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByLabel("Code").fill("CHN");
+  await page.getByLabel("Name").fill("Chennai depot");
+  await page.getByLabel("Reports to profit centre").selectOption({ label: "SOUTH · Southern region" });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("row", { name: /CHN/ })).toContainText("SOUTH");
+
+  // An internal order with a budget; postings need it released.
+  await nav(page, "Internal orders").click();
+  await page.getByRole("button", { name: "New internal order" }).click();
+  await page.getByLabel("Order code").fill("EXPO26");
+  await page.getByLabel("Order name").fill("Trade expo stall");
+  await page.getByLabel("Order type").selectOption("Marketing");
+  await page.getByLabel("Budget").fill("10000");
+  await page.getByRole("button", { name: "Create order" }).click();
+  await expect(page.getByRole("heading", { name: "EXPO26 · Trade expo stall" })).toBeVisible();
+  await page.getByRole("button", { name: "Release" }).click();
+  await expect(page.getByText(/Released — journals can now post/)).toBeVisible();
+
+  await nav(page, "Journals").click();
+  await page.getByRole("button", { name: "New journal" }).click();
+  await page.getByLabel("Narration").fill("Expo stall rent");
+  await page.getByLabel("Line 1 account").selectOption({ label: "5400 · Rent" });
+  await page.getByLabel("Line 1 cost centre").selectOption({ label: "CHN" });
+  await page.getByLabel("Line 1 internal order").selectOption({ label: "EXPO26" });
+  await page.getByLabel("Line 1 debit").fill("7500");
+  await page.getByLabel("Line 2 account").selectOption({ label: "1121 · Primary Bank Account" });
+  await page.getByRole("button", { name: "Balance the entry" }).click();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.getByText("Journal posted to the ledger.")).toBeVisible();
+
+  await nav(page, "Internal orders").click();
+  const row = page.getByRole("row", { name: /EXPO26/ });
+  await expect(row).toContainText("7,500.00");
+  await expect(row).toContainText("2,500.00");
+  await expect(row).toContainText("75.0%");
+
+  await nav(page, "Profit centre P&L").click();
+  await page.getByLabel("From").fill("2020-01-01");
+  await expect(page.getByRole("row", { name: /SOUTH/ })).toContainText("7,500.00");
+  await expect(page.getByRole("row", { name: /SOUTH/ })).toContainText("CHN");
+  if (shots) await page.screenshot({ path: `${shots}/profit-centre-pnl.png`, fullPage: true });
 });

@@ -50,6 +50,8 @@ public class JournalLine
     public int LineNo { get; set; }
     public Guid AccountId { get; set; }
     public Guid? CostCentreId { get; set; }
+    /// <summary>Internal order collecting this cost or revenue (must be Released when posted).</summary>
+    public Guid? InternalOrderId { get; set; }
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }
     public string? Description { get; set; }

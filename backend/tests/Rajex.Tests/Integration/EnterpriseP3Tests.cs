@@ -204,4 +204,114 @@ public class EnterpriseP3Tests(ApiFixture fx)
         var hr = (await co.UserAsync("HR")).Api;
         Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync($"{co.Base}/purchase-contracts")).Status);
     }
+
+    private static async Task<ApiResult> JournalAsync(CompanyCtx co, string date, Guid? cc, Guid? order, decimal amount, string expense = "5800", bool post = true, bool orderOnBank = false)
+    {
+        var isIncome = expense == "4100";
+        var r = await co.Admin.PostAsync($"{co.Base}/journals", new
+        {
+            branchId = co.HeadOffice, journalDate = date, narration = "Controlling test", type = "Manual",
+            lines = new object[]
+            {
+                new { accountId = co.Accounts[expense], debit = isIncome ? 0m : amount, credit = isIncome ? amount : 0m, costCentreId = cc, internalOrderId = order },
+                new { accountId = co.Accounts["1121"], debit = isIncome ? amount : 0m, credit = isIncome ? 0m : amount, costCentreId = (Guid?)null, internalOrderId = orderOnBank ? order : null },
+            },
+        });
+        if (!post || r.Status != HttpStatusCode.Created) return r;
+        return await co.Admin.PostAsync($"{co.Base}/journals/{Id(r.Body!)}/post");
+    }
+
+    [PgFact]
+    public async Task Profit_centre_pnl_derives_from_cost_centres_and_reconciles_to_the_ledger()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        async Task<Guid> Pc(string code) { var r = await co.Admin.PostAsync($"{co.Base}/profit-centres", new { code, name = $"Region {code}" }); r.EnsureOk(); return Id(r.Body!); }
+        async Task<Guid> Cc(string code, Guid? pc) { var r = await co.Admin.PostAsync($"{co.Base}/cost-centres", new { code, name = $"Centre {code}", profitCentreId = pc }); r.EnsureOk(); return Id(r.Body!); }
+        var north = await Pc("north"); var south = await Pc("SOUTH");
+        var cc1 = await Cc("CC1", north); var cc2 = await Cc("CC2", south); var cc3 = await Cc("CC3", null);
+        Assert.Equal("NORTH", (await co.Admin.GetAsync($"{co.Base}/profit-centres")).Body!.AsArray()[0]!["code"]!.GetValue<string>());
+        Assert.Equal("profit_centre.duplicate_code", (await co.Admin.PostAsync($"{co.Base}/profit-centres", new { code = "NORTH", name = "Again" })).Code);
+
+        (await JournalAsync(co, "2026-06-01", cc1, null, 1000m, "4100")).EnsureOk();
+        (await JournalAsync(co, "2026-06-02", cc1, null, 300m)).EnsureOk();
+        var southCost = await JournalAsync(co, "2026-06-03", cc2, null, 200m);
+        southCost.EnsureOk();
+        (await JournalAsync(co, "2026-06-04", cc3, null, 100m)).EnsureOk();
+        (await JournalAsync(co, "2026-06-05", null, null, 50m)).EnsureOk();
+
+        var r = (await co.Admin.GetAsync($"{co.Base}/reports/profit-centres?from=2026-06-01&to=2026-06-30")).Body!;
+        var rows = r["profitCentres"]!.AsArray();
+        JsonNode Row(string code) => rows.First(x => x!["code"]!.GetValue<string>() == code)!;
+        Assert.Equal(700m, Row("NORTH")["netProfit"]!.GetValue<decimal>());
+        Assert.Equal(70m, Row("NORTH")["marginPercent"]!.GetValue<decimal>());
+        Assert.Equal("CC1", Row("NORTH")["costCentres"]![0]!.GetValue<string>());
+        Assert.Equal(200m, Row("SOUTH")["expense"]!.GetValue<decimal>());
+        Assert.Equal(150m, Row("UNASSIGNED")["expense"]!.GetValue<decimal>());
+        Assert.Equal(1000m, r["totalIncome"]!.GetValue<decimal>());
+        Assert.Equal(650m, r["totalExpense"]!.GetValue<decimal>());
+        // Reconciles to the profit and loss statement for the same period.
+        var pnl = (await co.Admin.GetAsync($"{co.Base}/reports/profit-and-loss?from=2026-06-01&to=2026-06-30")).Body!;
+        Assert.Equal(pnl["netProfit"]!.GetValue<decimal>(), r["netProfit"]!.GetValue<decimal>());
+
+        // A reversal nets out: the original stays in the ledger (status Reversed) and its reversal offsets it.
+        (await co.Admin.PostAsync($"{co.Base}/journals/{Id(southCost.Body!)}/reverse", new { reversalDate = "2026-06-10", reason = "Wrong centre" })).EnsureOk();
+        rows = (await co.Admin.GetAsync($"{co.Base}/reports/profit-centres?from=2026-06-01&to=2026-06-30")).Body!["profitCentres"]!.AsArray();
+        Assert.DoesNotContain(rows, x => x!["code"]!.GetValue<string>() == "SOUTH");
+        var ccReport = (await co.Admin.GetAsync($"{co.Base}/reports/cost-centres/profit-and-loss?from=2026-06-01&to=2026-06-30")).Body!;
+        Assert.Equal(450m, ccReport["totalExpense"]!.GetValue<decimal>());
+
+        // A profit centre with active cost centres cannot be deactivated; an unknown profit centre cannot be assigned.
+        Assert.Equal("profit_centre.in_use", (await co.Admin.PutAsync($"{co.Base}/profit-centres/{north}", new { code = "NORTH", name = "Region north", isActive = false })).Code);
+        Assert.Equal("costcentre.profit_centre", (await co.Admin.PutAsync($"{co.Base}/cost-centres/{cc3}", new { code = "CC3", name = "Centre", profitCentreId = Guid.NewGuid() })).Code);
+        Assert.Equal("report.dates", (await co.Admin.GetAsync($"{co.Base}/reports/profit-centres?from=2026-06-30&to=2026-06-01")).Code);
+        var csv = await co.Admin.Http.GetAsync($"{co.Base}/reports/profit-centres?from=2026-06-01&to=2026-06-30&format=csv");
+        Assert.Contains("NORTH", await csv.Content.ReadAsStringAsync());
+    }
+
+    [PgFact]
+    public async Task Internal_order_collects_postings_only_while_released_and_tracks_its_budget()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var created = await co.Admin.PostAsync($"{co.Base}/internal-orders", new { code = "evt-26", name = "Dealer meet 2026", orderType = "Event", budget = 500m, startDate = "2026-06-01", endDate = "2026-06-30" });
+        created.EnsureOk();
+        var order = Id(created.Body!);
+        Assert.Equal("EVT-26", created.Body!["code"]!.GetValue<string>());
+        Assert.Equal("Created", created.Body!["status"]!.GetValue<string>());
+
+        // Not released yet: postings are refused when saving the draft.
+        Assert.Equal("journal.internal_order_status", (await JournalAsync(co, "2026-06-05", null, order, 100m)).Code);
+        (await co.Admin.PostAsync($"{co.Base}/internal-orders/{order}/release")).EnsureOk();
+        Assert.Equal("journal.internal_order_account", (await JournalAsync(co, "2026-06-05", null, order, 100m, orderOnBank: true)).Code);
+
+        var hall = await JournalAsync(co, "2026-06-05", null, order, 400m);
+        hall.EnsureOk();
+        (await JournalAsync(co, "2026-06-06", null, order, 50m, "4100")).EnsureOk();
+        var draft = await JournalAsync(co, "2026-06-07", null, order, 10m, post: false);
+        draft.EnsureStatus(HttpStatusCode.Created);
+
+        var detail = (await co.Admin.GetAsync($"{co.Base}/internal-orders/{order}")).Body!;
+        Assert.Equal(400m, detail["order"]!["actualCost"]!.GetValue<decimal>());
+        Assert.Equal(50m, detail["order"]!["actualRevenue"]!.GetValue<decimal>());
+        Assert.Equal(350m, detail["order"]!["netCost"]!.GetValue<decimal>());
+        Assert.Equal(150m, detail["order"]!["remaining"]!.GetValue<decimal>());
+        Assert.Equal(70m, detail["order"]!["utilisationPercent"]!.GetValue<decimal>());
+        Assert.Equal(2, detail["postings"]!.AsArray().Count);
+
+        // Technically complete: no new postings, but a reversal of an earlier posting is accepted. The draft blocks closing.
+        (await co.Admin.PostAsync($"{co.Base}/internal-orders/{order}/complete")).EnsureOk();
+        Assert.Equal("journal.internal_order_status", (await co.Admin.PostAsync($"{co.Base}/journals/{Id(draft.Body!)}/post")).Code);
+        (await co.Admin.PostAsync($"{co.Base}/journals/{Id(hall.Body!)}/reverse", new { reversalDate = "2026-06-20", reason = "Cancelled booking" })).EnsureOk();
+        Assert.Equal(-50m, (await co.Admin.GetAsync($"{co.Base}/internal-orders/{order}")).Body!["order"]!["netCost"]!.GetValue<decimal>());
+        Assert.Equal("internal_order.pending_journals", (await co.Admin.PostAsync($"{co.Base}/internal-orders/{order}/close")).Code);
+        (await co.Admin.PostAsync($"{co.Base}/journals/{Id(draft.Body!)}/cancel")).EnsureOk();
+        var closed = await co.Admin.PostAsync($"{co.Base}/internal-orders/{order}/close");
+        closed.EnsureOk();
+        Assert.Equal("Closed", closed.Body!["status"]!.GetValue<string>());
+        Assert.Equal("internal_order.status", (await co.Admin.PostAsync($"{co.Base}/internal-orders/{order}/reopen")).Code);
+        Assert.Equal("internal_order.closed", (await co.Admin.PutAsync($"{co.Base}/internal-orders/{order}", new { code = "EVT-26", name = "x", orderType = "Event", budget = 1m })).Code);
+        Assert.Equal("internal_order.budget", (await co.Admin.PostAsync($"{co.Base}/internal-orders", new { code = "X1", name = "Bad", orderType = "Other", budget = -1m })).Code);
+
+        var hr = (await co.UserAsync("HR")).Api;
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsync($"{co.Base}/internal-orders", new { code = "X2", name = "No", orderType = "Other", budget = 1m })).Status);
+    }
 }

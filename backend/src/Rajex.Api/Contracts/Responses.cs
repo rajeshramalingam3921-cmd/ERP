@@ -11,7 +11,7 @@ public record CompanyMembership(Guid Id, string Code, string Name, IReadOnlyColl
 public record MeResponse(UserInfo User, IReadOnlyList<CompanyMembership> Companies);
 
 public record JournalLineView(Guid Id, int LineNo, Guid AccountId, string AccountCode, string AccountName, Guid? CostCentreId, decimal Debit, decimal Credit, string? Description,
-    Rajex.Domain.Purchasing.PartyType? PartyType = null, Guid? PartyId = null, string? PartyName = null);
+    Rajex.Domain.Purchasing.PartyType? PartyType = null, Guid? PartyId = null, string? PartyName = null, Guid? InternalOrderId = null);
 public record JournalView(Guid Id, string? Number, Guid BranchId, string BranchCode, DateOnly JournalDate, JournalType Type, JournalStatus Status,
     string Narration, string? Reference, string SourceType, Guid? SourceId, decimal TotalDebit, decimal TotalCredit,
     Guid? ReversalOfId, Guid? ReversedById, string? RejectionReason,

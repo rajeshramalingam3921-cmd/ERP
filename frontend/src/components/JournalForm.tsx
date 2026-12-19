@@ -3,15 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { money, parseAmount, sumPaise, todayIso } from "@/lib/format";
-import { useAction } from "@/lib/hooks";
+import { useAction, useApi } from "@/lib/hooks";
+import type { InternalOrder } from "@/lib/enterpriseP3Types";
 import { ACCOUNT_TYPES, type Journal } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { useSuppliers } from "./purchasing";
 import { useCustomers } from "./sales";
 
-type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string; partyId: string };
+type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string; partyId: string; internalOrderId: string };
 let rowKey = 0;
-const blank = (): Row => ({ key: ++rowKey, accountId: "", debit: "", credit: "", description: "", costCentreId: "", partyId: "" });
+const blank = (): Row => ({ key: ++rowKey, accountId: "", debit: "", credit: "", description: "", costCentreId: "", partyId: "", internalOrderId: "" });
 
 export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved: (j: Journal) => void }) {
   const c = useCompany();
@@ -22,11 +23,15 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
   const [narration, setNarration] = useState(existing?.narration ?? "");
   const [reference, setReference] = useState(existing?.reference ?? "");
   const [rows, setRows] = useState<Row[]>(existing
-    ? existing.lines.map((l) => ({ key: ++rowKey, accountId: l.accountId, debit: l.debit ? String(l.debit) : "", credit: l.credit ? String(l.credit) : "", description: l.description ?? "", costCentreId: l.costCentreId ?? "", partyId: l.partyId ?? "" }))
+    ? existing.lines.map((l) => ({ key: ++rowKey, accountId: l.accountId, debit: l.debit ? String(l.debit) : "", credit: l.credit ? String(l.credit) : "", description: l.description ?? "", costCentreId: l.costCentreId ?? "", partyId: l.partyId ?? "", internalOrderId: l.internalOrderId ?? "" }))
     : [blank(), blank()]);
   const { busy, error, setError, run } = useAction();
   const { suppliers } = useSuppliers(true);
   const { customers } = useCustomers(true);
+  // Released internal orders collect income and expense lines (the server re-checks status and account type).
+  const { data: orders } = useApi<InternalOrder[]>(c.has("accounts.view") ? `${c.base}/internal-orders?status=Released` : null);
+  const isPnl = (accountId: string) => { const t = c.accounts.find((a) => a.id === accountId)?.type; return t === "Income" || t === "Expense"; };
+  const showOrders = (orders?.length ?? 0) > 0 || rows.some((r) => r.internalOrderId);
   const subtypeOf = (accountId: string) => c.accounts.find((a) => a.id === accountId)?.subtype;
   const isPayable = (accountId: string) => subtypeOf(accountId) === "Payable";
   const isReceivable = (accountId: string) => subtypeOf(accountId) === "Receivable";
@@ -68,6 +73,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
         branchId, journalDate, type, narration, reference: reference || null,
         lines: rows.map((r, i) => ({ r, p: parsed[i] })).filter(({ r, p }) => r.accountId || p.dr || p.cr)
           .map(({ r, p }) => ({ accountId: r.accountId, debit: p.dr ?? 0, credit: p.cr ?? 0, description: r.description || null, costCentreId: r.costCentreId || null,
+            internalOrderId: r.internalOrderId && isPnl(r.accountId) ? r.internalOrderId : null,
             ...(isPayable(r.accountId) && r.partyId ? { partyType: "Supplier", partyId: r.partyId } : {}),
             ...(isReceivable(r.accountId) && r.partyId ? { partyType: "Customer", partyId: r.partyId } : {}) })),
       };
@@ -111,7 +117,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
         <div className="table-wrap">
           <table className="lines-table">
             <thead><tr><th style={{ width: 36 }}>#</th><th style={{ minWidth: 240 }}>Account</th><th style={{ minWidth: 180 }}>Party / line note</th>
-              {c.costCentres.length > 0 && <th>Cost centre</th>}<th className="num" style={{ width: 150 }}>Debit</th><th className="num" style={{ width: 150 }}>Credit</th><th style={{ width: 40 }} /></tr></thead>
+              {c.costCentres.length > 0 && <th>Cost centre</th>}{showOrders && <th>Internal order</th>}<th className="num" style={{ width: 150 }}>Debit</th><th className="num" style={{ width: 150 }}>Credit</th><th style={{ width: 40 }} /></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.key}>
@@ -145,6 +151,12 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
                     <td><select aria-label={`Line ${i + 1} cost centre`} value={r.costCentreId} onChange={(e) => update(r.key, { costCentreId: e.target.value })}>
                       <option value="">—</option>{c.costCentres.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
                     </select></td>
+                  )}
+                  {showOrders && (
+                    <td>{isPnl(r.accountId) || r.internalOrderId ? <select aria-label={`Line ${i + 1} internal order`} value={r.internalOrderId} onChange={(e) => update(r.key, { internalOrderId: e.target.value })}>
+                      <option value="">—</option>{orders?.map((o) => <option key={o.id} value={o.id}>{o.code}</option>)}
+                      {r.internalOrderId && !orders?.some((o) => o.id === r.internalOrderId) && <option value={r.internalOrderId}>(not released)</option>}
+                    </select> : null}</td>
                   )}
                   <td className="amount"><input aria-label={`Line ${i + 1} debit`} inputMode="decimal" value={r.debit} aria-invalid={parsed[i].dr === null}
                     onChange={(e) => update(r.key, { debit: e.target.value, ...(e.target.value ? { credit: "" } : {}) })} /></td>

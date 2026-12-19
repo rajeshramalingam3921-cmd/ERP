@@ -40,7 +40,8 @@ public record BranchBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,10}$")] 
     [RegularExpression("^[0-9]{2}$")] string? StateCode, [MaxLength(1000)] string? Address, bool IsActive = true);
 
 public record CodeNameBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name, bool IsActive = true);
-public record CostCentreBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name, bool IsProfitCentre = false, bool IsActive = true);
+public record CostCentreBody([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name, bool IsProfitCentre = false, bool IsActive = true,
+    Guid? ProfitCentreId = null);
 
 public record AccountBody([Required, RegularExpression("^[A-Za-z0-9._-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name,
     AccountType Type, AccountSubtype Subtype, Guid? ParentId, bool IsGroup, [MaxLength(500)] string? Description, bool IsActive = true,
@@ -49,7 +50,7 @@ public record AccountBody([Required, RegularExpression("^[A-Za-z0-9._-]{1,20}$")
 public record FinancialYearBody(DateOnly StartDate, DateOnly EndDate);
 
 public record JournalLineBody(Guid AccountId, [Range(0, 9_999_999_999_999.99)] decimal Debit, [Range(0, 9_999_999_999_999.99)] decimal Credit,
-    [MaxLength(500)] string? Description, Guid? CostCentreId, Rajex.Domain.Purchasing.PartyType? PartyType = null, Guid? PartyId = null);
+    [MaxLength(500)] string? Description, Guid? CostCentreId, Rajex.Domain.Purchasing.PartyType? PartyType = null, Guid? PartyId = null, Guid? InternalOrderId = null);
 public record JournalBody(Guid BranchId, DateOnly JournalDate, [Required, MaxLength(1000)] string Narration, [MaxLength(200)] string? Reference,
     JournalType Type, [Required, MinLength(2), MaxLength(500)] List<JournalLineBody> Lines);
 public record ReasonBody([Required, MaxLength(500)] string Reason);

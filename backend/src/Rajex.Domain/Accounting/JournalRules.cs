@@ -3,7 +3,7 @@ using Rajex.Domain.Common;
 namespace Rajex.Domain.Accounting;
 
 public record JournalLineInput(Guid AccountId, decimal Debit, decimal Credit, string? Description = null, Guid? CostCentreId = null,
-    Purchasing.PartyType? PartyType = null, Guid? PartyId = null);
+    Purchasing.PartyType? PartyType = null, Guid? PartyId = null, Guid? InternalOrderId = null);
 
 /// <summary>Pure double-entry validation rules, independent of persistence.</summary>
 public static class JournalRules
@@ -45,6 +45,6 @@ public static class JournalRules
     /// <summary>Lines of the reversing entry: every debit becomes a credit and vice versa.</summary>
     public static List<JournalLineInput> ReversalOf(IEnumerable<JournalLine> lines) =>
         lines.OrderBy(l => l.LineNo)
-             .Select(l => new JournalLineInput(l.AccountId, l.Credit, l.Debit, l.Description, l.CostCentreId, l.PartyType, l.PartyId))
+             .Select(l => new JournalLineInput(l.AccountId, l.Credit, l.Debit, l.Description, l.CostCentreId, l.PartyType, l.PartyId, l.InternalOrderId))
              .ToList();
 }

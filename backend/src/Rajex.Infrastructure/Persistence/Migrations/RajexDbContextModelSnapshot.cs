@@ -221,6 +221,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("ProfitCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profit_centre_id");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -231,6 +235,9 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_cost_centres");
+
+                    b.HasIndex("ProfitCentreId")
+                        .HasDatabaseName("ix_cost_centres_profit_centre_id");
 
                     b.HasIndex("CompanyId", "Code")
                         .IsUnique()
@@ -296,6 +303,114 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("exchange_rates", null, t =>
                         {
                             t.HasCheckConstraint("ck_exchange_rates", "rate_to_base > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.InternalOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Budget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("budget");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid?>("CostCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_centre_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OrderType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_type");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid?>("ReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("released_by");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_internal_orders");
+
+                    b.HasIndex("CostCentreId")
+                        .HasDatabaseName("ix_internal_orders_cost_centre_id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_internal_orders_company_id_code");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("ix_internal_orders_company_id_status");
+
+                    b.ToTable("internal_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_internal_orders", "budget >= 0 AND (end_date IS NULL OR start_date IS NULL OR end_date >= start_date)");
                         });
                 });
 
@@ -515,6 +630,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<Guid?>("InternalOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("internal_order_id");
+
                     b.Property<Guid>("JournalId")
                         .HasColumnType("uuid")
                         .HasColumnName("journal_id");
@@ -541,6 +660,9 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("CostCentreId")
                         .HasDatabaseName("ix_journal_lines_cost_centre_id");
 
+                    b.HasIndex("InternalOrderId")
+                        .HasDatabaseName("ix_journal_lines_internal_order_id");
+
                     b.HasIndex("CompanyId", "AccountId")
                         .HasDatabaseName("ix_journal_lines_company_id_account_id");
 
@@ -555,6 +677,69 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_journal_lines_one_side", "debit >= 0 AND credit >= 0 AND ((debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0))");
                         });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.ProfitCentre", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ResponsiblePerson")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("responsible_person");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_profit_centres");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_profit_centres_company_id_code");
+
+                    b.ToTable("profit_centres", (string)null);
                 });
 
             modelBuilder.Entity("Rajex.Domain.Accounting.YearEndClosing", b =>
@@ -13833,6 +14018,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cost_centres_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.ProfitCentre", null)
+                        .WithMany()
+                        .HasForeignKey("ProfitCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cost_centres_profit_centres_profit_centre_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Accounting.ExchangeRate", b =>
@@ -13843,6 +14034,22 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_exchange_rates_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.InternalOrder", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_internal_orders_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.CostCentre", null)
+                        .WithMany()
+                        .HasForeignKey("CostCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_internal_orders_cost_centres_cost_centre_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Accounting.Journal", b =>
@@ -13908,12 +14115,28 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_journal_lines_cost_centres_cost_centre_id");
 
+                    b.HasOne("Rajex.Domain.Accounting.InternalOrder", null)
+                        .WithMany()
+                        .HasForeignKey("InternalOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_journal_lines_internal_orders_internal_order_id");
+
                     b.HasOne("Rajex.Domain.Accounting.Journal", null)
                         .WithMany("Lines")
                         .HasForeignKey("JournalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_journal_lines_journals_journal_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.ProfitCentre", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_profit_centres_companies_company_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Accounting.YearEndClosing", b =>

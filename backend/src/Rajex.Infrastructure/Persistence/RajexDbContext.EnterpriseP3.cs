@@ -6,11 +6,13 @@ using Rajex.Domain.Purchasing;
 
 namespace Rajex.Infrastructure.Persistence;
 
-/// <summary>Enterprise upgrade, Phase 3: purchase contracts.</summary>
+/// <summary>Enterprise upgrade, Phase 3: purchase contracts, profit centres and internal orders.</summary>
 public partial class RajexDbContext
 {
     public DbSet<PurchaseContract> PurchaseContracts => Set<PurchaseContract>();
     public DbSet<PurchaseContractLine> PurchaseContractLines => Set<PurchaseContractLine>();
+    public DbSet<ProfitCentre> ProfitCentres => Set<ProfitCentre>();
+    public DbSet<InternalOrder> InternalOrders => Set<InternalOrder>();
 
     private static void ConfigureEnterpriseP3(ModelBuilder m)
     {
@@ -51,6 +53,40 @@ public partial class RajexDbContext
         {
             e.HasIndex(x => x.ContractLineId);
             e.HasOne<PurchaseContractLine>().WithMany().HasForeignKey(x => x.ContractLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        m.Entity<ProfitCentre>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.ResponsiblePerson).HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(1000);
+        });
+        m.Entity<CostCentre>(e =>
+        {
+            e.HasIndex(x => x.ProfitCentreId);
+            e.HasOne<ProfitCentre>().WithMany().HasForeignKey(x => x.ProfitCentreId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<InternalOrder>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CostCentre>().WithMany().HasForeignKey(x => x.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.Budget).HasPrecision(18, 2);
+            e.Property(x => x.OrderType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            e.ToTable(t => t.HasCheckConstraint("ck_internal_orders", "budget >= 0 AND (end_date IS NULL OR start_date IS NULL OR end_date >= start_date)"));
+        });
+        m.Entity<JournalLine>(e =>
+        {
+            e.HasIndex(x => x.InternalOrderId);
+            e.HasOne<InternalOrder>().WithMany().HasForeignKey(x => x.InternalOrderId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

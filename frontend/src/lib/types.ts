@@ -11,7 +11,7 @@ export type Company = {
 };
 export type Branch = { id: string; code: string; name: string; gstin?: string | null; stateCode?: string | null; address?: string | null; isHeadOffice: boolean; isActive: boolean };
 export type Department = { id: string; code: string; name: string; isActive: boolean };
-export type CostCentre = { id: string; code: string; name: string; isProfitCentre: boolean; isActive: boolean };
+export type CostCentre = { id: string; code: string; name: string; isProfitCentre: boolean; isActive: boolean; profitCentreId?: string | null };
 export type Period = { id: string; name: string; startDate: string; endDate: string; status: "Open" | "Closed" };
 export type FinancialYear = { id: string; code: string; startDate: string; endDate: string; status: "Open" | "Closed"; periods: Period[] };
 
@@ -28,7 +28,7 @@ export type Account = {
 export type JournalStatus = "Draft" | "PendingApproval" | "Posted" | "Reversed" | "Cancelled";
 export type JournalType = "Manual" | "Opening" | "Reversal" | "System";
 export type JournalLine = { id: string; lineNo: number; accountId: string; accountCode: string; accountName: string; costCentreId: string | null; debit: number; credit: number; description: string | null;
-  partyType?: "Supplier" | "Customer" | "Employee" | null; partyId?: string | null; partyName?: string | null };
+  partyType?: "Supplier" | "Customer" | "Employee" | null; partyId?: string | null; partyName?: string | null; internalOrderId?: string | null };
 export type Journal = {
   id: string; number: string | null; branchId: string; branchCode: string; journalDate: string; type: JournalType; status: JournalStatus;
   narration: string; reference: string | null; sourceType: string; sourceId: string | null; totalDebit: number; totalCredit: number;

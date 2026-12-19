@@ -66,5 +66,7 @@ public class CostCentre : Entity, ICompanyOwned
     public string Name { get; set; } = "";
     /// <summary>Profit centres are cost centres that also carry revenue.</summary>
     public bool IsProfitCentre { get; set; }
+    /// <summary>The profit centre this cost centre reports to (enterprise controlling).</summary>
+    public Guid? ProfitCentreId { get; set; }
     public bool IsActive { get; set; } = true;
 }

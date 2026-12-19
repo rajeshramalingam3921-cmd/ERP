@@ -15,3 +15,22 @@ export type PurchaseContract = DocAudit & {
   supplierReference: string | null; status: PurchaseContractStatus; terms: string | null; notes: string | null; totalValue: number; releasedValue: number;
   lines: PurchaseContractLine[]; releases: ContractRelease[];
 };
+
+export type ProfitCentre = { id: string; code: string; name: string; responsiblePerson: string | null; description: string | null; isActive: boolean; costCentreCount: number };
+export type ProfitCentreReport = {
+  from: string; to: string; totalIncome: number; totalExpense: number; netProfit: number; method: string;
+  profitCentres: { profitCentreId: string | null; code: string; name: string; income: number; expense: number; netProfit: number; marginPercent: number | null;
+    costCentres: string[]; lines: { accountCode: string; accountName: string; type: string; amount: number }[] }[];
+};
+export type InternalOrderStatus = "Created" | "Released" | "TechnicallyComplete" | "Closed";
+export const ORDER_STATUS: Record<InternalOrderStatus, { label: string; tone: "neutral" | "good" | "warn" | "bad" | "info" }> = {
+  Created: { label: "Created", tone: "neutral" }, Released: { label: "Released", tone: "good" },
+  TechnicallyComplete: { label: "Technically complete", tone: "warn" }, Closed: { label: "Closed", tone: "info" },
+};
+export const ORDER_TYPES = ["Overhead", "Investment", "Marketing", "Event", "Maintenance", "Other"] as const;
+export type InternalOrder = {
+  id: string; code: string; name: string; orderType: string; costCentreId: string | null; costCentreCode: string | null; budget: number;
+  startDate: string | null; endDate: string | null; status: InternalOrderStatus; description: string | null; actualCost: number; actualRevenue: number;
+  netCost: number; remaining: number; utilisationPercent: number | null; createdAt: string; releasedAt: string | null; closedAt: string | null;
+};
+export type InternalOrderDetail = { order: InternalOrder; postings: { journalId: string; journalNumber: string | null; journalDate: string; accountCode: string; accountName: string; debit: number; credit: number; description: string | null }[] };

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Accounting;
 using Rajex.Domain.Purchasing;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Purchasing;
@@ -32,4 +33,36 @@ public class PurchaseContractsController(PurchaseContractService svc) : Purchasi
     [HttpPost("{id:guid}/reject")] public Task<PurchaseContractView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/close")] public Task<PurchaseContractView> Close(Guid companyId, Guid id, CancellationToken ct) => svc.CloseAsync(Actor, id, ct);
     [HttpPost("{id:guid}/cancel")] public Task<PurchaseContractView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}")]
+public class ControllingController(ControllingService svc) : PurchasingControllerBase
+{
+    [HttpGet("profit-centres")] public Task<List<ProfitCentreView>> ProfitCentres(Guid companyId, CancellationToken ct) => svc.ProfitCentresAsync(Actor, ct);
+    [HttpPost("profit-centres")] public Task<ProfitCentreView> CreateProfitCentre(Guid companyId, ProfitCentreInput b, CancellationToken ct) => svc.SaveProfitCentreAsync(Actor, null, b, ct);
+    [HttpPut("profit-centres/{id:guid}")] public Task<ProfitCentreView> UpdateProfitCentre(Guid companyId, Guid id, ProfitCentreInput b, CancellationToken ct) => svc.SaveProfitCentreAsync(Actor, id, b, ct);
+
+    [HttpGet("reports/profit-centres")]
+    public async Task<IActionResult> ProfitCentrePnl(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? branchId,
+        [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await svc.ProfitCentrePnlAsync(Actor, from, to, branchId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"profit-centre-pnl_{from:yyyyMMdd}_{to:yyyyMMdd}", "Profit centre P&L",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · {r.Method}",
+            ["Profit centre", "Name", "Cost centres", "Income", "Expense", "Net profit", "Margin %"],
+            r.ProfitCentres.Select(x => new object?[] { x.Code, x.Name, string.Join(", ", x.CostCentres), x.Income, x.Expense, x.NetProfit,
+                x.MarginPercent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "" }));
+    }
+
+    [HttpGet("internal-orders")]
+    public Task<List<InternalOrderView>> InternalOrders(Guid companyId, [FromQuery] InternalOrderStatus? status, CancellationToken ct) => svc.InternalOrdersAsync(Actor, status, ct);
+    [HttpGet("internal-orders/{id:guid}")] public Task<InternalOrderDetail> InternalOrder(Guid companyId, Guid id, CancellationToken ct) => svc.InternalOrderAsync(Actor, id, ct);
+    [HttpPost("internal-orders")] public Task<InternalOrderView> CreateInternalOrder(Guid companyId, InternalOrderInput b, CancellationToken ct) => svc.CreateInternalOrderAsync(Actor, b, ct);
+    [HttpPut("internal-orders/{id:guid}")] public Task<InternalOrderView> UpdateInternalOrder(Guid companyId, Guid id, InternalOrderInput b, CancellationToken ct) => svc.UpdateInternalOrderAsync(Actor, id, b, ct);
+    [HttpPost("internal-orders/{id:guid}/release")] public Task<InternalOrderView> Release(Guid companyId, Guid id, CancellationToken ct) => svc.ChangeStatusAsync(Actor, id, InternalOrderStatus.Released, ct);
+    [HttpPost("internal-orders/{id:guid}/complete")] public Task<InternalOrderView> Complete(Guid companyId, Guid id, CancellationToken ct) => svc.ChangeStatusAsync(Actor, id, InternalOrderStatus.TechnicallyComplete, ct);
+    [HttpPost("internal-orders/{id:guid}/reopen")] public Task<InternalOrderView> Reopen(Guid companyId, Guid id, CancellationToken ct) => svc.ChangeStatusAsync(Actor, id, InternalOrderStatus.Released, ct);
+    [HttpPost("internal-orders/{id:guid}/close")] public Task<InternalOrderView> Close(Guid companyId, Guid id, CancellationToken ct) => svc.ChangeStatusAsync(Actor, id, InternalOrderStatus.Closed, ct);
 }

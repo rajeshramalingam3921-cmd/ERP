@@ -269,9 +269,10 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
     {
         // Re-validate everything at posting time: accounts may have been deactivated since the draft was saved.
         var lines = j.Lines.OrderBy(l => l.LineNo)
-            .Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId)).ToList();
+            .Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId, l.InternalOrderId)).ToList();
         JournalRules.ValidateLines(lines);
-        await ValidateReferencesAsync(actor.CompanyId, j.BranchId, lines, ct);
+        // A reversal may hit an internal order that has since been completed or closed: it only undoes an earlier posting.
+        await ValidateReferencesAsync(actor.CompanyId, j.BranchId, lines, ct, reversal: j.Type == JournalType.Reversal);
         if (j.Type is not (JournalType.System or JournalType.Reversal)) await EnsureNoInventoryLedgerAsync(actor.CompanyId, lines, ct);
         var (period, fy) = await ResolveOpenPeriodAsync(actor.CompanyId, j.JournalDate, lockForPosting: true, ct);
 
@@ -350,7 +351,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
     }
 
     /// <summary>Every referenced branch, account and cost centre must belong to the same company and be usable.</summary>
-    private async Task ValidateReferencesAsync(Guid companyId, Guid branchId, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
+    private async Task ValidateReferencesAsync(Guid companyId, Guid branchId, IReadOnlyList<JournalLineInput> lines, CancellationToken ct, bool reversal = false)
     {
         if (!await db.Branches.AnyAsync(b => b.Id == branchId && b.CompanyId == companyId && b.IsActive, ct))
             throw new BusinessRuleException("journal.branch", "Branch not found or inactive.");
@@ -398,6 +399,18 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             var found = await db.CostCentres.CountAsync(c => ccIds.Contains(c.Id) && c.CompanyId == companyId && c.IsActive, ct);
             if (found != ccIds.Count) throw new BusinessRuleException("journal.cost_centre", "A cost centre was not found or is inactive.");
         }
+
+        var orderIds = lines.Where(l => l.InternalOrderId is not null).Select(l => l.InternalOrderId!.Value).Distinct().ToList();
+        if (orderIds.Count > 0)
+        {
+            var orders = await db.InternalOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id) && o.CompanyId == companyId).ToListAsync(ct);
+            if (orders.Count != orderIds.Count) throw new BusinessRuleException("journal.internal_order", "An internal order on this journal was not found.");
+            if (!reversal && orders.FirstOrDefault(o => o.Status != InternalOrderStatus.Released) is { } closed)
+                throw new BusinessRuleException("journal.internal_order_status", $"Internal order {closed.Code} is {closed.Status} and does not accept postings; release it first.");
+            var accIds = lines.Where(l => l.InternalOrderId is not null).Select(l => l.AccountId).Distinct().ToList();
+            if (await db.Accounts.AnyAsync(a => accIds.Contains(a.Id) && a.Type != AccountType.Expense && a.Type != AccountType.Income, ct))
+                throw new BusinessRuleException("journal.internal_order_account", "Internal orders collect income and expenses only; remove the order from balance-sheet lines.");
+        }
     }
 
     private static void Apply(Journal j, JournalInput input)
@@ -416,7 +429,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         foreach (var l in lines)
             j.Lines.Add(new JournalLine
             {
-                JournalId = j.Id, CompanyId = j.CompanyId, LineNo = ++n, AccountId = l.AccountId, CostCentreId = l.CostCentreId,
+                JournalId = j.Id, CompanyId = j.CompanyId, LineNo = ++n, AccountId = l.AccountId, CostCentreId = l.CostCentreId, InternalOrderId = l.InternalOrderId,
                 Debit = l.Debit, Credit = l.Credit, Description = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim().Truncate(500),
                 PartyType = l.PartyId is null ? null : l.PartyType, PartyId = l.PartyType is null ? null : l.PartyId,
             });

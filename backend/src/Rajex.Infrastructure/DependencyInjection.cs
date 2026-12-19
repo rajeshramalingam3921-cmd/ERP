@@ -96,6 +96,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Tax.GstComplianceService>();
         services.AddScoped<MultiCurrencyService>();
         services.AddScoped<CostCentreReportService>();
+        services.AddScoped<ControllingService>();
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
         services.AddScoped<WarehouseBinService>();
         services.AddScoped<WorkflowService>();
