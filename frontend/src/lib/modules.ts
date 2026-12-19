@@ -106,8 +106,9 @@ export const MODULES: ErpModule[] = [
       { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view", keywords: "dead stock" },
       { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view", keywords: "lot" },
       { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
+      { href: "supply-chain", label: "Safety stock & reorder points", icon: "⇶", perm: "inventory.view", keywords: "safety stock policy reorder level" },
     ],
-    planned: [{ label: "Safety-stock policies" }],
+    planned: [{ label: "Cycle counting of batch and serial items", note: "count them with a stock adjustment" }],
   },
   {
     code: "WM", name: "Warehouse", icon: "◰", summary: "Storage bins and goods in transit between warehouses.",
@@ -153,8 +154,12 @@ export const MODULES: ErpModule[] = [
     ],
     planned: [{ label: "Spare-parts reservation against work orders", note: "spares are issued today with a stock issue" },
       { label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
-  { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.", items: [],
-    planned: [{ label: "Demand planning" }, { label: "Supplier collaboration" }, { label: "Lead-time monitoring" }, { label: "Sales and operations planning" }] },
+  { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.",
+    items: [
+      { href: "supply-chain", label: "Demand planning", icon: "⇶", perm: "inventory.view", keywords: "forecast safety stock reorder point" },
+      { href: "lead-times", label: "Lead-time monitoring", icon: "◷", perm: "purchase.view", keywords: "supplier delivery days on time" },
+    ],
+    planned: [{ label: "Supplier collaboration portal", note: "needs external supplier logins" }, { label: "Sales and operations planning" }] },
   {
     code: "HR", name: "Human Resources", icon: "☻", summary: "Employees, leave and attendance, payroll and settlements.",
     items: [

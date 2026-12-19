@@ -50,3 +50,25 @@ public class ProjectWbsController(ProjectWbsService svc) : PurchasingControllerB
     [HttpPost] public Task<WbsReport> Create(Guid companyId, Guid projectId, WbsInput b, CancellationToken ct) => svc.SaveAsync(Actor, projectId, null, b, ct);
     [HttpPut("{id:guid}")] public Task<WbsReport> Update(Guid companyId, Guid projectId, Guid id, WbsInput b, CancellationToken ct) => svc.SaveAsync(Actor, projectId, id, b, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/supply-chain")]
+public class SupplyChainController(Rajex.Infrastructure.Services.Inventory.SupplyChainService svc) : PurchasingControllerBase
+{
+    [HttpGet("demand")]
+    public Task<Rajex.Infrastructure.Services.Inventory.DemandReport> Demand(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int historyMonths = 12, [FromQuery] int horizonMonths = 3,
+        [FromQuery] Rajex.Infrastructure.Services.Inventory.ForecastMethod method = Rajex.Infrastructure.Services.Inventory.ForecastMethod.MovingAverage3, [FromQuery] Guid? itemId = null,
+        CancellationToken ct = default) => svc.DemandAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), historyMonths, horizonMonths, method, itemId, ct);
+    [HttpGet("lead-times")]
+    public Task<Rajex.Infrastructure.Services.Inventory.LeadTimeReport> LeadTimes(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        svc.LeadTimesAsync(Actor, from, to, ct);
+    [HttpGet("items/{itemId:guid}/planning")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Inventory.PlanningProfileView>> Profile(Guid companyId, Guid itemId, CancellationToken ct) =>
+        await svc.ProfileAsync(Actor, itemId, ct) is { } p ? p : NoContent();
+    [HttpPut("items/{itemId:guid}/planning")]
+    public Task<Rajex.Infrastructure.Services.Inventory.PlanningProfileView> SaveProfile(Guid companyId, Guid itemId, Rajex.Infrastructure.Services.Inventory.PlanningProfileInput b, CancellationToken ct) =>
+        svc.SaveProfileAsync(Actor, itemId, b, ct);
+    [HttpPost("items/{itemId:guid}/apply-reorder-point")]
+    public Task<Rajex.Infrastructure.Services.Inventory.DemandRow> Apply(Guid companyId, Guid itemId, [FromQuery] DateOnly? asOf, [FromQuery] int historyMonths = 12, CancellationToken ct = default) =>
+        svc.ApplyReorderPointAsync(Actor, itemId, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), historyMonths, ct);
+}

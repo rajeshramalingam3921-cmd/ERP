@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Enterprise;
 using Rajex.Domain.Hr;
+using Rajex.Domain.Inventory;
+using Rajex.Domain.Planning;
 using Rajex.Domain.Organization;
 
 namespace Rajex.Infrastructure.Persistence;
@@ -16,6 +18,7 @@ public partial class RajexDbContext
     public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
     public DbSet<TrainingRecord> TrainingRecords => Set<TrainingRecord>();
     public DbSet<WbsElement> WbsElements => Set<WbsElement>();
+    public DbSet<ItemPlanningProfile> ItemPlanningProfiles => Set<ItemPlanningProfile>();
 
     private static void ConfigureEnterpriseP5(ModelBuilder m)
     {
@@ -97,6 +100,16 @@ public partial class RajexDbContext
             e.Property(x => x.BudgetHours).HasPrecision(10, 2);
             e.Property(x => x.BudgetCost).HasPrecision(18, 2);
             e.ToTable(t => t.HasCheckConstraint("ck_wbs_elements_budget", "budget_hours >= 0 AND budget_cost >= 0"));
+        });
+        m.Entity<ItemPlanningProfile>(e =>
+        {
+            e.HasIndex(x => x.ItemId).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.SafetyMethod).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.SafetyQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("ck_item_planning_profiles", "lead_time_days BETWEEN 0 AND 730 AND safety_quantity >= 0 AND safety_days BETWEEN 0 AND 365"));
         });
     }
 }

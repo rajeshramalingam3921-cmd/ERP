@@ -35,3 +35,16 @@ export function addDays(iso: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 export const hhmm = (t: string) => t.slice(0, 5);
+
+export type ForecastMethod = "MovingAverage3" | "LinearTrend";
+export type PlanningProfile = { itemId: string; leadTimeDays: number; safetyMethod: "Fixed" | "DaysOfDemand"; safetyQuantity: number; safetyDays: number; notes: string | null };
+export type DemandRow = {
+  itemId: string; code: string; name: string; unit: string; history: { month: string; quantity: number }[]; forecast: { month: string; quantity: number }[];
+  averageDaily: number; onHand: number; openPurchase: number; monthsOfCover: number | null; profile: PlanningProfile | null; safetyStock: number | null;
+  reorderPoint: number | null; currentReorderLevel: number; belowReorderPoint: boolean;
+};
+export type DemandReport = { asOf: string; historyMonths: number; horizonMonths: number; method: ForecastMethod; items: DemandRow[]; explanation: string };
+export type LeadTimeRow = { supplierId: string; supplierName: string; itemId: string; itemCode: string; itemName: string; receipts: number; averageDays: number; minDays: number;
+  maxDays: number; lastDays: number; onTimeReceipts: number | null; withExpectedDate: number; onTimePercent: number | null; plannedLeadDays: number | null; slowerThanPlanned: boolean };
+export type LeadTimeReport = { from: string; to: string; rows: LeadTimeRow[]; explanation: string };
+export const monthShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });

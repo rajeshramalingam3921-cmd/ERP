@@ -157,4 +157,84 @@ public class EnterpriseP5Tests(ApiFixture fx)
         cmd.Parameters.AddWithValue("id", Id(ind));
         Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
     }
+
+    [Fact]
+    public async Task Demand_forecast_reorder_point_and_supplier_lead_times()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var a = co.Admin;
+        var company = Ok(await a.GetAsync(co.Base));
+        Ok(await a.PutAsync(co.Base, new { name = S(company, "name"), stateCode = "33", requireJournalApproval = false,
+            inventoryValuationMethod = "WeightedAverage", requireStockAdjustmentApproval = false }));
+        var nos = Id(Ok(await a.GetAsync($"{co.Base}/units")).AsArray().Single(u => S(u!, "code") == "NOS")!);
+        var wh = Id(Ok(await a.GetAsync($"{co.Base}/warehouses")).AsArray().Single(x => S(x!, "code") == "MAIN")!);
+        var item = Id(Ok(await a.PostAsync($"{co.Base}/items", new { code = "VALVE", name = "Ball valve", unitId = nos, type = "Stock", hsnCode = "8481", gstRate = 18m, salesRate = 200m })));
+        var adj = Ok(await a.PostAsync($"{co.Base}/stock-adjustments", new { warehouseId = wh, kind = "Opening", adjustmentDate = "2026-05-01", reason = "opening",
+            lines = new[] { new { itemId = item, quantity = 100m, unitCost = 100m } } }));
+        Ok(await a.PostAsync($"{co.Base}/stock-adjustments/{Id(adj)}/submit"));
+
+        // Two receipts: ordered 1 May (expected 10 May) received 15 May = 14 days late; ordered 1 Jun (expected 20 Jun) received 8 Jun = 7 days on time.
+        var supplier = await co.SupplierAsync(code: "VALSUP", registered: true);
+        var approver = (await co.UserAsync("Approver")).Api;
+        async Task<JsonNode> PoAsync(string ordered, string expected, decimal qty)
+        {
+            var po = Ok(await a.PostAsync($"{co.Base}/purchase-orders", new { branchId = co.HeadOffice, supplierId = supplier, orderDate = ordered, expectedDate = expected,
+                lines = new[] { new { itemId = item, description = "Valve", accountId = co.Accounts["1140"], quantity = qty, uom = "NOS", rate = 100m, gstRate = 18m } } }));
+            var sub = Ok(await a.PostAsync($"{co.Base}/purchase-orders/{Id(po)}/submit"));
+            if (S(sub, "status") == "PendingApproval") Ok(await approver.PostAsync($"{co.Base}/purchase-orders/{Id(po)}/approve"));
+            return Ok(await a.GetAsync($"{co.Base}/purchase-orders/{Id(po)}"));
+        }
+        async Task ReceiveAsync(JsonNode po, string date, decimal qty)
+        {
+            var grn = Ok(await a.PostAsync($"{co.Base}/goods-receipts", new { purchaseOrderId = Id(po), receiptDate = date, warehouseId = wh,
+                lines = new[] { new { purchaseOrderLineId = Id(po["lines"]![0]!), quantity = qty } } }));
+            Ok(await a.PostAsync($"{co.Base}/goods-receipts/{Id(grn)}/post"));
+        }
+        await ReceiveAsync(await PoAsync("2026-05-01", "2026-05-10", 10m), "2026-05-15", 10m);
+        await ReceiveAsync(await PoAsync("2026-06-01", "2026-06-20", 10m), "2026-06-08", 10m);
+        await PoAsync("2026-10-25", "2026-11-30", 15m); // open, not received
+
+        // Sales of 10 in August, 20 in September, 30 in October.
+        var customer = await co.CustomerAsync();
+        var so = Ok(await a.PostAsync($"{co.Base}/sales-orders", new { branchId = co.HeadOffice, customerId = customer, orderDate = "2026-08-01",
+            lines = new[] { new { itemId = item, accountId = co.Accounts["4100"], quantity = 60m, rate = 200m, discountPercent = 0m, gstRate = 18m } } }));
+        so = Ok(await a.PostAsync($"{co.Base}/sales-orders/{Id(so)}/submit"));
+        if (S(so, "status") == "PendingApproval") so = Ok(await approver.PostAsync($"{co.Base}/sales-orders/{Id(so)}/approve"));
+        foreach (var (date, qty) in new[] { ("2026-08-10", 10m), ("2026-09-15", 20m), ("2026-10-20", 30m) })
+        {
+            var dc = Ok(await a.PostAsync($"{co.Base}/deliveries", new { salesOrderId = Id(so), deliveryDate = date, warehouseId = wh,
+                lines = new[] { new { salesOrderLineId = Id(so["lines"]![0]!), quantity = qty } } }));
+            Ok(await a.PostAsync($"{co.Base}/deliveries/{Id(dc)}/dispatch"));
+        }
+
+        var sc = $"{co.Base}/supply-chain";
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsync($"{sc}/items/{item}/planning", new { leadTimeDays = 7, safetyMethod = "Fixed", safetyQuantity = 1m, safetyDays = 0 })).Status);
+        Ok(await a.PutAsync($"{sc}/items/{item}/planning", new { leadTimeDays = 10, safetyMethod = "DaysOfDemand", safetyQuantity = 0m, safetyDays = 5 }));
+
+        var rep = Ok(await viewer.GetAsync($"{sc}/demand?asOf=2026-11-15&historyMonths=3&horizonMonths=3"));
+        var row = rep["items"]![0]!;
+        Assert.Equal(new[] { 10m, 20m, 30m }, row["history"]!.AsArray().Select(h => D(h!, "quantity")));
+        Assert.All(row["forecast"]!.AsArray(), f => Assert.Equal(20m, D(f!, "quantity")));
+        Assert.Equal(0.6522m, D(row, "averageDaily"));   // 60 ÷ 92 days
+        Assert.Equal(60m, D(row, "onHand"));             // 100 + 20 − 60
+        Assert.Equal(15m, D(row, "openPurchase"));
+        Assert.Equal(3.8m, D(row, "monthsOfCover"));     // 75 ÷ 20
+        Assert.Equal(3.261m, D(row, "safetyStock"));     // 0.6522 × 5, rounded up
+        Assert.Equal(9.783m, D(row, "reorderPoint"));    // 0.6522 × 10 + safety
+        var trend = Ok(await viewer.GetAsync($"{sc}/demand?asOf=2026-11-15&historyMonths=3&horizonMonths=3&method=LinearTrend"))["items"]![0]!;
+        Assert.Equal(new[] { 40m, 50m, 60m }, trend["forecast"]!.AsArray().Select(f => D(f!, "quantity")));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"{sc}/items/{item}/apply-reorder-point?asOf=2026-11-15&historyMonths=3")).Status);
+        var applied = Ok(await a.PostAsync($"{sc}/items/{item}/apply-reorder-point?asOf=2026-11-15&historyMonths=3"));
+        Assert.Equal(9.783m, D(applied, "currentReorderLevel"));
+
+        var lt = Ok(await a.GetAsync($"{sc}/lead-times?from=2026-04-01&to=2026-11-30"))["rows"]![0]!;
+        Assert.Equal(2, lt["receipts"]!.GetValue<int>());
+        Assert.Equal(10.5m, D(lt, "averageDays"));
+        Assert.Equal(7, lt["lastDays"]!.GetValue<int>());
+        Assert.Equal(50m, D(lt, "onTimePercent"));
+        Assert.True(lt["slowerThanPlanned"]!.GetValue<bool>());
+    }
 }
+

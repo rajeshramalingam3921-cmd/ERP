@@ -108,3 +108,45 @@ test("workforce: shift roster, WBS, timesheet booking, training", async ({ page 
   await page.goto(`/c/${companyId}/training`);
   await expect(page.getByRole("row", { name: /Kavya S/ }).locator(".badge", { hasText: "Expiring" })).toBeVisible();
 });
+
+test("supply chain: demand history, safety stock, reorder point applied", async ({ page }) => {
+  test.skip(new Date().getUTCMonth() === 3, "last month falls in the previous financial year in April");
+  const code = `SC${Date.now().toString(36).toUpperCase()}`;
+  const companyId = await newCompany(page, code, "E2E Supply chain");
+  const call = await apiClient(page.request, companyId);
+  const company = await call("GET", "");
+  await call("PUT", "", { name: company.name, stateCode: "33", requireJournalApproval: false, inventoryValuationMethod: "WeightedAverage", requireStockAdjustmentApproval: false });
+  const nos = (await call("GET", "/units")).find((u: { code: string }) => u.code === "NOS").id;
+  const wh = (await call("GET", "/warehouses")).find((w: { code: string }) => w.code === "MAIN").id;
+  const branch = (await call("GET", "/branches"))[0].id;
+  const accounts = await call("GET", "/accounts");
+  const income = accounts.find((a: { code: string }) => a.code === "4100").id;
+  const item = await call("POST", "/items", { code: "VALVE", name: "Ball valve", unitId: nos, type: "Stock", hsnCode: "8481", gstRate: 18, salesRate: 200 });
+  const now = new Date();
+  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+  const adj = await call("POST", "/stock-adjustments", { warehouseId: wh, kind: "Opening", adjustmentDate: lastMonth, reason: "opening", lines: [{ itemId: item.id, quantity: 100, unitCost: 100 }] });
+  await call("POST", `/stock-adjustments/${adj.id}/submit`);
+  const customer = await call("POST", "/customers", { code: "C1", name: "Acme Traders", stateCode: "33", creditDays: 30 });
+  let so = await call("POST", "/sales-orders", { branchId: branch, customerId: customer.id, orderDate: lastMonth,
+    lines: [{ itemId: item.id, accountId: income, quantity: 30, rate: 200, discountPercent: 0, gstRate: 18 }] });
+  so = await call("POST", `/sales-orders/${so.id}/submit`);
+  const dc = await call("POST", "/deliveries", { salesOrderId: so.id, deliveryDate: lastMonth, warehouseId: wh, lines: [{ salesOrderLineId: so.lines[0].id, quantity: 30 }] });
+  await call("POST", `/deliveries/${dc.id}/dispatch`);
+
+  await page.goto(`/c/${companyId}/supply-chain`);
+  await page.getByLabel("History").selectOption("6");
+  const row = page.getByRole("row", { name: /VALVE · Ball valve/ });
+  await expect(row.getByText("Not planned")).toBeVisible();
+  await expect(row.getByRole("cell", { name: "70", exact: true })).toBeVisible(); // on hand 100 − 30
+  await row.getByRole("button", { name: "Planning" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Planned lead time (days)").fill("10");
+  await dlg.getByLabel("Safety stock").selectOption("Fixed");
+  await dlg.getByLabel(/Safety quantity/).fill("5");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Planning saved.")).toBeVisible();
+  await expect(row.getByText("Not planned")).toHaveCount(0);
+  await row.getByRole("button", { name: "Apply reorder point" }).click();
+  await expect(page.getByText("Reorder level of VALVE updated.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Apply reorder point" })).toHaveCount(0);
+});
