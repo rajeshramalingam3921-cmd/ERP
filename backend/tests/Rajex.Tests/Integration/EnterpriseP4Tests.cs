@@ -210,5 +210,81 @@ public class EnterpriseP4Tests(ApiFixture fx)
         cmd.Parameters.AddWithValue("id", Id(lot));
         Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
     }
-}
 
+    [Fact]
+    public async Task Preventive_plans_generate_work_orders_once_and_breakdowns_feed_mttr_and_mtbf()
+    {
+        // Due dates are worked out against today, so the company's first year is the one that holds today.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var fyStart = new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
+        string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");
+        var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: Iso(fyStart));
+        var mnt = (await co.UserAsync("Maintenance")).Api;
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        var p = $"{co.Base}/maintenance";
+
+        object Eq(string code, string name) => new { code, name, branchId = co.HeadOffice, criticality = "High", location = "Bay 2" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"{p}/equipment", Eq("PRESS", "Press"))).Status);
+        var press = Id(Ok(await mnt.PostAsync($"{p}/equipment", Eq("PRESS", "Power press 100T"))));
+        Assert.Equal("equipment.duplicate_code", (await mnt.PostAsync($"{p}/equipment", Eq("press", "Again"))).Code);
+
+        Assert.Equal("plan.interval", (await mnt.PostAsync($"{p}/plans", new { equipmentId = press, name = "Lube", intervalDays = 0 })).Code);
+        var lube = Ok(await mnt.PostAsync($"{p}/plans", new { equipmentId = press, name = "Lubrication", intervalDays = 30, tasks = "Grease slides", lastDoneDate = Iso(today.AddDays(-40)) }));
+        Assert.True(lube["due"]!.GetValue<bool>());
+        var hyd = Ok(await mnt.PostAsync($"{p}/plans", new { equipmentId = press, name = "Hydraulic oil", intervalDays = 90, lastDoneDate = Iso(today.AddDays(-10)) }));
+        Assert.False(hyd["due"]!.GetValue<bool>());
+
+        var gen = Ok(await mnt.PostAsync($"{p}/plans/generate"));
+        Assert.Equal(1, gen["created"]!.GetValue<int>());
+        var pm = gen["workOrders"]![0]!;
+        Assert.StartsWith("MWO/", S(pm, "number"));
+        Assert.Equal("Preventive", S(pm, "type"));
+        Assert.Equal(Iso(today), S(pm, "plannedDate")); // overdue plans are planned for today
+        Assert.Equal(0, Ok(await mnt.PostAsync($"{p}/plans/generate"))["created"]!.GetValue<int>()); // plan already has an open work order
+
+        // Preventive work orders only come from plans; breakdowns need the stop time.
+        Assert.Equal("work_order.preventive", (await mnt.PostAsync($"{p}/work-orders", new { equipmentId = press, type = "Preventive", priority = "Normal", description = "x", plannedDate = Iso(today) })).Code);
+        Assert.Equal("work_order.breakdown_at", (await mnt.PostAsync($"{p}/work-orders", new { equipmentId = press, type = "Breakdown", priority = "Urgent", description = "Ram stuck", plannedDate = Iso(today) })).Code);
+        var bdBody = new { equipmentId = press, type = "Breakdown", priority = "Urgent", description = "Ram stuck at bottom", plannedDate = Iso(today),
+            breakdownAt = DateTimeOffset.UtcNow.AddHours(-3), assignedTo = "Ravi" };
+        var key = Guid.NewGuid().ToString();
+        var bd = await mnt.SendAsync(HttpMethod.Post, $"{p}/work-orders", bdBody, new Dictionary<string, string> { ["Idempotency-Key"] = key });
+        bd.EnsureStatus(HttpStatusCode.Created);
+        var again = await mnt.SendAsync(HttpMethod.Post, $"{p}/work-orders", bdBody, new Dictionary<string, string> { ["Idempotency-Key"] = key });
+        Assert.Equal(Id(bd.Body!), Id(again.Body!));
+        var bid = Id(bd.Body!);
+        Assert.True(Ok(await viewer.GetAsync($"{p}/equipment"))[0]!["down"]!.GetValue<bool>());
+
+        Ok(await mnt.PostAsync($"{p}/work-orders/{bid}/start"));
+        Assert.Equal("work_order.downtime", (await mnt.PostAsync($"{p}/work-orders/{bid}/complete", new { completedDate = Iso(today), downtimeMinutes = 0m, labourHours = 2m, partsCost = 0m, workDone = "x" })).Code);
+        var done = Ok(await mnt.PostAsync($"{p}/work-orders/{bid}/complete", new { completedDate = Iso(today), downtimeMinutes = 120m, labourHours = 2.5m, partsCost = 1850m, workDone = "Replaced relief valve" }));
+        Assert.Equal("Completed", S(done, "status"));
+        Assert.Equal("work_order.state", (await mnt.PostAsync($"{p}/work-orders/{bid}/cancel", new { reason = "late" })).Code);
+
+        Ok(await mnt.PostAsync($"{p}/work-orders/{Id(pm)}/complete", new { completedDate = Iso(today), downtimeMinutes = 30m, labourHours = 1m, partsCost = 200m, workDone = "Greased" }));
+        var plans = Ok(await viewer.GetAsync($"{p}/plans?equipmentId={press}")).AsArray();
+        var lubeNow = plans.Single(x => S(x!, "name") == "Lubrication")!;
+        Assert.Equal(Iso(today), S(lubeNow, "lastDoneDate"));
+        Assert.False(lubeNow["due"]!.GetValue<bool>());
+
+        var corrective = Id(Created(await mnt.PostAsync($"{p}/work-orders", new { equipmentId = press, type = "Corrective", priority = "Low", description = "Repaint guard", plannedDate = Iso(today) })));
+        Assert.Equal("validation", (await mnt.PostAsync($"{p}/work-orders/{corrective}/cancel", new { reason = " " })).Code);
+        Assert.Equal("Cancelled", S(Ok(await mnt.PostAsync($"{p}/work-orders/{corrective}/cancel", new { reason = "Done with the next shutdown" })), "status"));
+
+        // 30 days = 720 h; one breakdown of 2 h: MTTR 2 h, MTBF 718 h; one preventive of two completed jobs.
+        var report = Ok(await viewer.GetAsync($"{p}/report?from={Iso(today.AddDays(-29))}&to={Iso(today)}"));
+        var row = report["equipment"]![0]!;
+        Assert.Equal(1, row["breakdowns"]!.GetValue<int>());
+        Assert.Equal(2m, D(row, "mttrHours"));
+        Assert.Equal(718m, D(row, "mtbfHours"));
+        Assert.Equal(2050m, D(row, "partsCost"));
+        Assert.Equal(50m, D(report, "preventiveShare"));
+        Assert.Equal(0, report["openWorkOrders"]!.GetValue<int>());
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE maintenance_work_orders SET parts_cost = 0 WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("id", bid);
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
+    }
+}

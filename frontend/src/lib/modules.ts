@@ -143,9 +143,15 @@ export const MODULES: ErpModule[] = [
       { href: "gauges", label: "Gauges & calibration", icon: "⊘", perm: "quality.view", keywords: "instrument calibration certificate" },
     ],
     planned: [{ label: "Sampling plans (AQL tables)" }] },
-  { code: "PM", name: "Plant Maintenance", icon: "⚒", summary: "Equipment, preventive and breakdown maintenance.", items: [],
-    planned: [{ label: "Equipment master and functional locations" }, { label: "Maintenance notifications and work orders" },
-      { label: "Preventive maintenance schedules" }, { label: "Spare parts and maintenance cost" }] },
+  { code: "PM", name: "Plant Maintenance", icon: "⚒", summary: "Equipment, preventive and breakdown maintenance.",
+    items: [
+      { href: "maintenance", label: "Maintenance overview", icon: "◧", perm: "maintenance.view", keywords: "mttr mtbf downtime reliability" },
+      { href: "equipment", label: "Equipment", icon: "⚒", perm: "maintenance.view", keywords: "machine asset functional location" },
+      { href: "maintenance-plans", label: "Maintenance plans", icon: "◷", perm: "maintenance.view", keywords: "preventive pm schedule interval" },
+      { href: "maintenance-orders", label: "Maintenance work orders", icon: "≡", perm: "maintenance.view", keywords: "breakdown notification repair corrective" },
+    ],
+    planned: [{ label: "Spare-parts reservation against work orders", note: "spares are issued today with a stock issue" },
+      { label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
   { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.", items: [],
     planned: [{ label: "Demand planning" }, { label: "Supplier collaboration" }, { label: "Lead-time monitoring" }, { label: "Sales and operations planning" }] },
   {

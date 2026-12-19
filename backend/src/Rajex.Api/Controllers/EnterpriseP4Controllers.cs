@@ -95,3 +95,47 @@ public class QualityController(Rajex.Infrastructure.Services.Quality.QualityServ
     [HttpGet("summary")]
     public Task<Rajex.Infrastructure.Services.Quality.QualitySummary> Summary(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) => svc.SummaryAsync(Actor, from, to, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/maintenance")]
+public class MaintenanceController(Rajex.Infrastructure.Services.Maintenance.MaintenanceService svc) : PurchasingControllerBase
+{
+    [HttpGet("equipment")] public Task<List<Rajex.Infrastructure.Services.Maintenance.EquipmentView>> Equipment(Guid companyId, CancellationToken ct) => svc.EquipmentAsync(Actor, ct);
+    [HttpPost("equipment")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.EquipmentView> CreateEquipment(Guid companyId, Rajex.Infrastructure.Services.Maintenance.EquipmentInput b, CancellationToken ct) =>
+        svc.SaveEquipmentAsync(Actor, null, b, ct);
+    [HttpPut("equipment/{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.EquipmentView> UpdateEquipment(Guid companyId, Guid id, Rajex.Infrastructure.Services.Maintenance.EquipmentInput b, CancellationToken ct) =>
+        svc.SaveEquipmentAsync(Actor, id, b, ct);
+
+    [HttpGet("plans")] public Task<List<Rajex.Infrastructure.Services.Maintenance.PlanView>> Plans(Guid companyId, [FromQuery] Guid? equipmentId, CancellationToken ct) => svc.PlansAsync(Actor, equipmentId, ct);
+    [HttpPost("plans")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.PlanView> CreatePlan(Guid companyId, Rajex.Infrastructure.Services.Maintenance.PlanInput b, CancellationToken ct) => svc.SavePlanAsync(Actor, null, b, ct);
+    [HttpPut("plans/{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.PlanView> UpdatePlan(Guid companyId, Guid id, Rajex.Infrastructure.Services.Maintenance.PlanInput b, CancellationToken ct) => svc.SavePlanAsync(Actor, id, b, ct);
+    [HttpPost("plans/generate")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.GenerateResult> Generate(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int lookAheadDays = 0, CancellationToken ct = default) =>
+        svc.GenerateDueAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), lookAheadDays, ct);
+
+    [HttpGet("work-orders")]
+    public Task<Paged<Rajex.Infrastructure.Services.Maintenance.WorkOrderView>> WorkOrders(Guid companyId, [FromQuery] Rajex.Domain.Maintenance.MaintenanceStatus? status, [FromQuery] Guid? equipmentId,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) => svc.WorkOrdersAsync(Actor, status, equipmentId, new PageRequest(page, pageSize), ct);
+    [HttpGet("work-orders/{id:guid}")] public Task<Rajex.Infrastructure.Services.Maintenance.WorkOrderView> WorkOrder(Guid companyId, Guid id, CancellationToken ct) => svc.WorkOrderAsync(Actor, id, ct);
+    [HttpPost("work-orders")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Maintenance.WorkOrderView>> CreateWorkOrder(Guid companyId, Rajex.Infrastructure.Services.Maintenance.WorkOrderInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateWorkOrderAsync(Actor, b, Key(key), ct);
+        return Created(nameof(WorkOrder), companyId, v.Id, v, replayed);
+    }
+    [HttpPost("work-orders/{id:guid}/start")] public Task<Rajex.Infrastructure.Services.Maintenance.WorkOrderView> Start(Guid companyId, Guid id, CancellationToken ct) => svc.StartAsync(Actor, id, ct);
+    [HttpPost("work-orders/{id:guid}/complete")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.WorkOrderView> Complete(Guid companyId, Guid id, Rajex.Infrastructure.Services.Maintenance.WorkOrderCompleteInput b, CancellationToken ct) =>
+        svc.CompleteAsync(Actor, id, b, ct);
+    [HttpPost("work-orders/{id:guid}/cancel")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.WorkOrderView> Cancel(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+
+    [HttpGet("report")]
+    public Task<Rajex.Infrastructure.Services.Maintenance.MaintenanceReport> Report(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        svc.ReportAsync(Actor, from, to, ct);
+}

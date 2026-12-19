@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Manufacturing;
+using Rajex.Domain.Assets;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Maintenance;
 using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Quality;
@@ -20,6 +22,9 @@ public partial class RajexDbContext
     public DbSet<CapaAction> CapaActions => Set<CapaAction>();
     public DbSet<Gauge> Gauges => Set<Gauge>();
     public DbSet<CalibrationRecord> CalibrationRecords => Set<CalibrationRecord>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<MaintenancePlan> MaintenancePlans => Set<MaintenancePlan>();
+    public DbSet<MaintenanceWorkOrder> MaintenanceWorkOrders => Set<MaintenanceWorkOrder>();
 
     private static void ConfigureEnterpriseP4(ModelBuilder m)
     {
@@ -72,6 +77,7 @@ public partial class RajexDbContext
                 "AND (downtime_minutes = 0 OR downtime_reason IS NOT NULL)"));
         });
         ConfigureQuality(m);
+        ConfigureMaintenance(m);
     }
 
     private static void ConfigureQuality(ModelBuilder m)
@@ -173,6 +179,61 @@ public partial class RajexDbContext
             e.Property(x => x.CertificateNo).HasMaxLength(60);
             e.Property(x => x.PerformedBy).HasMaxLength(100);
             e.Property(x => x.Notes).HasMaxLength(500);
+        });
+    }
+
+    private static void ConfigureMaintenance(ModelBuilder m)
+    {
+        m.Entity<Equipment>(e =>
+        {
+            e.ToTable("equipment");
+            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WorkCentre>().WithMany().HasForeignKey(x => x.WorkCentreId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.FixedAssetId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Location).HasMaxLength(100);
+            e.Property(x => x.Manufacturer).HasMaxLength(100);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.Property(x => x.SerialNo).HasMaxLength(100);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.Criticality).HasConversion<string>().HasMaxLength(10);
+        });
+        m.Entity<MaintenancePlan>(e =>
+        {
+            e.HasIndex(x => x.EquipmentId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Tasks).HasMaxLength(2000);
+            e.ToTable(t => t.HasCheckConstraint("ck_maintenance_plans_interval", "interval_days BETWEEN 1 AND 3650"));
+        });
+        m.Entity<MaintenanceWorkOrder>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasIndex(x => x.EquipmentId);
+            e.HasIndex(x => x.PlanId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<MaintenancePlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.WorkDone).HasMaxLength(2000);
+            e.Property(x => x.AssignedTo).HasMaxLength(100);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Priority).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.DowntimeMinutes).HasPrecision(10, 2);
+            e.Property(x => x.LabourHours).HasPrecision(8, 2);
+            e.Property(x => x.PartsCost).HasPrecision(18, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_maintenance_work_orders", "downtime_minutes >= 0 AND labour_hours >= 0 AND parts_cost >= 0"));
         });
     }
 }

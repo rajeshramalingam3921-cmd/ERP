@@ -65,3 +65,33 @@ export type QualitySummary = {
   suppliers: { supplierId: string; supplierName: string; lots: number; accepted: number; rejected: number; rejectPercent: number | null; ncrs: number }[];
 };
 export const SEVERITY_TONE = { Minor: "neutral", Major: "warn", Critical: "bad" } as const;
+
+export type Criticality = "Low" | "Medium" | "High";
+export type MaintenanceType = "Preventive" | "Breakdown" | "Corrective";
+export type MaintenancePriority = "Low" | "Normal" | "High" | "Urgent";
+export type MaintenanceStatus = "Open" | "InProgress" | "Completed" | "Cancelled";
+export const CRITICALITY_TONE = { Low: "neutral", Medium: "info", High: "warn" } as const;
+export const PRIORITY_TONE = { Low: "neutral", Normal: "info", High: "warn", Urgent: "bad" } as const;
+export const MWO_STATUS: Record<MaintenanceStatus, { label: string; tone: "neutral" | "good" | "warn" | "bad" | "info" }> = {
+  Open: { label: "Open", tone: "info" }, InProgress: { label: "In progress", tone: "warn" }, Completed: { label: "Completed", tone: "good" }, Cancelled: { label: "Cancelled", tone: "neutral" },
+};
+export type Equipment = {
+  id: string; code: string; name: string; branchId: string; workCentreId: string | null; workCentreCode: string | null; fixedAssetId: string | null; location: string | null;
+  manufacturer: string | null; model: string | null; serialNo: string | null; installedOn: string | null; criticality: Criticality; isActive: boolean; notes: string | null;
+  down: boolean; openWorkOrders: number; plansDue: number;
+};
+export type MaintenancePlan = {
+  id: string; equipmentId: string; equipmentCode: string; name: string; intervalDays: number; tasks: string | null; lastDoneDate: string | null; nextDue: string;
+  due: boolean; isActive: boolean; openWorkOrderId: string | null;
+};
+export type MaintenanceWorkOrder = {
+  id: string; number: string | null; branchId: string; equipmentId: string; equipmentCode: string; equipmentName: string; planId: string | null; planName: string | null;
+  type: MaintenanceType; priority: MaintenancePriority; description: string; status: MaintenanceStatus; plannedDate: string; breakdownAt: string | null;
+  startedAt: string | null; completedAt: string | null; completedDate: string | null; downtimeMinutes: number; labourHours: number; partsCost: number;
+  workDone: string | null; assignedTo: string | null; cancelReason: string | null; createdAt: string; overdue: boolean;
+};
+export type MaintenanceReport = {
+  from: string; to: string; openWorkOrders: number; overdueWorkOrders: number; plansDue: number; preventiveShare: number | null; method: string;
+  equipment: { equipmentId: string; code: string; name: string; criticality: Criticality; breakdowns: number; downtimeHours: number; mttrHours: number | null;
+    mtbfHours: number | null; preventiveDone: number; preventiveOverdue: number; partsCost: number; labourHours: number }[];
+};

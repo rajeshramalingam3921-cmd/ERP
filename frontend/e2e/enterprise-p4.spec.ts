@@ -186,3 +186,74 @@ test("quality: inspection plan, in-process lot, decision with deviation, NCR wit
   await nav(page, "Quality overview").click();
   await expect(page.getByText("Open non-conformances")).toBeVisible();
 });
+
+test("maintenance: equipment, preventive plan to work order, breakdown, MTTR", async ({ page }) => {
+  const code = `PM${Date.now().toString(36).toUpperCase()}`;
+  const companyId = await newCompany(page, code, "E2E Maintenance");
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const daysAgo = (n: number) => iso(new Date(Date.now() - n * 86400000));
+
+  // Equipment.
+  await page.goto(`/c/${companyId}/equipment`);
+  await page.getByRole("button", { name: "New equipment" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByRole("textbox", { name: /^Code/ }).fill("PRESS");
+  await dlg.getByRole("textbox", { name: /^Name/ }).fill("Power press 100T");
+  await dlg.getByLabel("Criticality").selectOption("High");
+  await dlg.getByRole("textbox", { name: "Location" }).fill("Bay 2");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Equipment saved.")).toBeVisible();
+  const row = page.getByRole("row", { name: /PRESS/ });
+  await expect(row.locator(".badge", { hasText: "Running" })).toBeVisible();
+
+  // Preventive plan last done 40 days ago at a 30-day interval: due now.
+  await page.goto(`/c/${companyId}/maintenance-plans`);
+  await page.getByRole("button", { name: "New plan" }).click();
+  await dlg.getByRole("textbox", { name: /^Name/ }).fill("Lubrication");
+  await dlg.getByRole("textbox", { name: /Interval/ }).fill("30");
+  await dlg.getByLabel("Last done").fill(daysAgo(40));
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Plan saved.")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Lubrication/ }).locator(".badge", { hasText: "Due" })).toBeVisible();
+  await page.getByRole("button", { name: "Generate work orders" }).click();
+  await expect(page.getByText("1 preventive work order created.")).toBeVisible();
+  await page.getByRole("button", { name: "Generate work orders" }).click();
+  await expect(page.getByText("No plan is due without an open work order.")).toBeVisible();
+  await page.getByRole("link", { name: "Open work order" }).click();
+  await expect(page.getByRole("heading", { name: /Work order MWO\// })).toBeVisible();
+  await page.getByRole("button", { name: "Start work" }).click();
+  await expect(page.getByText("Work started.")).toBeVisible();
+  await page.getByRole("button", { name: "Complete", exact: true }).click();
+  await dlg.getByLabel("Labour (hours)").fill("1");
+  await dlg.getByLabel(/Work done/).fill("Greased slides");
+  await dlg.getByRole("button", { name: "Complete" }).click();
+  await expect(page.getByText("Work order completed.")).toBeVisible();
+  await expect(page.locator(".badge", { hasText: "Completed" })).toBeVisible();
+
+  // Breakdown reported through the UI.
+  await page.goto(`/c/${companyId}/maintenance-orders`);
+  await page.getByRole("button", { name: "Report breakdown / new work order" }).click();
+  await dlg.getByLabel(/Problem/).fill("Ram stuck at bottom");
+  await dlg.getByRole("textbox", { name: "Assigned to" }).fill("Ravi");
+  await dlg.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("heading", { name: /Work order MWO\// })).toBeVisible();
+  await page.goto(`/c/${companyId}/equipment`);
+  await expect(page.getByRole("row", { name: /PRESS/ }).locator(".badge", { hasText: "Breakdown open" })).toBeVisible();
+  await page.goto(`/c/${companyId}/maintenance-orders`);
+  await page.getByRole("row", { name: /Ram stuck/ }).getByRole("link").click();
+  await page.getByRole("button", { name: "Complete", exact: true }).click();
+  await dlg.getByLabel(/Work done/).fill("Replaced relief valve");
+  await dlg.getByRole("button", { name: "Complete" }).click();
+  await expect(dlg.getByText("Record how long the equipment was down.")).toBeVisible();
+  await dlg.getByLabel(/Downtime/).fill("90");
+  await dlg.getByLabel("Parts cost").fill("1850");
+  await dlg.getByRole("button", { name: "Complete" }).click();
+  await expect(page.getByText("Work order completed.")).toBeVisible();
+
+  // Overview: one breakdown of 1.5 h; preventive share 50%.
+  await page.goto(`/c/${companyId}/maintenance`);
+  const eq = page.getByRole("row", { name: /PRESS · Power press/ });
+  await expect(eq.getByRole("cell", { name: "1.5 h" }).first()).toBeVisible();
+  await expect(page.getByText("50.0%")).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/maintenance-overview.png`, fullPage: true });
+});
