@@ -120,6 +120,11 @@ No API or database changes in this step.
 - `20261219120047_P3PurchaseContracts`, `20261219122533_P3Controlling` (profit centres, internal orders, `cost_centres.profit_centre_id`, `journal_lines.internal_order_id`), `*_P3SalesContracts` (contracts, `sales_order_lines.contract_line_id`, replaced sales order line guard — Down restores the previous one), `*_P3CycleCounting` (plans, sheets, lines, guards).
 - Rollback: `dotnet ef database update <previous migration>` drops only the new tables/columns; take a backup first in production as usual.
 
+### Phase 3 verification (run on 2026-12-19, local)
+- Backend: 381 passed, 0 failed (`dotnet test`, real PostgreSQL).
+- Web E2E on a fresh database: 36 passed, 1 skipped (the password-reset mail test needs SMTP).
+- `tsc --noEmit` and ESLint clean.
+
 ### Not done in Phase 3
 - Cost allocation cycles and CO-PA (FI/CO), safety-stock policies (IM): still Planned.
 - A voluntary branch filter in the top bar. Branch-restricted users already see only their branches (enforced by the API); a filter for all-branch users needs a branch parameter on every list and is left for a later phase rather than shipping a selector that changes nothing.
