@@ -26,7 +26,7 @@ export const MODULES: ErpModule[] = [
       { href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" },
       { href: "notifications", label: "Notifications", icon: "◔", keywords: "alerts approvals inbox" },
     ],
-    planned: [{ label: "Production, quality and machine-downtime KPIs", note: "needs the PP/QM/PM modules below" }],
+    planned: [{ label: "Production, quality and maintenance KPIs on this dashboard", note: "shown today on the shop-floor, quality and maintenance overviews" }],
   },
   {
     code: "FI/CO", name: "Finance & Controlling", icon: "≡", summary: "General ledger, banking, budgets, cost centres, period closing and financial statements.",
@@ -116,8 +116,9 @@ export const MODULES: ErpModule[] = [
       { href: "inventory/in-transit", label: "Goods in transit", icon: "⇢", perm: "inventory.view" },
     ],
     planned: [
-      { label: "Inbound putaway tasks" }, { label: "Picking and packing" }, { label: "Handling units" },
-      { label: "Warehouse performance dashboard" },
+      { label: "Inbound putaway tasks", note: "needs stock kept per bin; stock is kept per warehouse today" },
+      { label: "Picking and packing", note: "needs stock kept per bin" }, { label: "Handling units" },
+      { label: "Warehouse performance dashboard", note: "needs putaway and picking tasks" },
     ],
   },
   {

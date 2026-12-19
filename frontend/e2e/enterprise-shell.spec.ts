@@ -69,8 +69,11 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   await page.getByRole("link", { name: "All modules" }).first().click();
   await expect(page.getByRole("heading", { name: "All modules" })).toBeVisible();
   const quality = page.getByRole("region", { name: "Quality" });
+  // Built items are links; planned ones are listed as Planned and are not links.
+  await expect(quality.getByRole("link", { name: "Inspection lots" })).toBeVisible();
   await expect(quality.getByText("Planned").first()).toBeVisible();
-  await expect(quality.getByRole("link")).toHaveCount(0);
+  await expect(quality.getByText("Sampling plans (AQL tables)")).toBeVisible();
+  await expect(quality.getByRole("link", { name: /Sampling plans/ })).toHaveCount(0);
   const procurement = page.getByRole("region", { name: "Procurement" });
   await expect(procurement.getByRole("link", { name: "Purchase orders" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/enterprise-shell-modules.png`, fullPage: true });

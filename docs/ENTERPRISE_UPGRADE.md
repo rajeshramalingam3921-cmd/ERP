@@ -20,17 +20,17 @@ Implemented means a working page backed by the API and tests. Partial means the 
 
 | Area | Status | Built | Missing |
 |---|---|---|---|
-| Executive dashboard | Partial | MIS dashboard, notifications, approvals inbox | Production, quality and downtime KPIs (need PP/QM/PM) |
+| Executive dashboard | Partial | MIS dashboard, notifications, approvals inbox; shop-floor, quality and maintenance overviews under their modules | Those KPIs on the main dashboard |
 | FI/CO | Partial | GL, journals, CoA, banking and reconciliation, contra, multi-currency, budgets, cost centres, profit centres and profit-centre P&L, internal orders with budgets, fixed assets and depreciation, year-end closing, TB, P&L, balance sheet, cash flow, consolidation | Cost allocation cycles, CO-PA |
 | Tax (India) | Implemented | GST and TDS setup, challans, GST returns and 2B reconciliation, e-invoice and e-way bill interface (no live government credentials) | — |
 | MM procurement | Implemented | Suppliers, requisitions, supplier quotations, purchase contracts, POs (including releases against contracts), GRN, supplier invoices with matching, payments, debit notes and returns, landed cost, supplier evaluation scorecard | — |
 | SD | Implemented | Customers and credit limits, price lists, quotations, sales contracts, orders (including releases against contracts), deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | — |
 | IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials, ABC cycle counting | Safety-stock policies; cycle counting of batch/serial items |
-| WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units |
-| PP production | Partial | BOMs, MRP, production orders, job work and ITC-04 | Routings, work centres, capacity, scheduling, confirmations, scrap and rework, variance |
-| MES | Planned | — | Everything; machine data only from connected machines, never simulated |
-| QM quality | Planned | — | Everything |
-| PM maintenance | Planned | — | Everything (fixed assets exist under FI) |
+| WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units (need stock kept per bin; stock is kept per warehouse today) |
+| PP production | Partial | BOMs, MRP, production orders, job work and ITC-04, work centres, routings, operation confirmations with scrap/rework/downtime, order variance | Finite capacity planning, production scheduling |
+| MES | Partial | Shop-floor dashboard (utilisation, OEE, downtime by reason) from operator confirmations, labelled as such | Machine/IoT data integration: none is connected and none is simulated |
+| QM quality | Implemented | Inspection plans, inspection lots (incoming from GRN, in-process/final from production orders), results against limits, usage decision, NCR with CAPA, gauges and calibration, quality overview with supplier reject rates | AQL sampling tables (Planned) |
+| PM maintenance | Implemented | Equipment (linked to work centre and fixed asset), interval preventive plans, generated preventive work orders, breakdown/corrective work orders, MTTR/MTBF report | Spare-parts reservation on work orders, counter-based maintenance (Planned) |
 | SCM | Planned | (MRP and availability live under PP/IM) | Demand planning, S&OP, lead-time monitoring |
 | HR | Partial | Employees, leave and attendance, payroll with payslips, provisions, full-and-final | Shifts, timesheets, performance, training |
 | PLM | Planned | (BOMs under PP) | Product versions, ECR/ECO |
@@ -54,7 +54,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | 1 | Audit, rollback point, gaps (this document) | Done |
 | 2 | Enterprise shell: module-grouped navigation, launcher, breadcrumbs, context, navy/gold theme, permission-aware menu | Started: shell delivered (below) |
 | 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Done on branch (cost allocation cycles, CO-PA and safety-stock policies stay Planned) |
-| 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Planned |
+| 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Done on branch (WM putaway/picking, capacity scheduling and machine data stay Planned) |
 | 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Planned |
 | 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Planned |
 | 7 | Full regression, permission tests, deploy test | Each phase ends with this |
@@ -129,3 +129,48 @@ No API or database changes in this step.
 - Cost allocation cycles and CO-PA (FI/CO), safety-stock policies (IM): still Planned.
 - A voluntary branch filter in the top bar. Branch-restricted users already see only their branches (enforced by the API); a filter for all-branch users needs a branch parameter on every list and is left for a later phase rather than shipping a selector that changes nothing.
 
+## 7. Phase 4 delivered (branch, not merged)
+
+### Permissions and roles
+- New permissions: `shopfloor.manage`, `quality.view`, `quality.manage`, `maintenance.view`, `maintenance.manage`. Administrator gets all of them; Viewer gets the two view permissions.
+- New template roles for new companies: Production, Quality, Maintenance. Existing companies keep their roles; an administrator assigns the new permissions.
+
+### Work centres, routings and confirmations (PP, Implemented)
+- Work centres with cost rate per hour and daily capacity, optionally per branch. Routing per BOM: operations with sequence, work centre, setup minutes and run minutes per unit.
+- Operation confirmations on Released/In-progress production orders: good, scrap and rework quantity, setup/run/downtime minutes with a reason, shift and operator. Idempotent (Idempotency-Key); cancel with a reason; never edited or deleted (database guard).
+- Order variance: standard minutes (setup once + run × (good + scrap)) and cost vs actual per operation; material planned vs issued.
+- API `/manufacturing/work-centres`, `/manufacturing/boms/{id}/routing`, `/manufacturing/orders/{id}/confirmations`, `/manufacturing/confirmations/{id}/cancel`, `/manufacturing/orders/{id}/variance`.
+
+### Shop-floor dashboard (MES, Partial)
+- `/manufacturing/shop-floor?from&to`: per work centre utilisation, availability, performance, quality and OEE, downtime by reason, recent confirmations.
+- **Data source**: operator confirmations entered in Vornlo. No machine or IoT data is connected and nothing is simulated; the page says so.
+
+### Quality (QM, Implemented)
+- Inspection plans per item (measured characteristics with limits, or pass/fail).
+- Inspection lots: Incoming (from a posted goods receipt, up to the quantity received and not yet inspected), In-process/Final (from a production order's finished item), Other. Numbered `QL/...`.
+- Results; usage decision (accepted + rejected = lot quantity; accepting a failed characteristic needs a deviation note). A decided lot is final (database guard).
+- Non-conformance reports from a lot or standalone, with severity, disposition, root cause and corrective/preventive actions; closing needs a root cause, a disposition, at least one corrective action and no open actions. Closed/cancelled NCRs are final.
+- Gauges with calibration interval and history; a failed calibration takes the gauge out of calibration. Calibration records cannot be changed.
+- Quality overview: acceptance %, open NCRs, overdue actions, gauges due, reject % by supplier.
+- The usage decision records the quality result only; it does not move stock to a blocked or quality-inspection stock type (stock types are not tracked). Rejected goods are returned with the existing debit note/return flow.
+
+### Plant maintenance (PM, Implemented)
+- Equipment master per branch, optionally linked to a work centre and a fixed asset.
+- Preventive plans with an interval in days; next due = last done + interval. "Generate work orders" creates one preventive work order per due plan that has none open (serialised per company, safe to repeat).
+- Breakdown (stop time required) and corrective work orders, `MWO/...`, idempotent create. Open → In progress → Completed (downtime, labour hours, parts cost, work done) or Cancelled with a reason. Completing a preventive work order moves its plan's last-done date. Completed/cancelled work orders are final and nothing is deleted (database guard).
+- Report: breakdowns, downtime, MTTR, MTBF, preventive done/overdue, labour and parts per equipment; the method is shown on the page. Figures come from completed work orders, not machines.
+- Parts cost on a work order is for maintenance reporting; spares leave stock through a stock issue, which posts the inventory cost (no double posting).
+
+### Not done in Phase 4
+- WM putaway and picking tasks, handling units: need stock kept per bin, which is a change to the stock engine; left Planned rather than adding task screens that do not move stock.
+- Finite capacity planning and production scheduling (PP), AQL sampling tables (QM), spare-parts reservation and counter-based maintenance (PM), machine data integration (MES): Planned.
+
+### Migrations (additive; each verified up → down → up on a throwaway database, no pending model changes)
+- `20261219130552_P4ShopFloor` (work centres, routing operations, confirmations, guard, permission grants), `20261219131911_P4Quality` (seven QM tables, guards, Viewer grants), `20261219133317_P4Maintenance` (equipment, plans, work orders, guard).
+- Rollback: `dotnet ef database update <previous migration>` drops only the new tables, triggers and grants; take a backup first in production.
+
+
+### Phase 4 verification (run on 2026-12-19, local)
+- Backend: 384 passed, 0 failed (`dotnet test`, real PostgreSQL).
+- Web E2E on a fresh database: 37 passed, 1 failed, 1 skipped (SMTP). The failure was the Phase 2 shell test, which expected the Quality module to have no pages; it was updated for the built QM pages and then passed on re-run.
+- `tsc --noEmit` and ESLint clean.
