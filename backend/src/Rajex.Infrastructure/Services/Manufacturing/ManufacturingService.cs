@@ -41,7 +41,9 @@ public record ProductionOrderView(Guid Id, string? Number, Guid BranchId, Guid B
     decimal OverheadCost, Guid? OverheadAccountId, decimal ActualMaterialCost, decimal TotalProductionCost, decimal UnitCost,
     string? FinishedBatchNo, DateOnly? FinishedExpiryDate, IReadOnlyList<string> FinishedSerialNos,
     ProductionOrderStatus Status, Guid? IssueJournalId, Guid? CompletionJournalId, string? Notes, DateTimeOffset CreatedAt,
-    IReadOnlyList<ProductionOrderComponentView> Components);
+    IReadOnlyList<ProductionOrderComponentView> Components,
+    bool OnHold = false, string? HoldReason = null, DateTimeOffset? HeldAt = null, int RescheduleCount = 0);
+public record RescheduleInput(DateOnly PlannedDate, [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(500)] string Reason);
 
 public record MrpRequirementRow(Guid ItemId, string ItemCode, string ItemName, string Uom, bool HasBom, string? BomCode,
     decimal SalesDemand, decimal BomComponentDemand, decimal ReorderTarget, decimal GrossRequirement,
@@ -268,6 +270,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var o = await LockOrderAsync(actor, id, ct);
         if (o.Status == ProductionOrderStatus.InProgress) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+        RequireNotHeld(o);
         if (o.Status != ProductionOrderStatus.Released) throw new BusinessRuleException("production.state", $"Only released orders can issue materials (current: {o.Status}).");
 
         var issueDate = input?.IssueDate ?? o.OrderDate;
@@ -322,6 +325,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         var o = await LockOrderAsync(actor, id, ct);
         if (o.Status == ProductionOrderStatus.Completed) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
         if (o.Status != ProductionOrderStatus.InProgress) throw new BusinessRuleException("production.state", $"Issue materials before completing (current: {o.Status}).");
+        RequireNotHeld(o);
         if (input.CompletedQuantity <= 0) throw new BusinessRuleException("production.completed_qty", "Completed quantity must be positive.");
 
         var overhead = input.OverheadCost ?? o.OverheadCost;
@@ -372,6 +376,62 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
     }
 
+    internal static void RequireNotHeld(ProductionOrder o)
+    {
+        if (o.OnHold) throw new BusinessRuleException("production.on_hold", $"Production order {o.Number} is on hold ({o.HoldReason}); resume it first.");
+    }
+
+    /// <summary>Puts a released or in-progress order on hold. Stock and journals already posted stay as they are.</summary>
+    public async Task<ProductionOrderView> HoldAsync(Actor actor, Guid id, string? reason, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.InventoryAdjust);
+        var why = PurchasingSupport.Clean(reason, 500) ?? throw new BusinessRuleException("production.reason_required", "Give a reason for the hold.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var o = await LockOrderAsync(actor, id, ct);
+        if (o.OnHold) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+        if (o.Status is not (ProductionOrderStatus.Released or ProductionOrderStatus.InProgress))
+            throw new BusinessRuleException("production.state", $"Only released or in-progress orders can be put on hold (current: {o.Status}).");
+        o.OnHold = true; o.HoldReason = why; o.HeldAt = DateTimeOffset.UtcNow; o.HeldBy = actor.UserId;
+        audit.Add(actor.CompanyId, "production_order.held", nameof(ProductionOrder), o.Id, new { o.Number, reason = why });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
+    public async Task<ProductionOrderView> ResumeAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.InventoryAdjust);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var o = await LockOrderAsync(actor, id, ct);
+        if (!o.OnHold) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+        var heldFor = o.HeldAt is { } at ? Math.Round((DateTimeOffset.UtcNow - at).TotalHours, 1) : (double?)null;
+        audit.Add(actor.CompanyId, "production_order.resumed", nameof(ProductionOrder), o.Id, new { o.Number, held = o.HoldReason, heldHours = heldFor });
+        o.OnHold = false; o.HoldReason = null; o.HeldAt = null; o.HeldBy = null;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
+    /// <summary>Moves the planned date of an open order, with a reason. The old and new dates are audited.</summary>
+    public async Task<ProductionOrderView> RescheduleAsync(Actor actor, Guid id, RescheduleInput input, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.InventoryAdjust);
+        var why = PurchasingSupport.Clean(input.Reason, 500) ?? throw new BusinessRuleException("production.reason_required", "Give a reason for the new date.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var o = await LockOrderAsync(actor, id, ct);
+        if (o.Status is not (ProductionOrderStatus.Draft or ProductionOrderStatus.Released or ProductionOrderStatus.InProgress))
+            throw new BusinessRuleException("production.state", $"Only open orders can be rescheduled (current: {o.Status}).");
+        if (input.PlannedDate < o.OrderDate)
+            throw new BusinessRuleException("production.planned_date", $"The planned date cannot be before the order date {o.OrderDate:yyyy-MM-dd}.");
+        if (o.PlannedDate == input.PlannedDate) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+        audit.Add(actor.CompanyId, "production_order.rescheduled", nameof(ProductionOrder), o.Id, new { o.Number, from = o.PlannedDate, to = input.PlannedDate, reason = why });
+        o.PlannedDate = input.PlannedDate;
+        o.RescheduleCount++;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
     public async Task<ProductionOrderView> CancelAsync(Actor actor, Guid id, DateOnly? reversalDate, string? reason, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -381,6 +441,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         {
             actor.Require(Permissions.InventoryAdjust);
             o.Status = ProductionOrderStatus.Cancelled;
+            o.OnHold = false;
             audit.Add(actor.CompanyId, "production_order.cancelled", nameof(ProductionOrder), o.Id);
         }
         else
@@ -403,6 +464,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             if (o.IssueJournalId is { } ij)
                 await journals.ReverseSystemJournalAsync(actor, ij, revDate, $"Production order {o.Number} cancelled: {reason.Trim()}", ct);
             o.Status = ProductionOrderStatus.Cancelled;
+            o.OnHold = false;
             audit.Add(actor.CompanyId, "production_order.cancelled", nameof(ProductionOrder), o.Id, new { o.Number, reason });
         }
         await db.SaveChangesAsync(ct);
@@ -530,7 +592,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                     return new ProductionOrderComponentView(c.Id, c.LineNo, c.ComponentItemId, ci?.Code ?? "", ci?.Name ?? "",
                         ci is not null ? units.GetValueOrDefault(ci.UnitId, "NOS") : "NOS",
                         c.PlannedQuantity, c.IssuedQuantity, c.BatchNo, c.SerialNos, c.ActualCost);
-                }).ToList());
+                }).ToList(), o.OnHold, o.HoldReason, o.HeldAt, o.RescheduleCount);
         }).ToList();
     }
 }

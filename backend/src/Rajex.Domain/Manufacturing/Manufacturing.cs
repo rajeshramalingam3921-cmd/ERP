@@ -69,6 +69,13 @@ public class ProductionOrder : Entity, IBranchDocument
     public DateOnly? FinishedExpiryDate { get; set; }
     public List<string> FinishedSerialNos { get; set; } = [];
     public ProductionOrderStatus Status { get; set; }
+    /// <summary>A released or in-progress order put on hold: no material issue, completion or shop-floor confirmation until resumed.</summary>
+    public bool OnHold { get; set; }
+    public string? HoldReason { get; set; }
+    public DateTimeOffset? HeldAt { get; set; }
+    public Guid? HeldBy { get; set; }
+    /// <summary>How many times the planned date was moved (each move is audited with the old and new date and the reason).</summary>
+    public int RescheduleCount { get; set; }
     public Guid? IssueJournalId { get; set; }
     public Guid? CompletionJournalId { get; set; }
     public string? Notes { get; set; }

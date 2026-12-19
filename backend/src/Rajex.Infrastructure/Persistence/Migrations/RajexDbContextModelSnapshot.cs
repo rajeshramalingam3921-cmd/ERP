@@ -10042,6 +10042,19 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("finished_serial_nos");
 
+                    b.Property<DateTimeOffset?>("HeldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("held_at");
+
+                    b.Property<Guid?>("HeldBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("held_by");
+
+                    b.Property<string>("HoldReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("hold_reason");
+
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -10060,6 +10073,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("number");
+
+                    b.Property<bool>("OnHold")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_hold");
 
                     b.Property<DateOnly>("OrderDate")
                         .HasColumnType("date")
@@ -10082,6 +10099,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("planned_quantity");
+
+                    b.Property<int>("RescheduleCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reschedule_count");
 
                     b.Property<decimal>("ScrapQuantity")
                         .HasPrecision(18, 3)
@@ -10157,6 +10178,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("production_orders", null, t =>
                         {
                             t.HasCheckConstraint("ck_production_orders", "planned_quantity > 0 AND completed_quantity >= 0 AND scrap_quantity >= 0 AND overhead_cost >= 0 AND actual_material_cost >= 0 AND total_production_cost >= 0");
+
+                            t.HasCheckConstraint("ck_production_orders_hold", "NOT on_hold OR (status IN ('Released', 'InProgress') AND hold_reason IS NOT NULL AND held_at IS NOT NULL)");
                         });
                 });
 

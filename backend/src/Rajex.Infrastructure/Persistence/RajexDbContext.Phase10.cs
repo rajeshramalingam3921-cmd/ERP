@@ -137,6 +137,9 @@ internal static class Phase10Model
             e.Property(x => x.OverheadCost).HasPrecision(18, 2);
             e.Property(x => x.ActualMaterialCost).HasPrecision(18, 2);
             e.Property(x => x.TotalProductionCost).HasPrecision(18, 2);
+            e.Property(x => x.HoldReason).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("ck_production_orders_hold",
+                "NOT on_hold OR (status IN ('Released', 'InProgress') AND hold_reason IS NOT NULL AND held_at IS NOT NULL)"));
             e.Property(x => x.FinishedBatchNo).HasMaxLength(40);
             e.Property(x => x.FinishedSerialNos).HasColumnType("text[]");
             e.Property(x => x.Notes).HasMaxLength(1000);

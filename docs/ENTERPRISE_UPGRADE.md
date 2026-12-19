@@ -368,6 +368,24 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `G5MaintenanceSpares` adds a nullable column, index, foreign key and check; verified up → down → up with no pending model changes. Down drops the column (the stock documents themselves stay).
 - **Tests**: `MaintenanceSparesTests` (kind check, unknown order, issue cost, return, report total, cancel refused, cancelled order refused); E2E `maintenance-spares.spec.ts`.
 
+### G6 Production order hold, resume, reschedule (Implemented)
+- **Hold**: a Released or InProgress order can be put on hold with a reason (`inventory.adjust`). While held, material issue, completion and shop-floor confirmations are refused (`production.on_hold`). Stock and journals already posted are not touched. Holding a held order changes nothing.
+- **Resume** clears the hold; the audit entry records the hold reason and how many hours it lasted.
+- **Reschedule**: Draft, Released or InProgress orders get a new planned date with a reason; not before the order date; `rescheduleCount` counts the moves; each move is audited with the old and new dates.
+- **Cancel** still works on a held order and clears the hold.
+- **Database**: check `ck_production_orders_hold` allows a hold only on Released/InProgress orders and only with a reason and time.
+- **API**: `POST manufacturing/orders/{id}/hold` (reason), `/resume`, `/reschedule` (plannedDate, reason). The order view adds `onHold`, `holdReason`, `heldAt`, `rescheduleCount`.
+- **UI**: production order screen: **Put on hold**, **Resume**, **Reschedule**; a warning banner while held; the list shows an "On hold" badge.
+- **Not yet**: MRP still counts held orders as planned supply and demand; no capacity-based rescheduling.
+- **Migration** `G6ProductionHold` adds five columns and the check; verified up → down → up with no pending model changes. Down drops them (hold state and reschedule count are lost; the audit log keeps the history).
+- **Tests**: `ProductionHoldTests` (draft cannot be held, date and reason checks, viewer refused, issue/confirm/complete blocked while held, reschedule while held, completed order refused, DB check, audit counts); E2E `production-hold.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).
+
+### G3–G6 verification (run on 2026-12-20, local)
+- Backend: 401 integration tests, all passed (new: `SupplierBankTests`, `SupplierAdvanceTests`, `MaintenanceSparesTests`, `ProductionHoldTests`).
+- Playwright: 52 passed, 1 skipped (SMTP), including the new `supplier-bank`, `supplier-advance`, `maintenance-spares` and `production-hold` specs.
+- Migrations `G3SupplierBank`, `G4SupplierAdvances`, `G5MaintenanceSpares`, `G6ProductionHold`: each verified up → down → up on a scratch database, with no pending model changes.
+- `tsc` and `next lint`: clean.
