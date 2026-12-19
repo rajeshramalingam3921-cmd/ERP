@@ -149,3 +149,37 @@ public class TransportController(Rajex.Infrastructure.Services.Logistics.Transpo
     [HttpPost("shipments/{id:guid}/cancel")]
     public Task<Rajex.Infrastructure.Services.Logistics.ShipmentView> Cancel(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
 }
+
+/// <summary>Warranty and AMC service contracts; tickets are raised under them.</summary>
+[ApiController, Authorize, CompanyAccess, Route("api/v1/companies/{companyId:guid}/service-contracts")]
+public class ServiceContractsController(Rajex.Infrastructure.Services.Crm.ServiceContractService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<List<Rajex.Infrastructure.Services.Crm.ServiceContractView>> List(Guid companyId, [FromQuery] Rajex.Domain.Crm.ServiceContractStatus? status,
+        [FromQuery] Guid? customerId, [FromQuery] DateOnly? expiringBy, CancellationToken ct) => svc.ListAsync(Actor, status, customerId, expiringBy, ct);
+    [HttpGet("coverage")]
+    public Task<List<Rajex.Infrastructure.Services.Crm.ServiceContractView>> Coverage(Guid companyId, [FromQuery] Guid customerId, [FromQuery] Guid? itemId,
+        [FromQuery] string? serial, [FromQuery] DateOnly? on, CancellationToken ct) =>
+        svc.CoverageAsync(Actor, customerId, itemId, serial, on ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+    [HttpGet("{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Crm.ServiceContractView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+    [HttpPost]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Crm.ServiceContractView>> Create(Guid companyId, Rajex.Infrastructure.Services.Crm.ServiceContractInput b, CancellationToken ct)
+    {
+        var v = await svc.CreateAsync(Actor, b, ct);
+        return Created(nameof(Get), companyId, v.Id, v, false);
+    }
+    [HttpPut("{id:guid}")]
+    public Task<Rajex.Infrastructure.Services.Crm.ServiceContractView> Update(Guid companyId, Guid id, Rajex.Infrastructure.Services.Crm.ServiceContractInput b, CancellationToken ct) =>
+        svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/activate")]
+    public Task<Rajex.Infrastructure.Services.Crm.ServiceContractView> Activate(Guid companyId, Guid id, CancellationToken ct) => svc.ActivateAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")]
+    public Task<Rajex.Infrastructure.Services.Crm.ServiceContractView> Cancel(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/renew")]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Crm.ServiceContractView>> Renew(Guid companyId, Guid id, CancellationToken ct)
+    {
+        var v = await svc.RenewAsync(Actor, id, ct);
+        return Created(nameof(Get), companyId, v.Id, v, false);
+    }
+}

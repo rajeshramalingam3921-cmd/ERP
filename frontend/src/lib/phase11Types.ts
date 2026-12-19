@@ -26,7 +26,7 @@ export type ServiceTicket = {
   id: string; number: string; customerId: string; customerName: string; itemId: string | null; itemCode: string | null;
   serialNumber: string | null; subject: string; description: string | null; contractRef: string | null;
   priority: TicketPriority; status: TicketStatus; openedOn: string; dueOn: string | null; resolvedOn: string | null;
-  resolutionNotes: string | null; assignedToUserId: string | null; createdAt: string;
+  resolutionNotes: string | null; assignedToUserId: string | null; createdAt: string; serviceContractId: string | null;
 };
 
 export type OverdueInterestRow = {

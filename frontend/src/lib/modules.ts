@@ -194,8 +194,9 @@ export const MODULES: ErpModule[] = [
     items: [
       { href: "crm", label: "CRM leads", icon: "★", perm: "sales.view", keywords: "opportunity pipeline" },
       { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view", keywords: "complaint warranty" },
+      { href: "service-contracts", label: "Service contracts", icon: "▤", perm: "sales.view", keywords: "amc warranty renewal expiry" },
     ],
-    planned: [{ label: "Service contracts" }],
+    planned: [{ label: "Field technician scheduling" }],
   },
   { code: "AI", name: "AI & Automation", icon: "✦", summary: "Assistant, forecasting and document extraction.", items: [],
     planned: [{ label: "AI business assistant", note: "permission-aware; human approval for postings" },

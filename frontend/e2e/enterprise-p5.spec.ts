@@ -249,3 +249,32 @@ test("transport: carrier, shipment of dispatched deliveries, proof of delivery",
   await nav(page, "Carrier performance").click();
   await expect(page.getByRole("row", { name: /VRL Logistics/ })).toContainText("2,500");
 });
+
+test("CRM: service contract drafted with covered serial; activation needs a second person", async ({ page }) => {
+  const code = `SV${Date.now().toString(36).toUpperCase()}`;
+  const companyId = await newCompany(page, code, "E2E Service");
+  const call = await apiClient(page.request, companyId);
+  const nos = (await call("GET", "/units")).find((u: { code: string }) => u.code === "NOS").id;
+  await call("POST", "/items", { code: "PUMP", name: "Pump", unitId: nos, type: "Stock", hsnCode: "8413", gstRate: 18 });
+  await call("POST", "/customers", { code: "C1", name: "Acme Traders", stateCode: "33", creditDays: 30 });
+
+  await page.goto(`/c/${companyId}`);
+  await nav(page, "Service contracts").click();
+  await page.getByRole("button", { name: "New contract" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Customer").selectOption({ label: "C1 · Acme Traders" });
+  await dlg.getByRole("textbox", { name: /^Contract value/ }).fill("12000");
+  await dlg.getByRole("button", { name: "+ Add item" }).click();
+  await dlg.getByLabel("Covered item 1").selectOption({ label: "PUMP · Pump" });
+  await dlg.getByLabel("Serial 1").fill("SN-1");
+  await dlg.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("heading", { name: /AMC \(labour\) AMC/ })).toBeVisible();
+  await expect(page.getByText("serial SN-1")).toBeVisible();
+  await page.getByRole("button", { name: "Activate" }).click();
+  await expect(page.getByText(/Someone other than the person who drafted the contract/)).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/p5-service-contract.png`, fullPage: true });
+
+  await nav(page, "Service & AMC").click();
+  await page.getByRole("button", { name: "New ticket" }).click();
+  await expect(page.getByRole("dialog").getByText("No active contract covers this")).toBeVisible();
+});

@@ -2234,6 +2234,167 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("lead_activities", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Crm.ServiceContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<Guid?>("ActivatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activated_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal>("ContractValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("contract_value");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("RenewedFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("renewed_from_id");
+
+                    b.Property<int?>("ResponseHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_hours");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int?>("VisitsIncluded")
+                        .HasColumnType("integer")
+                        .HasColumnName("visits_included");
+
+                    b.HasKey("Id")
+                        .HasName("pk_service_contracts");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_service_contracts_branch_id");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_service_contracts_customer_id");
+
+                    b.HasIndex("RenewedFromId")
+                        .HasDatabaseName("ix_service_contracts_renewed_from_id");
+
+                    b.HasIndex("CompanyId", "EndDate")
+                        .HasDatabaseName("ix_service_contracts_company_id_end_date");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_contracts_company_id_number");
+
+                    b.HasIndex("CompanyId", "CustomerId", "Status")
+                        .HasDatabaseName("ix_service_contracts_company_id_customer_id_status");
+
+                    b.ToTable("service_contracts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_service_contracts", "end_date >= start_date AND contract_value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Crm.ServiceContractItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("serial_number");
+
+                    b.Property<Guid>("ServiceContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_contract_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_service_contract_items");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_service_contract_items_item_id");
+
+                    b.HasIndex("ServiceContractId")
+                        .HasDatabaseName("ix_service_contract_items_service_contract_id");
+
+                    b.ToTable("service_contract_items", (string)null);
+                });
+
             modelBuilder.Entity("Rajex.Domain.Crm.ServiceTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2309,6 +2470,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("serial_number");
 
+                    b.Property<Guid?>("ServiceContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_contract_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2337,6 +2502,9 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ItemId")
                         .HasDatabaseName("ix_service_tickets_item_id");
+
+                    b.HasIndex("ServiceContractId")
+                        .HasDatabaseName("ix_service_tickets_service_contract_id");
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()
@@ -17437,6 +17605,53 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_lead_activities_leads_lead_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Crm.ServiceContract", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_contracts_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_contracts_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_contracts_customers_customer_id");
+
+                    b.HasOne("Rajex.Domain.Crm.ServiceContract", null)
+                        .WithMany()
+                        .HasForeignKey("RenewedFromId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_contracts_service_contracts_renewed_from_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Crm.ServiceContractItem", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_contract_items_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Crm.ServiceContract", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ServiceContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_contract_items_service_contracts_service_contract_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Crm.ServiceTicket", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Company", null)
@@ -17458,6 +17673,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_service_tickets_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Crm.ServiceContract", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_tickets_service_contracts_service_contract_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Documents.Attachment", b =>
@@ -21115,6 +21336,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rajex.Domain.Crm.Lead", b =>
                 {
                     b.Navigation("Activities");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Crm.ServiceContract", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Enterprise.JobWorkOrder", b =>

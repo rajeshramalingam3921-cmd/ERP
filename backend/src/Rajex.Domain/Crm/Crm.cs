@@ -53,6 +53,8 @@ public class ServiceTicket : Entity, ICompanyOwned
     public string Subject { get; set; } = "";
     public string? Description { get; set; }
     public string? ContractRef { get; set; }
+    /// <summary>The warranty or AMC the ticket is served under, when one covers it.</summary>
+    public Guid? ServiceContractId { get; set; }
     public TicketPriority Priority { get; set; } = TicketPriority.Medium;
     public TicketStatus Status { get; set; } = TicketStatus.Open;
     public DateOnly OpenedOn { get; set; }

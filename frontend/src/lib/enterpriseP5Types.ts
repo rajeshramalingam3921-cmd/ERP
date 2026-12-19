@@ -86,3 +86,17 @@ export type OpenDelivery = { id: string; number: string | null; branchId: string
 export type CarrierPerformance = { carrierId: string; carrierName: string; mode: TransportMode; shipments: number; delivered: number; onTime: number;
   onTimePercent: number | null; averageTransitDays: number | null; freight: number; deliveries: number; freightPerDelivery: number | null };
 export type TransportReport = { from: string; to: string; carriers: CarrierPerformance[]; inTransit: number; lateInTransit: number; freight: number; explanation: string };
+
+export type ServiceContractKind = "Warranty" | "Amc" | "ComprehensiveAmc";
+export const CONTRACT_KIND: Record<ServiceContractKind, string> = { Warranty: "Warranty", Amc: "AMC (labour)", ComprehensiveAmc: "Comprehensive AMC" };
+export type ServiceContractState = "Draft" | "Upcoming" | "Active" | "Expiring" | "Expired" | "Cancelled";
+export const CONTRACT_STATE: Record<ServiceContractState, "neutral" | "info" | "good" | "warn" | "bad"> = {
+  Draft: "neutral", Upcoming: "info", Active: "good", Expiring: "warn", Expired: "bad", Cancelled: "neutral",
+};
+export type ServiceContract = {
+  id: string; number: string | null; branchId: string; customerId: string; customerName: string; kind: ServiceContractKind; startDate: string; endDate: string;
+  contractValue: number; visitsIncluded: number | null; visitsUsed: number; visitsLeft: number | null; responseHours: number | null;
+  status: "Draft" | "Active" | "Cancelled"; state: ServiceContractState; daysToExpiry: number; activatedAt: string | null; cancelReason: string | null;
+  renewedFromId: string | null; renewedFromNumber: string | null; renewedById: string | null; renewedByNumber: string | null; notes: string | null; createdAt: string;
+  items: { itemId: string; itemCode: string; itemName: string; serialNumber: string | null }[];
+};

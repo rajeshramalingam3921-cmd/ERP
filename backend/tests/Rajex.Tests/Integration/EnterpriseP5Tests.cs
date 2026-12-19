@@ -420,4 +420,76 @@ public class EnterpriseP5Tests(ApiFixture fx)
         cmd2.Parameters.AddWithValue("id", s3);
         Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd2.ExecuteNonQueryAsync())).MessageText);
     }
+
+    [Fact]
+    public async Task Service_contracts_are_activated_by_a_second_person_and_cover_tickets_up_to_their_visits()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var a = co.Admin;
+        var approver = (await co.UserAsync("Approver")).Api;
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        var nos = Id(Ok(await a.GetAsync($"{co.Base}/units")).AsArray().Single(u => S(u!, "code") == "NOS")!);
+        var pump = Id(Ok(await a.PostAsync($"{co.Base}/items", new { code = "PUMP", name = "Pump", unitId = nos, type = "Stock", hsnCode = "8413", gstRate = 18m })));
+        var c1 = await co.CustomerAsync();
+        var c2 = await co.CustomerAsync();
+        var sc = $"{co.Base}/service-contracts";
+        object Contract(Guid customer, string start, string end, decimal value, int? visits, params object[] items) => new
+        {
+            branchId = co.HeadOffice, customerId = customer, kind = "Amc", startDate = start, endDate = end, contractValue = value, visitsIncluded = visits,
+            responseHours = 24, items,
+        };
+        Assert.Equal("service_contract.period", (await a.PostAsync(sc, Contract(c1, "2026-04-01", "2026-03-01", 0m, null))).Code);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync(sc, Contract(c1, "2026-04-01", "2027-03-31", 0m, null))).Status);
+        var amc = Ok(await a.PostAsync(sc, Contract(c1, "2026-04-01", "2027-03-31", 12000m, 2, new { itemId = pump, serialNumber = "SN-1" })));
+        var amcId = Id(amc);
+        Assert.StartsWith("AMC", S(amc, "number"));
+        Assert.Equal("Draft", S(amc, "state"));
+        Assert.Equal("service_contract.self_approval", (await a.PostAsync($"{sc}/{amcId}/activate")).Code);
+        Assert.Equal("Active", S(Ok(await approver.PostAsync($"{sc}/{amcId}/activate")), "status"));
+        Assert.Equal("service_contract.state", (await a.PutAsync($"{sc}/{amcId}", Contract(c1, "2026-04-01", "2027-03-31", 1m, 2))).Code);
+
+        // A second contract over all of the customer's equipment for overlapping days is refused.
+        var wide = Id(Ok(await a.PostAsync(sc, Contract(c1, "2026-06-01", "2026-12-31", 5000m, null))));
+        Assert.Equal("service_contract.overlap", (await approver.PostAsync($"{sc}/{wide}/activate")).Code);
+
+        Assert.Single(Ok(await a.GetAsync($"{sc}/coverage?customerId={c1}&itemId={pump}&serial=sn-1&on=2026-12-01")).AsArray());
+        Assert.Empty(Ok(await a.GetAsync($"{sc}/coverage?customerId={c1}&itemId={pump}&serial=SN-2&on=2026-12-01")).AsArray());
+
+        object Ticket(Guid customer, string opened, string serial, string subject = "Pump noisy") => new
+        {
+            customerId = customer, subject, openedOn = opened, itemId = pump, serialNumber = serial, priority = "High", status = "Open", serviceContractId = amcId,
+        };
+        var tk = $"{co.Base}/crm/tickets";
+        Assert.Equal("ticket.contract_cover", (await a.PostAsync(tk, Ticket(c1, "2026-12-01", "SN-2"))).Code);
+        Assert.Equal("ticket.contract", (await a.PostAsync(tk, Ticket(c2, "2026-12-01", "SN-1"))).Code);
+        Assert.Equal("ticket.contract_period", (await a.PostAsync(tk, Ticket(c1, "2027-05-01", "SN-1"))).Code);
+        var t1 = Ok(await a.PostAsync(tk, Ticket(c1, "2026-11-10", "SN-1")));
+        Assert.Equal(S(amc, "number"), S(t1, "contractRef"));
+        Ok(await a.PostAsync(tk, Ticket(c1, "2026-12-01", "SN-1", "Seal leak")));
+        Assert.Equal("ticket.contract_visits", (await a.PostAsync(tk, Ticket(c1, "2026-12-05", "SN-1", "Third visit"))).Code);
+        // Resolving an existing ticket does not use another visit.
+        Assert.Equal("Resolved", S(Ok(await a.PutAsync($"{tk}/{Id(t1)}", new { customerId = c1, subject = "Pump noisy", openedOn = "2026-11-10", itemId = pump,
+            serialNumber = "SN-1", priority = "High", status = "Resolved", resolutionNotes = "Bearing replaced", serviceContractId = amcId })), "status"));
+        var view = Ok(await viewer.GetAsync($"{sc}/{amcId}"));
+        Assert.Equal(2, view["visitsUsed"]!.GetValue<int>());
+        Assert.Equal(0, view["visitsLeft"]!.GetValue<int>());
+
+        Assert.Contains(Ok(await viewer.GetAsync($"{sc}?expiringBy=2027-04-30")).AsArray(), x => Id(x!) == amcId);
+        Assert.DoesNotContain(Ok(await viewer.GetAsync($"{sc}?expiringBy=2027-01-31")).AsArray(), x => Id(x!) == amcId);
+
+        var renewal = Ok(await a.PostAsync($"{sc}/{amcId}/renew"));
+        Assert.Equal("2027-04-01", S(renewal, "startDate"));
+        Assert.Equal("2028-03-31", S(renewal, "endDate"));
+        Assert.Equal(S(amc, "number"), S(renewal, "renewedFromNumber"));
+        Assert.Equal("SN-1", S(renewal["items"]![0]!, "serialNumber"));
+        Assert.Equal("service_contract.renewed", (await a.PostAsync($"{sc}/{amcId}/renew")).Code);
+        Assert.Equal(Id(renewal), Ok(await a.GetAsync($"{sc}/{amcId}"))["renewedById"]!.GetValue<Guid>());
+        Assert.Equal("Cancelled", S(Ok(await approver.PostAsync($"{sc}/{Id(renewal)}/cancel", new { reason = "Customer moving to a new model" })), "status"));
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE service_contracts SET contract_value = 1 WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("id", amcId);
+        Assert.Contains("ledger_integrity", (await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync())).MessageText);
+    }
 }

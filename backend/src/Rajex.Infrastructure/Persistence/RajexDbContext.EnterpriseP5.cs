@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rajex.Domain.Crm;
 using Rajex.Domain.Enterprise;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Inventory;
@@ -28,6 +29,8 @@ public partial class RajexDbContext
     public DbSet<Carrier> Carriers => Set<Carrier>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
     public DbSet<ShipmentDelivery> ShipmentDeliveries => Set<ShipmentDelivery>();
+    public DbSet<ServiceContract> ServiceContracts => Set<ServiceContract>();
+    public DbSet<ServiceContractItem> ServiceContractItems => Set<ServiceContractItem>();
 
     private static void ConfigureEnterpriseP5(ModelBuilder m)
     {
@@ -204,6 +207,37 @@ public partial class RajexDbContext
             e.HasIndex(x => x.DeliveryId).IsUnique().HasFilter("active");
             e.HasIndex(x => x.ShipmentId);
             e.HasOne<Rajex.Domain.Sales.Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<ServiceContract>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.CustomerId, x.Status });
+            e.HasIndex(x => new { x.CompanyId, x.EndDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Rajex.Domain.Sales.Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ServiceContract>().WithMany().HasForeignKey(x => x.RenewedFromId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.ServiceContractId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Number).HasMaxLength(40);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ContractValue).HasPrecision(18, 2);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_service_contracts", "end_date >= start_date AND contract_value >= 0"));
+        });
+        m.Entity<ServiceContractItem>(e =>
+        {
+            e.ToTable("service_contract_items");
+            e.HasIndex(x => x.ServiceContractId);
+            e.HasOne<Rajex.Domain.Inventory.Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.SerialNumber).HasMaxLength(100);
+        });
+        m.Entity<ServiceTicket>(e =>
+        {
+            e.HasOne<ServiceContract>().WithMany().HasForeignKey(x => x.ServiceContractId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.ServiceContractId);
         });
     }
 }
