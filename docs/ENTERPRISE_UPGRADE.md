@@ -279,3 +279,113 @@ No API or database changes in this step.
 - Backend: 395 passed, 0 failed (`dotnet test`, real PostgreSQL), including the two sweep tests.
 - Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP). The first Phase 7 run failed the workforce test once; it is the same failure seen in Phase 5 on a freshly started server. Cause: a real bug. If the timesheet editor opened before the employee list arrived, the form showed the first employee but held none, and saving was refused. Fixed: the empty choice is now shown as "Choose an employee" and filled when the list arrives. The maintenance-plan form had the same pattern and got the same fix.
 
+
+## 11. Gap closure after the menu audit (`docs/MENU_AUDIT.md`)
+
+Work follows the audit's priority list (section 7 there). Each item is listed here once it is built and tested.
+
+### G1 Deploy: wait for the API to be healthy (Implemented)
+- What changed: after rebuilding the API, `deploy-vps.yml` now waits up to 5 minutes for the container's health check to pass.
+- Why that confirms migrations: the health check calls `/health/ready`, which answers 503 while any migration is pending.
+- If the API is not healthy in time: the job fails and prints the API log tail and the rollback commands.
+- Previously, a failed migration could still pass the deploy, because only `/` and `/login` on the web app were checked.
+
+### G2 Quality stock: hold, block, release (Implemented)
+- **What is new**
+  - Items have an **Inspection required** flag.
+  - Stock received for such an item goes into **quality stock**, with an automatic inspection lot. This covers goods receipts, production completions and job work receipts.
+  - Quality stock is counted and valued, but nothing can issue, deliver, transfer or sell it.
+- **Usage decision**
+  - Accepted quantity becomes free stock.
+  - Rejected quantity becomes **blocked stock**.
+  - The same applies to manual lots tied to a receipt: they block rejected free stock, up to what is still there.
+- **Ways out of blocked stock**
+  - A supplier debit note return takes from blocked stock first.
+  - A stock-adjustment issue line marked **From blocked** writes it off.
+  - A quality release (`quality.manage`) returns it to free stock. It needs a reason, is capped at the lot's blocked quantity, and is audited.
+- **Ledger effect:** quantity and value on hand do not change when stock changes type, so the ledger is untouched.
+  - Every stock movement records which stock type it used.
+  - Reversals use the same type. For example, cancelling a return puts the goods back into blocked stock.
+- **Cancelling the source document:** cancelling the receipt or production order of an undecided automatic lot cancels the lot.
+  - Lots are never deleted; the existing database guard forbids it.
+  - Once a lot has a decision, results or an NCR, the source can no longer be cancelled.
+- **Reports**
+  - Availability, POS and the business dashboard count free stock only.
+  - MRP, demand planning and low-stock alerts count quality stock as coming back and ignore blocked stock.
+  - Availability shows two new columns: *In quality* and *Blocked*.
+- **Database**
+  - Check constraint: quality + blocked ≤ on hand, both ≥ 0.
+  - Lot constraint: blocked ≤ rejected, released ≤ blocked.
+- **Limitation:** batches do not carry the stock type. For a batch-tracked item, FEFO picking does not know which batch is held; only the quantities are enforced.
+- **Migration** `G2QualityStock` is additive, verified up → down → up with no pending model changes.
+  - Down restores the old lot check as `NOT VALID`, so lots cancelled under this version do not block a rollback.
+  - Down drops the stock-type quantities; that stock stays on hand as free stock.
+- **Tests**
+  - `QualityStockTests`, 2 tests: hold, availability, refusal to issue held or blocked stock, GRN cancel with an open lot, decided-lot cancel refusal, release, scrap from blocked, supplier return from blocked and its cancellation, manual-lot rejection.
+  - E2E `quality-stock.spec.ts`.
+
+### G3 Supplier bank accounts: masked, maker-checker, audited (Implemented)
+- **Model**: `SupplierBankAccount` per supplier, status `Pending → Active / Rejected`, `Active → Superseded`.
+  - At most one pending and one active account per supplier (unique filtered index).
+  - Database checks: IFSC format, account number 6–34 letters or digits, decided fields present once decided, decider ≠ requester.
+  - Guard trigger `rajex_guard_supplier_bank_account`: no deletes, account fields immutable, only the transitions above, an approval is final (`ledger_integrity`).
+- **Permission** `suppliers.bank`: see full account numbers and request changes. Granted to Administrator in existing companies by the migration; new companies also give it to Accountant. Other users with `suppliers.view` see only the last four digits; the server masks, not the screen.
+- **Approval**: a different user with `payments.approve` approves or rejects (reason required). The requester cannot decide their own request (403). Approval supersedes the previous active account in the same transaction.
+- **Audit**: `supplier_bank.requested / approved / rejected`, with the number masked; full numbers are never written to the audit log (tested).
+- **API**: `GET/POST suppliers/{id}/bank-accounts`, `POST .../{bankId}/approve`, `POST .../{bankId}/reject`.
+- **UI**: Suppliers → **Bank** opens current, pending and history, the request form, and Approve/Reject for payment approvers.
+- **Not yet**: supplier payments do not yet print or export the active account (bank-file export is a later item).
+- **Migration** `G3SupplierBank` is additive; verified up → down → up with no pending model changes. Down drops the table, trigger and permission grant, so rolling back loses any bank accounts entered; restore them from the pre-migration backup the deploy takes.
+- **Tests**: `SupplierBankTests` (validation, masking per permission, maker-checker on approve and reject, supersede, history, DB guard, audit has no full numbers); E2E `supplier-bank.spec.ts`.
+
+### G4 Supplier advances: adjust against later bills (Implemented)
+- **What existed**: a supplier payment can be posted with no or partial allocation (Dr supplier payable, Cr bank); the remainder is an advance on the supplier's sub-ledger.
+- **What was missing and is now added**: adjusting that advance against posted bills that arrive later.
+  - `SupplierAdvanceAdjustment`: payment, bill, amount, date, note, status `Active → Reversed` (who, when, reason).
+  - Matching only, no journal: both sides already sit on the supplier's payables account, so nothing is posted twice.
+  - Limits, checked under row locks (payment, then bill): amount ≤ the payment's remaining advance and ≤ the bill's outstanding; same supplier; both posted; date not before either document.
+  - Bill outstanding, open-bill filter, supplier aging (by adjustment date), debit-note limits and payment allocation limits all count active adjustments.
+  - A payment or bill with an active adjustment cannot be cancelled until the adjustment is reversed.
+  - `Idempotency-Key` on the adjust call; a retried request returns the first adjustment.
+  - Guard trigger `rajex_guard_supplier_advance_adjustment`: no deletes, amounts and links immutable, a reversal is final.
+- **Permissions**: adjust needs `payments.create`; reverse needs `payments.approve` and a reason. Both audited (`supplier_advance.adjusted / reversed`).
+- **API**: `GET supplier-payments/advances?supplierId=`, `GET supplier-payments/adjustments?supplierInvoiceId=`, `GET/POST supplier-payments/{id}/adjustments`, `POST .../{adjustmentId}/reverse`. The payment view adds `adjustedAmount`.
+- **UI**: payment screen → **Advance adjustments** card (advance left, history, adjust form, reverse).
+- **Not yet**: TDS deducted at the time of an advance (sections where TDS is due on payment) is not computed on the advance; it is still taken on the bill. A separate "advances to suppliers" asset account is not used; the advance stays as a debit on the supplier's payables account, which the aging report shows as unallocated.
+- **Migration** `G4SupplierAdvances` is additive; verified up → down → up with no pending model changes. Down drops the table and trigger; rolling back loses adjustments (bills and payments are untouched), so restore from the pre-migration backup if needed.
+- **Tests**: `SupplierAdvanceTests` (limits, date, idempotent replay, over-settlement refused both ways, open-bill filter, cancel blocked, reversal rights and reason, DB guard, audit count); E2E `supplier-advance.spec.ts`.
+
+### G5 Maintenance spares from stock (Implemented)
+- **Link**: a stock adjustment of kind Issue (spares out) or Receipt (unused spares back) can name a maintenance work order (`maintenanceWorkOrderId`). A database check allows the link only on those two kinds.
+  - The work order must be visible to the user (company and branch) and not cancelled, checked when the draft is saved and again when it is posted.
+  - The adjustment still posts its own journal (Dr the chosen ledger, e.g. repairs and maintenance; Cr inventory) and stock movements exactly as before; nothing is posted twice.
+- **Cost on the order**: `sparesCost` = posted issues less posted returns linked to the order, from the posted stock values; `spareDocuments` counts them. `partsCost` stays the hand-entered figure for outside parts and services. The maintenance report's parts cost per equipment now adds both.
+- **Cancel**: a work order with posted or pending spare documents cannot be cancelled (`work_order.spares`); cancel those stock documents or return the spares first.
+- **Returns** are valued at the unit cost entered on the receipt, like any stock receipt.
+- **API**: stock adjustment input and view carry `maintenanceWorkOrderId` (view also `maintenanceWorkOrderNumber`); `GET stock-adjustments?workOrderId=`; work-order view adds `sparesCost`, `spareDocuments`.
+- **UI**: work order → **Spares from stock** card (cost, linked documents, **Issue spares** opens a new stock issue with the order filled in); the stock adjustment form has a work-order selector for issues and receipts; the adjustment page links back to the order.
+- **Not yet**: no cost-centre dimension on the journal; spare reservation against planned work orders.
+- **Migration** `G5MaintenanceSpares` adds a nullable column, index, foreign key and check; verified up → down → up with no pending model changes. Down drops the column (the stock documents themselves stay).
+- **Tests**: `MaintenanceSparesTests` (kind check, unknown order, issue cost, return, report total, cancel refused, cancelled order refused); E2E `maintenance-spares.spec.ts`.
+
+### G6 Production order hold, resume, reschedule (Implemented)
+- **Hold**: a Released or InProgress order can be put on hold with a reason (`inventory.adjust`). While held, material issue, completion and shop-floor confirmations are refused (`production.on_hold`). Stock and journals already posted are not touched. Holding a held order changes nothing.
+- **Resume** clears the hold; the audit entry records the hold reason and how many hours it lasted.
+- **Reschedule**: Draft, Released or InProgress orders get a new planned date with a reason; not before the order date; `rescheduleCount` counts the moves; each move is audited with the old and new dates.
+- **Cancel** still works on a held order and clears the hold.
+- **Database**: check `ck_production_orders_hold` allows a hold only on Released/InProgress orders and only with a reason and time.
+- **API**: `POST manufacturing/orders/{id}/hold` (reason), `/resume`, `/reschedule` (plannedDate, reason). The order view adds `onHold`, `holdReason`, `heldAt`, `rescheduleCount`.
+- **UI**: production order screen: **Put on hold**, **Resume**, **Reschedule**; a warning banner while held; the list shows an "On hold" badge.
+- **Not yet**: MRP still counts held orders as planned supply and demand; no capacity-based rescheduling.
+- **Migration** `G6ProductionHold` adds five columns and the check; verified up → down → up with no pending model changes. Down drops them (hold state and reschedule count are lost; the audit log keeps the history).
+- **Tests**: `ProductionHoldTests` (draft cannot be held, date and reason checks, viewer refused, issue/confirm/complete blocked while held, reschedule while held, completed order refused, DB check, audit counts); E2E `production-hold.spec.ts`.
+
+### G1–G2 verification (run on 2026-12-20, local)
+- Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
+- Playwright: 48 passed, 1 skipped (SMTP).
+
+### G3–G6 verification (run on 2026-12-20, local)
+- Backend: 401 integration tests, all passed (new: `SupplierBankTests`, `SupplierAdvanceTests`, `MaintenanceSparesTests`, `ProductionHoldTests`).
+- Playwright: 52 passed, 1 skipped (SMTP), including the new `supplier-bank`, `supplier-advance`, `maintenance-spares` and `production-hold` specs.
+- Migrations `G3SupplierBank`, `G4SupplierAdvances`, `G5MaintenanceSpares`, `G6ProductionHold`: each verified up → down → up on a scratch database, with no pending model changes.
+- `tsc` and `next lint`: clean.

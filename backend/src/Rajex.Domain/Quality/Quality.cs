@@ -3,7 +3,7 @@ using Rajex.Domain.Common;
 namespace Rajex.Domain.Quality;
 
 public enum InspectionOrigin { Incoming, InProcess, Final, Other }
-public enum InspectionStatus { Open, Accepted, PartiallyAccepted, Rejected }
+public enum InspectionStatus { Open, Accepted, PartiallyAccepted, Rejected, Cancelled }
 public enum CharacteristicKind { Measured, PassFail }
 public enum CharacteristicResult { Pending, Pass, Fail }
 public enum NcrSeverity { Minor, Major, Critical }
@@ -37,6 +37,16 @@ public class InspectionLot : Entity, IBranchDocument
     public Guid? GoodsReceiptId { get; set; }
     public Guid? ProductionOrderId { get; set; }
     public Guid ItemId { get; set; }
+    /// <summary>Where the inspected stock lies; null for in-process lots with no stock behind them.</summary>
+    public Guid? WarehouseId { get; set; }
+    /// <summary>Quantity of the lot sitting in quality stock until the usage decision.</summary>
+    public decimal HeldQuantity { get; set; }
+    /// <summary>Created by the system when an inspection-required item was received.</summary>
+    public bool Automatic { get; set; }
+    /// <summary>Rejected quantity the usage decision moved into blocked stock.</summary>
+    public decimal BlockedQuantity { get; set; }
+    /// <summary>Rejected quantity later released from blocked stock by quality (use as is or after rework).</summary>
+    public decimal ReleasedFromBlocked { get; set; }
     public decimal Quantity { get; set; }
     public decimal SampleSize { get; set; }
     public DateOnly InspectionDate { get; set; }

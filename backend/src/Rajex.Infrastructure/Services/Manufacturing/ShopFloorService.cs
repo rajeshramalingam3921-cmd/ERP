@@ -161,6 +161,7 @@ public class ShopFloorService(RajexDbContext db, AuditWriter audit)
         var o = await OrderAsync(actor, orderId, ct);
         if (o.Status is not (ProductionOrderStatus.Released or ProductionOrderStatus.InProgress))
             throw new BusinessRuleException("confirmation.order_status", $"Confirmations are recorded on released or in-progress orders (this one is {o.Status}).");
+        ManufacturingService.RequireNotHeld(o);
         RoutingOperation? op = null;
         if (input.RoutingOperationId is { } opId)
             op = await db.RoutingOperations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == opId && r.BomId == o.BomId, ct)

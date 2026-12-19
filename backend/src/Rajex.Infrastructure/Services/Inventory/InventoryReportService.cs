@@ -23,7 +23,7 @@ public record MovementLedger(Guid ItemId, string ItemCode, string ItemName, stri
 
 public record WarehouseQuantity(Guid WarehouseId, string WarehouseCode, decimal Quantity);
 public record AvailabilityRow(Guid ItemId, string ItemCode, string ItemName, string Unit, decimal OnHand, decimal Reserved, decimal Available,
-    decimal OnOrder, decimal ReorderLevel, decimal ReorderQuantity, bool BelowReorder, IReadOnlyList<WarehouseQuantity> Warehouses);
+    decimal OnOrder, decimal ReorderLevel, decimal ReorderQuantity, bool BelowReorder, IReadOnlyList<WarehouseQuantity> Warehouses, decimal QualityQuantity = 0, decimal BlockedQuantity = 0);
 
 public enum MovementClass { NonMoving, SlowMoving, Moving }
 public record SlowMovingRow(Guid ItemId, string ItemCode, string ItemName, string Unit, decimal OnHand, decimal Value, DateOnly? LastIssueDate,
@@ -139,15 +139,20 @@ public class InventoryReportService(RajexDbContext db)
         {
             var mine = bal.Where(b => b.ItemId == i.Id).ToList();
             var onHand = mine.Sum(b => b.Quantity);
+            var inQuality = mine.Sum(b => b.QualityQuantity);
+            var blocked = mine.Sum(b => b.BlockedQuantity);
+            var usable = onHand - inQuality - blocked;
             // Hard reservations: what approved orders actually hold; otherwise (report-only) their whole undelivered quantity.
             var r = reserved.GetValueOrDefault(i.Id);
             var res = Math.Max(0, decimal.Round(hard ? r.H : r.Q, 3));
             var ord = Math.Max(0, onOrder.GetValueOrDefault(i.Id));
-            var below = i.ReorderLevel > 0 && onHand - res <= i.ReorderLevel;
+            // Quality stock is expected back after inspection, so it counts against the reorder level; blocked stock does not.
+            var below = i.ReorderLevel > 0 && onHand - blocked - res <= i.ReorderLevel;
             if (onHand == 0 && res == 0 && ord == 0 && !below) continue;
             if (belowReorderOnly && !below) continue;
-            rows.Add(new AvailabilityRow(i.Id, i.Code, i.Name, units[i.UnitId], onHand, res, onHand - res, ord, i.ReorderLevel, i.ReorderQuantity, below,
-                mine.OrderBy(b => whs[b.WarehouseId].Code).Select(b => new WarehouseQuantity(b.WarehouseId, whs[b.WarehouseId].Code, b.Quantity)).ToList()));
+            rows.Add(new AvailabilityRow(i.Id, i.Code, i.Name, units[i.UnitId], onHand, res, usable - res, ord, i.ReorderLevel, i.ReorderQuantity, below,
+                mine.OrderBy(b => whs[b.WarehouseId].Code).Select(b => new WarehouseQuantity(b.WarehouseId, whs[b.WarehouseId].Code, b.Quantity)).ToList(),
+                inQuality, blocked));
         }
         return rows;
     }

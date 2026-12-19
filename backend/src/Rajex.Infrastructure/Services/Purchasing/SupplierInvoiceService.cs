@@ -46,7 +46,8 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
             q = q.Where(i => i.Status == SupplierInvoiceStatus.Posted && (i.IsReverseCharge ? i.TaxableAmount : i.TotalAmount) - i.TdsAmount >
                 (db.PaymentAllocations.Where(a => a.SupplierInvoiceId == i.Id && db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status == PaymentStatus.Posted))
                     .Sum(a => (decimal?)a.Amount) ?? 0m)
-                + (db.SupplierDebitNotes.Where(n => n.SupplierInvoiceId == i.Id && n.Status == DebitNoteStatus.Posted).Sum(n => (decimal?)(n.TotalAmount - n.TdsAmount)) ?? 0m));
+                + (db.SupplierDebitNotes.Where(n => n.SupplierInvoiceId == i.Id && n.Status == DebitNoteStatus.Posted).Sum(n => (decimal?)(n.TotalAmount - n.TdsAmount)) ?? 0m)
+                + (db.SupplierAdvanceAdjustments.Where(a => a.SupplierInvoiceId == i.Id && a.Status == AdvanceAdjustmentStatus.Active).Sum(a => (decimal?)a.Amount) ?? 0m));
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
             var t = $"%{f.Search.Trim()}%";
@@ -186,6 +187,8 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
             var paid = await db.PaymentAllocations.AnyAsync(a => a.SupplierInvoiceId == inv.Id &&
                 db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status != PaymentStatus.Cancelled), ct);
             if (paid) throw new BusinessRuleException("supplier_invoice.paid", "Payments are allocated to this invoice; cancel those payments first.");
+            if (await db.SupplierAdvanceAdjustments.AnyAsync(a => a.SupplierInvoiceId == inv.Id && a.Status == AdvanceAdjustmentStatus.Active, ct))
+                throw new BusinessRuleException("supplier_invoice.advance_adjusted", "An advance is adjusted against this invoice; reverse that adjustment first.");
             if (await db.SupplierDebitNotes.AnyAsync(n => n.SupplierInvoiceId == inv.Id && n.Status != DebitNoteStatus.Cancelled, ct))
                 throw new BusinessRuleException("supplier_invoice.debit_notes", "Debit notes are recorded against this invoice; cancel those debit notes first.");
 
@@ -448,12 +451,19 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
         return i;
     }
 
-    internal async Task<Dictionary<Guid, decimal>> PaidAmountsAsync(IReadOnlyCollection<Guid> invoiceIds, CancellationToken ct) =>
-        await (from a in db.PaymentAllocations
-               join p in db.SupplierPayments on a.PaymentId equals p.Id
-               where invoiceIds.Contains(a.SupplierInvoiceId) && p.Status == PaymentStatus.Posted
-               group a by a.SupplierInvoiceId into g
-               select new { Id = g.Key, Paid = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Paid, ct);
+    /// <summary>Settled by posted payments: their allocations plus active advance adjustments.</summary>
+    internal async Task<Dictionary<Guid, decimal>> PaidAmountsAsync(IReadOnlyCollection<Guid> invoiceIds, CancellationToken ct)
+    {
+        var paid = await (from a in db.PaymentAllocations
+                          join p in db.SupplierPayments on a.PaymentId equals p.Id
+                          where invoiceIds.Contains(a.SupplierInvoiceId) && p.Status == PaymentStatus.Posted
+                          group a by a.SupplierInvoiceId into g
+                          select new { Id = g.Key, Paid = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Paid, ct);
+        var adjusted = await db.SupplierAdvanceAdjustments.Where(a => invoiceIds.Contains(a.SupplierInvoiceId) && a.Status == AdvanceAdjustmentStatus.Active)
+            .GroupBy(a => a.SupplierInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToListAsync(ct);
+        foreach (var x in adjusted) paid[x.Id] = paid.GetValueOrDefault(x.Id) + x.Amount;
+        return paid;
+    }
 
     /// <summary>Payable reduction (total less TDS reversed) of posted debit notes per invoice.</summary>
     internal async Task<Dictionary<Guid, decimal>> DebitedAmountsAsync(IReadOnlyCollection<Guid> invoiceIds, CancellationToken ct) =>

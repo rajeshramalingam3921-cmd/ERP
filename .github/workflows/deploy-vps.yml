@@ -197,6 +197,28 @@ jobs:
             docker tag pro-erp-api pro-erp-api:prev-backup 2>/dev/null || true
             docker compose build api
             docker compose up -d --no-deps api
+
+            # The API applies migrations before it starts serving, and its health check (/health/ready) also reports
+            # pending migrations, so "healthy" means the new code is running on a migrated database. Wait for it.
+            echo "==> Waiting for the API container to report healthy (migrations applied)..."
+            API_CID="$(docker compose ps -q api)"
+            API_HEALTH=""
+            for i in $(seq 1 60); do
+              API_HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${API_CID}" 2>/dev/null || echo missing)"
+              if [ "${API_HEALTH}" = "healthy" ] || [ "${API_HEALTH}" = "none" ]; then break; fi
+              sleep 5
+            done
+            if [ "${API_HEALTH}" = "none" ]; then
+              echo "WARNING: the API container has no health check, so migrations could not be confirmed." >&2
+            elif [ "${API_HEALTH}" != "healthy" ]; then
+              echo "ERROR: the API container is '${API_HEALTH}' after the deploy, so migrations may have failed." >&2
+              docker compose ps api
+              docker compose logs --no-color --tail 60 api < /dev/null || true
+              echo "Rollback: docker tag pro-erp-api:prev-backup pro-erp-api && docker compose up -d --no-deps api, and restore the backup above if a migration ran part-way." >&2
+              exit 1
+            else
+              echo "==> API is healthy."
+            fi
           else
             echo "==> Skipping api rebuild (no backend changes)."
           fi

@@ -84,7 +84,9 @@ public class PurchaseReportService(RajexDbContext db)
             Paid = (db.PaymentAllocations.Where(a => a.SupplierInvoiceId == i.Id &&
                 db.SupplierPayments.Any(p => p.Id == a.PaymentId && p.Status == PaymentStatus.Posted && p.PaymentDate <= asOf)).Sum(a => (decimal?)a.Amount) ?? 0m)
                 + (db.SupplierDebitNotes.Where(n => n.SupplierInvoiceId == i.Id && n.Status == DebitNoteStatus.Posted && n.NoteDate <= asOf)
-                    .Sum(n => (decimal?)(n.TotalAmount - n.TdsAmount)) ?? 0m),
+                    .Sum(n => (decimal?)(n.TotalAmount - n.TdsAmount)) ?? 0m)
+                + (db.SupplierAdvanceAdjustments.Where(a => a.SupplierInvoiceId == i.Id && a.Status == AdvanceAdjustmentStatus.Active && a.AdjustmentDate <= asOf)
+                    .Sum(a => (decimal?)a.Amount) ?? 0m),
         }).ToListAsync(ct);
 
         var supplierIds = bySupplier.Keys.Union(invoices.Select(i => i.SupplierId)).ToList();

@@ -15,7 +15,8 @@ public record SupplierPaymentInput(Guid BranchId, Guid SupplierId, DateOnly Paym
 public record PaymentAllocationView(Guid Id, Guid SupplierInvoiceId, string? InvoiceNumber, string SupplierInvoiceNumber, decimal Amount);
 public record SupplierPaymentView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, DateOnly PaymentDate, Guid PaidFromAccountId,
     decimal Amount, decimal AllocatedAmount, PaymentMode Mode, string? Reference, PaymentStatus Status, Guid? JournalId, string? Notes, string? RejectionReason,
-    Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PaymentAllocationView> Allocations);
+    Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PaymentAllocationView> Allocations,
+    decimal AdjustedAmount = 0);
 
 public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support, JournalService journals, SupplierInvoiceService invoices, AuditWriter audit)
 {
@@ -151,6 +152,8 @@ public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support
         {
             actor.Require(Permissions.PaymentsApprove);
             if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("payment.reason_required", "A reason is required to cancel a posted payment.");
+            if (await db.SupplierAdvanceAdjustments.AnyAsync(a => a.PaymentId == p.Id && a.Status == AdvanceAdjustmentStatus.Active, ct))
+                throw new BusinessRuleException("payment.advance_adjusted", "This payment's advance is adjusted against invoices; reverse those adjustments first.");
             if (p.JournalId is { } jid)
                 await journals.ReverseSystemJournalAsync(actor, jid, reversalDate ?? p.PaymentDate, $"Payment {p.Number} cancelled: {reason.Trim()}", ct);
             p.Status = PaymentStatus.Cancelled;
@@ -242,10 +245,13 @@ public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support
         var invIds = list.SelectMany(p => p.Allocations).Select(a => a.SupplierInvoiceId).Distinct().ToList();
         var invs = await db.SupplierInvoices.AsNoTracking().Where(i => invIds.Contains(i.Id))
             .Select(i => new { i.Id, i.Number, i.SupplierInvoiceNumber }).ToDictionaryAsync(i => i.Id, ct);
+        var pids = list.Select(p => p.Id).ToList();
+        var adjusted = await db.SupplierAdvanceAdjustments.Where(a => pids.Contains(a.PaymentId) && a.Status == AdvanceAdjustmentStatus.Active)
+            .GroupBy(a => a.PaymentId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
         return list.Select(p => new SupplierPaymentView(p.Id, p.Number, p.BranchId, p.SupplierId, names.GetValueOrDefault(p.SupplierId, ""), p.PaymentDate,
             p.PaidFromAccountId, p.Amount, p.Allocations.Sum(a => a.Amount), p.Mode, p.Reference, p.Status, p.JournalId, p.Notes, p.RejectionReason, p.CreatedBy,
             p.CreatedAt, p.ApprovedBy, p.ApprovedAt,
             p.Allocations.Select(a => new PaymentAllocationView(a.Id, a.SupplierInvoiceId, invs.GetValueOrDefault(a.SupplierInvoiceId)?.Number,
-                invs.GetValueOrDefault(a.SupplierInvoiceId)?.SupplierInvoiceNumber ?? "", a.Amount)).ToList())).ToList();
+                invs.GetValueOrDefault(a.SupplierInvoiceId)?.SupplierInvoiceNumber ?? "", a.Amount)).ToList(), adjusted.GetValueOrDefault(p.Id))).ToList();
     }
 }

@@ -6,6 +6,7 @@ import { useCompany } from "@/lib/company";
 import { useAction, useApi } from "@/lib/hooks";
 import { SUPPLIER_GST_TREATMENTS, type Paged, type Supplier } from "@/lib/types";
 import { DEDUCTEE_LABEL, SUPPLIER_TREATMENT_LABEL, useTdsSections } from "@/components/tax";
+import { SupplierBankModal } from "@/components/SupplierBankModal";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Pagination } from "@/components/ui";
 
 type Form = { code: string; name: string; legalName: string; gstin: string; pan: string; stateCode: string; address: string; email: string; phone: string; paymentTermsDays: string; payableAccountId: string; isActive: boolean; gstTreatment: string; deducteeType: string; tdsSectionId: string };
@@ -20,6 +21,7 @@ export default function SuppliersPage() {
   const [editing, setEditing] = useState<Supplier | "new" | null>(null);
   const [f, setF] = useState<Form>(empty);
   const [notice, setNotice] = useState<string | null>(null);
+  const [bank, setBank] = useState<Supplier | null>(null);
   const act = useAction();
   useEffect(() => { const t = setTimeout(() => setDebounced(search), 300); return () => clearTimeout(t); }, [search]);
   useEffect(() => setPage(1), [debounced, active]);
@@ -80,6 +82,7 @@ export default function SuppliersPage() {
                   <td>{s.isActive ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
                   <td className="row gap-sm">
                     <Link href={`${c.path}/reports/supplier-ledger?supplier=${s.id}`}>Ledger</Link>
+                    <Button variant="ghost" onClick={() => setBank(s)}>Bank</Button>
                     {canManage && <Button variant="ghost" onClick={() => open(s)}>Edit</Button>}
                   </td>
                 </tr>
@@ -130,6 +133,7 @@ export default function SuppliersPage() {
           <label className="check field wide"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
         </div>
       </Modal>
+      {bank && <SupplierBankModal supplier={bank} onClose={() => setBank(null)} />}
     </>
   );
 }

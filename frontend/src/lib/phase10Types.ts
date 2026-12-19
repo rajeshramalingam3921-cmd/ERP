@@ -59,6 +59,7 @@ export type ProductionOrder = {
   finishedBatchNo: string | null; finishedExpiryDate: string | null; finishedSerialNos: string[];
   status: ProductionOrderStatus; issueJournalId: string | null; completionJournalId: string | null; notes: string | null; createdAt: string;
   components: ProductionOrderComponent[];
+  onHold: boolean; holdReason: string | null; heldAt: string | null; rescheduleCount: number;
 };
 export type MrpRow = {
   itemId: string; itemCode: string; itemName: string; uom: string; hasBom: boolean; bomCode: string | null;

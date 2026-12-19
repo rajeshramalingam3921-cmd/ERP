@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
+using Rajex.Domain.Inventory;
 using Rajex.Domain.Maintenance;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services.Purchasing;
@@ -25,7 +26,9 @@ public record WorkOrderCompleteInput(DateOnly CompletedDate, decimal DowntimeMin
 public record WorkOrderView(Guid Id, string? Number, Guid BranchId, Guid EquipmentId, string EquipmentCode, string EquipmentName, Guid? PlanId, string? PlanName,
     MaintenanceType Type, MaintenancePriority Priority, string Description, MaintenanceStatus Status, DateOnly PlannedDate, DateTimeOffset? BreakdownAt,
     DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, DateOnly? CompletedDate, decimal DowntimeMinutes, decimal LabourHours, decimal PartsCost,
-    string? WorkDone, string? AssignedTo, string? CancelReason, DateTimeOffset CreatedAt, bool Overdue);
+    string? WorkDone, string? AssignedTo, string? CancelReason, DateTimeOffset CreatedAt, bool Overdue,
+    // Cost of spares issued from stock to this order (posted issues less posted returns); PartsCost stays for outside parts and services.
+    decimal SparesCost = 0, int SpareDocuments = 0);
 public record GenerateResult(DateOnly AsOf, int Created, IReadOnlyList<WorkOrderView> WorkOrders);
 
 public record EquipmentReliability(Guid EquipmentId, string Code, string Name, EquipmentCriticality Criticality, int Breakdowns, decimal DowntimeHours,
@@ -35,7 +38,7 @@ public record MaintenanceReport(DateOnly From, DateOnly To, int OpenWorkOrders, 
 
 /// <summary>
 /// Plant maintenance: equipment, preventive plans with due dates, work orders (preventive, breakdown, corrective) and a reliability report.
-/// Work orders record downtime, labour hours and parts cost for reporting; spares leave stock through a stock issue, which posts the cost.
+/// Work orders record downtime, labour hours and parts cost for reporting; spares leave stock through a stock issue linked to the order, which posts the cost.
 /// </summary>
 public class MaintenanceService(RajexDbContext db, PurchasingSupport support, AuditWriter audit)
 {
@@ -286,6 +289,9 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
         var wo = await LoadAsync(actor, id, true, ct);
         if (wo.Status == MaintenanceStatus.Cancelled) return (await WorkOrderViewsAsync([wo], ct))[0];
         if (wo.Status == MaintenanceStatus.Completed) throw new BusinessRuleException("work_order.state", "A completed work order cannot be cancelled.");
+        if (await db.StockAdjustments.AnyAsync(a => a.MaintenanceWorkOrderId == wo.Id
+                && (a.Status == StockAdjustmentStatus.Posted || a.Status == StockAdjustmentStatus.PendingApproval), ct))
+            throw new BusinessRuleException("work_order.spares", "Spares are issued to this work order; cancel those stock issues (or return the spares) first.");
         wo.Status = MaintenanceStatus.Cancelled; wo.CancelReason = PurchasingSupport.Clean(reason, 500) ?? throw new BusinessRuleException("work_order.reason_required", "Give a reason.");
         wo.UpdatedAt = DateTimeOffset.UtcNow; wo.UpdatedBy = actor.UserId;
         audit.Add(actor.CompanyId, "work_order.cancelled", nameof(MaintenanceWorkOrder), wo.Id, new { wo.Number, wo.CancelReason });
@@ -308,10 +314,24 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
         var eqs = await db.Equipment.AsNoTracking().Where(e => eqIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
         var planIds = list.Where(w => w.PlanId != null).Select(w => w.PlanId!.Value).Distinct().ToList();
         var plans = await db.MaintenancePlans.AsNoTracking().Where(p => planIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var spares = await SparesAsync(list.Select(w => w.Id).ToList(), ct);
         return list.Select(w => new WorkOrderView(w.Id, w.Number, w.BranchId, w.EquipmentId, eqs[w.EquipmentId].Code, eqs[w.EquipmentId].Name, w.PlanId,
             w.PlanId is { } p ? plans.GetValueOrDefault(p) : null, w.Type, w.Priority, w.Description, w.Status, w.PlannedDate, w.BreakdownAt, w.StartedAt, w.CompletedAt,
             w.CompletedDate, w.DowntimeMinutes, w.LabourHours, w.PartsCost, w.WorkDone, w.AssignedTo, w.CancelReason, w.CreatedAt,
-            w.Status is MaintenanceStatus.Open or MaintenanceStatus.InProgress && w.PlannedDate < today)).ToList();
+            w.Status is MaintenanceStatus.Open or MaintenanceStatus.InProgress && w.PlannedDate < today,
+            spares.GetValueOrDefault(w.Id).Cost, spares.GetValueOrDefault(w.Id).Documents)).ToList();
+    }
+
+    /// <summary>Net cost of posted spare issues (less returns) per work order. An adjustment's value is the change in stock value:
+    /// negative for an issue, positive for a return, so the cost is its negation.</summary>
+    private async Task<Dictionary<Guid, (decimal Cost, int Documents)>> SparesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var rows = await db.StockAdjustments.AsNoTracking()
+            .Where(a => a.MaintenanceWorkOrderId != null && ids.Contains(a.MaintenanceWorkOrderId!.Value) && a.Status == StockAdjustmentStatus.Posted)
+            .GroupBy(a => a.MaintenanceWorkOrderId!.Value)
+            .Select(g => new { Id = g.Key, Cost = -g.Sum(a => a.TotalValue), Count = g.Count() })
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.Id, r => (r.Cost, r.Count));
     }
 
     // ---------------------------------------------------------------- reliability
@@ -326,6 +346,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
             .Where(w => ids.Contains(w.EquipmentId) && w.Status == MaintenanceStatus.Completed && w.CompletedDate >= start && w.CompletedDate <= end).ToListAsync(ct);
         var open = await db.MaintenanceWorkOrders.AsNoTracking()
             .Where(w => ids.Contains(w.EquipmentId) && (w.Status == MaintenanceStatus.Open || w.Status == MaintenanceStatus.InProgress)).ToListAsync(ct);
+        var spares = await SparesAsync(done.Select(w => w.Id).ToList(), ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var hours = (end.DayNumber - start.DayNumber + 1) * 24m;
         var plans = await PlansAsync(actor, null, ct);
@@ -337,7 +358,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
                 bd.Count == 0 ? null : decimal.Round(down / bd.Count, 2), bd.Count == 0 ? null : decimal.Round((hours - down) / bd.Count, 1),
                 done.Count(w => w.EquipmentId == e.Id && w.Type == MaintenanceType.Preventive),
                 open.Count(w => w.EquipmentId == e.Id && w.Type == MaintenanceType.Preventive && w.PlannedDate < today),
-                done.Where(w => w.EquipmentId == e.Id).Sum(w => w.PartsCost), done.Where(w => w.EquipmentId == e.Id).Sum(w => w.LabourHours));
+                done.Where(w => w.EquipmentId == e.Id).Sum(w => w.PartsCost + spares.GetValueOrDefault(w.Id).Cost), done.Where(w => w.EquipmentId == e.Id).Sum(w => w.LabourHours));
         }).OrderByDescending(r => r.DowntimeHours).ThenBy(r => r.Code).ToList();
         return new MaintenanceReport(start, end, open.Count, open.Count(w => w.PlannedDate < today), plans.Count(p => p.Due && p.OpenWorkOrderId is null),
             done.Count == 0 ? null : decimal.Round(done.Count(w => w.Type == MaintenanceType.Preventive) * 100m / done.Count, 1), rows, Method);

@@ -7,13 +7,15 @@ import { useCompany } from "@/lib/company";
 import { date, dateTime, money, parseDecimal, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { MWO_STATUS, PRIORITY_TONE, type MaintenanceWorkOrder } from "@/lib/enterpriseP4Types";
-import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import type { Paged, StockAdjustment } from "@/lib/types";
+import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 
 export default function MaintenanceOrderPage() {
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const url = `${c.base}/maintenance/work-orders/${id}`;
   const { data: w, error, loading, reload } = useApi<MaintenanceWorkOrder>(url);
+  const { data: spares } = useApi<Paged<StockAdjustment>>(c.has("inventory.view") ? `${c.base}/stock-adjustments?workOrderId=${id}&pageSize=100` : null);
   const [done, setDone] = useState<{ date: string; downtime: string; hours: string; cost: string; work: string } | null>(null);
   const [cancel, setCancel] = useState<string | null>(null);
   const act = useAction();
@@ -57,9 +59,23 @@ export default function MaintenanceOrderPage() {
         {w.status === "Completed" && <>
           <p><strong>Work done:</strong> {w.workDone}</p>
           <p>Downtime {w.downtimeMinutes} min · Labour {w.labourHours} h · Parts {money(w.partsCost)}</p>
-          <p className="small muted">Parts cost is recorded for maintenance reporting. Spares taken from stock are issued with a stock issue, which posts the inventory cost.</p>
+          <p className="small muted">Parts cost is entered by hand for outside parts and services. Spares taken from stock are costed below from their stock issues.</p>
         </>}
         {w.cancelReason && <p><strong>Cancelled:</strong> {w.cancelReason}</p>}
+      </div>
+      <div className="card" aria-label="Spares from stock">
+        <div className="card-head"><h2>Spares from stock</h2>
+          {c.has("inventory.adjust") && active && <Link className="btn" href={`${c.path}/stock-adjustments/new?workOrder=${w.id}`}>Issue spares</Link>}</div>
+        <div className="card-body">
+          <p>Cost of spares (posted issues less returns): <strong>{money(w.sparesCost)}</strong>{w.status === "Completed" && <> · total with parts {money(w.sparesCost + w.partsCost)}</>}</p>
+          {spares && spares.items.length > 0 && <div className="table-wrap"><table>
+            <thead><tr><th>Document</th><th>Type</th><th>Date</th><th>Status</th><th className="num">Value</th></tr></thead>
+            <tbody>{spares.items.map((a) => (
+              <tr key={a.id}><td className="mono"><Link href={`${c.path}/stock-adjustments/${a.id}`}>{a.number ?? "Draft"}</Link></td>
+                <td>{a.kind === "Issue" ? "Issue" : "Return"}</td><td>{date(a.adjustmentDate)}</td><td><StatusBadge status={a.status} /></td>
+                <td className="num">{a.status === "Posted" ? money(-a.totalValue) : "—"}</td></tr>
+            ))}</tbody></table></div>}
+        </div>
       </div>
       <Modal title="Complete work order" open={done !== null} onClose={() => setDone(null)}
         footer={<><Button onClick={() => setDone(null)}>Back</Button><Button variant="primary" busy={act.busy} onClick={() => void complete()}>Complete</Button></>}>

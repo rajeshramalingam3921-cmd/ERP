@@ -3,11 +3,11 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, money, qtyFmt, todayIso } from "@/lib/format";
+import { date, dateTime, money, qtyFmt, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { ProductionOrder } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
-import { CancelModal, JournalLink } from "@/components/purchasing";
+import { CancelModal, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
 import { OrderShopFloor } from "@/components/ShopFloor";
 
@@ -23,6 +23,8 @@ export default function ProductionOrderDetailPage() {
   const [scrapQty, setScrapQty] = useState("0");
   const [batchNo, setBatchNo] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [resched, setResched] = useState<{ date: string; reason: string } | null>(null);
 
   if (loading) return <Loading />;
   if (error || !o) return <Alert>{error ?? "Production order not found."}</Alert>;
@@ -31,7 +33,7 @@ export default function ProductionOrderDetailPage() {
     const res = await act.run(() => api<ProductionOrder>(`${c.base}/manufacturing/orders/${id}/${path}`, {
       method: "POST", body: body ? body : undefined,
     }), msg);
-    if (res) { setCompleteOpen(false); setCancelOpen(false); reload(); }
+    if (res) { setCompleteOpen(false); setCancelOpen(false); setHoldOpen(false); setResched(null); reload(); }
   };
 
   return (
@@ -40,14 +42,20 @@ export default function ProductionOrderDetailPage() {
         actions={
           <div className="row wrap gap-sm">
             <Badge tone={o.status === "Completed" ? "good" : o.status === "Cancelled" ? "bad" : "info"}>{o.status}</Badge>
+            {o.onHold && <Badge tone="warn">On hold</Badge>}
+            {o.onHold && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} onClick={() => void runAction("resume", undefined, "Production order resumed.")}>Resume</Button>}
+            {!o.onHold && (o.status === "Released" || o.status === "InProgress") && c.has("inventory.adjust") && <Button onClick={() => setHoldOpen(true)}>Put on hold</Button>}
+            {(o.status === "Draft" || o.status === "Released" || o.status === "InProgress") && c.has("inventory.adjust") &&
+              <Button variant="ghost" onClick={() => setResched({ date: o.plannedDate ?? o.orderDate, reason: "" })}>Reschedule</Button>}
             {o.status === "Draft" && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} onClick={() => void runAction("release", undefined, "Production order released.")}>Release order</Button>}
-            {o.status === "Released" && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} onClick={() => void runAction("issue", { issueDate: o.orderDate }, "Raw materials issued to WIP.")}>Issue raw materials</Button>}
-            {o.status === "InProgress" && c.has("inventory.adjust") && <Button variant="primary" onClick={() => { setCompQty(String(o.plannedQuantity)); setCompDate(o.orderDate); setCompleteOpen(true); }}>Complete &amp; receive FG</Button>}
+            {o.status === "Released" && !o.onHold && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} onClick={() => void runAction("issue", { issueDate: o.orderDate }, "Raw materials issued to WIP.")}>Issue raw materials</Button>}
+            {o.status === "InProgress" && !o.onHold && c.has("inventory.adjust") && <Button variant="primary" onClick={() => { setCompQty(String(o.plannedQuantity)); setCompDate(o.orderDate); setCompleteOpen(true); }}>Complete &amp; receive FG</Button>}
             {o.status !== "Cancelled" && (o.status === "Draft" || o.status === "Released" ? c.has("inventory.adjust") : c.has("inventory.approve")) && (
               <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel order</Button>
             )}
           </div>
         } />
+      {o.onHold && <Alert kind="warning">On hold since {o.heldAt ? dateTime(o.heldAt) : ""}: {o.holdReason}. Materials cannot be issued, work confirmed or the order completed until it is resumed.</Alert>}
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert tone="good">{act.notice}</Alert>}
 
@@ -81,7 +89,7 @@ export default function ProductionOrderDetailPage() {
           <h2>Details</h2>
           <dl className="meta-list">
             <dt>Order date</dt><dd>{date(o.orderDate)}</dd>
-            {o.plannedDate && <><dt>Planned date</dt><dd>{date(o.plannedDate)}</dd></>}
+            {o.plannedDate && <><dt>Planned date</dt><dd>{date(o.plannedDate)}{o.rescheduleCount > 0 && <span className="muted small"> (rescheduled {o.rescheduleCount}×)</span>}</dd></>}
             {o.completedDate && <><dt>Completed date</dt><dd>{date(o.completedDate)}</dd></>}
             <dt>Source warehouse</dt><dd className="mono">{o.sourceWarehouseCode}</dd>
             <dt>Target warehouse</dt><dd className="mono">{o.targetWarehouseCode}</dd>
@@ -109,6 +117,17 @@ export default function ProductionOrderDetailPage() {
         </div>
       </Modal>
 
+      <ReasonModal title="Put production order on hold" action="Put on hold" open={holdOpen} onClose={() => setHoldOpen(false)} busy={act.busy}
+        note="Stock and postings already made stay as they are. Resume the order to continue." onConfirm={(reason) => void runAction("hold", { reason }, "Production order put on hold.")} />
+      <Modal title="Reschedule production order" open={resched !== null} onClose={() => setResched(null)}
+        footer={<><Button onClick={() => setResched(null)}>Back</Button>
+          <Button variant="primary" busy={act.busy} disabled={!resched?.reason.trim() || !resched?.date}
+            onClick={() => resched && void runAction("reschedule", { plannedDate: resched.date, reason: resched.reason.trim() }, "Planned date changed.")}>Save new date</Button></>}>
+        {resched && <div className="form-grid">
+          <Field label="New planned date"><input type="date" aria-label="New planned date" min={o.orderDate} value={resched.date} onChange={(e) => setResched({ ...resched, date: e.target.value })} /></Field>
+          <Field label="Reason" wide><input aria-label="Reschedule reason" value={resched.reason} maxLength={500} onChange={(e) => setResched({ ...resched, reason: e.target.value })} /></Field>
+        </div>}
+      </Modal>
       <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} busy={act.busy}
         posted={o.status === "InProgress" || o.status === "Completed"} minDate={o.orderDate} what="production order"
         onConfirm={(body) => void runAction("cancel", body, "Production order cancelled.")} />

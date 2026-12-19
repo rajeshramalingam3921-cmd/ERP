@@ -108,6 +108,12 @@ public partial class RajexDbContext
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Quantity).HasPrecision(18, 3);
             e.Property(x => x.SampleSize).HasPrecision(18, 3);
+            e.Property(x => x.HeldQuantity).HasPrecision(18, 3);
+            e.Property(x => x.ReleasedFromBlocked).HasPrecision(18, 3);
+            e.Property(x => x.BlockedQuantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_inspection_lots_stock", "held_quantity >= 0 AND held_quantity <= quantity AND blocked_quantity >= 0 AND blocked_quantity <= rejected_quantity AND released_from_blocked >= 0 AND released_from_blocked <= blocked_quantity"));
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.CompanyId, x.ItemId, x.WarehouseId, x.Status });
             e.Property(x => x.AcceptedQuantity).HasPrecision(18, 3);
             e.Property(x => x.RejectedQuantity).HasPrecision(18, 3);
             e.Property(x => x.DecisionNote).HasMaxLength(500);
@@ -116,7 +122,7 @@ public partial class RajexDbContext
             e.HasMany(x => x.Characteristics).WithOne().HasForeignKey(c => c.LotId).OnDelete(DeleteBehavior.Cascade);
             e.ToTable(t => t.HasCheckConstraint("ck_inspection_lots",
                 "quantity > 0 AND sample_size > 0 AND sample_size <= quantity AND accepted_quantity >= 0 AND rejected_quantity >= 0 " +
-                "AND (status = 'Open' OR accepted_quantity + rejected_quantity = quantity)"));
+                "AND (status IN ('Open', 'Cancelled') OR accepted_quantity + rejected_quantity = quantity)"));
         });
         m.Entity<InspectionCharacteristic>(e =>
         {

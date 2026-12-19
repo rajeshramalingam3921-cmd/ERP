@@ -3,16 +3,17 @@ import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { ADJUSTMENT_KIND_LABEL, lineAmount, money, parseDecimal, qtyFmt, sumPaise, todayIso } from "@/lib/format";
-import { useAction } from "@/lib/hooks";
-import { ADJUSTMENT_KINDS, type StockAdjustment } from "@/lib/types";
+import { useAction, useApi } from "@/lib/hooks";
+import { ADJUSTMENT_KINDS, type Paged, type StockAdjustment } from "@/lib/types";
+import type { MaintenanceWorkOrder } from "@/lib/enterpriseP4Types";
 import { Alert, Button, Field } from "./ui";
 import { AccountSelect } from "./purchasing";
 import { defaultWarehouseId, ItemSelect, parseSerials, SerialPick, useItems, useWarehouses, WarehouseSelect } from "./inventory";
 
 type Kind = (typeof ADJUSTMENT_KINDS)[number];
-type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string; serials: string };
+type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string; serials: string; fromBlocked: boolean };
 let k = 0;
-const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "", serials: "" });
+const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "", serials: "", fromBlocked: false });
 
 const HELP: Record<Kind, string> = {
   Opening: "Stock on hand when you start using Vornlo. Enter quantity and unit cost; the value is posted against the opening-balance account.",
@@ -22,18 +23,21 @@ const HELP: Record<Kind, string> = {
 };
 const NOT_OFFSET = new Set(["Inventory", "Receivable", "Payable", "GrniClearing", "TaxInput", "TaxOutput", "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "RetainedEarnings"]);
 
-export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdjustment; onSaved: (a: StockAdjustment) => void }) {
+export function StockAdjustmentForm({ existing, onSaved, workOrderId }: { existing?: StockAdjustment; onSaved: (a: StockAdjustment) => void; workOrderId?: string }) {
   const c = useCompany();
   const { items } = useItems();
   const { warehouses } = useWarehouses();
-  const [kind, setKind] = useState<Kind>(existing?.kind ?? "Opening");
+  const [kind, setKind] = useState<Kind>(existing?.kind ?? (workOrderId ? "Issue" : "Opening"));
+  const [woId, setWoId] = useState(existing?.maintenanceWorkOrderId ?? workOrderId ?? "");
+  const { data: wos } = useApi<Paged<MaintenanceWorkOrder>>(c.has("maintenance.view") ? `${c.base}/maintenance/work-orders?pageSize=200` : null);
+  const openWos = (wos?.items ?? []).filter((w) => w.status !== "Cancelled" || w.id === woId);
   const [warehouseId, setWarehouseId] = useState(existing?.warehouseId ?? "");
   const [adjDate, setDate] = useState(existing?.adjustmentDate ?? todayIso());
   const [offset, setOffset] = useState(existing?.offsetAccountId ?? "");
   const [reason, setReason] = useState(existing?.reason ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [rows, setRows] = useState<Row[]>(() => existing ? existing.lines.map((l) => ({ key: ++k, itemId: l.itemId, quantity: String(l.quantity),
-    unitCost: l.unitCost === null ? "" : String(l.unitCost), batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "", serials: (l.serialNos ?? []).join("\n") })) : [blank()]);
+    unitCost: l.unitCost === null ? "" : String(l.unitCost), batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "", serials: (l.serialNos ?? []).join("\n"), fromBlocked: l.fromBlocked ?? false })) : [blank()]);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
   const wh = warehouseId || defaultWarehouseId(warehouses);
@@ -63,10 +67,11 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
     }
     void act.run(async () => {
       const body = { warehouseId: wh, kind, adjustmentDate: adjDate, offsetAccountId: (kind === "Receipt" || kind === "Issue") && offset ? offset : null,
+        maintenanceWorkOrderId: (kind === "Receipt" || kind === "Issue") && woId ? woId : null,
         reason: reason.trim(), notes: notes.trim() || null,
         lines: rows.map((r, i) => ({ itemId: r.itemId, quantity: parsed[i].q, unitCost: costed ? parsed[i].cost : null,
           batchNo: r.batchNo.trim() || null, expiryDate: inward || kind === "Count" ? r.expiryDate || null : null,
-          serialNos: parsed[i].item?.trackSerial ? parseSerials(r.serials) : null })) };
+          serialNos: parsed[i].item?.trackSerial ? parseSerials(r.serials) : null, fromBlocked: kind === "Issue" && r.fromBlocked })) };
       onSaved(existing
         ? await api<StockAdjustment>(`${c.base}/stock-adjustments/${existing.id}`, { method: "PUT", body })
         : await api<StockAdjustment>(`${c.base}/stock-adjustments`, { method: "POST", body, headers: { "Idempotency-Key": key.current } }));
@@ -82,6 +87,12 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
         <WarehouseSelect value={wh} onChange={setWarehouseId} warehouses={warehouses} />
         <Field label="Date"><input type="date" value={adjDate} onChange={(e) => setDate(e.target.value)} /></Field>
         {(kind === "Receipt" || kind === "Issue") && <AccountSelect label={kind === "Receipt" ? "Credit ledger" : "Debit ledger"} ariaLabel="Offset ledger" value={offset} onChange={setOffset} accounts={offsets} />}
+        {(kind === "Receipt" || kind === "Issue") && (wos || woId) && <Field label="Maintenance work order" hint={kind === "Issue" ? "Spares issued to this order are costed on it." : "Spares returned from this order reduce its cost."}>
+          <select aria-label="Maintenance work order" value={woId} onChange={(e) => setWoId(e.target.value)}>
+            <option value="">None</option>
+            {woId && !openWos.some((w) => w.id === woId) && <option value={woId}>{existing?.maintenanceWorkOrderNumber ?? "Selected work order"}</option>}
+            {openWos.map((w) => <option key={w.id} value={w.id}>{w.number} · {w.equipmentCode} · {w.description.slice(0, 40)}</option>)}
+          </select></Field>}
         <Field label="Reason" wide><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Why this adjustment is needed" /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
@@ -90,7 +101,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
       <div className="card"><div className="table-wrap"><table className="lines-table">
         <thead><tr><th>#</th><th style={{ minWidth: 220 }}>Item</th><th className="num">{kind === "Count" ? "Counted qty" : "Quantity"}</th>
           {costed && <th className="num">{kind === "Count" ? "Unit cost (gains)" : "Unit cost"}</th>}<th>Batch</th>{(inward || kind === "Count") && <th>Expiry</th>}
-          {serialised && <th>Serial numbers</th>}{inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}<th /></tr></thead>
+          {serialised && <th>Serial numbers</th>}{inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}{kind === "Issue" && <th>From blocked</th>}<th /></tr></thead>
         <tbody>{rows.map((r, i) => {
           const p = parsed[i];
           return (
@@ -105,7 +116,9 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
               {serialised && <td>{p.item?.trackSerial && <SerialPick itemId={r.itemId} warehouseId={inward ? null : wh} ariaLabel={`Line ${i + 1} serials`} value={r.serials}
                 onChange={(v) => upd(r.key, { serials: v })} needed={p.q} />}</td>}
               {inward && <td className="num">{p.q && p.cost ? money(lineAmount(p.q, p.cost)) : ""}</td>}
-              {!inward && <td className="num muted">{p.item ? `${qtyFmt(p.item.onHand)} (all warehouses)` : ""}</td>}
+              {!inward && <td className="num muted">{p.item ? `${qtyFmt(p.item.onHand)} (all warehouses)${p.item.blockedQuantity ? `, ${qtyFmt(p.item.blockedQuantity)} blocked` : ""}` : ""}</td>}
+              {kind === "Issue" && <td><input type="checkbox" aria-label={`Line ${i + 1} from blocked stock`} title="Write off quality-rejected (blocked) stock" checked={r.fromBlocked}
+                onChange={(e) => upd(r.key, { fromBlocked: e.target.checked })} /></td>}
               <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
             </tr>
           );

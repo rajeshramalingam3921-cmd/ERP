@@ -159,6 +159,15 @@ public class ManufacturingController(ManufacturingService svc) : PurchasingContr
     [HttpPost("orders/{id:guid}/complete")]
     public Task<ProductionOrderView> CompleteOrder(Guid companyId, Guid id, CompleteProductionInput body, CancellationToken ct) => svc.CompleteAsync(Actor, id, body, ct);
 
+    [HttpPost("orders/{id:guid}/hold")]
+    public Task<ProductionOrderView> HoldOrder(Guid companyId, Guid id, Rajex.Api.Contracts.ReasonBody body, CancellationToken ct) => svc.HoldAsync(Actor, id, body.Reason, ct);
+
+    [HttpPost("orders/{id:guid}/resume")]
+    public Task<ProductionOrderView> ResumeOrder(Guid companyId, Guid id, CancellationToken ct) => svc.ResumeAsync(Actor, id, ct);
+
+    [HttpPost("orders/{id:guid}/reschedule")]
+    public Task<ProductionOrderView> RescheduleOrder(Guid companyId, Guid id, RescheduleInput body, CancellationToken ct) => svc.RescheduleAsync(Actor, id, body, ct);
+
     [HttpPost("orders/{id:guid}/cancel")]
     public Task<ProductionOrderView> CancelOrder(Guid companyId, Guid id, CancelBody body, CancellationToken ct) => svc.CancelAsync(Actor, id, body.ReversalDate, body.Reason, ct);
 

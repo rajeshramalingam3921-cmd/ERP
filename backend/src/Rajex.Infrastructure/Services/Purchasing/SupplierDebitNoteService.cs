@@ -353,7 +353,9 @@ public class SupplierDebitNoteService(RajexDbContext db, PurchasingSupport suppo
                 throw new BusinessRuleException("debit_note.over_return", $"Line {l.LineNo}: only {open:0.###} (stock unit) of what was received on the goods receipt can still be returned.");
             var value = qty == open ? rec.Value - done.Value : PurchaseRules.Money(rec.Value * qty / rec.Quantity);
             var item = itemRefs[l.ItemId!.Value].Item;
-            var m = await stock.ReturnOutAsync(source, new StockOut(item.Id, wh, qty, rec.BatchNo, l.Id, Serials: item.TrackSerial ? l.SerialNos : null), rec, value, gl, ct);
+            // Goods rejected by quality sit in blocked stock: a return to the supplier takes them from there first.
+            var from = stock.LockedBalance(item.Id, wh).BlockedQuantity >= qty ? Rajex.Domain.Inventory.StockUse.Blocked : Rajex.Domain.Inventory.StockUse.Unrestricted;
+            var m = await stock.ReturnOutAsync(source, new StockOut(item.Id, wh, qty, rec.BatchNo, l.Id, Serials: item.TrackSerial ? l.SerialNos : null, From: from), rec, value, gl, ct);
             l.CostValue = -m.Value;
             back[gl] = (done.Qty + qty, done.Value - m.Value);
             result[l.Id] = item.InventoryAccountId ?? throw new BusinessRuleException("debit_note.inventory_account", $"{item.Code} has no inventory ledger.");

@@ -12,12 +12,12 @@ public record StockSource(string Type, Guid Id, string? Number, Guid BranchId, D
 /// <summary>Stock coming in at a known value (receipt cost, opening cost, original dispatch cost for returns).</summary>
 /// <summary>Serials: one per unit for serial-tracked items; they must be new or out of stock, or in transit when <paramref name="SerialsInTransit"/>.</summary>
 public record StockIn(Guid ItemId, Guid WarehouseId, decimal Quantity, decimal Value, string? BatchNo, DateOnly? ExpiryDate, Guid? SourceLineId,
-    Guid? RelatedLineId = null, IReadOnlyList<string>? Serials = null, bool SerialsInTransit = false);
+    Guid? RelatedLineId = null, IReadOnlyList<string>? Serials = null, bool SerialsInTransit = false, StockUse Use = StockUse.Unrestricted);
 
 /// <summary>Stock going out; its value is decided by the valuation method. BatchNo empty = first-expiry-first-out.</summary>
 /// <summary>Serials: one per unit for serial-tracked items, each in stock in the warehouse; <paramref name="ToTransit"/> marks them in transit instead of out.</summary>
 public record StockOut(Guid ItemId, Guid WarehouseId, decimal Quantity, string? BatchNo, Guid? SourceLineId, bool AllowExpired = true,
-    IReadOnlyList<string>? Serials = null, bool ToTransit = false);
+    IReadOnlyList<string>? Serials = null, bool ToTransit = false, StockUse From = StockUse.Unrestricted);
 
 /// <summary>
 /// The only code that changes stock. One instance serves one database transaction: <see cref="LockAsync"/> takes row locks on every
@@ -68,8 +68,52 @@ public class StockEngine(RajexDbContext db)
 
     public Item ItemOf(Guid id) => items[id];
 
-    /// <summary>Quantity on hand of a locked item across the given locked warehouses.</summary>
-    public decimal LockedQuantity(Guid item, IEnumerable<Guid> whs) => whs.Sum(w => Balance(item, w).Quantity);
+    /// <summary>Unrestricted (usable) quantity of a locked item across the given locked warehouses: quality and blocked stock excluded.</summary>
+    public decimal LockedQuantity(Guid item, IEnumerable<Guid> whs) => whs.Sum(w => Balance(item, w).UnrestrictedQuantity);
+
+    /// <summary>The locked balance row, for callers that need its quality or blocked quantity.</summary>
+    public StockBalance LockedBalance(Guid item, Guid wh) => Balance(item, wh);
+
+    private static decimal Part(StockBalance b, StockUse use) => use switch
+    {
+        StockUse.Quality => b.QualityQuantity,
+        StockUse.Blocked => b.BlockedQuantity,
+        _ => b.UnrestrictedQuantity,
+    };
+
+    private static void AddPart(StockBalance b, StockUse use, decimal q)
+    {
+        if (use == StockUse.Quality) b.QualityQuantity += q;
+        else if (use == StockUse.Blocked) b.BlockedQuantity += q;
+    }
+
+    private static string PartLabel(StockUse use) => use switch { StockUse.Quality => "in quality inspection", StockUse.Blocked => "blocked", _ => "available" };
+
+    private void RequirePart(StockBalance b, StockUse use, decimal q, Guid item, Guid wh)
+    {
+        if (!Enum.IsDefined(use)) throw new BusinessRuleException("stock.use", "Unknown stock type.");
+        if (q > Part(b, use))
+        {
+            var extra = use == StockUse.Unrestricted && b.QualityQuantity + b.BlockedQuantity > 0
+                ? $" ({b.QualityQuantity:0.###} more is in quality inspection and {b.BlockedQuantity:0.###} is blocked)" : "";
+            throw new BusinessRuleException("stock.insufficient", $"Not enough stock of {Label(item, wh)}: {Part(b, use):0.###} {PartLabel(use)}{extra}, {q:0.###} needed.");
+        }
+    }
+
+    /// <summary>
+    /// Moves quantity between stock types inside one balance (quality release, rejection to blocked, release from blocked).
+    /// No ledger movement: quantity and value on hand do not change. The caller records the reason (inspection lot, audit).
+    /// </summary>
+    public void ChangeUse(Guid item, Guid wh, decimal q, StockUse from, StockUse to)
+    {
+        if (q < 0) throw new BusinessRuleException("stock.quantity", "Quantity must not be negative.");
+        if (q == 0 || from == to) return;
+        var b = Balance(item, wh);
+        RequirePart(b, from, q, item, wh);
+        AddPart(b, from, -q);
+        AddPart(b, to, q);
+        b.UpdatedAt = DateTimeOffset.UtcNow;
+    }
 
     private StockBalance Balance(Guid item, Guid wh) =>
         balances.TryGetValue((item, wh), out var b) ? b : throw new InvalidOperationException("Stock balance was not locked for this operation.");
@@ -83,9 +127,10 @@ public class StockEngine(RajexDbContext db)
         if (i.Quantity <= 0) throw new BusinessRuleException("stock.quantity", "Quantity received must be positive.");
         if (i.Value < 0) throw new BusinessRuleException("stock.value", "Stock cannot be received at a negative value.");
         var (batch, expiry) = await BatchInAsync(item, i.WarehouseId, i.BatchNo, i.ExpiryDate, i.Quantity, ct);
-        b.Quantity += i.Quantity; b.Value += i.Value; b.UpdatedAt = DateTimeOffset.UtcNow;
+        if (!Enum.IsDefined(i.Use)) throw new BusinessRuleException("stock.use", "Unknown stock type.");
+        b.Quantity += i.Quantity; b.Value += i.Value; AddPart(b, i.Use, i.Quantity); b.UpdatedAt = DateTimeOffset.UtcNow;
         var m = Movement(s, i.ItemId, i.WarehouseId, i.Quantity, i.Value, batch, expiry, i.SourceLineId, b);
-        m.RelatedLineId = i.RelatedLineId;
+        m.RelatedLineId = i.RelatedLineId; m.Use = i.Use;
         db.StockMovements.Add(m);
         if (method == ValuationMethod.Fifo) await AddLayerAsync(m, ct);
         await SerialsInAsync(item, m, i.Serials, i.SerialsInTransit, ct);
@@ -98,8 +143,7 @@ public class StockEngine(RajexDbContext db)
         var item = items[o.ItemId];
         var b = Balance(o.ItemId, o.WarehouseId);
         if (o.Quantity <= 0) throw new BusinessRuleException("stock.quantity", "Quantity issued must be positive.");
-        if (o.Quantity > b.Quantity)
-            throw new BusinessRuleException("stock.insufficient", $"Not enough stock of {Label(o.ItemId, o.WarehouseId)}: {b.Quantity:0.###} available, {o.Quantity:0.###} needed.");
+        RequirePart(b, o.From, o.Quantity, o.ItemId, o.WarehouseId);
 
         var serials = await SerialsOutAsync(item, o, ct);
         var parts = new List<(string? Batch, DateOnly? Expiry, decimal Qty)>();
@@ -149,8 +193,9 @@ public class StockEngine(RajexDbContext db)
                 value = consumptions.Sum(t => t.Value);
             }
             else value = InventoryRules.WeightedAverageIssueValue(b.Quantity, b.Value, q);
-            b.Quantity -= q; b.Value -= value; b.UpdatedAt = DateTimeOffset.UtcNow;
+            b.Quantity -= q; b.Value -= value; AddPart(b, o.From, -q); b.UpdatedAt = DateTimeOffset.UtcNow;
             var m = Movement(s, o.ItemId, o.WarehouseId, -q, -value, batch, expiry, o.SourceLineId, b);
+            m.Use = o.From;
             db.StockMovements.Add(m);
             foreach (var t in consumptions) db.StockLayerConsumptions.Add(new StockLayerConsumption { MovementId = m.Id, LayerId = t.LayerId, Quantity = t.Quantity, Value = t.Value });
             LinkSerials(m, serials, o.ToTransit ? SerialStatus.InTransit : SerialStatus.Out, o.WarehouseId);
@@ -169,8 +214,7 @@ public class StockEngine(RajexDbContext db)
         var item = items[o.ItemId];
         var b = Balance(o.ItemId, o.WarehouseId);
         if (o.Quantity <= 0) throw new BusinessRuleException("stock.quantity", "Quantity returned must be positive.");
-        if (o.Quantity > b.Quantity)
-            throw new BusinessRuleException("stock.insufficient", $"Not enough stock of {Label(o.ItemId, o.WarehouseId)}: {b.Quantity:0.###} available, {o.Quantity:0.###} needed.");
+        RequirePart(b, o.From, o.Quantity, o.ItemId, o.WarehouseId);
         var serials = await SerialsOutAsync(item, o, ct);
         string? batchNo = null; DateOnly? expiry = null;
         if (item.TrackBatch)
@@ -198,9 +242,9 @@ public class StockEngine(RajexDbContext db)
         else outValue = o.Quantity == b.Quantity ? b.Value : Math.Min(PurchaseRules.Money(value), b.Value);
         if (!InventoryRules.IsCoherent(b.Quantity - o.Quantity, b.Value - outValue))
             throw new BusinessRuleException("stock.insufficient", $"Stock of {Label(o.ItemId, o.WarehouseId)} cannot give up {o.Quantity:0.###} worth {outValue:0.00}.");
-        b.Quantity -= o.Quantity; b.Value -= outValue; b.UpdatedAt = DateTimeOffset.UtcNow;
+        b.Quantity -= o.Quantity; b.Value -= outValue; AddPart(b, o.From, -o.Quantity); b.UpdatedAt = DateTimeOffset.UtcNow;
         var m = Movement(s, o.ItemId, o.WarehouseId, -o.Quantity, -outValue, batchNo, expiry, o.SourceLineId, b);
-        m.RelatedLineId = relatedLineId;
+        m.RelatedLineId = relatedLineId; m.Use = o.From;
         db.StockMovements.Add(m);
         LinkSerials(m, serials, SerialStatus.Out, o.WarehouseId);
         foreach (var t in consumptions) db.StockLayerConsumptions.Add(new StockLayerConsumption { MovementId = m.Id, LayerId = t.LayerId, Quantity = t.Quantity, Value = t.Value });
@@ -242,9 +286,13 @@ public class StockEngine(RajexDbContext db)
                 }
                 foreach (var sn in mine.Where(x => x.Status != SerialStatus.InStock || x.WarehouseId != o.WarehouseId))
                     throw new BusinessRuleException("stock.reversal_blocked", $"Serial {sn.SerialNo} of {item.Code} is no longer in {warehouses[o.WarehouseId].Code}; it cannot be taken back out.");
-                b.Quantity -= q; b.Value -= v;
+                if (q > Part(b, o.Use))
+                    throw new BusinessRuleException("stock.reversal_blocked", o.Use == StockUse.Quality
+                        ? $"{q:0.###} of {Label(o.ItemId, o.WarehouseId)} from {o.SourceNumber} is no longer in quality inspection (a usage decision was taken); it cannot be reversed."
+                        : $"Only {Part(b, o.Use):0.###} of {Label(o.ItemId, o.WarehouseId)} is {PartLabel(o.Use)}; reversing {o.SourceNumber} needs {q:0.###}. Record a stock adjustment instead.");
+                b.Quantity -= q; b.Value -= v; AddPart(b, o.Use, -q);
                 var m = Movement(s, o.ItemId, o.WarehouseId, -q, -v, o.BatchNo, o.ExpiryDate, o.SourceLineId, b);
-                m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId;
+                m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId; m.Use = o.Use;
                 db.StockMovements.Add(m); result.Add(m);
                 LinkSerials(m, mine, SerialStatus.Out, o.WarehouseId);
             }
@@ -261,9 +309,9 @@ public class StockEngine(RajexDbContext db)
                 if (item.TrackBatch && o.BatchNo is not null) await BatchInAsync(item, o.WarehouseId, o.BatchNo, o.ExpiryDate, q, ct);
                 foreach (var sn in mine.Where(x => x.Status == SerialStatus.InStock))
                     throw new BusinessRuleException("stock.reversal_blocked", $"Serial {sn.SerialNo} of {item.Code} is in stock again; this issue cannot be reversed.");
-                b.Quantity += q; b.Value += v;
+                b.Quantity += q; b.Value += v; AddPart(b, o.Use, q);
                 var m = Movement(s, o.ItemId, o.WarehouseId, q, v, o.BatchNo, o.ExpiryDate, o.SourceLineId, b);
-                m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId;
+                m.ReversalOfId = o.Id; m.RelatedLineId = o.RelatedLineId; m.Use = o.Use;
                 db.StockMovements.Add(m); result.Add(m);
                 LinkSerials(m, mine, SerialStatus.InStock, o.WarehouseId);
             }

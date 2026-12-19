@@ -41,7 +41,7 @@ export default function ProductionOrdersPage() {
                 <td className="num">{qtyFmt(o.plannedQuantity)}</td>
                 <td className="num">{qtyFmt(o.completedQuantity)}</td>
                 <td className="num">{money(o.totalProductionCost)}</td>
-                <td><Badge tone={TONE[o.status] ?? "neutral"}>{o.status}</Badge></td>
+                <td><Badge tone={TONE[o.status] ?? "neutral"}>{o.status}</Badge>{o.onHold && <> <Badge tone="warn">On hold</Badge></>}</td>
               </tr>
             ))}
           </tbody>

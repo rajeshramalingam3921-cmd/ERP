@@ -35,6 +35,8 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<PurchasingSupport>();
         services.AddScoped<SupplierService>();
+        services.AddScoped<Services.Purchasing.SupplierBankService>();
+        services.AddScoped<Services.Purchasing.SupplierAdvanceService>();
         services.AddScoped<RequisitionService>();
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<PurchaseContractService>();

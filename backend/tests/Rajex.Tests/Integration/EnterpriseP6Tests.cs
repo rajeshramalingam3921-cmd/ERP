@@ -50,7 +50,7 @@ public class EnterpriseP6Tests(ApiFixture fx)
         Assert.True(db["connected"]!.GetValue<bool>());
         Assert.Empty(db["pendingMigrations"]!.AsArray());
         Assert.True(db["appliedMigrations"]!.GetValue<int>() > 40);
-        Assert.EndsWith("P6ModuleSwitches", S(db, "lastMigration"));
+        Assert.Matches(@"^\d{14}_\w+$", S(db, "lastMigration")); // the newest applied migration id, whichever it is
         Assert.True(db["integrityGuards"]!.GetValue<int>() > 20);
         Assert.NotEmpty(h["checks"]!.AsArray());
         // The test server has no backup status file mounted, so the status is unknown rather than guessed.
