@@ -74,6 +74,7 @@ jobs:
       - name: Safely update /opt/pro-erp on VPS (without touching DineCorePOS or DB)
         if: steps.check_secrets.outputs.configured == 'true'
         run: |
+          set -o pipefail
           PORT="${VPS_PORT:-22}"
           APP_DIR="${VPS_APP_DIR:-/opt/pro-erp}"
           ssh -i ~/.ssh/vornlo_deploy_key -p "$PORT" \
@@ -83,7 +84,10 @@ jobs:
             -o ServerAliveInterval=30 \
             -o ServerAliveCountMax=20 \
             "${VPS_USER}@${VPS_HOST}" \
-            "APP_DIR='$APP_DIR' DEPLOY_TARGET='$DEPLOY_TARGET' DEPLOY_SHA='$DEPLOY_SHA' bash -s" <<'REMOTE_EOF'
+            "APP_DIR='$APP_DIR' DEPLOY_TARGET='$DEPLOY_TARGET' DEPLOY_SHA='$DEPLOY_SHA' bash -s" <<'REMOTE_EOF' | tee "$RUNNER_TEMP/deploy.out"
+          # The script arrives on stdin (bash -s). Wrapping it in one block makes bash read all of it before running any of it,
+          # so a command that reads stdin (docker compose exec, for example) cannot swallow the rest of the script.
+          {
           set -euo pipefail
 
           echo "==> Switching to ${APP_DIR}"
@@ -165,7 +169,7 @@ jobs:
             rm -f "${BACKUP_DIR}"/*.partial
             BACKUP_FILE="${BACKUP_DIR}/predeploy_$(date -u +%Y%m%dT%H%M%SZ)_${PREV_SHA:0:12}.dump"
             echo "==> Backing up the database before migrations to ${BACKUP_FILE}"
-            docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "${BACKUP_FILE}.partial"
+            docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' < /dev/null > "${BACKUP_FILE}.partial"
             docker compose exec -T db sh -c 'pg_restore --list' < "${BACKUP_FILE}.partial" > /dev/null
             if [ ! -s "${BACKUP_FILE}.partial" ]; then
               echo "ERROR: database backup is empty; aborting deploy before any migration." >&2
@@ -216,7 +220,14 @@ jobs:
 
           echo "==> ERP container status:"
           docker compose ps
+          echo "==> Deploy script completed."
+          }
           REMOTE_EOF
+          # A script that stopped early without an error must not pass as a deploy.
+          if ! grep -q "==> Deploy script completed." "$RUNNER_TEMP/deploy.out"; then
+            echo "::error::The deploy script on the VPS stopped before its last step. Check the log above; the VPS may be only partly updated."
+            exit 1
+          fi
 
       - name: Clean up temporary SSH key
         if: always()
