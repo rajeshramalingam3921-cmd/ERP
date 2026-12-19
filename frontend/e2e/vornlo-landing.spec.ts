@@ -1,22 +1,36 @@
 import { expect, test } from "@playwright/test";
 
-// Verifies the integrated VORNLO Manufacturing Technologies landing page, Request a Demo form,
-// mobile/tablet responsiveness, and Sign In navigation into the real authentication flow.
+// Verifies the VORNLO Manufacturing Technologies Next-Gen landing page, 9-module interactive suite,
+// Request a Demo form, mobile/tablet responsiveness, and Sign In navigation into the real auth flow.
 const email = process.env.E2E_ADMIN_EMAIL!;
 const password = process.env.E2E_ADMIN_PASSWORD!;
 const shots = process.env.E2E_SCREENSHOTS;
 
-test("VORNLO landing page sections, Request a Demo, Sign In flow with logo, and mobile responsiveness", async ({ page }) => {
+test("VORNLO landing page sections, 9-module suite, Request a Demo, Sign In flow, and mobile responsiveness", async ({ page }) => {
   test.setTimeout(120_000);
 
-  // 1. Desktop landing page renders all required VORNLO sections & logo.
+  // 1. Desktop landing page renders the Next-Gen hero, trust band, 9-module ERP suite, and sections.
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Make every\s+operation smarter/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Production management/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Inventory & materials/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Quality management/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Supply chain/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Finance, GST & costing/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Next-Gen ERP for\s+Modern Manufacturing/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /A Complete Manufacturing ERP Suite/i })).toBeVisible();
+
+  for (const modName of [
+    "Production Management",
+    "Planning & Scheduling",
+    "Inventory & Materials",
+    "Quality Management",
+    "Supply Chain & Procurement",
+    "Finance & Accounting",
+    "Sales & Distribution",
+    "Maintenance (CMMS)",
+    "Analytics & AI Insights",
+  ]) {
+    await expect(page.getByRole("tab", { name: modName })).toBeVisible();
+  }
+
+  // Clicking a module tile updates the interactive spotlight panel.
+  await page.getByRole("tab", { name: "Quality Management" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Quality Management" })).toBeVisible();
   await expect(page.getByText(/AI & AUTOMATION/i)).toBeVisible();
   await expect(page.getByRole("heading", { name: /Build a more connected/i })).toBeVisible();
 
