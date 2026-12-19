@@ -9,6 +9,7 @@ import type { ProductionOrder } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { CancelModal, JournalLink } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
+import { OrderShopFloor } from "@/components/ShopFloor";
 
 export default function ProductionOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -94,6 +95,7 @@ export default function ProductionOrderDetailPage() {
         </div></div>
       </div>
 
+      {o.status !== "Draft" && <OrderShopFloor orderId={o.id} bomId={o.bomId} status={o.status} />}
       <div className="no-print"><Attachments entityType="ProductionOrder" entityId={id} /></div>
 
       <Modal title="Complete production & receive finished goods" open={completeOpen} onClose={() => setCompleteOpen(false)}
