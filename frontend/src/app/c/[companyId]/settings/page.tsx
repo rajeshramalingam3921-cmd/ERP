@@ -123,29 +123,31 @@ function BranchesTab() {
   );
 }
 
-function SimpleTab<T extends { id: string; code: string; name: string; isActive: boolean; isProfitCentre?: boolean }>({ kind, perm, title, profit }: { kind: string; perm: string; title: string; profit?: boolean }) {
+function SimpleTab<T extends { id: string; code: string; name: string; isActive: boolean; isProfitCentre?: boolean; profitCentreId?: string | null }>({ kind, perm, title, profit }: { kind: string; perm: string; title: string; profit?: boolean }) {
   const c = useCompany();
   const { data, error, loading, reload } = useApi<T[]>(`${c.base}/${kind}`);
-  const [edit, setEdit] = useState<{ id: string | null; code: string; name: string; isActive: boolean; isProfitCentre: boolean } | null>(null);
+  const [edit, setEdit] = useState<{ id: string | null; code: string; name: string; isActive: boolean; isProfitCentre: boolean; profitCentreId: string } | null>(null);
+  const { data: pcs } = useApi<{ id: string; code: string; name: string; isActive: boolean }[]>(profit ? `${c.base}/profit-centres` : null);
+  const pcName = (id?: string | null) => pcs?.find((p) => p.id === id)?.code ?? "—";
   const act = useAction();
   const can = c.has(perm);
   const save = () => edit && act.run(async () => {
-    await api(edit.id ? `${c.base}/${kind}/${edit.id}` : `${c.base}/${kind}`, { method: edit.id ? "PUT" : "POST", body: { code: edit.code, name: edit.name, isActive: edit.isActive, isProfitCentre: edit.isProfitCentre } });
+    await api(edit.id ? `${c.base}/${kind}/${edit.id}` : `${c.base}/${kind}`, { method: edit.id ? "PUT" : "POST", body: { code: edit.code, name: edit.name, isActive: edit.isActive, isProfitCentre: edit.isProfitCentre, ...(profit ? { profitCentreId: edit.profitCentreId || null } : {}) } });
     await reload(); if (profit) await c.reloadMasters(); setEdit(null);
   });
   return (
     <div className="card">
-      <div className="card-head"><h2>{title}</h2>{can && <Button variant="primary" onClick={() => { act.setError(null); setEdit({ id: null, code: "", name: "", isActive: true, isProfitCentre: false }); }}>Add</Button>}</div>
+      <div className="card-head"><h2>{title}</h2>{can && <Button variant="primary" onClick={() => { act.setError(null); setEdit({ id: null, code: "", name: "", isActive: true, isProfitCentre: false, profitCentreId: "" }); }}>Add</Button>}</div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : (
         <table>
-          <thead><tr><th>Code</th><th>Name</th>{profit && <th>Kind</th>}<th>Status</th><th /></tr></thead>
+          <thead><tr><th>Code</th><th>Name</th>{profit && <><th>Kind</th><th>Profit centre</th></>}<th>Status</th><th /></tr></thead>
           <tbody>
-            {data?.length === 0 && <tr><td colSpan={5} className="muted">None yet.</td></tr>}
+            {data?.length === 0 && <tr><td colSpan={6} className="muted">None yet.</td></tr>}
             {data?.map((x) => (
-              <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}</td>{profit && <td>{x.isProfitCentre ? "Profit centre" : "Cost centre"}</td>}
+              <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}</td>{profit && <><td>{x.isProfitCentre ? "Profit centre" : "Cost centre"}</td><td className="mono">{pcName(x.profitCentreId)}</td></>}
                 <td>{x.isActive ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
-                <td className="num">{can && <Button variant="ghost" onClick={() => { act.setError(null); setEdit({ id: x.id, code: x.code, name: x.name, isActive: x.isActive, isProfitCentre: !!x.isProfitCentre }); }}>Edit</Button>}</td></tr>
+                <td className="num">{can && <Button variant="ghost" onClick={() => { act.setError(null); setEdit({ id: x.id, code: x.code, name: x.name, isActive: x.isActive, isProfitCentre: !!x.isProfitCentre, profitCentreId: x.profitCentreId ?? "" }); }}>Edit</Button>}</td></tr>
             ))}
           </tbody>
         </table>
@@ -155,6 +157,10 @@ function SimpleTab<T extends { id: string; code: string; name: string; isActive:
         {edit && <><Alert>{act.error}</Alert><div className="form-grid">
           <Field label="Code"><input value={edit.code} maxLength={20} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
           <Field label="Name"><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          {profit && <Field label="Reports to profit centre" hint="Profit centre P&L groups postings by this assignment.">
+            <select value={edit.profitCentreId} onChange={(e) => setEdit({ ...edit, profitCentreId: e.target.value })}>
+              <option value="">— none —</option>{pcs?.filter((p) => p.isActive || p.id === edit.profitCentreId).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+            </select></Field>}
           {profit && <label className="check"><input type="checkbox" checked={edit.isProfitCentre} onChange={(e) => setEdit({ ...edit, isProfitCentre: e.target.checked })} /> Profit centre</label>}
           <label className="check"><input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active</label>
         </div></>}

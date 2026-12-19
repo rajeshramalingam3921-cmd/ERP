@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useCompany } from "@/lib/company";
-import { MODULES, allowed } from "@/lib/modules";
+import { MODULES, allowed, disabledSet, switchedOn } from "@/lib/modules";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 
 // Module launcher: every functional area, the pages this user may open in it, and the
@@ -15,7 +15,8 @@ export default function ModulesPage() {
   const modules = useMemo(() => {
     const term = q.trim().toLowerCase();
     return MODULES.map((m) => {
-      const items = m.items.filter((i) => allowed(i.perm, c.has));
+      const off = disabledSet(c.company.disabledModules);
+      const items = m.items.filter((i) => allowed(i.perm, c.has) && switchedOn(m, i, off));
       const hiddenByPermission = m.items.length - items.length;
       const match = (s: string) => !term || `${s} ${m.name} ${m.code}`.toLowerCase().includes(term);
       return {
@@ -24,7 +25,7 @@ export default function ModulesPage() {
         planned: showPlanned ? m.planned.filter((p) => match(p.label)) : [],
       };
     }).filter((m) => m.items.length > 0 || m.planned.length > 0);
-  }, [c.has, q, showPlanned]);
+  }, [c.has, c.company.disabledModules, q, showPlanned]);
 
   const totalLive = MODULES.reduce((n, m) => n + m.items.length, 0);
   const totalPlanned = MODULES.reduce((n, m) => n + m.planned.length, 0);

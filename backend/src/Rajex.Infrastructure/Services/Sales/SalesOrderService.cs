@@ -103,7 +103,7 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
         o.CreditHoldNote = await support.CreditCheckAsync(customer, o.TotalAmount, includeOpenOrders: true, o.Id, ct);
         var company = await support.CompanyAsync(actor.CompanyId, ct);
         if (o.CreditHoldNote is not null || company.RequireSalesOrderApproval) o.Status = SalesOrderStatus.PendingApproval;
-        else { o.Status = SalesOrderStatus.Approved; o.ApprovedAt = DateTimeOffset.UtcNow; }
+        else { o.Status = SalesOrderStatus.Approved; o.ApprovedAt = DateTimeOffset.UtcNow; await ReserveContractsAsync(o, ct); }
         await reservations.ReserveAsync(actor, o, stock, ct);
         audit.Add(actor.CompanyId, "sales_order.submitted", nameof(SalesOrder), o.Id, new { o.Status, o.CreditHoldNote });
         await db.SaveChangesAsync(ct);
@@ -122,6 +122,7 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
         SalesSupport.EnsureNotMaker(actor, o, "sales order");
         SalesSupport.EnsureWithinLimit(actor, o.TotalAmount, "Sales order");
         o.Status = SalesOrderStatus.Approved; o.ApprovedBy = actor.UserId; o.ApprovedAt = DateTimeOffset.UtcNow;
+        await ReserveContractsAsync(o, ct);
         await reservations.ReserveAsync(actor, o, stock, ct);
         audit.Add(actor.CompanyId, "sales_order.approved", nameof(SalesOrder), o.Id, new { o.TotalAmount, creditOverride = o.CreditHoldNote });
         await db.SaveChangesAsync(ct);
@@ -168,6 +169,8 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
             if (draftInvoices) throw new BusinessRuleException("sales_order.draft_invoices", "Post or cancel the draft invoices of this order first.");
             var started = o.Lines.Any(l => l.DeliveredQuantity > 0 || l.InvoicedQuantity > 0);
             o.Status = started ? SalesOrderStatus.Closed : SalesOrderStatus.Cancelled;
+            // An order cancelled before anything moved gives its quantity back to the contract; a short-closed one keeps it.
+            if (!started) await ReleaseContractsAsync(o, ct);
             Inventory.StockReservationService.Release(o);
             audit.Add(actor.CompanyId, started ? "sales_order.closed" : "sales_order.cancelled", nameof(SalesOrder), o.Id);
         }
@@ -228,11 +231,79 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
         o.BranchId = branch.Id; o.CustomerId = customer.Id; o.SalespersonId = await support.SalespersonAsync(actor.CompanyId, input.SalespersonId ?? customer.SalespersonId, ct);
         o.PlaceOfSupply = pos; o.IsInterState = inter; o.OrderDate = input.OrderDate; o.ExpectedDeliveryDate = input.ExpectedDeliveryDate;
         o.CustomerPoNumber = SalesSupport.Clean(input.CustomerPoNumber, 50); o.Terms = SalesSupport.Clean(input.Terms, 2000); o.Notes = SalesSupport.Clean(input.Notes, 1000);
-        var lines = await support.BuildLinesAsync(actor.CompanyId, input.Lines, inter, i => new SalesOrderLine { SalesOrderId = o.Id, QuotationLineId = i.SourceLineId }, ct);
+        var lines = await support.BuildLinesAsync(actor.CompanyId, input.Lines, inter,
+            i => new SalesOrderLine { SalesOrderId = o.Id, QuotationLineId = i.SourceLineId, ContractLineId = i.ContractLineId }, ct);
+        await CheckContractLinesAsync(actor, o, customer.Id, input.OrderDate, lines, ct);
         o.Lines.AddRange(lines);
         await support.CheckTaxAsync(actor.CompanyId, customer, input.OrderDate, lines, taxInvoice: false, ct);
         SalesSupport.Totals(o, lines);
         if (o.TotalAmount <= 0) throw new BusinessRuleException("sales_order.zero", "The order total must be greater than zero.");
+    }
+
+    // ------------------------------------------------------------------ sales contracts
+
+    /// <summary>Lines released against a sales contract must match its customer, validity, item, unit, price, discount and GST.</summary>
+    private async Task CheckContractLinesAsync(Actor actor, SalesOrder o, Guid customerId, DateOnly orderDate, IReadOnlyList<SalesOrderLine> lines, CancellationToken ct)
+    {
+        var ids = lines.Where(l => l.ContractLineId is not null).Select(l => l.ContractLineId!.Value).ToList();
+        if (ids.Count == 0) return;
+        if (ids.Distinct().Count() != ids.Count) throw new BusinessRuleException("sales_order.contract", "A contract line can be released only once per order.");
+        var rows = await (from cl in db.SalesContractLines
+                          join c in db.SalesContracts on cl.ContractId equals c.Id
+                          where ids.Contains(cl.Id) && c.CompanyId == actor.CompanyId
+                          select new { Line = cl, c.Status, c.CustomerId, c.ValidFrom, c.ValidTo, c.Number, c.IsInterState }).ToListAsync(ct);
+        foreach (var l in lines.Where(x => x.ContractLineId is not null))
+        {
+            var r = rows.FirstOrDefault(x => x.Line.Id == l.ContractLineId)
+                ?? throw new BusinessRuleException("sales_order.contract", $"Line {l.LineNo}: the contract line was not found.");
+            if (r.Status != SalesContractStatus.Active) throw new BusinessRuleException("sales_order.contract", $"Line {l.LineNo}: contract {r.Number} is {r.Status}, not active.");
+            if (r.CustomerId != customerId) throw new BusinessRuleException("sales_order.contract_customer", $"Line {l.LineNo}: contract {r.Number} is for another customer.");
+            if (orderDate < r.ValidFrom || orderDate > r.ValidTo)
+                throw new BusinessRuleException("sales_order.contract_validity", $"Line {l.LineNo}: contract {r.Number} is valid {r.ValidFrom:yyyy-MM-dd} to {r.ValidTo:yyyy-MM-dd}.");
+            var cl = r.Line;
+            if (cl.ItemId != l.ItemId) throw new BusinessRuleException("sales_order.contract_item", $"Line {l.LineNo}: the item differs from contract {r.Number}.");
+            if (cl.Uom != l.Uom) throw new BusinessRuleException("sales_order.contract_uom", $"Line {l.LineNo}: contract {r.Number} is in {cl.Uom}.");
+            if (cl.Rate != l.Rate || cl.DiscountPercent != l.DiscountPercent || cl.PriceIncludesTax != l.PriceIncludesTax)
+                throw new BusinessRuleException("sales_order.contract_rate", $"Line {l.LineNo}: price must be the contract price {cl.Rate:0.####} less {cl.DiscountPercent:0.##}%.");
+            if (cl.GstRate != l.GstRate) throw new BusinessRuleException("sales_order.contract_gst", $"Line {l.LineNo}: GST must be {cl.GstRate:0.##}% as in contract {r.Number}.");
+            if (l.Quantity > cl.Quantity - cl.ReleasedQuantity)
+                throw new BusinessRuleException("sales_order.contract_qty", $"Line {l.LineNo}: only {cl.Quantity - cl.ReleasedQuantity:0.###} {cl.Uom} remain on contract {r.Number}.");
+        }
+    }
+
+    /// <summary>On approval: re-checks under a lock and consumes contract quantity.</summary>
+    private async Task ReserveContractsAsync(SalesOrder o, CancellationToken ct)
+    {
+        var ids = o.Lines.Where(l => l.ContractLineId is not null).Select(l => l.ContractLineId!.Value).ToList();
+        if (ids.Count == 0) return;
+        var contractLines = await db.SalesContractLines.Where(l => ids.Contains(l.Id)).ToListAsync(ct);
+        foreach (var cid in contractLines.Select(l => l.ContractId).Distinct().OrderBy(x => x)) await support.LockAsync("sales_contracts", cid, ct);
+        foreach (var cl in contractLines) await db.Entry(cl).ReloadAsync(ct);
+        var contracts = await db.SalesContracts.Where(c => contractLines.Select(l => l.ContractId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        foreach (var l in o.Lines.Where(x => x.ContractLineId is not null))
+        {
+            var cl = contractLines.First(x => x.Id == l.ContractLineId);
+            var c = contracts[cl.ContractId];
+            if (c.Status != SalesContractStatus.Active || o.OrderDate < c.ValidFrom || o.OrderDate > c.ValidTo)
+                throw new BusinessRuleException("sales_order.contract", $"Line {l.LineNo}: contract {c.Number} is no longer active for {o.OrderDate:yyyy-MM-dd}.");
+            if (l.Quantity > cl.Quantity - cl.ReleasedQuantity)
+                throw new BusinessRuleException("sales_order.contract_qty", $"Line {l.LineNo}: only {cl.Quantity - cl.ReleasedQuantity:0.###} {cl.Uom} remain on contract {c.Number}.");
+            cl.ReleasedQuantity += l.Quantity;
+        }
+    }
+
+    private async Task ReleaseContractsAsync(SalesOrder o, CancellationToken ct)
+    {
+        var ids = o.Lines.Where(l => l.ContractLineId is not null).Select(l => l.ContractLineId!.Value).ToList();
+        if (ids.Count == 0) return;
+        var contractLines = await db.SalesContractLines.Where(l => ids.Contains(l.Id)).ToListAsync(ct);
+        foreach (var cid in contractLines.Select(l => l.ContractId).Distinct().OrderBy(x => x)) await support.LockAsync("sales_contracts", cid, ct);
+        foreach (var cl in contractLines) await db.Entry(cl).ReloadAsync(ct);
+        foreach (var l in o.Lines.Where(x => x.ContractLineId is not null))
+        {
+            var cl = contractLines.First(x => x.Id == l.ContractLineId);
+            cl.ReleasedQuantity = Math.Max(0, cl.ReleasedQuantity - l.Quantity);
+        }
     }
 
     private async Task<SalesOrder> LockAsync(Actor actor, Guid id, CancellationToken ct)
@@ -252,6 +323,6 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
             o.QuotationId is { } q ? quotes.GetValueOrDefault(q) : null, o.OrderDate, o.ExpectedDeliveryDate, o.CustomerPoNumber, o.Status, o.PlaceOfSupply,
             o.IsInterState, o.DiscountAmount, o.TaxableAmount, o.Cgst, o.Sgst, o.Igst, o.TotalAmount, o.Terms, o.Notes, o.CreditHoldNote, o.RejectionReason,
             o.CreatedBy, o.CreatedAt, o.ApprovedBy, o.ApprovedAt, o.Lines.All(l => l.DeliveredQuantity >= l.Quantity), o.Lines.All(l => l.InvoicedQuantity >= l.Quantity),
-            o.Lines.OrderBy(l => l.LineNo).Select(l => SalesSupport.View(l, l.QuotationLineId, null, l.DeliveredQuantity, l.InvoicedQuantity, l.ReservedQuantity)).ToList())).ToList();
+            o.Lines.OrderBy(l => l.LineNo).Select(l => SalesSupport.View(l, l.QuotationLineId, null, l.DeliveredQuantity, l.InvoicedQuantity, l.ReservedQuantity) with { ContractLineId = l.ContractLineId }).ToList())).ToList();
     }
 }

@@ -41,6 +41,13 @@ public static class Permissions
     public const string InventoryAdjust = "inventory.adjust";
     public const string InventoryApprove = "inventory.approve";
     public const string InventoryTransfer = "inventory.transfer";
+    public const string ShopFloorManage = "shopfloor.manage";
+    public const string QualityView = "quality.view";
+    public const string QualityManage = "quality.manage";
+    public const string MaintenanceView = "maintenance.view";
+    public const string MaintenanceManage = "maintenance.manage";
+    public const string PlmManage = "plm.manage";
+    public const string PlmApprove = "plm.approve";
     public const string TaxView = "tax.view";
     public const string TaxManage = "tax.manage";
     public const string TdsDeposit = "tds.deposit";
@@ -101,6 +108,13 @@ public static class Permissions
         [InventoryAdjust] = "Create stock adjustments, opening stock and physical counts",
         [InventoryApprove] = "Approve stock adjustments and cancel posted adjustments and transfers",
         [InventoryTransfer] = "Transfer stock between warehouses",
+        [ShopFloorManage] = "Maintain work centres and routings, and record production confirmations and downtime",
+        [QualityView] = "View inspection lots, non-conformances, CAPA and calibration",
+        [QualityManage] = "Record inspections and decisions, raise and close non-conformances, record calibrations",
+        [MaintenanceView] = "View equipment, maintenance plans and work orders",
+        [MaintenanceManage] = "Maintain equipment and plans, and raise, work and close maintenance work orders",
+        [PlmManage] = "Raise, submit and implement engineering changes to BOMs, and put BOMs under change control",
+        [PlmApprove] = "Approve or reject engineering changes raised by others",
         [TaxView] = "View tax configuration, GST and TDS registers and reports",
         [TaxManage] = "Configure GST rate slabs, TDS sections and tax settings",
         [TdsDeposit] = "Record TDS challans (deposits of tax deducted)",
@@ -131,7 +145,7 @@ public static class Permissions
             CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit, BudgetView, BudgetManage, BankView, BankReconcile],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
             SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView, BudgetView, BudgetApprove, BankView],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView, BankView],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView, BankView, QualityView, MaintenanceView],
         ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate, InventoryView],
         ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer],
         ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],
@@ -141,5 +155,9 @@ public static class Permissions
         ["Payroll approver"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollApprove],
         ["Asset manager"] = [CompanyView, AccountsView, SuppliersView, CustomersView, HrView, AssetsView, AssetsManage],
         ["Asset approver"] = [CompanyView, AccountsView, AssetsView, AssetsApprove],
+        ["Production"] = [CompanyView, InventoryView, ShopFloorManage, QualityView, MaintenanceView],
+        ["Quality"] = [CompanyView, InventoryView, SuppliersView, PurchaseView, QualityView, QualityManage],
+        ["Maintenance"] = [CompanyView, InventoryView, AssetsView, MaintenanceView, MaintenanceManage],
+        ["Engineering"] = [CompanyView, InventoryView, PlmManage, PlmApprove],
     };
 }

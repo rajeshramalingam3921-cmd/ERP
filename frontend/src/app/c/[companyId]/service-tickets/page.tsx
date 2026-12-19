@@ -4,6 +4,8 @@ import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
+import { qs } from "@/lib/api";
+import type { ServiceContract } from "@/lib/enterpriseP5Types";
 import type { Customer, Item, Paged } from "@/lib/types";
 import type { ServiceTicket, TicketPriority, TicketStatus } from "@/lib/phase11Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
@@ -23,6 +25,7 @@ export default function ServiceTicketsPage() {
   const [itemId, setItemId] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
   const [contractRef, setContractRef] = useState("");
+  const [contractId, setContractId] = useState("");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<TicketPriority>("Medium");
@@ -30,20 +33,24 @@ export default function ServiceTicketsPage() {
   const [openedOn, setOpenedOn] = useState(todayIso);
   const [dueOn, setDueOn] = useState("");
   const [resolutionNotes, setResolutionNotes] = useState("");
+  // Active warranties and AMCs that cover this customer, item and serial on the opening date.
+  const coverage = useApi<ServiceContract[]>(editing && customerId && c.has("sales.view")
+    ? `${c.base}/service-contracts/coverage${qs({ customerId, itemId: itemId || undefined, serial: serialNumber || undefined, on: openedOn })}` : null);
+  const covering = coverage.data ?? [];
 
   const openNew = () => {
-    setEditing("new"); setCustomerId(customers[0]?.id ?? ""); setItemId(""); setSerialNumber(""); setContractRef("");
+    setEditing("new"); setCustomerId(customers[0]?.id ?? ""); setItemId(""); setSerialNumber(""); setContractRef(""); setContractId("");
     setSubject(""); setDescription(""); setPriority("Medium"); setStatus("Open"); setOpenedOn(todayIso()); setDueOn(""); setResolutionNotes("");
   };
   const openEdit = (t: ServiceTicket) => {
     setEditing(t); setCustomerId(t.customerId); setItemId(t.itemId ?? ""); setSerialNumber(t.serialNumber ?? "");
-    setContractRef(t.contractRef ?? ""); setSubject(t.subject); setDescription(t.description ?? "");
+    setContractRef(t.contractRef ?? ""); setContractId(t.serviceContractId ?? ""); setSubject(t.subject); setDescription(t.description ?? "");
     setPriority(t.priority); setStatus(t.status); setOpenedOn(t.openedOn); setDueOn(t.dueOn ?? ""); setResolutionNotes(t.resolutionNotes ?? "");
   };
 
   const save = async () => {
     const body = {
-      customerId, itemId: itemId || null, serialNumber: serialNumber || null, contractRef: contractRef || null,
+      customerId, itemId: itemId || null, serialNumber: serialNumber || null, contractRef: contractId ? null : contractRef || null, serviceContractId: contractId || null,
       subject, description: description || null, priority, status, openedOn, dueOn: dueOn || null, resolutionNotes: resolutionNotes || null,
     };
     const path = editing === "new" ? `${c.base}/crm/tickets` : `${c.base}/crm/tickets/${(editing as ServiceTicket).id}`;
@@ -102,7 +109,14 @@ export default function ServiceTicketsPage() {
             </select>
           </Field>
           <Field label="Serial number"><input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></Field>
-          <Field label="AMC / Warranty ref"><input value={contractRef} onChange={(e) => setContractRef(e.target.value)} placeholder="AMC-2026-01" /></Field>
+          <Field label="Under contract" hint={contractId ? "Uses one of the contract's visits" : covering.length ? `${covering.length} active contract(s) cover this` : "No active contract covers this"}>
+            <select aria-label="Under contract" value={contractId} onChange={(e) => setContractId(e.target.value)}>
+              <option value="">None (chargeable)</option>
+              {contractId && !covering.some((x) => x.id === contractId) && <option value={contractId}>{contractRef || "Current contract"}</option>}
+              {covering.map((x) => <option key={x.id} value={x.id}>{x.number} · {x.kind} to {date(x.endDate)}{x.visitsLeft !== null ? ` · ${x.visitsLeft} visits left` : ""}</option>)}
+            </select>
+          </Field>
+          {!contractId && <Field label="Other contract ref"><input value={contractRef} onChange={(e) => setContractRef(e.target.value)} placeholder="Supplier warranty no." /></Field>}
           <Field label="Subject" required wide><input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>
           <Field label="Priority"><select value={priority} onChange={(e) => setPriority(e.target.value as TicketPriority)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></Field>
           <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value as TicketStatus)}><option>Open</option><option>InProgress</option><option>Resolved</option><option>Closed</option></select></Field>

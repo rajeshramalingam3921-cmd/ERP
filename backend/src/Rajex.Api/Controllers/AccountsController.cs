@@ -28,11 +28,11 @@ public class AccountsController(MasterDataService master) : ControllerBase
 
     [HttpPost("cost-centres")]
     public Task<CostCentre> CreateCostCentre(Guid companyId, CostCentreBody b, CancellationToken ct) =>
-        master.SaveCostCentreAsync(Actor, null, new CostCentreInput(b.Code, b.Name, b.IsProfitCentre, b.IsActive), ct);
+        master.SaveCostCentreAsync(Actor, null, new CostCentreInput(b.Code, b.Name, b.IsProfitCentre, b.IsActive, b.ProfitCentreId), ct);
 
     [HttpPut("cost-centres/{id:guid}")]
     public Task<CostCentre> UpdateCostCentre(Guid companyId, Guid id, CostCentreBody b, CancellationToken ct) =>
-        master.SaveCostCentreAsync(Actor, id, new CostCentreInput(b.Code, b.Name, b.IsProfitCentre, b.IsActive), ct);
+        master.SaveCostCentreAsync(Actor, id, new CostCentreInput(b.Code, b.Name, b.IsProfitCentre, b.IsActive, b.ProfitCentreId), ct);
 
     private static AccountInput Map(AccountBody b) => new(b.Code, b.Name, b.Type, b.Subtype, b.ParentId, b.IsGroup, b.Description, b.IsActive, b.CashFlowCategory);
 }

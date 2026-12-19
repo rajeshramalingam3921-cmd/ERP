@@ -144,7 +144,7 @@ public class ProjectService(RajexDbContext db, AuditWriter audit)
                             join j in db.Journals.AsNoTracking() on l.JournalId equals j.Id
                             join a in db.Accounts.AsNoTracking() on l.AccountId equals a.Id
                             where j.CompanyId == actor.CompanyId
-                                  && j.Status == JournalStatus.Posted
+                                  && Journal.LedgerStatuses.Contains(j.Status)
                                   && j.SourceType != "YearEndClosing"
                                   && j.JournalDate >= @from && j.JournalDate <= to
                                   && l.CostCentreId != null && ccIds.Contains(l.CostCentreId.Value)

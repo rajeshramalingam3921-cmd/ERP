@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
@@ -7,11 +8,13 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Item, Paged } from "@/lib/types";
 import type { Bom } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { RoutingModal } from "@/components/ShopFloor";
 
 type LineDraft = { componentItemId: string; quantity: string; scrapPercent: string; notes: string };
 
 export default function BomsPage() {
   const c = useCompany();
+  const [routingFor, setRoutingFor] = useState<Bom | null>(null);
   const { data: boms, loading, error, reload } = useApi<Bom[]>(`${c.base}/manufacturing/boms`);
   const { data: itemsPage } = useApi<Paged<Item>>(`${c.base}/items?type=Stock&pageSize=200`);
   const stockItems = itemsPage?.items ?? [];
@@ -57,6 +60,7 @@ export default function BomsPage() {
 
   return (
     <div className="stack">
+      {routingFor && <RoutingModal bomId={routingFor.id} bomCode={routingFor.code} onClose={() => setRoutingFor(null)} />}
       <PageHeader title="Bills of materials (BOM)" subtitle="SAP PP-style product recipes mapping finished goods to raw materials and scrap %"
         actions={canManage && <Button variant="primary" onClick={openNew}>New BOM</Button>} />
       {error && <Alert>{error}</Alert>}
@@ -69,14 +73,14 @@ export default function BomsPage() {
           <tbody>
             {(boms ?? []).length === 0 ? <tr><td colSpan={8} className="muted">No BOMs created yet.</td></tr> : (boms ?? []).map((b) => (
               <tr key={b.id}>
-                <td className="mono">{b.code}</td>
+                <td className="mono">{b.code} <span className="small muted">rev {b.revision}</span>{b.changeControlled && <> <Badge tone="info">Change control</Badge></>}</td>
                 <td>{b.name}</td>
                 <td><strong>{b.finishedCode}</strong> · {b.finishedName}</td>
                 <td className="num">{qtyFmt(b.outputQuantity)} {b.uom}</td>
                 <td className="num">{money(b.standardOverhead)}</td>
                 <td className="small">{b.lines.map((l) => `${l.componentCode} × ${qtyFmt(l.grossQuantity)} ${l.uom}`).join(", ")}</td>
                 <td><Badge tone={b.isActive ? "good" : "neutral"}>{b.isActive ? "Active" : "Inactive"}</Badge></td>
-                <td className="num">{canManage && <Button variant="ghost" onClick={() => openEdit(b)}>Edit</Button>}</td>
+                <td className="num"><Button variant="ghost" onClick={() => setRoutingFor(b)}>Routing</Button><Link className="btn btn-ghost" href={`${c.path}/boms/${b.id}/versions`}>Versions</Link>{canManage && !b.changeControlled && <Button variant="ghost" onClick={() => openEdit(b)}>Edit</Button>}</td>
               </tr>
             ))}
           </tbody>

@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<SupplierService>();
         services.AddScoped<RequisitionService>();
         services.AddScoped<PurchaseOrderService>();
+        services.AddScoped<PurchaseContractService>();
         services.AddScoped<GoodsReceiptService>();
         services.AddScoped<SupplierInvoiceService>();
         services.AddScoped<SupplierPaymentService>();
@@ -95,7 +96,20 @@ public static class DependencyInjection
         services.AddScoped<Services.Tax.GstComplianceService>();
         services.AddScoped<MultiCurrencyService>();
         services.AddScoped<CostCentreReportService>();
+        services.AddScoped<ControllingService>();
+        services.AddScoped<CycleCountService>();
+        services.AddScoped<Services.Sales.SalesContractService>();
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
+        services.AddScoped<Services.Manufacturing.ShopFloorService>();
+        services.AddScoped<Services.Quality.QualityService>();
+        services.AddScoped<Services.Maintenance.MaintenanceService>();
+        services.AddScoped<Services.Hr.WorkforceService>();
+        services.AddScoped<Services.ProjectWbsService>();
+        services.AddScoped<Services.Inventory.SupplyChainService>();
+        services.AddScoped<Services.Manufacturing.EngineeringChangeService>();
+        services.AddScoped<Services.Logistics.TransportService>();
+        services.AddScoped<Services.Crm.ServiceContractService>();
+        services.AddScoped<Services.Assistant.AssistantService>();
         services.AddScoped<WarehouseBinService>();
         services.AddScoped<WorkflowService>();
         // Phase 11: Retail POS, CRM & Service Tickets, CTS-2010 Cheque PDF, Overdue Interest

@@ -20,25 +20,25 @@ Implemented means a working page backed by the API and tests. Partial means the 
 
 | Area | Status | Built | Missing |
 |---|---|---|---|
-| Executive dashboard | Partial | MIS dashboard, notifications, approvals inbox | Production, quality and downtime KPIs (need PP/QM/PM) |
-| FI/CO | Partial | GL, journals, CoA, banking and reconciliation, contra, multi-currency, budgets, cost centres, fixed assets and depreciation, year-end closing, TB, P&L, balance sheet, cash flow, consolidation | Profit centres, internal orders, cost allocation, CO-PA |
+| Executive dashboard | Partial | MIS dashboard, notifications, approvals inbox; shop-floor, quality and maintenance overviews under their modules | Those KPIs on the main dashboard |
+| FI/CO | Partial | GL, journals, CoA, banking and reconciliation, contra, multi-currency, budgets, cost centres, profit centres and profit-centre P&L, internal orders with budgets, fixed assets and depreciation, year-end closing, TB, P&L, balance sheet, cash flow, consolidation | Cost allocation cycles, CO-PA |
 | Tax (India) | Implemented | GST and TDS setup, challans, GST returns and 2B reconciliation, e-invoice and e-way bill interface (no live government credentials) | — |
-| MM procurement | Partial | Suppliers, requisitions, supplier quotations, POs, GRN, supplier invoices with matching, payments, debit notes and returns, landed cost | Purchase contracts, supplier evaluation |
-| SD | Partial | Customers and credit limits, price lists, quotations, orders, deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | Sales contracts |
-| IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials | Cycle-count plans, safety-stock policies |
-| WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units |
-| PP production | Partial | BOMs, MRP, production orders, job work and ITC-04 | Routings, work centres, capacity, scheduling, confirmations, scrap and rework, variance |
-| MES | Planned | — | Everything; machine data only from connected machines, never simulated |
-| QM quality | Planned | — | Everything |
-| PM maintenance | Planned | — | Everything (fixed assets exist under FI) |
-| SCM | Planned | (MRP and availability live under PP/IM) | Demand planning, S&OP, lead-time monitoring |
-| HR | Partial | Employees, leave and attendance, payroll with payslips, provisions, full-and-final | Shifts, timesheets, performance, training |
-| PLM | Planned | (BOMs under PP) | Product versions, ECR/ECO |
-| PS projects | Partial | Projects, milestones, costing | WBS, resources, timesheets |
-| TM logistics | Planned | (deliveries and e-way bills under SD) | Carriers, transport orders, POD |
-| CRM / service | Partial | Leads, activities, service tickets and AMC | Service contracts |
-| AI | Planned | — | Assistant, forecasting, extraction; must respect permissions and need human approval for postings |
-| Administration | Partial | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML | System health page, module switches |
+| MM procurement | Implemented | Suppliers, requisitions, supplier quotations, purchase contracts, POs (including releases against contracts), GRN, supplier invoices with matching, payments, debit notes and returns, landed cost, supplier evaluation scorecard | — |
+| SD | Implemented | Customers and credit limits, price lists, quotations, sales contracts, orders (including releases against contracts), deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | — |
+| IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials, ABC cycle counting, safety stock and reorder points (under SCM) | Cycle counting of batch/serial items |
+| WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units (need stock kept per bin; stock is kept per warehouse today) |
+| PP production | Partial | BOMs, MRP, production orders, job work and ITC-04, work centres, routings, operation confirmations with scrap/rework/downtime, order variance | Finite capacity planning, production scheduling |
+| MES | Partial | Shop-floor dashboard (utilisation, OEE, downtime by reason) from operator confirmations, labelled as such | Machine/IoT data integration: none is connected and none is simulated |
+| QM quality | Implemented | Inspection plans, inspection lots (incoming from GRN, in-process/final from production orders), results against limits, usage decision, NCR with CAPA, gauges and calibration, quality overview with supplier reject rates | AQL sampling tables (Planned) |
+| PM maintenance | Implemented | Equipment (linked to work centre and fixed asset), interval preventive plans, generated preventive work orders, breakdown/corrective work orders, MTTR/MTBF report | Spare-parts reservation on work orders, counter-based maintenance (Planned) |
+| SCM | Partial | Demand history and forecast (3-month average or linear trend), safety stock (fixed or days of demand), reorder point applied to the item, supplier lead-time and on-time report; MRP and availability under PP/IM | S&OP, multi-echelon planning |
+| HR | Partial | Employees, leave and attendance, payroll with payslips, provisions, full-and-final, shifts and roster, weekly timesheets with second-person approval, costing rates, training courses and records with expiry | Performance appraisals |
+| PLM | Partial | BOM revisions with history, change control, engineering changes (draft, second-person approval, implement) with a component diff | Document and drawing management |
+| PS projects | Partial | Projects, milestones, costing, WBS with budget hours/cost, timesheet hours and labour cost rolled up | Resource capacity planning |
+| TM logistics | Partial | Carriers, shipments carrying dispatched deliveries, dispatch, proof of delivery confirming the deliveries, carrier performance (on time, transit days, freight) | Route planning, load optimisation |
+| CRM / service | Partial | Leads, activities, service tickets, warranty/AMC service contracts with covered serials, visits, second-person activation, renewal and expiry list | Field technician scheduling |
+| AI | Partial | Business assistant (rule-based, runs inside Vornlo, no external AI): answers about approvals, receivables, payables, stock, cash, profit, sales, contracts, shipments and maintenance within the asker's permissions and branches; drafts purchase requisitions for a person to submit. Demand forecasting via the supply-chain demand page | Free-form language-model questions, invoice/document extraction (need an approved AI service) |
+| Administration | Implemented | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML, per-company module switches (enforced by the API), system health (checks, database, migrations, integrity guards, backup status) | — |
 
 ## 3. Findings on `main` before this work
 
@@ -53,11 +53,11 @@ Implemented means a working page backed by the API and tests. Partial means the 
 |---|---|---|
 | 1 | Audit, rollback point, gaps (this document) | Done |
 | 2 | Enterprise shell: module-grouped navigation, launcher, breadcrumbs, context, navy/gold theme, permission-aware menu | Started: shell delivered (below) |
-| 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Next |
-| 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Planned |
-| 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Planned |
-| 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Planned |
-| 7 | Full regression, permission tests, deploy test | Each phase ends with this |
+| 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Done on branch (cost allocation cycles, CO-PA and safety-stock policies stay Planned) |
+| 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Done on branch (WM putaway/picking, capacity scheduling and machine data stay Planned) |
+| 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Done on branch (appraisals, S&OP, drawings, route planning and technician scheduling stay Planned) |
+| 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Done on branch (language-model features stay Planned until an AI service is approved) |
+| 7 | Full regression, permission tests, deploy test | Done (see section 10) |
 
 Every phase keeps the app working, adds reversible migrations, and keeps decimal types for money.
 
@@ -72,3 +72,204 @@ Every phase keeps the app working, adds reversible migrations, and keeps decimal
 - **Not done in this step**: a plant/branch selector that filters data. The API has no global branch filter yet, and a selector that changes nothing would be misleading; it belongs to Phase 3.
 
 No API or database changes in this step.
+
+## 6. Phase 3 delivered (branch, not merged)
+
+### Supplier evaluation (Implemented)
+- `GET /api/v1/companies/{id}/reports/purchasing/supplier-scorecard?from&to` (CSV/XLSX/PDF export), page `/reports/supplier-scorecard`.
+- Built only from posted documents: approved/closed POs in the period, posted goods receipts against their PO's expected date, posted debit notes.
+- Score = 50% on-time delivery + 30% (100 − returns % of received value) + 20% (100 − price/shortage issues per receipt). Grades A ≥ 90, B ≥ 75, C ≥ 60, else D; suppliers with no receipts are "Not rated". The method is shown on the page.
+
+### Purchase contracts (Implemented)
+- Framework/rate contracts with a supplier: lines with agreed quantity, rate, unit and GST, valid from–to. Numbered `PC/<branch>/...`.
+- Workflow: Draft → Submit → Pending approval (maker-checker and approval limit, when the company requires purchase approval) or Active → Closed / Cancelled. Reject returns to Draft with a reason.
+- Purchase orders release against an active contract line (`contractLineId` on PO lines). On save the server checks supplier, validity on the order date, item, unit, rate and GST; on approval it locks the contract, re-checks validity and refuses to release more than the remaining quantity. Cancelling an unreceived PO gives the quantity back.
+- GST rules match purchase orders (only registered suppliers may charge GST; configured rates).
+- Database guards: contract header and line terms cannot change after Draft, Closed/Cancelled cannot reopen, only Draft can be deleted, and a PO line's contract link cannot change after Draft.
+- API `/api/v1/companies/{id}/purchase-contracts` (list, get, create with Idempotency-Key, update, submit, approve, reject, close, cancel). Pages: list, new, detail with released/remaining and releases; "Create PO from contract" pre-fills the order with locked rates.
+- Migration `20261219120047_P3PurchaseContracts`: new tables `purchase_contracts`, `purchase_contract_lines`, nullable column `purchase_order_lines.contract_line_id`, guard triggers. Down drops them and restores the previous PO line guard; verified up → down → up on a throwaway database. Additive only: no existing data changes.
+
+### Profit centres (Implemented)
+- Profit centre master (code, name, responsible person). A cost centre reports to at most one active profit centre; a profit centre with active cost centres cannot be deactivated.
+- `GET /reports/profit-centres?from&to&branchId` (CSV/XLSX/PDF export), page `/reports/profit-centres`. Each posted income/expense line goes to the profit centre of its cost centre (current assignment). Lines without one are shown as Unassigned, so the total equals the profit and loss statement. Reversed journals and the year-end closing entry are excluded the same way as the P&L.
+- API `/profit-centres` (list, create, update). Page `/profit-centres`; the cost-centre settings tab gains a "Reports to profit centre" choice.
+
+### Internal orders (Implemented)
+- Cost collectors with a type (overhead, investment, marketing, event, maintenance, other), optional cost centre, budget and dates. Status Created → Released ⇄ Technically complete → Closed.
+- Journal lines can carry an internal order: only on income/expense accounts and only while the order is Released (reversals keep the link). Closing needs no draft or pending journals on the order.
+- Actual cost, revenue, net, remaining budget and utilisation come from posted journals; the detail page lists the postings.
+- API `/internal-orders` (list with status filter, get, create, update, release, complete, reopen, close). Pages: list/create and detail; the journal form gains a per-line internal order choice.
+
+### Sales contracts (Implemented)
+- Customer contracts with agreed quantity, price, discount, tax-inclusive flag and GST per line, valid from–to. Numbered `SC/<branch>/...`. Draft → Submit → Pending approval (when the company requires sales order approval; maker-checker) or Active → Closed / Cancelled.
+- Sales order lines may release against an active contract line: customer, validity, item, unit, price terms and GST are checked on save; the quantity is reserved when the order is approved and given back when an unstarted approved order is cancelled.
+- API `/sales-contracts`; pages list, new, detail with "Create order from contract".
+
+### Cycle counting (Implemented for untracked items)
+- Per-warehouse plan: count class A items every N days, B every M, C every K (default 30/90/180 until saved; A ≤ B ≤ C).
+- `GET /cycle-counts/due?warehouseId&asOf`: items ranked A/B/C by the value issued from the warehouse in the last 12 months (A = first 80%, B = next 15%, C = rest; reversed issues and stock adjustments excluded), last posted count date, next due date. The method is shown on the page.
+- Count sheets (`CC/<branch>/...`) snapshot the book quantity; a blind sheet hides it until submitted. Counts are entered per line (zero for missing items). Submitting creates a Count stock adjustment keyed to the sheet (a retry finds the same adjustment), which posts or waits for approval under the existing adjustment rules; the journal goes to the inventory adjustment ledger.
+- Batch- and serial-tracked items are not listed; count them with a stock adjustment, which records batches and serials. The page says how many were left out.
+- Database guards: a submitted or cancelled sheet and its lines cannot change; the item and book quantity of a line are fixed when the sheet is made; sheets cannot be deleted.
+- API `/cycle-counts` (plans, due, list, get, create with Idempotency-Key, record counts, submit, cancel). Pages `/cycle-counts` and `/cycle-counts/[id]`.
+
+### Fix found while building profit centres
+- The cost-centre P&L and project actuals counted reversal journals but not the reversed originals, so a reversed posting showed as a negative amount. Both now use the ledger statuses (Posted and Reversed) like the P&L.
+
+### Migrations (all additive, each verified up → down → up on a throwaway database, no pending model changes)
+- `20261219120047_P3PurchaseContracts`, `20261219122533_P3Controlling` (profit centres, internal orders, `cost_centres.profit_centre_id`, `journal_lines.internal_order_id`), `*_P3SalesContracts` (contracts, `sales_order_lines.contract_line_id`, replaced sales order line guard — Down restores the previous one), `*_P3CycleCounting` (plans, sheets, lines, guards).
+- Rollback: `dotnet ef database update <previous migration>` drops only the new tables/columns; take a backup first in production as usual.
+
+### Phase 3 verification (run on 2026-12-19, local)
+- Backend: 381 passed, 0 failed (`dotnet test`, real PostgreSQL).
+- Web E2E on a fresh database: 36 passed, 1 skipped (the password-reset mail test needs SMTP).
+- `tsc --noEmit` and ESLint clean.
+
+### Not done in Phase 3
+- Cost allocation cycles and CO-PA (FI/CO), safety-stock policies (IM): still Planned.
+- A voluntary branch filter in the top bar. Branch-restricted users already see only their branches (enforced by the API); a filter for all-branch users needs a branch parameter on every list and is left for a later phase rather than shipping a selector that changes nothing.
+
+## 7. Phase 4 delivered (branch, not merged)
+
+### Permissions and roles
+- New permissions: `shopfloor.manage`, `quality.view`, `quality.manage`, `maintenance.view`, `maintenance.manage`. Administrator gets all of them; Viewer gets the two view permissions.
+- New template roles for new companies: Production, Quality, Maintenance. Existing companies keep their roles; an administrator assigns the new permissions.
+
+### Work centres, routings and confirmations (PP, Implemented)
+- Work centres with cost rate per hour and daily capacity, optionally per branch. Routing per BOM: operations with sequence, work centre, setup minutes and run minutes per unit.
+- Operation confirmations on Released/In-progress production orders: good, scrap and rework quantity, setup/run/downtime minutes with a reason, shift and operator. Idempotent (Idempotency-Key); cancel with a reason; never edited or deleted (database guard).
+- Order variance: standard minutes (setup once + run × (good + scrap)) and cost vs actual per operation; material planned vs issued.
+- API `/manufacturing/work-centres`, `/manufacturing/boms/{id}/routing`, `/manufacturing/orders/{id}/confirmations`, `/manufacturing/confirmations/{id}/cancel`, `/manufacturing/orders/{id}/variance`.
+
+### Shop-floor dashboard (MES, Partial)
+- `/manufacturing/shop-floor?from&to`: per work centre utilisation, availability, performance, quality and OEE, downtime by reason, recent confirmations.
+- **Data source**: operator confirmations entered in Vornlo. No machine or IoT data is connected and nothing is simulated; the page says so.
+
+### Quality (QM, Implemented)
+- Inspection plans per item (measured characteristics with limits, or pass/fail).
+- Inspection lots: Incoming (from a posted goods receipt, up to the quantity received and not yet inspected), In-process/Final (from a production order's finished item), Other. Numbered `QL/...`.
+- Results; usage decision (accepted + rejected = lot quantity; accepting a failed characteristic needs a deviation note). A decided lot is final (database guard).
+- Non-conformance reports from a lot or standalone, with severity, disposition, root cause and corrective/preventive actions; closing needs a root cause, a disposition, at least one corrective action and no open actions. Closed/cancelled NCRs are final.
+- Gauges with calibration interval and history; a failed calibration takes the gauge out of calibration. Calibration records cannot be changed.
+- Quality overview: acceptance %, open NCRs, overdue actions, gauges due, reject % by supplier.
+- The usage decision records the quality result only; it does not move stock to a blocked or quality-inspection stock type (stock types are not tracked). Rejected goods are returned with the existing debit note/return flow.
+
+### Plant maintenance (PM, Implemented)
+- Equipment master per branch, optionally linked to a work centre and a fixed asset.
+- Preventive plans with an interval in days; next due = last done + interval. "Generate work orders" creates one preventive work order per due plan that has none open (serialised per company, safe to repeat).
+- Breakdown (stop time required) and corrective work orders, `MWO/...`, idempotent create. Open → In progress → Completed (downtime, labour hours, parts cost, work done) or Cancelled with a reason. Completing a preventive work order moves its plan's last-done date. Completed/cancelled work orders are final and nothing is deleted (database guard).
+- Report: breakdowns, downtime, MTTR, MTBF, preventive done/overdue, labour and parts per equipment; the method is shown on the page. Figures come from completed work orders, not machines.
+- Parts cost on a work order is for maintenance reporting; spares leave stock through a stock issue, which posts the inventory cost (no double posting).
+
+### Not done in Phase 4
+- WM putaway and picking tasks, handling units: need stock kept per bin, which is a change to the stock engine; left Planned rather than adding task screens that do not move stock.
+- Finite capacity planning and production scheduling (PP), AQL sampling tables (QM), spare-parts reservation and counter-based maintenance (PM), machine data integration (MES): Planned.
+
+### Migrations (additive; each verified up → down → up on a throwaway database, no pending model changes)
+- `20261219130552_P4ShopFloor` (work centres, routing operations, confirmations, guard, permission grants), `20261219131911_P4Quality` (seven QM tables, guards, Viewer grants), `20261219133317_P4Maintenance` (equipment, plans, work orders, guard).
+- Rollback: `dotnet ef database update <previous migration>` drops only the new tables, triggers and grants; take a backup first in production.
+
+
+### Phase 4 verification (run on 2026-12-19, local)
+- Backend: 384 passed, 0 failed (`dotnet test`, real PostgreSQL).
+- Web E2E on a fresh database: 37 passed, 1 failed, 1 skipped (SMTP). The failure was the Phase 2 shell test, which expected the Quality module to have no pages; it was updated for the built QM pages and then passed on re-run.
+- `tsc --noEmit` and ESLint clean.
+
+## 8. Phase 5 delivered (branch, not merged)
+
+### Permissions and roles
+- New permissions: `plm.manage`, `plm.approve`. Administrator gets both. New template role for new companies: Engineering. Transport uses `sales.view` / `sales.deliver`; service contracts use `sales.create` to draft and `sales.approve` to activate or cancel; workforce uses `hr.view` / `hr.manage`, costing rates `payroll.view` / `payroll.manage`.
+
+### HR: shifts, timesheets, training (Implemented)
+- Shifts (overnight allowed, paid hours net of break) and a roster: a new assignment ends the open one the day before; overlapping periods are refused.
+- Weekly timesheets (Monday start) per employee, hours against a project and WBS element or general. Checks: dates inside the week and employment, at most 24 hours a day, no hours on approved leave. Submit, then a different person approves or rejects with a reason; a rejected sheet can be corrected and resubmitted. Approved sheets are final (database guard).
+- Costing rates per employee with effective dates; seen only with payroll permission. Training courses with validity; records show Valid, Expiring, Expired or Failed, and are voided rather than edited.
+
+### PS: work breakdown structure (Implemented)
+- WBS per project (up to 6 levels, no cycles) with budget hours and cost. Report rolls up approved hours and, for payroll viewers, labour cost at the rate in force on each day; it also shows hours pending approval, hours with no rate and hours not on a WBS element.
+
+### SCM: demand and reorder points (Partial)
+- Demand by month from deliveries and sales invoices less customer returns; forecast by 3-month moving average or linear trend; months of cover from stock on hand and open purchase orders.
+- Planning profile per item: lead time and safety stock (fixed, or days of average demand). Reorder point = demand over lead time + safety stock, shown with the arithmetic; "apply" sets the item's reorder level (audited).
+- Supplier lead times from purchase order to goods receipt: average, minimum, maximum, on-time share against the expected date, and items slower than planned.
+
+### PLM: engineering change control (Partial)
+- Every BOM has a revision. Changing components or output keeps the earlier version ("Direct edit"); under change control direct edits are refused.
+- Engineering changes: drafted against the current revision with a component diff (Added/Removed/Changed/Same), submitted, approved or rejected by someone other than the submitter, then implemented, which snapshots the old version and raises the revision. A change raised against an older revision is stale and cannot be implemented. Revisions and decided changes are final (database guard).
+- Fix found here: editing a BOM's lines failed with a concurrency error (new lines with preset keys were taken for existing rows). Fixed in `ManufacturingService.SaveBomAsync`.
+
+### TM: transport (Partial)
+- Carriers (mode, optional GSTIN). Shipments carry one or more dispatched deliveries of one branch; a delivery is on at most one active shipment (unique index) and cannot be cancelled while on one.
+- Planned → In transit (vehicle or LR number required; fills the deliveries' transporter, vehicle and LR when empty) → Delivered with proof of delivery, which confirms every delivery on it; or Cancelled, freeing the deliveries. Delivered and cancelled shipments are final (database guard).
+- Freight is recorded for planning and carrier comparison; the transporter's bill is booked in purchasing, so nothing is posted. Carrier performance: shipments, on-time %, average transit days, freight per delivery.
+
+### CRM: service contracts (Partial)
+- Warranty, AMC and comprehensive AMC contracts for a customer: period, value (reference only; billed by sales invoice), visits included, response time, covered items and serials (none = all equipment).
+- Drafted with `sales.create`; activated by a different person with `sales.approve`; overlapping cover for the same equipment is refused. Renewal drafts the next period with the same terms. Active terms and cover cannot change (database guard).
+- Service tickets can be raised under an active contract that covers the customer, item and serial on the opening date; each ticket uses a visit, and once the visits are used further tickets are refused. The ticket form lists the covering contracts.
+
+### Not done in Phase 5
+- Performance appraisals (HR), S&OP (SCM), document and drawing management (PLM), resource capacity planning (PS), route planning and load optimisation (TM), field technician scheduling (CRM): Planned.
+
+### Migrations (additive; each verified up → down → up on a throwaway database, no pending model changes)
+- `20261219143910_P5Workforce`, `20261219145305_P5SupplyChain`, `20261219150725_P5Plm`, `20261219152031_P5Transport`, `20261219153152_P5ServiceContracts` (adds a nullable `service_contract_id` to service tickets; everything else is new tables, triggers and grants).
+- Rollback: `dotnet ef database update <previous migration>` drops only what each migration added; take a backup first in production.
+
+
+### Phase 5 verification (run on 2026-12-19, local)
+- Backend: 390 passed, 0 failed (`dotnet test`, real PostgreSQL). The first full run had 1 failure in `NotificationTests`: it asserted that a second pass over the shared notification queue processed nothing, which tests running in parallel can break. It passed alone; the test now relies on its existing single-notification check, which is what proves nothing is sent twice.
+- Web E2E on a fresh database: 42 passed, 1 failed, 1 skipped (SMTP). The failure was the Phase 10–12 test: Phase 5 had renamed the sidebar link "Projects & costing"; the original label is restored and the test passed. The Phase 5 spec then failed once on a freshly started dev server (workforce test) and passed on three re-runs (5/5 twice).
+- `tsc --noEmit` and ESLint clean.
+
+## 9. Phase 6 delivered (branch, not merged)
+
+### Module switches (Implemented)
+- Optional modules can be switched off per company: PP (manufacturing, job work), QM, PM, PLM, SCM, PS, TM and CRM. Accounting, purchasing, sales, inventory, tax, HR and administration are core and always on.
+- Enforced by the API, not only the menu: every company route whose area belongs to a switched-off module returns 403 with code `module.disabled`, for every user including administrators. Data is kept; switching back on restores access.
+- Viewing needs `company.view`; changing needs `company.manage`. Every change is audited (`company.modules`, before and after). The menu, launcher and modules page hide switched-off modules.
+
+### System health (Implemented)
+- Page and `GET /companies/{id}/system/health` (`company.manage`): the same checks as `/health/ready`, database connection, applied and pending migrations, the number of integrity-guard triggers, and backup status.
+- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed.
+- The server and database are shared by every company on the installation, so server version, database size, environment and migration names are shown only to system administrators. Company administrators see the overall status.
+
+### Business assistant (Partial)
+- Runs entirely inside Vornlo: keyword matching over a fixed set of questions, answered from the company's own data through the existing services. Nothing is sent to an external AI service.
+- Each topic needs the permission its report needs (and its module switched on); a refused topic answers "not available" with no figures. Answers apply the asker's branch scope and name their source.
+- It never posts, approves or submits. Its one action drafts a purchase requisition for items below reorder level (needs `purchase.create` and `inventory.view`, takes an Idempotency-Key); the draft then goes through the normal submit and approval flow.
+- The audit log records the intent of each question (`assistant.asked`), not the answer.
+
+### Security review (Phase 6 endpoints)
+- `module.disabled` is checked in `CompanyAccess` after the company and actor are resolved, so it cannot be bypassed by calling the API directly. The module switch endpoint accepts only known optional codes (`modules.unknown`).
+- System health needs `company.manage`, hides shared-server details from non-system administrators, and returns no connection strings or secrets (asserted in tests). Database errors are logged, not returned.
+- Assistant: permission and module checks per topic, branch scope via the actor, draft-only action with idempotency, question length capped at 500 characters. Free text is matched, never executed or sent anywhere.
+
+### Not done in Phase 6
+- Free-form questions through a language model, invoice and document extraction: Planned. They need a company-approved AI service and data controls; none is connected.
+- Backup status depends on the host mounting the backup status files into the API container; until then it reads Unknown.
+
+### Migrations (additive; verified up → down → up on a throwaway database, no pending model changes)
+- `P6ModuleSwitches`: adds `companies.disabled_modules` (varchar(200), default ''). Rollback: `dotnet ef database update 20261219153152_P5ServiceContracts` drops the column (switches are lost, data is not).
+
+
+### Phase 6 verification (run on 2026-12-19, local)
+- Backend: 393 passed, 0 failed (`dotnet test`, real PostgreSQL), including 3 new Phase 6 tests (module switches refused by the API and restored; system health with hidden server details for non-system administrators; assistant permissions, denied topics, idempotent draft requisition, audit of intent only).
+- Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP, needs a mail server). The Phase 6 spec covers switching Transport off and on through the UI (menu and API 403 `module.disabled`), the system health page, and the assistant drafting a requisition.
+- `tsc --noEmit` and ESLint clean. Migration `P6ModuleSwitches` verified up → down → up; no pending model changes.
+
+## 10. Phase 7: regression and release safety
+
+### Permission sweep (new tests, read the routing table, so new endpoints are covered automatically)
+- Every company-scoped endpoint: anonymous callers get 401; an administrator of a different company gets 404 (or 403). JSON bodies sent to file-upload endpoints get 415 from routing; nothing runs.
+- Every write endpoint (378): a Viewer never gets a 2xx or a 5xx. The only writes a Viewer may make touch their own data: asking the assistant, marking their notifications read, their e-mail notification preference.
+- Fix found by the sweep: `CompanyAccess` ran after automatic model validation, so a caller from another company sending an invalid body got a 400 validation error instead of 404. It now runs first (order -3000). No data was exposed by the old order: the 400 carried only field errors.
+
+### Deploy safety (deploy-vps.yml)
+- When a deploy rebuilds the API (which applies pending migrations on startup), it first dumps the production database with `pg_dump` (custom format) to `<app dir>-predeploy-backups/` (mode 700, files 600, newest 10 kept) and reads it back with `pg_restore --list`. If either step fails, the deploy stops before any build or migration.
+- Tested locally with the same `db` service: backup, change data, restore returned the original rows; with the database stopped the step exited 1 and nothing continued.
+- Rollback for a deploy: restore the dump (`docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < <dump>`), then run the previous image (`pro-erp-api:prev-backup`, `pro-erp-web:prev-backup`, tagged by every deploy).
+
+### Phase 7 verification (run on 2026-12-19, local)
+- Backend: 395 passed, 0 failed (`dotnet test`, real PostgreSQL), including the two sweep tests.
+- Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP). The first Phase 7 run failed the workforce test once; it is the same failure seen in Phase 5 on a freshly started server. Cause: a real bug. If the timesheet editor opened before the employee list arrived, the form showed the first employee but held none, and saving was refused. Fixed: the empty choice is now shown as "Choose an employee" and filled when the list arrives. The maintenance-plan form had the same pattern and got the same fix.
+

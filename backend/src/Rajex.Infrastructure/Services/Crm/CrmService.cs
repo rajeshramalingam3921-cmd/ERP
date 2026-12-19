@@ -50,14 +50,15 @@ public record ServiceTicketInput(
     DateOnly? DueOn = null,
     DateOnly? ResolvedOn = null,
     [MaxLength(2000)] string? ResolutionNotes = null,
-    Guid? AssignedToUserId = null);
+    Guid? AssignedToUserId = null,
+    Guid? ServiceContractId = null);
 
 public record ServiceTicketView(Guid Id, string Number, Guid CustomerId, string CustomerName, Guid? ItemId, string? ItemCode,
     string? SerialNumber, string Subject, string? Description, string? ContractRef, TicketPriority Priority, TicketStatus Status,
-    DateOnly OpenedOn, DateOnly? DueOn, DateOnly? ResolvedOn, string? ResolutionNotes, Guid? AssignedToUserId, DateTimeOffset CreatedAt);
+    DateOnly OpenedOn, DateOnly? DueOn, DateOnly? ResolvedOn, string? ResolutionNotes, Guid? AssignedToUserId, DateTimeOffset CreatedAt, Guid? ServiceContractId = null);
 
 /// <summary>SAP SD / CRM: Sales Leads, Opportunity Pipeline, Lead-to-Customer conversion, and AMC/Warranty Service Tickets.</summary>
-public class CrmService(RajexDbContext db, CustomerService customers, AuditWriter audit)
+public class CrmService(RajexDbContext db, CustomerService customers, ServiceContractService contracts, AuditWriter audit)
 {
     public async Task<List<LeadView>> ListLeadsAsync(Actor actor, LeadStage? stage, string? search, CancellationToken ct = default)
     {
@@ -204,12 +205,22 @@ public class CrmService(RajexDbContext db, CustomerService customers, AuditWrite
             t = await db.ServiceTickets.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct)
                 ?? throw new NotFoundException("Service ticket not found.");
         }
+        var linkUnchanged = id is not null && t.ServiceContractId == input.ServiceContractId && t.CustomerId == input.CustomerId && t.ItemId == input.ItemId
+            && t.SerialNumber == PurchasingSupport.Clean(input.SerialNumber, 100) && t.OpenedOn == input.OpenedOn;
         t.CustomerId = input.CustomerId;
         t.ItemId = input.ItemId;
         t.SerialNumber = PurchasingSupport.Clean(input.SerialNumber, 100);
         t.Subject = input.Subject.Trim();
         t.Description = PurchasingSupport.Clean(input.Description, 2000);
         t.ContractRef = PurchasingSupport.Clean(input.ContractRef, 100);
+        if (input.ServiceContractId is { } contractId)
+        {
+            // Raised under a warranty or AMC: the contract must cover the customer, item and serial on the day, with visits left.
+            t.ContractRef = linkUnchanged
+                ? await db.ServiceContracts.Where(c => c.Id == contractId).Select(c => c.Number).FirstAsync(ct)
+                : await contracts.CheckTicketAsync(actor.CompanyId, contractId, input.CustomerId, input.ItemId, input.SerialNumber, input.OpenedOn, id, ct);
+        }
+        t.ServiceContractId = input.ServiceContractId;
         t.Priority = input.Priority;
         t.Status = input.Status;
         t.OpenedOn = input.OpenedOn;
@@ -242,6 +253,6 @@ public class CrmService(RajexDbContext db, CustomerService customers, AuditWrite
         var items = await db.Items.AsNoTracking().Where(i => i.CompanyId == companyId && iids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Code, ct);
         return list.Select(t => new ServiceTicketView(t.Id, t.Number, t.CustomerId, custs.GetValueOrDefault(t.CustomerId, ""),
             t.ItemId, t.ItemId is { } iid ? items.GetValueOrDefault(iid) : null, t.SerialNumber, t.Subject, t.Description, t.ContractRef,
-            t.Priority, t.Status, t.OpenedOn, t.DueOn, t.ResolvedOn, t.ResolutionNotes, t.AssignedToUserId, t.CreatedAt)).ToList();
+            t.Priority, t.Status, t.OpenedOn, t.DueOn, t.ResolvedOn, t.ResolutionNotes, t.AssignedToUserId, t.CreatedAt, t.ServiceContractId)).ToList();
     }
 }

@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre, FinancialYear } from "@/lib/types";
-import { locate, visibleModules } from "@/lib/modules";
+import { disabledSet, locate, visibleModules } from "@/lib/modules";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CommandPalette, type CommandEntry } from "@/components/CommandPalette";
@@ -72,8 +72,8 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   }, []);
 
   const modules = useMemo(
-    () => (membership ? visibleModules((p) => membership.permissions.includes(p)) : []),
-    [membership]
+    () => (membership ? visibleModules((p) => membership.permissions.includes(p), disabledSet(ctx?.company.disabledModules)) : []),
+    [membership, ctx]
   );
 
   const changeTheme = (t: string) => {

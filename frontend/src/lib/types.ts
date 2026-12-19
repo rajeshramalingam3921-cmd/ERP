@@ -5,13 +5,13 @@ export type Me = { user: UserInfo; companies: Membership[] };
 export type Company = {
   id: string; code: string; name: string; legalName?: string | null; gstin?: string | null; pan?: string | null;
   stateCode?: string | null; address?: string | null; baseCurrency: string; financialYearStartMonth: number;
-  requireJournalApproval: boolean; requirePurchaseApproval: boolean; requirePaymentApproval: boolean; requireSalesOrderApproval: boolean; purchasePriceTolerancePercent: number; isActive: boolean;
+  requireJournalApproval: boolean; requirePurchaseApproval: boolean; requirePaymentApproval: boolean; requireSalesOrderApproval: boolean; purchasePriceTolerancePercent: number; isActive: boolean; disabledModules?: string;
   inventoryValuationMethod: "WeightedAverage" | "Fifo"; requireStockAdjustmentApproval: boolean;
   hardStockReservations?: boolean;
 };
 export type Branch = { id: string; code: string; name: string; gstin?: string | null; stateCode?: string | null; address?: string | null; isHeadOffice: boolean; isActive: boolean };
 export type Department = { id: string; code: string; name: string; isActive: boolean };
-export type CostCentre = { id: string; code: string; name: string; isProfitCentre: boolean; isActive: boolean };
+export type CostCentre = { id: string; code: string; name: string; isProfitCentre: boolean; isActive: boolean; profitCentreId?: string | null };
 export type Period = { id: string; name: string; startDate: string; endDate: string; status: "Open" | "Closed" };
 export type FinancialYear = { id: string; code: string; startDate: string; endDate: string; status: "Open" | "Closed"; periods: Period[] };
 
@@ -28,7 +28,7 @@ export type Account = {
 export type JournalStatus = "Draft" | "PendingApproval" | "Posted" | "Reversed" | "Cancelled";
 export type JournalType = "Manual" | "Opening" | "Reversal" | "System";
 export type JournalLine = { id: string; lineNo: number; accountId: string; accountCode: string; accountName: string; costCentreId: string | null; debit: number; credit: number; description: string | null;
-  partyType?: "Supplier" | "Customer" | "Employee" | null; partyId?: string | null; partyName?: string | null };
+  partyType?: "Supplier" | "Customer" | "Employee" | null; partyId?: string | null; partyName?: string | null; internalOrderId?: string | null };
 export type Journal = {
   id: string; number: string | null; branchId: string; branchCode: string; journalDate: string; type: JournalType; status: JournalStatus;
   narration: string; reference: string | null; sourceType: string; sourceId: string | null; totalDebit: number; totalCredit: number;
@@ -77,7 +77,7 @@ export type Requisition = DocAudit & {
 };
 
 export type PurchaseOrderLine = {
-  id: string; lineNo: number; itemId: string | null; requisitionLineId: string | null; description: string; accountId: string; quantity: number; uom: string; rate: number; gstRate: number;
+  id: string; lineNo: number; itemId: string | null; requisitionLineId: string | null; contractLineId?: string | null; description: string; accountId: string; quantity: number; uom: string; rate: number; gstRate: number;
   taxableAmount: number; taxAmount: number; receivedQuantity: number; invoicedQuantity: number; unitFactor?: number;
 };
 export type PurchaseOrder = DocAudit & {
@@ -138,7 +138,7 @@ export type SalesLine = {
   id: string; lineNo: number; description: string; hsnCode: string | null; accountId: string; quantity: number; uom: string; rate: number;
   discountPercent: number; discountAmount: number; taxableAmount: number; gstRate: number; cgst: number; sgst: number; igst: number; total: number;
   itemId: string | null; sourceLineId: string | null; deliveryLineId: string | null; deliveredQuantity: number | null; invoicedQuantity: number | null;
-  priceIncludesTax: boolean; unitFactor?: number; reservedQuantity?: number;
+  priceIncludesTax: boolean; unitFactor?: number; reservedQuantity?: number; contractLineId?: string | null;
 };
 type PricedDoc = {
   id: string; number: string | null; branchId: string; customerId: string; customerName: string; salespersonId: string | null; placeOfSupply: string | null;

@@ -5,6 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 const email = process.env.E2E_ADMIN_EMAIL!;
 const password = process.env.E2E_ADMIN_PASSWORD!;
 const shots = process.env.E2E_SCREENSHOTS;
+// Unique per run so the spec can be re-run against the same database.
+const code = `SH${Date.now().toString(36).toUpperCase()}`;
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "Main navigation" });
 
@@ -20,8 +22,8 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   await login(page);
   await page.goto("/companies");
   await page.getByRole("button", { name: "New company" }).click();
-  await page.getByRole("textbox", { name: /^Code/ }).fill("SHELL1");
-  await page.getByLabel("Display name").fill("Shell Works SHELL1");
+  await page.getByRole("textbox", { name: /^Code/ }).fill(code);
+  await page.getByLabel("Display name").fill(`Shell Works ${code}`);
   await page.getByRole("button", { name: "Create company" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
@@ -49,7 +51,7 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   // Breadcrumbs show company › module › page.
   await sidebar(page).getByRole("link", { name: "Journals", exact: true }).click();
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs).toContainText("Shell Works SHELL1");
+  await expect(crumbs).toContainText(`Shell Works ${code}`);
   await expect(crumbs.getByRole("link", { name: "Finance & Controlling" })).toBeVisible();
   await expect(crumbs.locator('[aria-current="page"]')).toHaveText("Journals");
 
@@ -67,8 +69,11 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   await page.getByRole("link", { name: "All modules" }).first().click();
   await expect(page.getByRole("heading", { name: "All modules" })).toBeVisible();
   const quality = page.getByRole("region", { name: "Quality" });
+  // Built items are links; planned ones are listed as Planned and are not links.
+  await expect(quality.getByRole("link", { name: "Inspection lots" })).toBeVisible();
   await expect(quality.getByText("Planned").first()).toBeVisible();
-  await expect(quality.getByRole("link")).toHaveCount(0);
+  await expect(quality.getByText("Sampling plans (AQL tables)")).toBeVisible();
+  await expect(quality.getByRole("link", { name: /Sampling plans/ })).toHaveCount(0);
   const procurement = page.getByRole("region", { name: "Procurement" });
   await expect(procurement.getByRole("link", { name: "Purchase orders" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/enterprise-shell-modules.png`, fullPage: true });

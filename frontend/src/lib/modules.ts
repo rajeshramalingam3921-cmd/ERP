@@ -6,7 +6,8 @@
 export type Perm = string | string[];
 export type FeatureStatus = "implemented" | "partial" | "planned";
 
-export type ModuleItem = { href: string; label: string; icon: string; perm?: Perm; status?: FeatureStatus; keywords?: string };
+/** `module`: the switchable module (see the module switches page) this page belongs to, when it differs from the module it is listed under. */
+export type ModuleItem = { href: string; label: string; icon: string; perm?: Perm; status?: FeatureStatus; keywords?: string; module?: string };
 export type PlannedFeature = { label: string; note?: string };
 
 export type ErpModule = {
@@ -26,7 +27,7 @@ export const MODULES: ErpModule[] = [
       { href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" },
       { href: "notifications", label: "Notifications", icon: "◔", keywords: "alerts approvals inbox" },
     ],
-    planned: [{ label: "Production, quality and machine-downtime KPIs", note: "needs the PP/QM/PM modules below" }],
+    planned: [{ label: "Production, quality and maintenance KPIs on this dashboard", note: "shown today on the shop-floor, quality and maintenance overviews" }],
   },
   {
     code: "FI/CO", name: "Finance & Controlling", icon: "≡", summary: "General ledger, banking, budgets, cost centres, period closing and financial statements.",
@@ -34,6 +35,8 @@ export const MODULES: ErpModule[] = [
       { href: "journals", label: "Journals", icon: "≡", perm: "journal.view", keywords: "jv journal entry gl" },
       { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view", keywords: "coa ledger accounts gl" },
       { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view", keywords: "budget control" },
+      { href: "profit-centres", label: "Profit centres", icon: "◎", perm: "accounts.view", keywords: "pca segment profitability responsibility" },
+      { href: "internal-orders", label: "Internal orders", icon: "◈", perm: "accounts.view", keywords: "io cost collector event campaign capex" },
       { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"], keywords: "period close financial year" },
       { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view", keywords: "brs statement" },
       { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"], keywords: "cash bank transfer" },
@@ -43,7 +46,7 @@ export const MODULES: ErpModule[] = [
       { href: "reports/assets", label: "Asset reports", icon: "☰", perm: "assets.view" },
     ],
     planned: [
-      { label: "Profit centres" }, { label: "Internal orders" }, { label: "Cost allocation cycles" },
+      { label: "Cost allocation cycles" },
       { label: "Profitability analysis (CO-PA)" },
     ],
   },
@@ -63,14 +66,16 @@ export const MODULES: ErpModule[] = [
       { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view", keywords: "vendor master" },
       { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view", keywords: "pr purchase requisition" },
       { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view", keywords: "rfq quotation comparison" },
+      { href: "purchase-contracts", label: "Purchase contracts", icon: "⚖", perm: "purchase.view", keywords: "outline agreement framework contract scheduling" },
       { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view", keywords: "po" },
       { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view", keywords: "grn" },
       { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view", keywords: "purchase bill three way match" },
       { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view", keywords: "vendor payment" },
       { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view", keywords: "purchase return" },
       { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view", keywords: "freight duty" },
+      { href: "reports/supplier-scorecard", label: "Supplier evaluation", icon: "★", perm: "purchase.view", keywords: "vendor rating scorecard on time delivery quality" },
     ],
-    planned: [{ label: "Purchase contracts" }, { label: "Supplier evaluation scorecards" }],
+    planned: [],
   },
   {
     code: "SD", name: "Sales & Distribution", icon: "₹", summary: "Customers, pricing, quotations, orders, deliveries, invoicing, receipts and returns.",
@@ -78,6 +83,7 @@ export const MODULES: ErpModule[] = [
       { href: "customers", label: "Customers", icon: "☺", perm: "customers.view", keywords: "customer master credit limit" },
       { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"], keywords: "pricing discount" },
       { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view", keywords: "estimate" },
+      { href: "sales-contracts", label: "Sales contracts", icon: "⚖", perm: "sales.view", keywords: "quantity contract rate contract outline agreement" },
       { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view", keywords: "so" },
       { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view", keywords: "delivery challan dispatch" },
       { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view", keywords: "tax invoice billing" },
@@ -86,13 +92,14 @@ export const MODULES: ErpModule[] = [
       { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
       { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"], keywords: "counter billing barcode" },
     ],
-    planned: [{ label: "Sales contracts" }],
+    planned: [],
   },
   {
     code: "IM", name: "Inventory", icon: "▦", summary: "Items, stock by warehouse and bin, movements, batches, serials and valuation.",
     items: [
       { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view", keywords: "material master uom" },
       { href: "stock-adjustments", label: "Stock adjustments", icon: "±", perm: "inventory.view", keywords: "physical count opening stock" },
+      { href: "cycle-counts", label: "Cycle counting", icon: "↻", perm: "inventory.view", keywords: "abc analysis count sheet stock take due" },
       { href: "stock-transfers", label: "Stock transfers", icon: "⇄", perm: "inventory.view" },
       { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
       { href: "inventory/movements", label: "Movement ledger", icon: "▤", perm: "inventory.view", keywords: "stock ledger audit trail" },
@@ -100,8 +107,9 @@ export const MODULES: ErpModule[] = [
       { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view", keywords: "dead stock" },
       { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view", keywords: "lot" },
       { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
+      { href: "supply-chain", label: "Safety stock & reorder points", icon: "⇶", perm: "inventory.view", module: "SCM", keywords: "safety stock policy reorder level" },
     ],
-    planned: [{ label: "Cycle counting plans" }, { label: "Safety-stock policies" }],
+    planned: [{ label: "Cycle counting of batch and serial items", note: "count them with a stock adjustment" }],
   },
   {
     code: "WM", name: "Warehouse", icon: "◰", summary: "Storage bins and goods in transit between warehouses.",
@@ -110,8 +118,9 @@ export const MODULES: ErpModule[] = [
       { href: "inventory/in-transit", label: "Goods in transit", icon: "⇢", perm: "inventory.view" },
     ],
     planned: [
-      { label: "Inbound putaway tasks" }, { label: "Picking and packing" }, { label: "Handling units" },
-      { label: "Warehouse performance dashboard" },
+      { label: "Inbound putaway tasks", note: "needs stock kept per bin; stock is kept per warehouse today" },
+      { label: "Picking and packing", note: "needs stock kept per bin" }, { label: "Handling units" },
+      { label: "Warehouse performance dashboard", note: "needs putaway and picking tasks" },
     ],
   },
   {
@@ -121,23 +130,37 @@ export const MODULES: ErpModule[] = [
       { href: "mrp", label: "MRP planning", icon: "∑", perm: "inventory.view", keywords: "material requirements planning" },
       { href: "production-orders", label: "Production orders", icon: "⚙", perm: "inventory.view", keywords: "work order manufacturing" },
       { href: "job-work", label: "Job work & ITC-04", icon: "⇄", perm: "inventory.view", keywords: "subcontracting" },
+      { href: "work-centres", label: "Work centres", icon: "⚒", perm: "inventory.view", keywords: "machine line routing operation cost rate capacity" },
     ],
-    planned: [
-      { label: "Routings and work centres" }, { label: "Capacity planning" }, { label: "Production scheduling" },
-      { label: "Production confirmations, scrap and rework" }, { label: "Production variance" },
-    ],
+    planned: [{ label: "Capacity planning" }, { label: "Production scheduling" }],
   },
-  { code: "MES", name: "Shop Floor (MES)", icon: "⛭", summary: "Work-order execution, OEE and downtime.", items: [],
-    planned: [{ label: "Shop-floor dashboard" }, { label: "Operator and shift tracking" }, { label: "OEE and downtime reasons" },
-      { label: "Machine data integration", note: "only from connected machines, never simulated" }] },
-  { code: "QM", name: "Quality", icon: "✓", summary: "Inspections, non-conformance and CAPA.", items: [],
-    planned: [{ label: "Inspection plans and lots" }, { label: "Incoming, in-process and final inspection" },
-      { label: "Non-conformance reports and CAPA" }, { label: "Calibration records" }] },
-  { code: "PM", name: "Plant Maintenance", icon: "⚒", summary: "Equipment, preventive and breakdown maintenance.", items: [],
-    planned: [{ label: "Equipment master and functional locations" }, { label: "Maintenance notifications and work orders" },
-      { label: "Preventive maintenance schedules" }, { label: "Spare parts and maintenance cost" }] },
-  { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.", items: [],
-    planned: [{ label: "Demand planning" }, { label: "Supplier collaboration" }, { label: "Lead-time monitoring" }, { label: "Sales and operations planning" }] },
+  { code: "MES", name: "Shop Floor (MES)", icon: "⛭", summary: "Work-order execution, OEE and downtime.",
+    items: [{ href: "shop-floor", label: "Shop-floor dashboard", icon: "⛭", perm: "inventory.view", keywords: "oee downtime confirmation operator shift scrap rework" }],
+    planned: [{ label: "Machine data integration", note: "only from connected machines, never simulated" }] },
+  { code: "QM", name: "Quality", icon: "✓", summary: "Inspections, non-conformance and CAPA.",
+    items: [
+      { href: "quality", label: "Quality overview", icon: "✓", perm: "quality.view", keywords: "supplier quality acceptance reject rate" },
+      { href: "inspection-lots", label: "Inspection lots", icon: "⌕", perm: "quality.view", keywords: "incoming in-process final inspection usage decision" },
+      { href: "inspection-plans", label: "Inspection plans", icon: "☰", perm: "quality.view", keywords: "characteristics specification limits" },
+      { href: "ncrs", label: "Non-conformances & CAPA", icon: "⚠", perm: "quality.view", keywords: "ncr capa corrective preventive root cause" },
+      { href: "gauges", label: "Gauges & calibration", icon: "⊘", perm: "quality.view", keywords: "instrument calibration certificate" },
+    ],
+    planned: [{ label: "Sampling plans (AQL tables)" }] },
+  { code: "PM", name: "Plant Maintenance", icon: "⚒", summary: "Equipment, preventive and breakdown maintenance.",
+    items: [
+      { href: "maintenance", label: "Maintenance overview", icon: "◧", perm: "maintenance.view", keywords: "mttr mtbf downtime reliability" },
+      { href: "equipment", label: "Equipment", icon: "⚒", perm: "maintenance.view", keywords: "machine asset functional location" },
+      { href: "maintenance-plans", label: "Maintenance plans", icon: "◷", perm: "maintenance.view", keywords: "preventive pm schedule interval" },
+      { href: "maintenance-orders", label: "Maintenance work orders", icon: "≡", perm: "maintenance.view", keywords: "breakdown notification repair corrective" },
+    ],
+    planned: [{ label: "Spare-parts reservation against work orders", note: "spares are issued today with a stock issue" },
+      { label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
+  { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.",
+    items: [
+      { href: "supply-chain", label: "Demand planning", icon: "⇶", perm: "inventory.view", keywords: "forecast safety stock reorder point" },
+      { href: "lead-times", label: "Lead-time monitoring", icon: "◷", perm: "purchase.view", keywords: "supplier delivery days on time" },
+    ],
+    planned: [{ label: "Supplier collaboration portal", note: "needs external supplier logins" }, { label: "Sales and operations planning" }] },
   {
     code: "HR", name: "Human Resources", icon: "☻", summary: "Employees, leave and attendance, payroll and settlements.",
     items: [
@@ -146,29 +169,41 @@ export const MODULES: ErpModule[] = [
       { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view", keywords: "salary payslip" },
       { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view", keywords: "gratuity bonus leave encashment" },
       { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
+      { href: "shifts", label: "Shifts & roster", icon: "◷", perm: "hr.view", keywords: "shift roster rota night" },
+      { href: "timesheets", label: "Timesheets", icon: "≡", perm: "hr.view", keywords: "hours project booking" },
+      { href: "training", label: "Training", icon: "✓", perm: "hr.view", keywords: "course certificate certification skill" },
     ],
-    planned: [{ label: "Shift rosters" }, { label: "Timesheets" }, { label: "Performance and training records" }],
+    planned: [{ label: "Performance appraisals" }],
   },
-  { code: "PLM", name: "Engineering (PLM)", icon: "⌬", summary: "Product versions and engineering change control.", items: [],
-    planned: [{ label: "Engineering BOM and product versions" }, { label: "Engineering change requests and orders" }] },
+  { code: "PLM", name: "Engineering (PLM)", icon: "⌬", summary: "Product versions and engineering change control.", 
+    items: [{ href: "engineering-changes", label: "Engineering changes", icon: "⌬", perm: "inventory.view", keywords: "eco ecr ecn change order revision approval" },
+      { href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", module: "PP", keywords: "revision history change control" }],
+    planned: [{ label: "Document and drawing management" }] },
   {
     code: "PS", name: "Projects", icon: "◫", summary: "Projects, milestones and project costing.",
-    items: [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs milestone" }],
-    planned: [{ label: "Work breakdown structure" }, { label: "Resource allocation and timesheets" }],
+    items: [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone" },
+      { href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", keywords: "hours resource" }],
+    planned: [{ label: "Resource capacity planning" }],
   },
-  { code: "TM", name: "Logistics", icon: "⛟", summary: "Transport planning and freight.", items: [],
-    planned: [{ label: "Carrier management" }, { label: "Transport orders and route planning" }, { label: "Proof of delivery" }] },
+  { code: "TM", name: "Logistics", icon: "⛟", summary: "Transport planning and freight.", 
+    items: [{ href: "shipments", label: "Shipments & POD", icon: "⛟", perm: "sales.view", keywords: "transport order lr lorry vehicle proof of delivery freight" },
+      { href: "carriers", label: "Carriers", icon: "⚑", perm: "sales.view", keywords: "transporter courier" },
+      { href: "transport-report", label: "Carrier performance", icon: "◔", perm: "sales.view", keywords: "freight on time transit" }],
+    planned: [{ label: "Route planning and load optimisation" }] },
   {
     code: "CRM", name: "Customer Service", icon: "★", summary: "Leads, follow-ups, service tickets and AMC.",
     items: [
       { href: "crm", label: "CRM leads", icon: "★", perm: "sales.view", keywords: "opportunity pipeline" },
       { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view", keywords: "complaint warranty" },
+      { href: "service-contracts", label: "Service contracts", icon: "▤", perm: "sales.view", keywords: "amc warranty renewal expiry" },
     ],
-    planned: [{ label: "Service contracts" }],
+    planned: [{ label: "Field technician scheduling" }],
   },
-  { code: "AI", name: "AI & Automation", icon: "✦", summary: "Assistant, forecasting and document extraction.", items: [],
-    planned: [{ label: "AI business assistant", note: "permission-aware; human approval for postings" },
-      { label: "Demand forecasting" }, { label: "Invoice and document extraction" }] },
+  { code: "AI", name: "AI & Automation", icon: "✦", summary: "Assistant, forecasting and document extraction.",
+    items: [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat" },
+      { href: "supply-chain", label: "Demand forecasting", icon: "⇶", perm: "inventory.view", module: "SCM", keywords: "forecast trend" }],
+    planned: [{ label: "Invoice and document extraction", note: "needs an AI service the company approves; none is connected" },
+      { label: "Free-form questions via a language model", note: "only with an approved service and data controls" }] },
   {
     code: "RPT", name: "Reports", icon: "☰", summary: "Financial statements, ledgers, aging, registers and variance reports.",
     items: [
@@ -178,6 +213,7 @@ export const MODULES: ErpModule[] = [
       { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
       { href: "reports/cash-flow", label: "Cash flow", icon: "⇅", perm: "reports.view" },
       { href: "reports/cost-centres", label: "Cost centre P&L", icon: "◎", perm: "reports.view" },
+      { href: "reports/profit-centres", label: "Profit centre P&L", icon: "◎", perm: "reports.view", keywords: "segment profitability" },
       { href: "reports/consolidation", label: "Group consolidation", icon: "⊞", perm: "reports.view" },
       { href: "reports/budget-vs-actual", label: "Budget vs actual", icon: "◩", perm: "budget.view" },
       { href: "reports/supplier-aging", label: "Payables aging", icon: "⧗", perm: "purchase.view" },
@@ -201,8 +237,10 @@ export const MODULES: ErpModule[] = [
       { href: "tally-xml", label: "Tally XML exchange", icon: "⇆", perm: ["reports.view", "items.manage", "customers.manage"] },
       { href: "users", label: "Users & roles", icon: "👥", perm: "users.view", keywords: "permissions rbac" },
       { href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" },
+      { href: "module-switches", label: "Module switches", icon: "⏻", perm: "company.view", keywords: "enable disable modules" },
+      { href: "system-health", label: "System health", icon: "♥", perm: "company.manage", keywords: "backup status database migrations monitoring" },
     ],
-    planned: [{ label: "System health and backup status page" }, { label: "Module enable/disable per company" }],
+    planned: [],
   },
 ];
 
@@ -211,9 +249,21 @@ export function allowed(perm: Perm | undefined, has: (p: string) => boolean): bo
   return Array.isArray(perm) ? perm.some(has) : has(perm);
 }
 
-/** Modules with only the items this user may open; modules with nothing open are dropped. */
-export function visibleModules(has: (p: string) => boolean): ErpModule[] {
-  return MODULES.map((m) => ({ ...m, items: m.items.filter((i) => allowed(i.perm, has)) })).filter((m) => m.items.length > 0);
+/** Catalogue modules that a company can switch off, mapped to the switch code the API enforces. Others are always on. */
+export const SWITCH_OF: Record<string, string> = { PP: "PP", MES: "PP", QM: "QM", PM: "PM", PLM: "PLM", SCM: "SCM", PS: "PS", TM: "TM", CRM: "CRM" };
+
+/** Parses the company's comma-separated list of switched-off modules. */
+export const disabledSet = (stored: string | null | undefined) => new Set((stored ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean));
+
+/** Whether a page is on for the company: its own switch, else its module's switch. */
+export function switchedOn(m: ErpModule, i: ModuleItem, disabled: Set<string>): boolean {
+  const code = i.module ?? SWITCH_OF[m.code];
+  return !code || !disabled.has(code);
+}
+
+/** Modules with only the items this user may open and the company has switched on; modules with nothing open are dropped. */
+export function visibleModules(has: (p: string) => boolean, disabled: Set<string> = new Set()): ErpModule[] {
+  return MODULES.map((m) => ({ ...m, items: m.items.filter((i) => allowed(i.perm, has) && switchedOn(m, i, disabled)) })).filter((m) => m.items.length > 0);
 }
 
 /** Longest catalogue href matching the current path, for breadcrumbs and active state. */

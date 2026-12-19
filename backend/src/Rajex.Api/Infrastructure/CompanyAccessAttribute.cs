@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
+using Rajex.Domain.Organization;
+using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services;
 
 namespace Rajex.Api.Infrastructure;
@@ -7,10 +10,13 @@ namespace Rajex.Api.Infrastructure;
 /// <summary>
 /// Resolves the caller's permissions in the company named by the {companyId} route value.
 /// Users without access receive 404 so company identifiers cannot be probed.
+/// Runs before the automatic model-validation response (order -2000), so a caller without access gets 404, not a validation error.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public class CompanyAccessAttribute : Attribute, IAsyncActionFilter
+public class CompanyAccessAttribute : Attribute, IAsyncActionFilter, IOrderedFilter
 {
+    public int Order => -3000;
+
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var http = context.HttpContext;
@@ -28,6 +34,21 @@ public class CompanyAccessAttribute : Attribute, IAsyncActionFilter
             return;
         }
         http.Items[HttpContextExtensions.ActorKey] = actor;
+
+        // Optional modules a company has switched off are refused here, for every caller, so hiding them in the menu is not the only control.
+        var segments = http.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        if (segments.Length > 4 && ModuleSwitches.ForSegment(segments[4]) is { } module)
+        {
+            var db = http.RequestServices.GetRequiredService<RajexDbContext>();
+            var disabled = await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.DisabledModules).FirstOrDefaultAsync(http.RequestAborted);
+            if (ModuleSwitches.Parse(disabled).Contains(module.Code))
+            {
+                var problem = new ProblemDetails { Status = 403, Title = $"The {module.Name} module is switched off for this company." };
+                problem.Extensions["code"] = "module.disabled";
+                context.Result = new ObjectResult(problem) { StatusCode = 403 };
+                return;
+            }
+        }
         await next();
     }
 }

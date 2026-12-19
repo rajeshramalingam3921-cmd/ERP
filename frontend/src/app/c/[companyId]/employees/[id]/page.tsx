@@ -15,8 +15,9 @@ import { EmployeeFields, employeeBody, type EmployeeForm } from "@/components/Em
 import { CALC_LABEL, EXIT_REASON_LABEL, KIND_LABEL, MonthField, thisMonthStart } from "@/components/hr";
 import { Alert, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
 import { PdfButton } from "@/components/ExportButtons";
+import { CostRatesTab, TrainingRecords } from "@/components/Workforce";
 
-type Tab = "profile" | "leave" | "salary" | "payslips" | "history";
+type Tab = "profile" | "leave" | "salary" | "payslips" | "history" | "training" | "costing";
 
 export default function EmployeeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +31,8 @@ export default function EmployeeDetail() {
   const canManage = c.has("hr.manage");
   const tabs: { id: Tab; label: string }[] = [{ id: "profile", label: "Profile" }, { id: "leave", label: "Leave" }];
   if (c.has("payroll.view")) tabs.push({ id: "salary", label: "Salary" }, { id: "payslips", label: "Payslips" });
+  tabs.push({ id: "training", label: "Training" });
+  if (c.has("payroll.view")) tabs.push({ id: "costing", label: "Costing rate" });
   tabs.push({ id: "history", label: "Employment history" });
   const done = (v: Employee, msg: string) => { setData(v); setDialog(null); setNotice(msg); };
 
@@ -50,6 +53,8 @@ export default function EmployeeDetail() {
       {tab === "salary" && <SalaryTab e={e} />}
       {tab === "payslips" && <PayslipsTab e={e} />}
       {tab === "history" && <HistoryTab e={e} />}
+      {tab === "training" && <TrainingRecords employeeId={e.id} />}
+      {tab === "costing" && <CostRatesTab employeeId={e.id} />}
       {dialog === "edit" && <EditModal e={e} onClose={() => setDialog(null)} onSaved={(v) => done(v, "Employee updated.")} />}
       {dialog === "personal" && <PersonalModal e={e} onClose={() => setDialog(null)} onSaved={(v) => done(v, "Personal details saved.")} />}
       {dialog === "exit" && <ExitModal e={e} onClose={() => setDialog(null)} onSaved={(v) => done(v, "Exit recorded.")} />}

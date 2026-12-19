@@ -4,19 +4,25 @@ import { Suspense } from "react";
 import { useCompany } from "@/lib/company";
 import { useApi } from "@/lib/hooks";
 import type { Quotation } from "@/lib/types";
+import type { SalesContract } from "@/lib/enterpriseP3Types";
 import { Alert, Loading, PageHeader } from "@/components/ui";
 import { SalesDocForm } from "@/components/SalesDocForm";
 
 function NewOrder() {
   const c = useCompany();
   const router = useRouter();
-  const qid = useSearchParams().get("quotation");
+  const params = useSearchParams();
+  const qid = params.get("quotation");
+  const cid = qid ? null : params.get("contract");
   const { data: q, error, loading } = useApi<Quotation>(qid ? `${c.base}/quotations/${qid}` : null);
-  if (qid && loading) return <Loading />;
+  const { data: sc, error: cErr, loading: cLoading } = useApi<SalesContract>(cid ? `${c.base}/sales-contracts/${cid}` : null);
+  if ((qid && loading) || (cid && cLoading)) return <Loading />;
+  const subtitle = q ? `Converting quotation ${q.number}` : sc ? `Releasing against contract ${sc.number} — price, discount and GST are fixed by the contract.` : "Record a confirmed customer order.";
   return <>
-    <PageHeader title="New sales order" subtitle={q ? `Converting quotation ${q.number}` : "Record a confirmed customer order."} />
-    <Alert>{error}</Alert>
-    <SalesDocForm kind="order" quotation={q ?? undefined} onSaved={(id) => router.replace(`${c.path}/sales-orders/${id}`)} />
+    <PageHeader title="New sales order" subtitle={subtitle} />
+    <Alert>{error ?? cErr}</Alert>
+    {sc && sc.status !== "Active" ? <Alert>This contract is not active, so no order can be released against it.</Alert>
+      : <SalesDocForm kind="order" quotation={q ?? undefined} contract={sc ?? undefined} onSaved={(id) => router.replace(`${c.path}/sales-orders/${id}`)} />}
   </>;
 }
 

@@ -247,6 +247,20 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
              .Append(["", null, "", "TOTAL", "", "", "", "", "", "", null, null, null, null, r.TotalPriceVariance, "", ""]));
     }
 
+    [HttpGet("supplier-scorecard")]
+    public async Task<IActionResult> SupplierScorecard(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.SupplierScorecardAsync(Actor, from, to, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        static string P(decimal? v) => v is null ? "" : v.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        return await ReportExport.FileAsync(this, format, $"supplier-scorecard_{from:yyyyMMdd}_{to:yyyyMMdd}", "Supplier evaluation",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · {r.Method}",
+            ["Code", "Supplier", "Orders", "Ordered value", "Receipts", "On time", "On-time %", "Avg lead days", "Received value", "Returned value", "Return %",
+             "Price/shortage notes", "Score", "Grade"],
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.Orders.ToString(), x.OrderedValue, x.Receipts.ToString(), $"{x.OnTimeReceipts}/{x.ReceiptsWithDueDate}",
+                P(x.OnTimePercent), P(x.AverageLeadDays), x.ReceivedValue, x.ReturnedValue, P(x.ReturnPercent), x.IssueNotes.ToString(), P(x.Score), x.Grade }));
+    }
+
     [HttpGet("grni")]
     public async Task<IActionResult> Grni(Guid companyId, [FromQuery] string? format, CancellationToken ct)
     {

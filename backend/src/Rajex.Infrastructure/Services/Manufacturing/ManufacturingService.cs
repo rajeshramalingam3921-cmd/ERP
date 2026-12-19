@@ -20,7 +20,7 @@ public record BomInput([Required, MaxLength(40)] string Code, [Required, MaxLeng
 
 public record BomLineView(Guid Id, int LineNo, Guid ComponentItemId, string ComponentCode, string ComponentName, string Uom, decimal Quantity, decimal ScrapPercent, decimal GrossQuantity, string? Notes);
 public record BomView(Guid Id, string Code, string Name, Guid FinishedItemId, string FinishedCode, string FinishedName, string Uom,
-    decimal OutputQuantity, decimal StandardOverhead, bool IsActive, string? Notes, IReadOnlyList<BomLineView> Lines);
+    decimal OutputQuantity, decimal StandardOverhead, bool IsActive, string? Notes, IReadOnlyList<BomLineView> Lines, int Revision = 1, bool ChangeControlled = false);
 
 public record ProductionOrderInput(Guid BranchId, Guid BomId, Guid SourceWarehouseId, Guid TargetWarehouseId,
     DateOnly OrderDate, DateOnly? PlannedDate, [Range(0.001, 999999999)] decimal PlannedQuantity,
@@ -116,6 +116,16 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         {
             bom = await db.Boms.Include(b => b.Lines).FirstOrDefaultAsync(b => b.Id == id && b.CompanyId == actor.CompanyId, ct)
                 ?? throw new NotFoundException("BOM not found.");
+            var before = bom.Lines.OrderBy(l => l.LineNo).Select(l => (l.ComponentItemId, l.Quantity, l.ScrapPercent));
+            var after = input.Lines.Select(l => (l.ComponentItemId, l.Quantity, l.ScrapPercent));
+            if (bom.OutputQuantity != input.OutputQuantity || !before.SequenceEqual(after))
+            {
+                // Components or output changed: this is a new product version. Keep the old one.
+                if (bom.ChangeControlled)
+                    throw new BusinessRuleException("bom.change_control", "This BOM is under change control: change its components through an engineering change.");
+                EngineeringChangeService.Snapshot(db, bom, "Direct edit", null);
+                bom.Revision += 1;
+            }
             db.BomLines.RemoveRange(bom.Lines);
             await db.SaveChangesAsync(ct);
             bom.Lines.Clear();
@@ -133,11 +143,14 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         foreach (var l in input.Lines)
         {
             lineNo++;
-            bom.Lines.Add(new BomLine
+            // Added explicitly: a new line with a preset key would otherwise be taken for an existing row on an update.
+            var line = new BomLine
             {
                 BomId = bom.Id, LineNo = lineNo, ComponentItemId = l.ComponentItemId,
                 Quantity = l.Quantity, ScrapPercent = l.ScrapPercent, Notes = PurchasingSupport.Clean(l.Notes, 300)
-            });
+            };
+            db.BomLines.Add(line);
+            if (!bom.Lines.Contains(line)) bom.Lines.Add(line);
         }
 
         audit.Add(actor.CompanyId, id is null ? "bom.created" : "bom.updated", nameof(Bom), bom.Id, new { bom.Code, bom.FinishedItemId, lines = bom.Lines.Count });
@@ -482,7 +495,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                     var u = ci is not null ? units.GetValueOrDefault(ci.UnitId, "NOS") : "NOS";
                     var gross = Math.Round(l.Quantity * (1m + l.ScrapPercent / 100m), 3, MidpointRounding.AwayFromZero);
                     return new BomLineView(l.Id, l.LineNo, l.ComponentItemId, ci?.Code ?? "", ci?.Name ?? "", u, l.Quantity, l.ScrapPercent, gross, l.Notes);
-                }).ToList());
+                }).ToList(), b.Revision, b.ChangeControlled);
         }).ToList();
     }
 

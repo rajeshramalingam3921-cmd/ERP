@@ -9,13 +9,13 @@ using Rajex.Infrastructure.Services.Inventory;
 namespace Rajex.Infrastructure.Services.Purchasing;
 
 public record PurchaseOrderLineInput(Guid? RequisitionLineId, [Required, MaxLength(500)] string Description, Guid AccountId, decimal Quantity,
-    [MaxLength(20)] string? Uom, decimal Rate, decimal GstRate, Guid? ItemId = null);
+    [MaxLength(20)] string? Uom, decimal Rate, decimal GstRate, Guid? ItemId = null, Guid? ContractLineId = null);
 public record PurchaseOrderInput(Guid BranchId, Guid SupplierId, DateOnly OrderDate, DateOnly? ExpectedDate, [MaxLength(2000)] string? Terms,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(200)] List<PurchaseOrderLineInput> Lines);
 
 public record PurchaseOrderLineView(Guid Id, int LineNo, Guid? RequisitionLineId, string Description, Guid AccountId, decimal Quantity, string Uom,
     decimal Rate, decimal GstRate, decimal TaxableAmount, decimal TaxAmount, decimal ReceivedQuantity, decimal InvoicedQuantity, Guid? ItemId = null,
-    decimal UnitFactor = 1);
+    decimal UnitFactor = 1, Guid? ContractLineId = null);
 public record PurchaseOrderView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, DateOnly OrderDate, DateOnly? ExpectedDate,
     PurchaseOrderStatus Status, bool IsInterState, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount, string? Terms, string? Notes,
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines);
@@ -178,6 +178,7 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
             else
             {
                 await ReleaseRequisitionsAsync(po, ct);
+                await ReleaseContractsAsync(po, ct);
                 po.Status = PurchaseOrderStatus.Cancelled;
                 audit.Add(actor.CompanyId, "purchase_order.cancelled", nameof(PurchaseOrder), po.Id);
             }
@@ -215,7 +216,55 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
                 if (lines.All(l => l.OrderedQuantity >= l.Quantity)) req.Status = RequisitionStatus.Closed;
             }
         }
+        await ReserveContractsAsync(actor, po, ct);
         po.Status = PurchaseOrderStatus.Approved; po.ApprovedBy = actor.UserId; po.ApprovedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>Resolves contract lines named on an order (company-scoped; the contract must be active).</summary>
+    private async Task<Dictionary<Guid, (PurchaseContractLine Line, PurchaseContract Contract)>> ContractLinesAsync(Actor actor, IEnumerable<Guid?> ids, CancellationToken ct)
+    {
+        var list = ids.Where(i => i is not null).Select(i => i!.Value).Distinct().ToList();
+        if (list.Count == 0) return [];
+        var rows = await (from l in db.PurchaseContractLines
+                          join c in db.PurchaseContracts on l.ContractId equals c.Id
+                          where list.Contains(l.Id) && c.CompanyId == actor.CompanyId
+                          select new { l, c }).ToListAsync(ct);
+        if (rows.Count != list.Count) throw new BusinessRuleException("purchase_order.contract", "A contract line on this order does not exist.");
+        var inactive = rows.FirstOrDefault(r => r.c.Status != PurchaseContractStatus.Active);
+        if (inactive is not null) throw new BusinessRuleException("purchase_order.contract", $"Contract {inactive.c.Number} is not active ({inactive.c.Status}).");
+        return rows.ToDictionary(r => r.l.Id, r => (r.l, r.c));
+    }
+
+    /// <summary>Approval releases quantity from the contracts, under a lock so two orders cannot overdraw one contract line.</summary>
+    private async Task ReserveContractsAsync(Actor actor, PurchaseOrder po, CancellationToken ct)
+    {
+        var lineIds = po.Lines.Where(l => l.ContractLineId is not null).Select(l => l.ContractLineId!.Value).Distinct().ToList();
+        if (lineIds.Count == 0) return;
+        var contractIds = await db.PurchaseContractLines.Where(l => lineIds.Contains(l.Id)).Select(l => l.ContractId).Distinct().OrderBy(x => x).ToListAsync(ct);
+        foreach (var cid in contractIds) await support.LockAsync("purchase_contracts", cid, ct);
+        var lines = await ContractLinesAsync(actor, lineIds.Cast<Guid?>(), ct);
+        foreach (var group in po.Lines.Where(l => l.ContractLineId is not null).GroupBy(l => l.ContractLineId!.Value))
+        {
+            var (cl, c) = lines[group.Key];
+            if (po.OrderDate < c.ValidFrom || po.OrderDate > c.ValidTo)
+                throw new BusinessRuleException("purchase_order.contract_validity", $"Contract {c.Number} is not valid on {po.OrderDate:dd MMM yyyy}.");
+            var qty = group.Sum(l => l.Quantity);
+            if (cl.ReleasedQuantity + qty > cl.Quantity)
+                throw new BusinessRuleException("purchase_order.contract_qty",
+                    $"Contract {c.Number} line {cl.LineNo}: only {cl.Quantity - cl.ReleasedQuantity:0.###} {cl.Uom} remains.");
+            cl.ReleasedQuantity += qty;
+        }
+    }
+
+    private async Task ReleaseContractsAsync(PurchaseOrder po, CancellationToken ct)
+    {
+        var lineIds = po.Lines.Where(l => l.ContractLineId is not null).Select(l => l.ContractLineId!.Value).Distinct().ToList();
+        if (lineIds.Count == 0) return;
+        var contractIds = await db.PurchaseContractLines.Where(l => lineIds.Contains(l.Id)).Select(l => l.ContractId).Distinct().OrderBy(x => x).ToListAsync(ct);
+        foreach (var cid in contractIds) await support.LockAsync("purchase_contracts", cid, ct);
+        var lines = await db.PurchaseContractLines.Where(l => lineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
+        foreach (var l in po.Lines.Where(l => l.ContractLineId is not null))
+            lines[l.ContractLineId!.Value].ReleasedQuantity = Math.Max(0, lines[l.ContractLineId!.Value].ReleasedQuantity - l.Quantity);
     }
 
     private async Task ReleaseRequisitionsAsync(PurchaseOrder po, CancellationToken ct)
@@ -263,6 +312,28 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
                 throw new BusinessRuleException("purchase_order.requisition", "Each requisition line must belong to an approved requisition of the same branch.");
         }
 
+        var contractLines = await ContractLinesAsync(actor, input.Lines.Select(l => l.ContractLineId), ct);
+        var ln = 0;
+        foreach (var l in input.Lines)
+        {
+            ln++;
+            if (l.ContractLineId is not { } cid) continue;
+            var (cl, c) = contractLines[cid];
+            if (c.SupplierId != supplier.Id)
+                throw new BusinessRuleException("purchase_order.contract_supplier", $"Line {ln}: contract {c.Number} is with another supplier.");
+            if (input.OrderDate < c.ValidFrom || input.OrderDate > c.ValidTo)
+                throw new BusinessRuleException("purchase_order.contract_validity", $"Line {ln}: contract {c.Number} is valid from {c.ValidFrom:dd MMM yyyy} to {c.ValidTo:dd MMM yyyy}.");
+            if (cl.ItemId != l.ItemId)
+                throw new BusinessRuleException("purchase_order.contract_item", $"Line {ln}: the item must be the one on contract {c.Number} line {cl.LineNo}.");
+            if (l.Rate != cl.Rate)
+                throw new BusinessRuleException("purchase_order.contract_rate", $"Line {ln}: the rate must be the contract rate {cl.Rate:0.####}.");
+            if (l.GstRate != cl.GstRate)
+                throw new BusinessRuleException("purchase_order.contract_gst", $"Line {ln}: the GST rate must be the contract's {cl.GstRate:0.##}%.");
+            var uom = PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant();
+            if (uom is not null && uom != cl.Uom && !(cl.ItemId is not null && items.TryGetValue(cl.ItemId.Value, out var it) && it.Unit(l.Uom, ln).Code == cl.Uom))
+                throw new BusinessRuleException("purchase_order.contract_uom", $"Line {ln}: the unit must be the contract's {cl.Uom}.");
+        }
+
         po.BranchId = input.BranchId; po.SupplierId = supplier.Id; po.OrderDate = input.OrderDate; po.ExpectedDate = input.ExpectedDate;
         po.Terms = PurchasingSupport.Clean(input.Terms, 2000); po.Notes = PurchasingSupport.Clean(input.Notes, 1000);
         po.IsInterState = await support.IsInterStateAsync(actor.CompanyId, branch, supplier, ct);
@@ -281,7 +352,7 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
             var gst = PurchaseRules.Gst(amount, l.GstRate, po.IsInterState);
             po.Lines.Add(new PurchaseOrderLine
             {
-                PurchaseOrderId = po.Id, LineNo = n, RequisitionLineId = l.RequisitionLineId, Description = l.Description.Trim(), ItemId = item?.Item.Id,
+                PurchaseOrderId = po.Id, LineNo = n, RequisitionLineId = l.RequisitionLineId, ContractLineId = l.ContractLineId, Description = l.Description.Trim(), ItemId = item?.Item.Id,
                 AccountId = item is { IsStock: true } ? item.Item.InventoryAccountId!.Value : l.AccountId,
                 Quantity = l.Quantity, Uom = unit?.Code ?? PurchasingSupport.Clean(l.Uom, 20)?.ToUpperInvariant() ?? "NOS", UnitFactor = unit?.Factor ?? 1,
                 Rate = l.Rate, GstRate = l.GstRate,
@@ -301,6 +372,6 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         return list.Select(p => new PurchaseOrderView(p.Id, p.Number, p.BranchId, p.SupplierId, names.GetValueOrDefault(p.SupplierId, ""), p.OrderDate, p.ExpectedDate,
             p.Status, p.IsInterState, p.TaxableAmount, p.TaxAmount, p.TotalAmount, p.Terms, p.Notes, p.RejectionReason, p.CreatedBy, p.CreatedAt, p.ApprovedBy, p.ApprovedAt,
             p.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineView(l.Id, l.LineNo, l.RequisitionLineId, l.Description, l.AccountId, l.Quantity, l.Uom,
-                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId, l.UnitFactor)).ToList())).ToList();
+                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId, l.UnitFactor, l.ContractLineId)).ToList())).ToList();
     }
 }
