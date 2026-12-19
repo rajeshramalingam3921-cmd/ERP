@@ -55,6 +55,12 @@ function ItemsTab() {
   const canManage = c.has("items.manage");
   const locked = editing !== null && editing !== "new" && editing.hasMovements;
 
+  // Units load when this page opens; a new-item form opened before they arrive gets the default unit once they do.
+  const defaultUnit = units.find((u) => u.code === "NOS")?.id ?? units[0]?.id;
+  useEffect(() => {
+    if (editing === "new" && defaultUnit) setF((x) => (x.unitId ? x : { ...x, unitId: defaultUnit }));
+  }, [editing, defaultUnit]);
+
   const open = (x: Item | "new") => {
     setEditing(x); act.setError(null);
     setF(x === "new" ? { ...empty, unitId: units.find((u) => u.code === "NOS")?.id ?? units[0]?.id ?? "" } : {
