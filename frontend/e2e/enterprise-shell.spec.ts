@@ -5,6 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 const email = process.env.E2E_ADMIN_EMAIL!;
 const password = process.env.E2E_ADMIN_PASSWORD!;
 const shots = process.env.E2E_SCREENSHOTS;
+// Unique per run so the spec can be re-run against the same database.
+const code = `SH${Date.now().toString(36).toUpperCase()}`;
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "Main navigation" });
 
@@ -20,8 +22,8 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   await login(page);
   await page.goto("/companies");
   await page.getByRole("button", { name: "New company" }).click();
-  await page.getByRole("textbox", { name: /^Code/ }).fill("SHELL1");
-  await page.getByLabel("Display name").fill("Shell Works SHELL1");
+  await page.getByRole("textbox", { name: /^Code/ }).fill(code);
+  await page.getByLabel("Display name").fill(`Shell Works ${code}`);
   await page.getByRole("button", { name: "Create company" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
@@ -49,7 +51,7 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   // Breadcrumbs show company › module › page.
   await sidebar(page).getByRole("link", { name: "Journals", exact: true }).click();
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs).toContainText("Shell Works SHELL1");
+  await expect(crumbs).toContainText(`Shell Works ${code}`);
   await expect(crumbs.getByRole("link", { name: "Finance & Controlling" })).toBeVisible();
   await expect(crumbs.locator('[aria-current="page"]')).toHaveText("Journals");
 

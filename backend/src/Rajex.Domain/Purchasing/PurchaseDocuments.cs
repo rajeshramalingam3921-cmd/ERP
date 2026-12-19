@@ -68,6 +68,8 @@ public class PurchaseOrderLine
     public Guid PurchaseOrderId { get; set; }
     public int LineNo { get; set; }
     public Guid? RequisitionLineId { get; set; }
+    /// <summary>Purchase contract line this order line releases quantity against (rate, item and unit must match the contract).</summary>
+    public Guid? ContractLineId { get; set; }
     /// <summary>Item master entry; for stock items the account is the item's inventory ledger and receipts add stock.</summary>
     public Guid? ItemId { get; set; }
     public string Description { get; set; } = "";

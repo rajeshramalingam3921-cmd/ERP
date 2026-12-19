@@ -77,7 +77,7 @@ export type Requisition = DocAudit & {
 };
 
 export type PurchaseOrderLine = {
-  id: string; lineNo: number; itemId: string | null; requisitionLineId: string | null; description: string; accountId: string; quantity: number; uom: string; rate: number; gstRate: number;
+  id: string; lineNo: number; itemId: string | null; requisitionLineId: string | null; contractLineId?: string | null; description: string; accountId: string; quantity: number; uom: string; rate: number; gstRate: number;
   taxableAmount: number; taxAmount: number; receivedQuantity: number; invoicedQuantity: number; unitFactor?: number;
 };
 export type PurchaseOrder = DocAudit & {

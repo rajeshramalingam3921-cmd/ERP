@@ -63,6 +63,7 @@ export const MODULES: ErpModule[] = [
       { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view", keywords: "vendor master" },
       { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view", keywords: "pr purchase requisition" },
       { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view", keywords: "rfq quotation comparison" },
+      { href: "purchase-contracts", label: "Purchase contracts", icon: "⚖", perm: "purchase.view", keywords: "outline agreement framework contract scheduling" },
       { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view", keywords: "po" },
       { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view", keywords: "grn" },
       { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view", keywords: "purchase bill three way match" },
@@ -71,7 +72,7 @@ export const MODULES: ErpModule[] = [
       { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view", keywords: "freight duty" },
       { href: "reports/supplier-scorecard", label: "Supplier evaluation", icon: "★", perm: "purchase.view", keywords: "vendor rating scorecard on time delivery quality" },
     ],
-    planned: [{ label: "Purchase contracts" }],
+    planned: [],
   },
   {
     code: "SD", name: "Sales & Distribution", icon: "₹", summary: "Customers, pricing, quotations, orders, deliveries, invoicing, receipts and returns.",

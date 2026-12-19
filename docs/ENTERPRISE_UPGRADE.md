@@ -23,7 +23,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | Executive dashboard | Partial | MIS dashboard, notifications, approvals inbox | Production, quality and downtime KPIs (need PP/QM/PM) |
 | FI/CO | Partial | GL, journals, CoA, banking and reconciliation, contra, multi-currency, budgets, cost centres, fixed assets and depreciation, year-end closing, TB, P&L, balance sheet, cash flow, consolidation | Profit centres, internal orders, cost allocation, CO-PA |
 | Tax (India) | Implemented | GST and TDS setup, challans, GST returns and 2B reconciliation, e-invoice and e-way bill interface (no live government credentials) | — |
-| MM procurement | Partial | Suppliers, requisitions, supplier quotations, POs, GRN, supplier invoices with matching, payments, debit notes and returns, landed cost | Purchase contracts, supplier evaluation |
+| MM procurement | Implemented | Suppliers, requisitions, supplier quotations, purchase contracts, POs (including releases against contracts), GRN, supplier invoices with matching, payments, debit notes and returns, landed cost, supplier evaluation scorecard | — |
 | SD | Partial | Customers and credit limits, price lists, quotations, orders, deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | Sales contracts |
 | IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials | Cycle-count plans, safety-stock policies |
 | WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units |
@@ -53,7 +53,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 |---|---|---|
 | 1 | Audit, rollback point, gaps (this document) | Done |
 | 2 | Enterprise shell: module-grouped navigation, launcher, breadcrumbs, context, navy/gold theme, permission-aware menu | Started: shell delivered (below) |
-| 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Next |
+| 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | In progress (supplier evaluation and purchase contracts done) |
 | 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Planned |
 | 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Planned |
 | 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Planned |
@@ -72,3 +72,19 @@ Every phase keeps the app working, adds reversible migrations, and keeps decimal
 - **Not done in this step**: a plant/branch selector that filters data. The API has no global branch filter yet, and a selector that changes nothing would be misleading; it belongs to Phase 3.
 
 No API or database changes in this step.
+
+## 6. Phase 3 delivered so far (branch, not merged)
+
+### Supplier evaluation (Implemented)
+- `GET /api/v1/companies/{id}/reports/purchasing/supplier-scorecard?from&to` (CSV/XLSX/PDF export), page `/reports/supplier-scorecard`.
+- Built only from posted documents: approved/closed POs in the period, posted goods receipts against their PO's expected date, posted debit notes.
+- Score = 50% on-time delivery + 30% (100 − returns % of received value) + 20% (100 − price/shortage issues per receipt). Grades A ≥ 90, B ≥ 75, C ≥ 60, else D; suppliers with no receipts are "Not rated". The method is shown on the page.
+
+### Purchase contracts (Implemented)
+- Framework/rate contracts with a supplier: lines with agreed quantity, rate, unit and GST, valid from–to. Numbered `PC/<branch>/...`.
+- Workflow: Draft → Submit → Pending approval (maker-checker and approval limit, when the company requires purchase approval) or Active → Closed / Cancelled. Reject returns to Draft with a reason.
+- Purchase orders release against an active contract line (`contractLineId` on PO lines). On save the server checks supplier, validity on the order date, item, unit, rate and GST; on approval it locks the contract, re-checks validity and refuses to release more than the remaining quantity. Cancelling an unreceived PO gives the quantity back.
+- GST rules match purchase orders (only registered suppliers may charge GST; configured rates).
+- Database guards: contract header and line terms cannot change after Draft, Closed/Cancelled cannot reopen, only Draft can be deleted, and a PO line's contract link cannot change after Draft.
+- API `/api/v1/companies/{id}/purchase-contracts` (list, get, create with Idempotency-Key, update, submit, approve, reject, close, cancel). Pages: list, new, detail with released/remaining and releases; "Create PO from contract" pre-fills the order with locked rates.
+- Migration `20261219120047_P3PurchaseContracts`: new tables `purchase_contracts`, `purchase_contract_lines`, nullable column `purchase_order_lines.contract_line_id`, guard triggers. Down drops them and restores the previous PO line guard; verified up → down → up on a throwaway database. Additive only: no existing data changes.

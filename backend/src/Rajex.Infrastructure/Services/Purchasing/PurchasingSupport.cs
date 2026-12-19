@@ -95,6 +95,7 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
     {
         "purchase_requisitions" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchase_requisitions WHERE id = {id} FOR UPDATE", ct),
         "purchase_orders" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchase_orders WHERE id = {id} FOR UPDATE", ct),
+        "purchase_contracts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchase_contracts WHERE id = {id} FOR UPDATE", ct),
         "goods_receipts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM goods_receipts WHERE id = {id} FOR UPDATE", ct),
         "supplier_invoices" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM supplier_invoices WHERE id = {id} FOR UPDATE", ct),
         "supplier_payments" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM supplier_payments WHERE id = {id} FOR UPDATE", ct),
