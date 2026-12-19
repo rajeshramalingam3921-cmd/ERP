@@ -52,7 +52,8 @@ public record MrpReport(DateOnly AsOf, int ShortageCount, IReadOnlyList<MrpRequi
 /// SAP PP-style Manufacturing: Bills of Materials, Production Orders with WIP ledger accounting (1148) integrated
 /// through StockEngine (FIFO/Weighted Avg/Batches/Serials), and Material Requirements Planning (MRP).
 /// </summary>
-public class ManufacturingService(RajexDbContext db, PurchasingSupport support, StockEngine stock, JournalService journals, AuditWriter audit)
+public class ManufacturingService(RajexDbContext db, PurchasingSupport support, StockEngine stock, JournalService journals, AuditWriter audit,
+    Quality.QualityService quality)
 {
     public const string DocType = "PRODUCTION_ORDER";
     public const string Prefix = "MO";
@@ -338,7 +339,11 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         var fgItem = stock.ItemOf(o.FinishedItemId);
         var src = new StockSource(ReceiptSource, o.Id, o.Number, o.BranchId, input.CompletionDate);
         await stock.ReceiveAsync(src, new StockIn(o.FinishedItemId, o.TargetWarehouseId, input.CompletedQuantity, totalCost,
-            input.FinishedBatchNo, input.FinishedExpiryDate, o.Id, Serials: input.FinishedSerialNos), ct);
+            input.FinishedBatchNo, input.FinishedExpiryDate, o.Id, Serials: input.FinishedSerialNos,
+            Use: fgItem.InspectionRequired ? Domain.Inventory.StockUse.Quality : Domain.Inventory.StockUse.Unrestricted), ct);
+        if (fgItem.InspectionRequired)
+            await quality.CreateAutomaticLotAsync(actor, o.BranchId, Domain.Quality.InspectionOrigin.Final, null, o.Id, o.FinishedItemId, o.TargetWarehouseId,
+                input.CompletedQuantity, input.CompletionDate, $"Opened automatically on completion of production order {o.Number}.", ct);
 
         o.CompletedDate = input.CompletionDate;
         o.CompletedQuantity = input.CompletedQuantity;
@@ -383,6 +388,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             actor.Require(Permissions.InventoryApprove);
             if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("production.reason_required", "A reason is required to cancel a started/completed production order.");
             var revDate = reversalDate ?? o.CompletedDate ?? o.OrderDate;
+            await quality.CancelAutomaticLotsAsync(actor.CompanyId, null, o.Id, reason.Trim(), ct);
             var fgMoves = await stock.OpenMovementsAsync(actor.CompanyId, ReceiptSource, o.Id, ct);
             var rmMoves = await stock.OpenMovementsAsync(actor.CompanyId, IssueSource, o.Id, ct);
             var allMoves = fgMoves.Concat(rmMoves).ToList();
@@ -415,7 +421,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         var bomByFg = boms.GroupBy(b => b.FinishedItemId).ToDictionary(g => g.Key, g => g.OrderBy(b => b.Code).First());
 
         var onHand = await db.StockBalances.AsNoTracking().Where(b => b.CompanyId == actor.CompanyId)
-            .GroupBy(b => b.ItemId).Select(g => new { g.Key, Qty = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
+            .GroupBy(b => b.ItemId).Select(g => new { g.Key, Qty = g.Sum(x => x.Quantity - x.BlockedQuantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
 
         var salesDemand = await (from l in db.SalesOrderLines.AsNoTracking()
                                  join o in db.SalesOrders.AsNoTracking() on l.SalesOrderId equals o.Id

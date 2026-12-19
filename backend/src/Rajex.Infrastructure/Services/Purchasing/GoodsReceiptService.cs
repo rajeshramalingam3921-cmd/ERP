@@ -22,7 +22,8 @@ public record GoodsReceiptView(Guid Id, string? Number, Guid BranchId, Guid Supp
     DateOnly ReceiptDate, string? SupplierDeliveryNote, ReceiptStatus Status, decimal TotalAmount, Guid? JournalId, string? Notes, Guid? CreatedBy,
     DateTimeOffset CreatedAt, Guid? WarehouseId, string? WarehouseCode, IReadOnlyList<GoodsReceiptLineView> Lines);
 
-public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, JournalService journals, InventorySupport inventory, StockEngine stock, AuditWriter audit)
+public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, JournalService journals, InventorySupport inventory, StockEngine stock, AuditWriter audit,
+    Quality.QualityService quality)
 {
     public const string DocType = "GOODS_RECEIPT";
     public const string Prefix = "GRN";
@@ -183,6 +184,7 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
             foreach (var l in g.Lines) poLines[l.PurchaseOrderLineId].ReceivedQuantity -= l.Quantity;
             if (g.JournalId is { } jid)
                 await journals.ReverseSystemJournalAsync(actor, jid, reversalDate ?? g.ReceiptDate, $"GRN {g.Number} cancelled: {reason.Trim()}", ct);
+            await quality.CancelAutomaticLotsAsync(actor.CompanyId, g.Id, null, reason.Trim(), ct);
             var moved = await stock.OpenMovementsAsync(actor.CompanyId, Source, g.Id, ct);
             if (moved.Count > 0)
             {
@@ -214,9 +216,19 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
         if (g.WarehouseId is not { } wh) throw new BusinessRuleException("grn.warehouse", "Choose the warehouse the stock items are received into.");
         await stock.LockAsync(actor.CompanyId, actor.UserId, stockLines.Select(x => (x.Po.ItemId!.Value, wh)), ct);
         var source = new StockSource(Source, g.Id, g.Number, g.BranchId, g.ReceiptDate);
+        var toInspect = new Dictionary<Guid, decimal>();
         foreach (var (l, pl) in stockLines)
-            await stock.ReceiveAsync(source, new StockIn(pl.ItemId!.Value, wh, Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, pl.UnitFactor), l.Amount,
-                l.BatchNo, l.ExpiryDate, l.Id, Serials: l.SerialNos), ct);
+        {
+            var itemId = pl.ItemId!.Value;
+            var qty = Rajex.Domain.Inventory.InventoryRules.StockQuantity(l.Quantity, pl.UnitFactor);
+            var inspect = items[itemId].Item.InspectionRequired;
+            await stock.ReceiveAsync(source, new StockIn(itemId, wh, qty, l.Amount, l.BatchNo, l.ExpiryDate, l.Id, Serials: l.SerialNos,
+                Use: inspect ? Rajex.Domain.Inventory.StockUse.Quality : Rajex.Domain.Inventory.StockUse.Unrestricted), ct);
+            if (inspect) toInspect[itemId] = toInspect.GetValueOrDefault(itemId) + qty;
+        }
+        foreach (var (itemId, qty) in toInspect)
+            await quality.CreateAutomaticLotAsync(actor, g.BranchId, Rajex.Domain.Quality.InspectionOrigin.Incoming, g.Id, null, itemId, wh, qty, g.ReceiptDate,
+                $"Opened automatically by goods receipt {g.Number}.", ct);
     }
 
     private static void CheckOpenQuantities(GoodsReceipt g, Dictionary<Guid, PurchaseOrderLine> poLines)

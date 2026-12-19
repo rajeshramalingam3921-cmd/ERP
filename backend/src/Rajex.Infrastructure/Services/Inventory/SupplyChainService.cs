@@ -118,7 +118,7 @@ public class SupplyChainService(RajexDbContext db, AuditWriter audit)
 
         var whScope = actor.BranchScope is { } bs ? db.Warehouses.Where(w => bs.Contains(w.BranchId)).Select(w => w.Id) : db.Warehouses.Select(w => w.Id);
         var onHand = await db.StockBalances.AsNoTracking().Where(b => ids.Contains(b.ItemId) && whScope.Contains(b.WarehouseId))
-            .GroupBy(b => b.ItemId).Select(g => new { g.Key, Q = g.Sum(b => b.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Q, ct);
+            .GroupBy(b => b.ItemId).Select(g => new { g.Key, Q = g.Sum(b => b.Quantity - b.BlockedQuantity) }).ToDictionaryAsync(x => x.Key, x => x.Q, ct);
         var poq = from l in db.PurchaseOrderLines.AsNoTracking()
                   join o in db.PurchaseOrders.AsNoTracking() on l.PurchaseOrderId equals o.Id
                   where o.CompanyId == actor.CompanyId && o.Status == PurchaseOrderStatus.Approved && l.ItemId != null && ids.Contains(l.ItemId.Value) && l.Quantity > l.ReceivedQuantity

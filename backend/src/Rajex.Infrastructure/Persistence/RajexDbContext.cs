@@ -1363,7 +1363,14 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Quantity).HasPrecision(18, 3);
-            e.ToTable(t => t.HasCheckConstraint("ck_stock_balances", "quantity >= 0 AND value >= 0 AND (quantity <> 0 OR value = 0)"));
+            e.Property(x => x.QualityQuantity).HasPrecision(18, 3);
+            e.Property(x => x.BlockedQuantity).HasPrecision(18, 3);
+            e.Ignore(x => x.UnrestrictedQuantity);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_stock_balances", "quantity >= 0 AND value >= 0 AND (quantity <> 0 OR value = 0)");
+                t.HasCheckConstraint("ck_stock_balances_stock_types", "quality_quantity >= 0 AND blocked_quantity >= 0 AND quality_quantity + blocked_quantity <= quantity");
+            });
         });
         m.Entity<StockBatch>(e =>
         {
@@ -1401,6 +1408,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
         m.Entity<StockMovement>(e =>
         {
             e.Property(x => x.Sequence).UseIdentityAlwaysColumn();
+            e.Property(x => x.Use).HasConversion<string>().HasMaxLength(20).HasDefaultValue(StockUse.Unrestricted);
             e.HasIndex(x => x.Sequence).IsUnique();
             e.HasIndex(x => new { x.CompanyId, x.ItemId, x.WarehouseId, x.MovementDate, x.Sequence });
             e.HasIndex(x => new { x.CompanyId, x.MovementDate });

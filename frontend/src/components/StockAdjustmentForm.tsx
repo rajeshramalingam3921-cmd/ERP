@@ -10,9 +10,9 @@ import { AccountSelect } from "./purchasing";
 import { defaultWarehouseId, ItemSelect, parseSerials, SerialPick, useItems, useWarehouses, WarehouseSelect } from "./inventory";
 
 type Kind = (typeof ADJUSTMENT_KINDS)[number];
-type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string; serials: string };
+type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string; serials: string; fromBlocked: boolean };
 let k = 0;
-const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "", serials: "" });
+const blank = (): Row => ({ key: ++k, itemId: "", quantity: "", unitCost: "", batchNo: "", expiryDate: "", serials: "", fromBlocked: false });
 
 const HELP: Record<Kind, string> = {
   Opening: "Stock on hand when you start using Vornlo. Enter quantity and unit cost; the value is posted against the opening-balance account.",
@@ -33,7 +33,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
   const [reason, setReason] = useState(existing?.reason ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [rows, setRows] = useState<Row[]>(() => existing ? existing.lines.map((l) => ({ key: ++k, itemId: l.itemId, quantity: String(l.quantity),
-    unitCost: l.unitCost === null ? "" : String(l.unitCost), batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "", serials: (l.serialNos ?? []).join("\n") })) : [blank()]);
+    unitCost: l.unitCost === null ? "" : String(l.unitCost), batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "", serials: (l.serialNos ?? []).join("\n"), fromBlocked: l.fromBlocked ?? false })) : [blank()]);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
   const wh = warehouseId || defaultWarehouseId(warehouses);
@@ -66,7 +66,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
         reason: reason.trim(), notes: notes.trim() || null,
         lines: rows.map((r, i) => ({ itemId: r.itemId, quantity: parsed[i].q, unitCost: costed ? parsed[i].cost : null,
           batchNo: r.batchNo.trim() || null, expiryDate: inward || kind === "Count" ? r.expiryDate || null : null,
-          serialNos: parsed[i].item?.trackSerial ? parseSerials(r.serials) : null })) };
+          serialNos: parsed[i].item?.trackSerial ? parseSerials(r.serials) : null, fromBlocked: kind === "Issue" && r.fromBlocked })) };
       onSaved(existing
         ? await api<StockAdjustment>(`${c.base}/stock-adjustments/${existing.id}`, { method: "PUT", body })
         : await api<StockAdjustment>(`${c.base}/stock-adjustments`, { method: "POST", body, headers: { "Idempotency-Key": key.current } }));
@@ -90,7 +90,7 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
       <div className="card"><div className="table-wrap"><table className="lines-table">
         <thead><tr><th>#</th><th style={{ minWidth: 220 }}>Item</th><th className="num">{kind === "Count" ? "Counted qty" : "Quantity"}</th>
           {costed && <th className="num">{kind === "Count" ? "Unit cost (gains)" : "Unit cost"}</th>}<th>Batch</th>{(inward || kind === "Count") && <th>Expiry</th>}
-          {serialised && <th>Serial numbers</th>}{inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}<th /></tr></thead>
+          {serialised && <th>Serial numbers</th>}{inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}{kind === "Issue" && <th>From blocked</th>}<th /></tr></thead>
         <tbody>{rows.map((r, i) => {
           const p = parsed[i];
           return (
@@ -105,7 +105,9 @@ export function StockAdjustmentForm({ existing, onSaved }: { existing?: StockAdj
               {serialised && <td>{p.item?.trackSerial && <SerialPick itemId={r.itemId} warehouseId={inward ? null : wh} ariaLabel={`Line ${i + 1} serials`} value={r.serials}
                 onChange={(v) => upd(r.key, { serials: v })} needed={p.q} />}</td>}
               {inward && <td className="num">{p.q && p.cost ? money(lineAmount(p.q, p.cost)) : ""}</td>}
-              {!inward && <td className="num muted">{p.item ? `${qtyFmt(p.item.onHand)} (all warehouses)` : ""}</td>}
+              {!inward && <td className="num muted">{p.item ? `${qtyFmt(p.item.onHand)} (all warehouses)${p.item.blockedQuantity ? `, ${qtyFmt(p.item.blockedQuantity)} blocked` : ""}` : ""}</td>}
+              {kind === "Issue" && <td><input type="checkbox" aria-label={`Line ${i + 1} from blocked stock`} title="Write off quality-rejected (blocked) stock" checked={r.fromBlocked}
+                onChange={(e) => upd(r.key, { fromBlocked: e.target.checked })} /></td>}
               <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
             </tr>
           );

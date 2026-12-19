@@ -58,7 +58,7 @@ export default function StockAdjustmentDetail() {
           <tbody>{a.lines.map((l) => (
             <tr key={l.id}><td className="muted">{l.lineNo}</td><td><span className="mono">{l.itemCode}</span> {l.itemName}</td>
               <td className="num">{qtyFmt(l.quantity)} {l.unit}</td>{a.kind === "Count" && <td className="num">{l.bookQuantity === null ? "—" : qtyFmt(l.bookQuantity)}</td>}
-              <td className="num">{l.unitCost === null ? "" : money(l.unitCost)}</td><td className="mono">{l.batchNo}</td><td>{date(l.expiryDate)}</td>
+              <td className="num">{l.unitCost === null ? "" : money(l.unitCost)}</td><td className="mono">{l.batchNo}{l.fromBlocked && <span className="muted small"> (blocked stock)</span>}</td><td>{date(l.expiryDate)}</td>
               {done && <><td className="num">{qtyFmt(l.postedQuantity)}</td><td className="num">{money(l.postedValue)}</td></>}</tr>
           ))}</tbody>
           {done && <tfoot><tr><td colSpan={a.kind === "Count" ? 8 : 7}>Net value posted</td><td className="num"><strong>{money(a.totalValue)}</strong></td></tr></tfoot>}

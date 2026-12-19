@@ -7,6 +7,10 @@
 | Method | Read-only inspection of the repository: the menu config, the page tree, controllers, services, domain models, migrations and tests |
 | Live site | Not reachable from the audit session (see section 11) |
 
+> **Update log.** This audit records the state at `0b1112e`. Gaps closed since then are listed in `docs/ENTERPRISE_UPGRADE.md`, section 11. So far:
+> - G1: the deploy now waits for API health.
+> - G2: quality stock: hold, block, release. This closes the P1 items "Quality hold and quarantine", "Usage decision → stock" and "Rejected material".
+
 ### How to read the status labels
 
 | Label | Meaning in this report |

@@ -20,6 +20,8 @@ export default function InspectionLotPage() {
   const [accepted, setAccepted] = useState("");
   const [rejected, setRejected] = useState("");
   const [note, setNote] = useState("");
+  const [releaseQty, setReleaseQty] = useState("");
+  const [releaseNote, setReleaseNote] = useState("");
   const act = useAction();
   useEffect(() => {
     if (!lot) return;
@@ -42,6 +44,10 @@ export default function InspectionLotPage() {
     await api(`${c.base}/quality/lots/${id}/decision`, { method: "POST", body: { acceptedQuantity: Number(accepted), rejectedQuantity: Number(rejected), note: note || null } });
     await reload();
   }, "Usage decision recorded.");
+  const releaseBlocked = () => act.run(async () => {
+    await api(`${c.base}/quality/lots/${id}/release-blocked`, { method: "POST", body: { quantity: Number(releaseQty), note: releaseNote } });
+    setReleaseQty(""); setReleaseNote(""); await reload();
+  }, "Released from blocked stock.");
   const raiseNcr = () => act.run(async () => {
     const n = await api<Ncr>(`${c.base}/quality/ncrs`, { method: "POST", body: { inspectionLotId: lot.id, quantity: lot.rejectedQuantity || null, reportedDate: todayIso(),
       title: `${lot.itemCode}: failed ${lot.characteristics.filter((x) => x.result === "Fail").map((x) => x.name).join(", ") || "inspection"}`, severity: "Major" } });
@@ -86,8 +92,22 @@ export default function InspectionLotPage() {
           <div><Button variant="primary" busy={act.busy} onClick={() => void decide()}>Record decision</Button></div>
         </div> : <p className="muted">Awaiting the usage decision.</p>)
           : <p>Accepted <b>{qtyFmt(lot.acceptedQuantity)}</b>, rejected <b>{qtyFmt(lot.rejectedQuantity)}</b>{lot.decisionNote && <> — {lot.decisionNote}</>}</p>}
-        <p className="small muted">The decision is a quality record and does not move stock. Return rejected goods with a supplier debit note, or write them off with a stock issue.</p>
+        <p className="small muted">{lot.warehouseId
+          ? "Accepted quantity becomes available stock; rejected quantity is blocked. Return blocked goods with a supplier debit note, write them off with a stock issue from blocked stock, or release them below after rework."
+          : "This lot has no stock behind it (in-process inspection), so the decision is a quality record only."}</p>
       </div>
+      {lot.warehouseId && <div className="card">
+        <div className="card-head"><h2>Stock</h2></div>
+        <p>Warehouse <b>{lot.warehouseCode}</b>{lot.automatic && <> · opened automatically on receipt</>}</p>
+        {open && lot.heldQuantity > 0 && <p><Badge tone="warn">Quality hold</Badge> {qtyFmt(lot.heldQuantity)} is in quality inspection and cannot be used until the usage decision.</p>}
+        {lot.status === "Cancelled" && <p className="muted">Cancelled with its source document; its stock was reversed.</p>}
+        {lot.blockedQuantity > 0 && <p><Badge tone="bad">Blocked</Badge> {qtyFmt(lot.blockedQuantity)} rejected into blocked stock{lot.releasedFromBlocked > 0 && <>, {qtyFmt(lot.releasedFromBlocked)} released since</>}.</p>}
+        {can && lot.blockedQuantity - lot.releasedFromBlocked > 0 && <div className="form-grid">
+          <Field label="Release from blocked"><input inputMode="decimal" aria-label="Release quantity" value={releaseQty} onChange={(e) => setReleaseQty(e.target.value)} /></Field>
+          <Field label="Reason" hint="Use as is, or reworked and re-checked" wide><input aria-label="Release reason" value={releaseNote} maxLength={500} onChange={(e) => setReleaseNote(e.target.value)} /></Field>
+          <div><Button busy={act.busy} disabled={!releaseQty || !releaseNote.trim()} onClick={() => void releaseBlocked()}>Release to available stock</Button></div>
+        </div>}
+      </div>}
     </>
   );
 }

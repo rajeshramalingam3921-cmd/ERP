@@ -201,12 +201,12 @@ export type Item = {
   unitId: string; unitCode: string; allowsFraction: boolean; type: "Stock" | "Service"; hsnCode: string | null; gstRate: number; salesRate: number | null;
   purchaseRate: number | null; trackBatch: boolean; trackExpiry: boolean; reorderLevel: number; reorderQuantity: number; inventoryAccountId: string | null;
   cogsAccountId: string | null; incomeAccountId: string | null; expenseAccountId: string | null; isActive: boolean; onHand: number; stockValue: number; hasMovements: boolean;
-  trackSerial: boolean; alternateUnits: ItemUnit[] | null;
+  trackSerial: boolean; alternateUnits: ItemUnit[] | null; inspectionRequired?: boolean; qualityQuantity?: number; blockedQuantity?: number;
 };
 export type ItemUnit = { unitId: string; unitCode: string; factor: number; allowsFraction: boolean };
 export const ADJUSTMENT_KINDS = ["Opening", "Receipt", "Issue", "Count"] as const;
 export type StockAdjustmentLine = { id: string; lineNo: number; itemId: string; itemCode: string; itemName: string; unit: string; quantity: number; unitCost: number | null;
-  batchNo: string | null; expiryDate: string | null; bookQuantity: number | null; postedQuantity: number; postedValue: number; serialNos?: string[] };
+  batchNo: string | null; expiryDate: string | null; bookQuantity: number | null; postedQuantity: number; postedValue: number; serialNos?: string[]; fromBlocked?: boolean };
 export type StockAdjustment = {
   id: string; number: string | null; kind: (typeof ADJUSTMENT_KINDS)[number]; branchId: string; warehouseId: string; warehouseCode: string; adjustmentDate: string;
   status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; offsetAccountId: string | null; reason: string; notes: string | null; totalValue: number;
@@ -251,7 +251,8 @@ export type MovementRow = { id: string; sequence: number; date: string; warehous
 export type MovementLedger = { itemId: string; itemCode: string; itemName: string; unit: string; warehouseId: string | null; from: string; to: string; openingQuantity: number;
   openingValue: number; rows: MovementRow[]; inQuantity: number; outQuantity: number; closingQuantity: number; closingValue: number };
 export type AvailabilityRow = { itemId: string; itemCode: string; itemName: string; unit: string; onHand: number; reserved: number; available: number; onOrder: number;
-  reorderLevel: number; reorderQuantity: number; belowReorder: boolean; warehouses: { warehouseId: string; warehouseCode: string; quantity: number }[] };
+  reorderLevel: number; reorderQuantity: number; belowReorder: boolean; warehouses: { warehouseId: string; warehouseCode: string; quantity: number }[];
+  qualityQuantity: number; blockedQuantity: number };
 export type SlowMovingRow = { itemId: string; itemCode: string; itemName: string; unit: string; onHand: number; value: number; lastIssueDate: string | null;
   daysSinceLastIssue: number | null; issuedInWindow: number; class: "NonMoving" | "SlowMoving" | "Moving" };
 export type SlowMovingReport = { asOf: string; days: number; rows: SlowMovingRow[]; nonMovingValue: number; slowMovingValue: number };

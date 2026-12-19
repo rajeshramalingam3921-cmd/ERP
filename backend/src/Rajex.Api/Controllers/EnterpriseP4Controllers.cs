@@ -65,6 +65,9 @@ public class QualityController(Rajex.Infrastructure.Services.Quality.QualityServ
     [HttpPost("lots/{id:guid}/decision")]
     public Task<Rajex.Infrastructure.Services.Quality.InspectionLotView> Decide(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.DecisionInput b, CancellationToken ct) =>
         svc.DecideAsync(Actor, id, b, ct);
+    [HttpPost("lots/{id:guid}/release-blocked")]
+    public Task<Rajex.Infrastructure.Services.Quality.InspectionLotView> ReleaseBlocked(Guid companyId, Guid id, Rajex.Infrastructure.Services.Quality.ReleaseBlockedInput b, CancellationToken ct) =>
+        svc.ReleaseBlockedAsync(Actor, id, b, ct);
 
     [HttpGet("ncrs")] public Task<List<Rajex.Infrastructure.Services.Quality.NcrView>> Ncrs(Guid companyId, [FromQuery] Rajex.Domain.Quality.NcrStatus? status, CancellationToken ct) => svc.NcrsAsync(Actor, status, ct);
     [HttpGet("ncrs/{id:guid}")] public Task<Rajex.Infrastructure.Services.Quality.NcrView> Ncr(Guid companyId, Guid id, CancellationToken ct) => svc.NcrAsync(Actor, id, ct);

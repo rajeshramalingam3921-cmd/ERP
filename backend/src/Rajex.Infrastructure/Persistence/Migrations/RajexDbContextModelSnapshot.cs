@@ -7047,6 +7047,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("income_account_id");
 
+                    b.Property<bool>("InspectionRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("inspection_required");
+
                     b.Property<Guid?>("InventoryAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("inventory_account_id");
@@ -7774,6 +7778,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("expiry_date");
 
+                    b.Property<bool>("FromBlocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_blocked");
+
                     b.Property<Guid>("ItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("item_id");
@@ -7832,6 +7840,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal>("BlockedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("blocked_quantity");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -7839,6 +7852,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("item_id");
+
+                    b.Property<decimal>("QualityQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quality_quantity");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)
@@ -7874,6 +7892,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("stock_balances", null, t =>
                         {
                             t.HasCheckConstraint("ck_stock_balances", "quantity >= 0 AND value >= 0 AND (quantity <> 0 OR value = 0)");
+
+                            t.HasCheckConstraint("ck_stock_balances_stock_types", "quality_quantity >= 0 AND blocked_quantity >= 0 AND quality_quantity + blocked_quantity <= quantity");
                         });
                 });
 
@@ -8136,6 +8156,14 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("unit_cost");
+
+                    b.Property<string>("Use")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Unrestricted")
+                        .HasColumnName("use");
 
                     b.Property<decimal>("Value")
                         .HasPrecision(18, 2)
@@ -13619,6 +13647,15 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("accepted_quantity");
 
+                    b.Property<bool>("Automatic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("automatic");
+
+                    b.Property<decimal>("BlockedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("blocked_quantity");
+
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
@@ -13651,6 +13688,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("GoodsReceiptId")
                         .HasColumnType("uuid")
                         .HasColumnName("goods_receipt_id");
+
+                    b.Property<decimal>("HeldQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("held_quantity");
 
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(100)
@@ -13695,6 +13737,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("rejected_quantity");
 
+                    b.Property<decimal>("ReleasedFromBlocked")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("released_from_blocked");
+
                     b.Property<decimal>("SampleSize")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
@@ -13714,6 +13761,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
                     b.HasKey("Id")
                         .HasName("pk_inspection_lots");
 
@@ -13729,6 +13780,9 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProductionOrderId")
                         .HasDatabaseName("ix_inspection_lots_production_order_id");
 
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_inspection_lots_warehouse_id");
+
                     b.HasIndex("CompanyId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ix_inspection_lots_company_id_idempotency_key");
@@ -13740,9 +13794,14 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "Status")
                         .HasDatabaseName("ix_inspection_lots_company_id_status");
 
+                    b.HasIndex("CompanyId", "ItemId", "WarehouseId", "Status")
+                        .HasDatabaseName("ix_inspection_lots_company_id_item_id_warehouse_id_status");
+
                     b.ToTable("inspection_lots", null, t =>
                         {
-                            t.HasCheckConstraint("ck_inspection_lots", "quantity > 0 AND sample_size > 0 AND sample_size <= quantity AND accepted_quantity >= 0 AND rejected_quantity >= 0 AND (status = 'Open' OR accepted_quantity + rejected_quantity = quantity)");
+                            t.HasCheckConstraint("ck_inspection_lots", "quantity > 0 AND sample_size > 0 AND sample_size <= quantity AND accepted_quantity >= 0 AND rejected_quantity >= 0 AND (status IN ('Open', 'Cancelled') OR accepted_quantity + rejected_quantity = quantity)");
+
+                            t.HasCheckConstraint("ck_inspection_lots_stock", "held_quantity >= 0 AND held_quantity <= quantity AND blocked_quantity >= 0 AND blocked_quantity <= rejected_quantity AND released_from_blocked >= 0 AND released_from_blocked <= blocked_quantity");
                         });
                 });
 
@@ -20559,6 +20618,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProductionOrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_inspection_lots_production_orders_production_order_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_inspection_lots_warehouses_warehouse_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Quality.InspectionPlanCharacteristic", b =>

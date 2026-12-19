@@ -11,12 +11,12 @@ using Rajex.Infrastructure.Services.Purchasing;
 namespace Rajex.Infrastructure.Services.Inventory;
 
 public record StockAdjustmentLineInput(Guid ItemId, decimal Quantity, decimal? UnitCost, [MaxLength(40)] string? BatchNo, DateOnly? ExpiryDate,
-    [MaxLength(10000)] List<string>? SerialNos = null);
+    [MaxLength(10000)] List<string>? SerialNos = null, bool FromBlocked = false);
 public record StockAdjustmentInput(Guid WarehouseId, StockAdjustmentKind Kind, DateOnly AdjustmentDate, Guid? OffsetAccountId, [Required, MaxLength(500)] string Reason,
     [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(500)] List<StockAdjustmentLineInput> Lines);
 
 public record StockAdjustmentLineView(Guid Id, int LineNo, Guid ItemId, string ItemCode, string ItemName, string Unit, decimal Quantity, decimal? UnitCost,
-    string? BatchNo, DateOnly? ExpiryDate, decimal? BookQuantity, decimal PostedQuantity, decimal PostedValue, IReadOnlyList<string>? SerialNos = null);
+    string? BatchNo, DateOnly? ExpiryDate, decimal? BookQuantity, decimal PostedQuantity, decimal PostedValue, IReadOnlyList<string>? SerialNos = null, bool FromBlocked = false);
 public record StockAdjustmentView(Guid Id, string? Number, StockAdjustmentKind Kind, Guid BranchId, Guid WarehouseId, string WarehouseCode, DateOnly AdjustmentDate,
     StockAdjustmentStatus Status, Guid? OffsetAccountId, string Reason, string? Notes, decimal TotalValue, Guid? JournalId, string? RejectionReason,
     Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? SubmittedBy, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<StockAdjustmentLineView> Lines);
@@ -203,7 +203,8 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
                     await stock.ReceiveAsync(source, new StockIn(item.Id, a.WarehouseId, moved, value, l.BatchNo, l.ExpiryDate, l.Id, Serials: l.SerialNos), ct);
                     break;
                 case StockAdjustmentKind.Issue:
-                    var outs = await stock.IssueAsync(source, new StockOut(item.Id, a.WarehouseId, l.Quantity, l.BatchNo, l.Id, Serials: l.SerialNos), ct);
+                    var outs = await stock.IssueAsync(source, new StockOut(item.Id, a.WarehouseId, l.Quantity, l.BatchNo, l.Id, Serials: l.SerialNos,
+                        From: l.FromBlocked ? StockUse.Blocked : StockUse.Unrestricted), ct);
                     (moved, value) = (-l.Quantity, outs.Sum(m => m.Value));
                     break;
                 case StockAdjustmentKind.Count:
@@ -314,11 +315,13 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
             var batch = r.Item.TrackBatch ? InventorySupport.Batch(l.BatchNo) : null;
             if (r.Item.TrackBatch && batch is null && input.Kind != StockAdjustmentKind.Issue)
                 throw new BusinessRuleException("stock_adjustment.batch", $"Line {n}: {r.Item.Code} is batch-tracked; enter the batch number.");
+            if (l.FromBlocked && input.Kind != StockAdjustmentKind.Issue)
+                throw new BusinessRuleException("stock_adjustment.from_blocked", $"Line {n}: only an issue (write-off) can take stock out of blocked stock.");
             if (!seen.Add((r.Item.Id, batch))) throw new BusinessRuleException("stock_adjustment.duplicate", $"Line {n}: {r.Item.Code}{(batch is null ? "" : $" batch {batch}")} appears twice.");
             a.Lines.Add(new StockAdjustmentLine
             {
                 AdjustmentId = a.Id, LineNo = n, ItemId = r.Item.Id, Quantity = l.Quantity, UnitCost = l.UnitCost, BatchNo = batch,
-                ExpiryDate = r.Item.TrackExpiry ? l.ExpiryDate : null, SerialNos = serials,
+                ExpiryDate = r.Item.TrackExpiry ? l.ExpiryDate : null, SerialNos = serials, FromBlocked = l.FromBlocked,
             });
         }
     }
@@ -347,6 +350,6 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         return list.Select(a => new StockAdjustmentView(a.Id, a.Number, a.Kind, a.BranchId, a.WarehouseId, whs.GetValueOrDefault(a.WarehouseId, ""), a.AdjustmentDate,
             a.Status, a.OffsetAccountId, a.Reason, a.Notes, a.TotalValue, a.JournalId, a.RejectionReason, a.CreatedBy, a.CreatedAt, a.SubmittedBy, a.ApprovedBy, a.ApprovedAt,
             a.Lines.OrderBy(l => l.LineNo).Select(l => new StockAdjustmentLineView(l.Id, l.LineNo, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, items[l.ItemId].Unit,
-                l.Quantity, l.UnitCost, l.BatchNo, l.ExpiryDate, l.BookQuantity, l.PostedQuantity, l.PostedValue, l.SerialNos)).ToList())).ToList();
+                l.Quantity, l.UnitCost, l.BatchNo, l.ExpiryDate, l.BookQuantity, l.PostedQuantity, l.PostedValue, l.SerialNos, l.FromBlocked)).ToList())).ToList();
     }
 }

@@ -279,3 +279,51 @@ No API or database changes in this step.
 - Backend: 395 passed, 0 failed (`dotnet test`, real PostgreSQL), including the two sweep tests.
 - Web E2E on a fresh database: 47 passed, 0 failed, 1 skipped (SMTP). The first Phase 7 run failed the workforce test once; it is the same failure seen in Phase 5 on a freshly started server. Cause: a real bug. If the timesheet editor opened before the employee list arrived, the form showed the first employee but held none, and saving was refused. Fixed: the empty choice is now shown as "Choose an employee" and filled when the list arrives. The maintenance-plan form had the same pattern and got the same fix.
 
+
+## 11. Gap closure after the menu audit (`docs/MENU_AUDIT.md`)
+
+Work follows the audit's priority list (section 7 there). Each item is listed here once it is built and tested.
+
+### G1 Deploy: wait for the API to be healthy (Implemented)
+- What changed: after rebuilding the API, `deploy-vps.yml` now waits up to 5 minutes for the container's health check to pass.
+- Why that confirms migrations: the health check calls `/health/ready`, which answers 503 while any migration is pending.
+- If the API is not healthy in time: the job fails and prints the API log tail and the rollback commands.
+- Previously, a failed migration could still pass the deploy, because only `/` and `/login` on the web app were checked.
+
+### G2 Quality stock: hold, block, release (Implemented)
+- **What is new**
+  - Items have an **Inspection required** flag.
+  - Stock received for such an item goes into **quality stock**, with an automatic inspection lot. This covers goods receipts, production completions and job work receipts.
+  - Quality stock is counted and valued, but nothing can issue, deliver, transfer or sell it.
+- **Usage decision**
+  - Accepted quantity becomes free stock.
+  - Rejected quantity becomes **blocked stock**.
+  - The same applies to manual lots tied to a receipt: they block rejected free stock, up to what is still there.
+- **Ways out of blocked stock**
+  - A supplier debit note return takes from blocked stock first.
+  - A stock-adjustment issue line marked **From blocked** writes it off.
+  - A quality release (`quality.manage`) returns it to free stock. It needs a reason, is capped at the lot's blocked quantity, and is audited.
+- **Ledger effect:** quantity and value on hand do not change when stock changes type, so the ledger is untouched.
+  - Every stock movement records which stock type it used.
+  - Reversals use the same type. For example, cancelling a return puts the goods back into blocked stock.
+- **Cancelling the source document:** cancelling the receipt or production order of an undecided automatic lot cancels the lot.
+  - Lots are never deleted; the existing database guard forbids it.
+  - Once a lot has a decision, results or an NCR, the source can no longer be cancelled.
+- **Reports**
+  - Availability, POS and the business dashboard count free stock only.
+  - MRP, demand planning and low-stock alerts count quality stock as coming back and ignore blocked stock.
+  - Availability shows two new columns: *In quality* and *Blocked*.
+- **Database**
+  - Check constraint: quality + blocked ≤ on hand, both ≥ 0.
+  - Lot constraint: blocked ≤ rejected, released ≤ blocked.
+- **Limitation:** batches do not carry the stock type. For a batch-tracked item, FEFO picking does not know which batch is held; only the quantities are enforced.
+- **Migration** `G2QualityStock` is additive, verified up → down → up with no pending model changes.
+  - Down restores the old lot check as `NOT VALID`, so lots cancelled under this version do not block a rollback.
+  - Down drops the stock-type quantities; that stock stays on hand as free stock.
+- **Tests**
+  - `QualityStockTests`, 2 tests: hold, availability, refusal to issue held or blocked stock, GRN cancel with an open lot, decided-lot cancel refusal, release, scrap from blocked, supplier return from blocked and its cancellation, manual-lot rejection.
+  - E2E `quality-stock.spec.ts`.
+
+### G1–G2 verification (run on 2026-12-20, local)
+- Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
+- Playwright: 48 passed, 1 skipped (SMTP).
