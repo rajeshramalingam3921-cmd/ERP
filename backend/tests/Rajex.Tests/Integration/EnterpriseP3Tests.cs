@@ -390,4 +390,113 @@ public class EnterpriseP3Tests(ApiFixture fx)
         (await approver.PostAsync($"{co.Base}/sales-contracts/{contractId}/close")).EnsureOk();
         Assert.Equal("sales_order.contract", (await sales.PostAsync($"{co.Base}/sales-orders", Order(customer, "2026-06-01", 10))).Code);
     }
+
+    [Fact]
+    public async Task Cycle_count_ranks_items_by_issue_value_and_posts_variances_through_a_count_adjustment()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var company = (await co.Admin.GetAsync(co.Base)).Body!;
+        (await co.Admin.PutAsync(co.Base, new { name = company["name"]!.GetValue<string>(), stateCode = "33", requireJournalApproval = false,
+            inventoryValuationMethod = "WeightedAverage", requireStockAdjustmentApproval = false })).EnsureOk();
+        var store = (await co.UserAsync("Storekeeper")).Api;
+        var sales = (await co.UserAsync("Sales")).Api;
+        var main = Id((await co.Admin.GetAsync($"{co.Base}/warehouses")).Body!.AsArray().Single(w => w!["code"]!.GetValue<string>() == "MAIN")!);
+        var nos = Id((await co.Admin.GetAsync($"{co.Base}/units")).Body!.AsArray().Single(u => u!["code"]!.GetValue<string>() == "NOS")!);
+        async Task<Guid> Item(string code, bool batch = false)
+        {
+            var r = await store.PostAsync($"{co.Base}/items", new { code, name = $"Item {code}", unitId = nos, type = "Stock", hsnCode = "9401", gstRate = 18m,
+                salesRate = 50m, trackBatch = batch, incomeAccountId = co.Accounts["4100"] });
+            r.EnsureStatus(HttpStatusCode.Created);
+            return Id(r.Body!);
+        }
+        var fast = await Item("FAST"); var mid = await Item("MID"); var slow = await Item("SLOW"); var idle = await Item("IDLE"); var batched = await Item("LOT", batch: true);
+        var opening = await store.PostAsync($"{co.Base}/stock-adjustments", new { warehouseId = main, kind = "Opening", adjustmentDate = "2026-04-01", reason = "opening",
+            lines = new object[]
+            {
+                new { itemId = fast, quantity = 100m, unitCost = 10m }, new { itemId = mid, quantity = 100m, unitCost = 10m },
+                new { itemId = slow, quantity = 100m, unitCost = 10m }, new { itemId = idle, quantity = 100m, unitCost = 10m },
+                new { itemId = batched, quantity = 10m, unitCost = 10m, batchNo = "B1" },
+            } });
+        opening.EnsureStatus(HttpStatusCode.Created);
+        (await store.PostAsync($"{co.Base}/stock-adjustments/{Id(opening.Body!)}/submit")).EnsureOk();
+        // Issues from MAIN by transfer: FAST 800, MID 150, SLOW 50 of 1,000 → A, B, C. IDLE has no issues → C.
+        var shop = await store.PostAsync($"{co.Base}/warehouses", new { branchId = co.HeadOffice, code = "SHOP", name = "Shop" });
+        shop.EnsureStatus(HttpStatusCode.Created);
+        var t = await store.PostAsync($"{co.Base}/stock-transfers", new { fromWarehouseId = main, toWarehouseId = Id(shop.Body!), transferDate = "2026-05-01",
+            lines = new object[] { new { itemId = fast, quantity = 80m }, new { itemId = mid, quantity = 15m }, new { itemId = slow, quantity = 5m } } });
+        t.EnsureStatus(HttpStatusCode.Created);
+        (await store.PostAsync($"{co.Base}/stock-transfers/{Id(t.Body!)}/post")).EnsureOk();
+
+        var dueR = await store.GetAsync($"{co.Base}/cycle-counts/due?warehouseId={main}&asOf=2026-05-10");
+        dueR.EnsureOk();
+        var due = dueR.Body!;
+        Assert.Equal(1, due["skippedTrackedItems"]!.GetValue<int>());
+        var rows = due["items"]!.AsArray().ToDictionary(r => r!["itemCode"]!.GetValue<string>(), r => r!);
+        Assert.Equal(["FAST", "IDLE", "MID", "SLOW"], rows.Keys.Order().ToArray());
+        Assert.Equal("A", rows["FAST"]["abcClass"]!.GetValue<string>());
+        Assert.Equal("B", rows["MID"]["abcClass"]!.GetValue<string>());
+        Assert.Equal("C", rows["SLOW"]["abcClass"]!.GetValue<string>());
+        Assert.Equal("C", rows["IDLE"]["abcClass"]!.GetValue<string>());
+        Assert.Equal(800m, rows["FAST"]["issueValue12M"]!.GetValue<decimal>());
+        Assert.All(rows.Values, r => Assert.True(r["isDue"]!.GetValue<bool>()));
+
+        Assert.Equal("cycle_count.plan_order", (await store.PutAsync($"{co.Base}/cycle-counts/plans/{main}", new { daysA = 90, daysB = 30, daysC = 180 })).Code);
+        (await store.PutAsync($"{co.Base}/cycle-counts/plans/{main}", new { daysA = 30, daysB = 60, daysC = 90 })).EnsureOk();
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsync($"{co.Base}/cycle-counts", new { warehouseId = main, countDate = "2026-05-10", blind = true })).Status);
+        Assert.Equal("cycle_count.item", (await store.PostAsync($"{co.Base}/cycle-counts",
+            new { warehouseId = main, countDate = "2026-05-10", itemIds = new[] { batched } })).Code);
+
+        var created = await store.SendAsync(HttpMethod.Post, $"{co.Base}/cycle-counts", new { warehouseId = main, countDate = "2026-05-10", blind = true },
+            new Dictionary<string, string> { ["Idempotency-Key"] = "cc-test-1" });
+        created.EnsureStatus(HttpStatusCode.Created);
+        var sheet = created.Body!;
+        var replay = await store.SendAsync(HttpMethod.Post, $"{co.Base}/cycle-counts", new { warehouseId = main, countDate = "2026-05-10", blind = true },
+            new Dictionary<string, string> { ["Idempotency-Key"] = "cc-test-1" });
+        Assert.Equal(Id(sheet), Id(replay.Body!));
+        var lines = sheet["lines"]!.AsArray();
+        Assert.Equal(4, lines.Count);
+        Assert.Equal("FAST", lines[0]!["itemCode"]!.GetValue<string>()); // class A first
+        Assert.All(lines, l => Assert.Null(l!["bookQuantity"])); // blind count
+        Assert.Equal("cycle_count.open_sheet", (await store.PostAsync($"{co.Base}/cycle-counts",
+            new { warehouseId = main, countDate = "2026-05-10", itemIds = new[] { fast } })).Code);
+        Assert.Equal("cycle_count.uncounted", (await store.PostAsync($"{co.Base}/cycle-counts/{Id(sheet)}/submit")).Code);
+
+        Guid Line(string code) => Id(lines.Single(l => l!["itemCode"]!.GetValue<string>() == code)!);
+        var counted = new Dictionary<string, decimal> { ["FAST"] = 20m, ["MID"] = 83m, ["SLOW"] = 96m, ["IDLE"] = 100m };
+        (await store.PutAsync($"{co.Base}/cycle-counts/{Id(sheet)}/counts", new
+        {
+            lines = counted.Select(kv => new { lineId = Line(kv.Key), countedQuantity = kv.Value, note = kv.Key == "MID" ? "two damaged" : null }).ToArray(),
+        })).EnsureOk();
+
+        var subR = await store.PostAsync($"{co.Base}/cycle-counts/{Id(sheet)}/submit");
+        subR.EnsureOk();
+        var submitted = subR.Body!;
+        Assert.Equal("Submitted", submitted["status"]!.GetValue<string>());
+        Assert.Equal("Posted", submitted["adjustmentStatus"]!.GetValue<string>());
+        Assert.Equal(-10m, submitted["adjustmentValue"]!.GetValue<decimal>()); // MID -2 × 10, SLOW +1 × 10
+        Assert.Equal(2, submitted["varianceLines"]!.GetValue<int>());
+        var midLine = submitted["lines"]!.AsArray().Single(l => l!["itemCode"]!.GetValue<string>() == "MID")!;
+        Assert.Equal(85m, midLine["bookQuantity"]!.GetValue<decimal>());
+        Assert.Equal(-2m, midLine["difference"]!.GetValue<decimal>());
+        // retry finds the same adjustment
+        var again = (await store.PostAsync($"{co.Base}/cycle-counts/{Id(sheet)}/submit")).Body!;
+        Assert.Equal(submitted["adjustmentId"]!.GetValue<Guid>(), again["adjustmentId"]!.GetValue<Guid>());
+        var adjustments = (await store.GetAsync($"{co.Base}/stock-adjustments?kind=Count")).Body!["items"]!.AsArray();
+        Assert.Single(adjustments);
+
+        var after = (await store.GetAsync($"{co.Base}/cycle-counts/due?warehouseId={main}&asOf=2026-05-10")).Body!["items"]!.AsArray()
+            .ToDictionary(r => r!["itemCode"]!.GetValue<string>(), r => r!);
+        Assert.False(after["FAST"]["isDue"]!.GetValue<bool>());
+        Assert.Equal("2026-06-09", after["FAST"]["nextDue"]!.GetValue<string>());
+        Assert.Equal("2026-08-08", after["SLOW"]["nextDue"]!.GetValue<string>());
+        Assert.Equal(83m, after["MID"]["onHand"]!.GetValue<decimal>());
+
+        Assert.Equal("cycle_count.state", (await store.PostAsync($"{co.Base}/cycle-counts/{Id(sheet)}/cancel")).Code);
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE cycle_count_lines SET counted_quantity = 1 WHERE count_id = @id", conn);
+        cmd.Parameters.AddWithValue("id", Id(sheet));
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+        Assert.Contains("ledger_integrity", ex.MessageText);
+    }
 }

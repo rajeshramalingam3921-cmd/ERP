@@ -188,3 +188,62 @@ test("sales contract: agree, activate, release by sales order at the contract pr
   await expect(row).toContainText("150");
   await expect(page.getByRole("link", { name: /^SO\/HO\// })).toBeVisible();
 });
+
+test("cycle counting: due list, blind count sheet, posted variance", async ({ page }) => {
+  const cc = `CC${Date.now().toString(36).toUpperCase()}`;
+  await newCompany(page, cc, "E2E Cycle count");
+  await nav(page, "Company setup").click();
+  await page.getByLabel("Require a second person to approve stock adjustments").uncheck();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Company settings saved.")).toBeVisible();
+
+  await nav(page, "Items & warehouses").click();
+  await page.getByRole("button", { name: "New item" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("SKU code").fill("BOLT");
+  await dlg.getByLabel("Name", { exact: true }).fill("Hex bolt");
+  await dlg.getByLabel("HSN/SAC").fill("7318");
+  await dlg.getByLabel("Purchase rate").fill("10");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Item created.")).toBeVisible();
+
+  // Opening stock 50 bolts at ₹10.
+  await nav(page, "Stock adjustments").click();
+  await page.getByRole("button", { name: "New adjustment" }).click();
+  await expect(page.getByRole("heading", { name: "New stock adjustment" })).toBeVisible();
+  const opt = async (label: string, text: string) => {
+    const sel = page.getByLabel(label);
+    const value = await sel.locator("option", { hasText: text }).first().getAttribute("value");
+    await sel.selectOption(value!);
+  };
+  await opt("Warehouse", "MAIN");
+  await page.getByLabel("Reason").fill("Opening stock");
+  await opt("Line 1 item", "BOLT");
+  await page.getByLabel("Line 1 quantity").fill("50");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("heading", { name: /^SA\/HO\// })).toBeVisible();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.locator(".badge").filter({ hasText: "Posted" }).first()).toBeVisible();
+
+  // Never counted → due today, class C (nothing issued yet).
+  await nav(page, "Cycle counting").click();
+  await expect(page.getByRole("heading", { name: "Cycle counting" })).toBeVisible();
+  const row = page.getByRole("row", { name: /BOLT/ });
+  await expect(row).toContainText("Never");
+  await expect(row).toContainText("50 NOS");
+  await page.getByRole("button", { name: "Create count sheet for all due items" }).click();
+  await expect(page.getByRole("heading", { name: /^Count sheet CC\/HO\// })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "hidden" })).toBeVisible(); // blind count
+  await page.getByLabel("Counted BOLT").fill("47");
+  await page.getByLabel("Note BOLT").fill("3 rusted, scrapped");
+  await page.getByRole("button", { name: "Submit count" }).click();
+  await expect(page.getByText(/Posted as stock adjustment SA\/HO\//)).toBeVisible();
+  await expect(page.getByRole("cell", { name: "-3" })).toBeVisible();
+  await expect(page.getByText("value change -30.00")).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/cycle-count.png`, fullPage: true });
+
+  await nav(page, "Cycle counting").click();
+  await expect(page.getByText("Nothing is due for counting on this date.")).toBeVisible();
+  await page.getByLabel("Show").selectOption("all");
+  await expect(page.getByRole("row", { name: /BOLT/ })).toContainText("47 NOS");
+});

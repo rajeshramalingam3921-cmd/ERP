@@ -93,3 +93,40 @@ public class SalesContractsController(Rajex.Infrastructure.Services.Sales.SalesC
     [HttpPost("{id:guid}/close")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Close(Guid companyId, Guid id, CancellationToken ct) => svc.CloseAsync(Actor, id, ct);
     [HttpPost("{id:guid}/cancel")] public Task<Rajex.Infrastructure.Services.Sales.SalesContractView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/cycle-counts")]
+public class CycleCountsController(Rajex.Infrastructure.Services.Inventory.CycleCountService svc) : PurchasingControllerBase
+{
+    [HttpGet("plans")] public Task<List<Rajex.Infrastructure.Services.Inventory.CycleCountPlanView>> Plans(Guid companyId, CancellationToken ct) => svc.PlansAsync(Actor, ct);
+
+    [HttpPut("plans/{warehouseId:guid}")]
+    public Task<Rajex.Infrastructure.Services.Inventory.CycleCountPlanView> SavePlan(Guid companyId, Guid warehouseId, Rajex.Infrastructure.Services.Inventory.CycleCountPlanInput b, CancellationToken ct) =>
+        svc.SavePlanAsync(Actor, warehouseId, b, ct);
+
+    [HttpGet("due")]
+    public Task<Rajex.Infrastructure.Services.Inventory.CycleCountDueList> Due(Guid companyId, [FromQuery] Guid warehouseId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
+        svc.DueAsync(Actor, warehouseId, asOf, ct);
+
+    [HttpGet]
+    public Task<Paged<Rajex.Infrastructure.Services.Inventory.CycleCountView>> List(Guid companyId, [FromQuery] Rajex.Domain.Inventory.CycleCountStatus? status,
+        [FromQuery] Guid? warehouseId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, status, warehouseId, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")] public Task<Rajex.Infrastructure.Services.Inventory.CycleCountView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<Rajex.Infrastructure.Services.Inventory.CycleCountView>> Create(Guid companyId, Rajex.Infrastructure.Services.Inventory.CycleCountCreateInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}/counts")]
+    public Task<Rajex.Infrastructure.Services.Inventory.CycleCountView> Record(Guid companyId, Guid id, Rajex.Infrastructure.Services.Inventory.CycleCountEntriesInput b, CancellationToken ct) =>
+        svc.RecordAsync(Actor, id, b, ct);
+
+    [HttpPost("{id:guid}/submit")] public Task<Rajex.Infrastructure.Services.Inventory.CycleCountView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<Rajex.Infrastructure.Services.Inventory.CycleCountView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}

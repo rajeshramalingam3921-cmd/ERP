@@ -98,6 +98,7 @@ export const MODULES: ErpModule[] = [
     items: [
       { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view", keywords: "material master uom" },
       { href: "stock-adjustments", label: "Stock adjustments", icon: "±", perm: "inventory.view", keywords: "physical count opening stock" },
+      { href: "cycle-counts", label: "Cycle counting", icon: "↻", perm: "inventory.view", keywords: "abc analysis count sheet stock take due" },
       { href: "stock-transfers", label: "Stock transfers", icon: "⇄", perm: "inventory.view" },
       { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
       { href: "inventory/movements", label: "Movement ledger", icon: "▤", perm: "inventory.view", keywords: "stock ledger audit trail" },
@@ -106,7 +107,7 @@ export const MODULES: ErpModule[] = [
       { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view", keywords: "lot" },
       { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
     ],
-    planned: [{ label: "Cycle counting plans" }, { label: "Safety-stock policies" }],
+    planned: [{ label: "Safety-stock policies" }],
   },
   {
     code: "WM", name: "Warehouse", icon: "◰", summary: "Storage bins and goods in transit between warehouses.",

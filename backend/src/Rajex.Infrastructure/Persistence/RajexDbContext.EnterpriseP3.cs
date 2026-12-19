@@ -7,7 +7,7 @@ using Rajex.Domain.Sales;
 
 namespace Rajex.Infrastructure.Persistence;
 
-/// <summary>Enterprise upgrade, Phase 3: purchase contracts, profit centres, internal orders and sales contracts.</summary>
+/// <summary>Enterprise upgrade, Phase 3: purchase contracts, profit centres, internal orders, sales contracts and cycle counting.</summary>
 public partial class RajexDbContext
 {
     public DbSet<PurchaseContract> PurchaseContracts => Set<PurchaseContract>();
@@ -16,6 +16,9 @@ public partial class RajexDbContext
     public DbSet<InternalOrder> InternalOrders => Set<InternalOrder>();
     public DbSet<SalesContract> SalesContracts => Set<SalesContract>();
     public DbSet<SalesContractLine> SalesContractLines => Set<SalesContractLine>();
+    public DbSet<CycleCountPlan> CycleCountPlans => Set<CycleCountPlan>();
+    public DbSet<CycleCount> CycleCounts => Set<CycleCount>();
+    public DbSet<CycleCountLine> CycleCountLines => Set<CycleCountLine>();
 
     private static void ConfigureEnterpriseP3(ModelBuilder m)
     {
@@ -129,6 +132,40 @@ public partial class RajexDbContext
         {
             e.HasIndex(x => x.ContractLineId);
             e.HasOne<SalesContractLine>().WithMany().HasForeignKey(x => x.ContractLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<CycleCountPlan>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.WarehouseId }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_cycle_count_plans_days", "days_a BETWEEN 1 AND 3650 AND days_b BETWEEN days_a AND 3650 AND days_c BETWEEN days_b AND 3650"));
+        });
+        m.Entity<CycleCount>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.WarehouseId, x.Status });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StockAdjustment>().WithMany().HasForeignKey(x => x.AdjustmentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.CountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<CycleCountLine>(e =>
+        {
+            e.HasIndex(x => new { x.CountId, x.LineNo }).IsUnique();
+            e.HasIndex(x => new { x.CountId, x.ItemId }).IsUnique();
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.AbcClass).HasConversion<string>().HasMaxLength(1);
+            e.Property(x => x.BookQuantity).HasPrecision(18, 3);
+            e.Property(x => x.CountedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.ToTable(t => t.HasCheckConstraint("ck_cycle_count_lines", "(counted_quantity IS NULL OR counted_quantity >= 0) AND (unit_cost IS NULL OR unit_cost >= 0)"));
         });
         m.Entity<JournalLine>(e =>
         {

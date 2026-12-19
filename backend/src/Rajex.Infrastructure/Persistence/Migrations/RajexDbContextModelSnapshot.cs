@@ -6032,6 +6032,228 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("user_two_factors", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AdjustmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("adjustment_id");
+
+                    b.Property<bool>("Blind")
+                        .HasColumnType("boolean")
+                        .HasColumnName("blind");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateOnly>("CountDate")
+                        .HasColumnType("date")
+                        .HasColumnName("count_date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cycle_counts");
+
+                    b.HasIndex("AdjustmentId")
+                        .HasDatabaseName("ix_cycle_counts_adjustment_id");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_cycle_counts_branch_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_cycle_counts_warehouse_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cycle_counts_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cycle_counts_company_id_number");
+
+                    b.HasIndex("CompanyId", "WarehouseId", "Status")
+                        .HasDatabaseName("ix_cycle_counts_company_id_warehouse_id_status");
+
+                    b.ToTable("cycle_counts", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCountLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AbcClass")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)")
+                        .HasColumnName("abc_class");
+
+                    b.Property<decimal>("BookQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("book_quantity");
+
+                    b.Property<Guid>("CountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("count_id");
+
+                    b.Property<decimal?>("CountedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("counted_quantity");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_cost");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cycle_count_lines");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_cycle_count_lines_item_id");
+
+                    b.HasIndex("CountId", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cycle_count_lines_count_id_item_id");
+
+                    b.HasIndex("CountId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cycle_count_lines_count_id_line_no");
+
+                    b.ToTable("cycle_count_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cycle_count_lines", "(counted_quantity IS NULL OR counted_quantity >= 0) AND (unit_cost IS NULL OR unit_cost >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCountPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DaysA")
+                        .HasColumnType("integer")
+                        .HasColumnName("days_a");
+
+                    b.Property<int>("DaysB")
+                        .HasColumnType("integer")
+                        .HasColumnName("days_b");
+
+                    b.Property<int>("DaysC")
+                        .HasColumnType("integer")
+                        .HasColumnName("days_c");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cycle_count_plans");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_cycle_count_plans_warehouse_id");
+
+                    b.HasIndex("CompanyId", "WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cycle_count_plans_company_id_warehouse_id");
+
+                    b.ToTable("cycle_count_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cycle_count_plans_days", "days_a BETWEEN 1 AND 3650 AND days_b BETWEEN days_a AND 3650 AND days_c BETWEEN days_b AND 3650");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Inventory.Item", b =>
                 {
                     b.Property<Guid>("Id")
@@ -15777,6 +15999,70 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_two_factors_users_user_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCount", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.StockAdjustment", null)
+                        .WithMany()
+                        .HasForeignKey("AdjustmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cycle_counts_stock_adjustments_adjustment_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_counts_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_counts_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_counts_warehouses_warehouse_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCountLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.CycleCount", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_count_lines_cycle_counts_count_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_count_lines_items_item_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCountPlan", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_count_plans_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cycle_count_plans_warehouses_warehouse_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Inventory.Item", b =>
                 {
                     b.HasOne("Rajex.Domain.Inventory.ItemCategory", null)
@@ -17900,6 +18186,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rajex.Domain.Identity.Role", b =>
                 {
                     b.Navigation("Permissions");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.CycleCount", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.LandedCostVoucher", b =>

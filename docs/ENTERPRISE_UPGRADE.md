@@ -21,11 +21,11 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | Area | Status | Built | Missing |
 |---|---|---|---|
 | Executive dashboard | Partial | MIS dashboard, notifications, approvals inbox | Production, quality and downtime KPIs (need PP/QM/PM) |
-| FI/CO | Partial | GL, journals, CoA, banking and reconciliation, contra, multi-currency, budgets, cost centres, fixed assets and depreciation, year-end closing, TB, P&L, balance sheet, cash flow, consolidation | Profit centres, internal orders, cost allocation, CO-PA |
+| FI/CO | Partial | GL, journals, CoA, banking and reconciliation, contra, multi-currency, budgets, cost centres, profit centres and profit-centre P&L, internal orders with budgets, fixed assets and depreciation, year-end closing, TB, P&L, balance sheet, cash flow, consolidation | Cost allocation cycles, CO-PA |
 | Tax (India) | Implemented | GST and TDS setup, challans, GST returns and 2B reconciliation, e-invoice and e-way bill interface (no live government credentials) | — |
 | MM procurement | Implemented | Suppliers, requisitions, supplier quotations, purchase contracts, POs (including releases against contracts), GRN, supplier invoices with matching, payments, debit notes and returns, landed cost, supplier evaluation scorecard | — |
-| SD | Partial | Customers and credit limits, price lists, quotations, orders, deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | Sales contracts |
-| IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials | Cycle-count plans, safety-stock policies |
+| SD | Implemented | Customers and credit limits, price lists, quotations, sales contracts, orders (including releases against contracts), deliveries, invoices, receipts, credit/debit notes, refunds, retail POS | — |
+| IM inventory | Partial | Items, units, warehouses, adjustments, transfers (one- and two-step), valuation, movement ledger, availability and reservations, batches and expiry, serials, ABC cycle counting | Safety-stock policies; cycle counting of batch/serial items |
 | WM warehouse | Partial | Bins, goods in transit | Putaway, picking/packing, handling units |
 | PP production | Partial | BOMs, MRP, production orders, job work and ITC-04 | Routings, work centres, capacity, scheduling, confirmations, scrap and rework, variance |
 | MES | Planned | — | Everything; machine data only from connected machines, never simulated |
@@ -53,7 +53,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 |---|---|---|
 | 1 | Audit, rollback point, gaps (this document) | Done |
 | 2 | Enterprise shell: module-grouped navigation, launcher, breadcrumbs, context, navy/gold theme, permission-aware menu | Started: shell delivered (below) |
-| 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | In progress (supplier evaluation and purchase contracts done) |
+| 3 | FI/CO, MM, IM and SD gaps: profit centres, internal orders, purchase contracts, supplier evaluation, sales contracts, cycle counting | Done on branch (cost allocation cycles, CO-PA and safety-stock policies stay Planned) |
 | 4 | Manufacturing: routings, work centres, confirmations, scrap/rework, variance; QM inspections, NCR, CAPA; PM equipment and work orders; WM tasks | Planned |
 | 5 | HR shifts and timesheets, SCM, PLM, PS WBS, logistics, CRM contracts, reports | Planned |
 | 6 | AI assistant (permission-aware, approval-gated), system health, module switches, security hardening | Planned |
@@ -73,7 +73,7 @@ Every phase keeps the app working, adds reversible migrations, and keeps decimal
 
 No API or database changes in this step.
 
-## 6. Phase 3 delivered so far (branch, not merged)
+## 6. Phase 3 delivered (branch, not merged)
 
 ### Supplier evaluation (Implemented)
 - `GET /api/v1/companies/{id}/reports/purchasing/supplier-scorecard?from&to` (CSV/XLSX/PDF export), page `/reports/supplier-scorecard`.
@@ -88,3 +88,39 @@ No API or database changes in this step.
 - Database guards: contract header and line terms cannot change after Draft, Closed/Cancelled cannot reopen, only Draft can be deleted, and a PO line's contract link cannot change after Draft.
 - API `/api/v1/companies/{id}/purchase-contracts` (list, get, create with Idempotency-Key, update, submit, approve, reject, close, cancel). Pages: list, new, detail with released/remaining and releases; "Create PO from contract" pre-fills the order with locked rates.
 - Migration `20261219120047_P3PurchaseContracts`: new tables `purchase_contracts`, `purchase_contract_lines`, nullable column `purchase_order_lines.contract_line_id`, guard triggers. Down drops them and restores the previous PO line guard; verified up → down → up on a throwaway database. Additive only: no existing data changes.
+
+### Profit centres (Implemented)
+- Profit centre master (code, name, responsible person). A cost centre reports to at most one active profit centre; a profit centre with active cost centres cannot be deactivated.
+- `GET /reports/profit-centres?from&to&branchId` (CSV/XLSX/PDF export), page `/reports/profit-centres`. Each posted income/expense line goes to the profit centre of its cost centre (current assignment). Lines without one are shown as Unassigned, so the total equals the profit and loss statement. Reversed journals and the year-end closing entry are excluded the same way as the P&L.
+- API `/profit-centres` (list, create, update). Page `/profit-centres`; the cost-centre settings tab gains a "Reports to profit centre" choice.
+
+### Internal orders (Implemented)
+- Cost collectors with a type (overhead, investment, marketing, event, maintenance, other), optional cost centre, budget and dates. Status Created → Released ⇄ Technically complete → Closed.
+- Journal lines can carry an internal order: only on income/expense accounts and only while the order is Released (reversals keep the link). Closing needs no draft or pending journals on the order.
+- Actual cost, revenue, net, remaining budget and utilisation come from posted journals; the detail page lists the postings.
+- API `/internal-orders` (list with status filter, get, create, update, release, complete, reopen, close). Pages: list/create and detail; the journal form gains a per-line internal order choice.
+
+### Sales contracts (Implemented)
+- Customer contracts with agreed quantity, price, discount, tax-inclusive flag and GST per line, valid from–to. Numbered `SC/<branch>/...`. Draft → Submit → Pending approval (when the company requires sales order approval; maker-checker) or Active → Closed / Cancelled.
+- Sales order lines may release against an active contract line: customer, validity, item, unit, price terms and GST are checked on save; the quantity is reserved when the order is approved and given back when an unstarted approved order is cancelled.
+- API `/sales-contracts`; pages list, new, detail with "Create order from contract".
+
+### Cycle counting (Implemented for untracked items)
+- Per-warehouse plan: count class A items every N days, B every M, C every K (default 30/90/180 until saved; A ≤ B ≤ C).
+- `GET /cycle-counts/due?warehouseId&asOf`: items ranked A/B/C by the value issued from the warehouse in the last 12 months (A = first 80%, B = next 15%, C = rest; reversed issues and stock adjustments excluded), last posted count date, next due date. The method is shown on the page.
+- Count sheets (`CC/<branch>/...`) snapshot the book quantity; a blind sheet hides it until submitted. Counts are entered per line (zero for missing items). Submitting creates a Count stock adjustment keyed to the sheet (a retry finds the same adjustment), which posts or waits for approval under the existing adjustment rules; the journal goes to the inventory adjustment ledger.
+- Batch- and serial-tracked items are not listed; count them with a stock adjustment, which records batches and serials. The page says how many were left out.
+- Database guards: a submitted or cancelled sheet and its lines cannot change; the item and book quantity of a line are fixed when the sheet is made; sheets cannot be deleted.
+- API `/cycle-counts` (plans, due, list, get, create with Idempotency-Key, record counts, submit, cancel). Pages `/cycle-counts` and `/cycle-counts/[id]`.
+
+### Fix found while building profit centres
+- The cost-centre P&L and project actuals counted reversal journals but not the reversed originals, so a reversed posting showed as a negative amount. Both now use the ledger statuses (Posted and Reversed) like the P&L.
+
+### Migrations (all additive, each verified up → down → up on a throwaway database, no pending model changes)
+- `20261219120047_P3PurchaseContracts`, `20261219122533_P3Controlling` (profit centres, internal orders, `cost_centres.profit_centre_id`, `journal_lines.internal_order_id`), `*_P3SalesContracts` (contracts, `sales_order_lines.contract_line_id`, replaced sales order line guard — Down restores the previous one), `*_P3CycleCounting` (plans, sheets, lines, guards).
+- Rollback: `dotnet ef database update <previous migration>` drops only the new tables/columns; take a backup first in production as usual.
+
+### Not done in Phase 3
+- Cost allocation cycles and CO-PA (FI/CO), safety-stock policies (IM): still Planned.
+- A voluntary branch filter in the top bar. Branch-restricted users already see only their branches (enforced by the API); a filter for all-branch users needs a branch parameter on every list and is left for a later phase rather than shipping a selector that changes nothing.
+
