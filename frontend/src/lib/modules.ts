@@ -1,0 +1,228 @@
+// The ERP module catalogue: one place that drives the sidebar, the module launcher, breadcrumbs
+// and the command palette. Every linked item is a working page backed by the API. Capabilities
+// that are not built yet are listed under `planned` with no link, so the launcher can show them
+// honestly instead of rendering placeholder pages.
+
+export type Perm = string | string[];
+export type FeatureStatus = "implemented" | "partial" | "planned";
+
+export type ModuleItem = { href: string; label: string; icon: string; perm?: Perm; status?: FeatureStatus; keywords?: string };
+export type PlannedFeature = { label: string; note?: string };
+
+export type ErpModule = {
+  code: string;          // short functional-area code, e.g. "FI/CO"
+  name: string;
+  icon: string;
+  summary: string;
+  items: ModuleItem[];
+  planned: PlannedFeature[];
+};
+
+export const MODULES: ErpModule[] = [
+  {
+    code: "EXEC", name: "Overview", icon: "◧", summary: "Executive dashboard, KPIs, alerts and pending approvals.",
+    items: [
+      { href: "dashboard", label: "Dashboard", icon: "◧", keywords: "kpi mis executive overview" },
+      { href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" },
+      { href: "notifications", label: "Notifications", icon: "◔", keywords: "alerts approvals inbox" },
+    ],
+    planned: [{ label: "Production, quality and machine-downtime KPIs", note: "needs the PP/QM/PM modules below" }],
+  },
+  {
+    code: "FI/CO", name: "Finance & Controlling", icon: "≡", summary: "General ledger, banking, budgets, cost centres, period closing and financial statements.",
+    items: [
+      { href: "journals", label: "Journals", icon: "≡", perm: "journal.view", keywords: "jv journal entry gl" },
+      { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view", keywords: "coa ledger accounts gl" },
+      { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view", keywords: "budget control" },
+      { href: "year-end", label: "Year-end closing", icon: "⊣", perm: ["fy.manage", "journal.approve"], keywords: "period close financial year" },
+      { href: "bank", label: "Bank reconciliation", icon: "⇌", perm: "bank.view", keywords: "brs statement" },
+      { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"], keywords: "cash bank transfer" },
+      { href: "currencies", label: "Multi-currency & Forex", icon: "¤", perm: "company.view", keywords: "fx exchange rate" },
+      { href: "assets", label: "Assets", icon: "⌂", perm: "assets.view", keywords: "fixed asset register fa" },
+      { href: "depreciation", label: "Depreciation", icon: "↘", perm: "assets.view" },
+      { href: "reports/assets", label: "Asset reports", icon: "☰", perm: "assets.view" },
+    ],
+    planned: [
+      { label: "Profit centres" }, { label: "Internal orders" }, { label: "Cost allocation cycles" },
+      { label: "Profitability analysis (CO-PA)" },
+    ],
+  },
+  {
+    code: "TAX", name: "Tax & Compliance", icon: "%", summary: "GST and TDS configuration, challans, returns and reconciliation.",
+    items: [
+      { href: "tax", label: "Tax setup", icon: "%", perm: "tax.view", keywords: "gst tds hsn rates" },
+      { href: "tds-challans", label: "TDS challans", icon: "⇱", perm: ["tax.view", "tds.deposit"] },
+      { href: "reports/tax", label: "GST & TDS reports", icon: "☰", perm: "tax.view", keywords: "gstr" },
+      { href: "reports/gst-compliance", label: "GST returns & 2B", icon: "✓", perm: "tax.view", keywords: "gstr1 gstr3b 2b reconciliation" },
+    ],
+    planned: [],
+  },
+  {
+    code: "MM", name: "Procurement", icon: "▣", summary: "Suppliers, requisitions, quotations, purchase orders, receipts, invoice verification and payments.",
+    items: [
+      { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view", keywords: "vendor master" },
+      { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view", keywords: "pr purchase requisition" },
+      { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view", keywords: "rfq quotation comparison" },
+      { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view", keywords: "po" },
+      { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view", keywords: "grn" },
+      { href: "supplier-invoices", label: "Supplier invoices", icon: "▢", perm: "purchase.view", keywords: "purchase bill three way match" },
+      { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view", keywords: "vendor payment" },
+      { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view", keywords: "purchase return" },
+      { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view", keywords: "freight duty" },
+    ],
+    planned: [{ label: "Purchase contracts" }, { label: "Supplier evaluation scorecards" }],
+  },
+  {
+    code: "SD", name: "Sales & Distribution", icon: "₹", summary: "Customers, pricing, quotations, orders, deliveries, invoicing, receipts and returns.",
+    items: [
+      { href: "customers", label: "Customers", icon: "☺", perm: "customers.view", keywords: "customer master credit limit" },
+      { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"], keywords: "pricing discount" },
+      { href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view", keywords: "estimate" },
+      { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view", keywords: "so" },
+      { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view", keywords: "delivery challan dispatch" },
+      { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view", keywords: "tax invoice billing" },
+      { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view", keywords: "customer payment collection" },
+      { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view", keywords: "sales return" },
+      { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
+      { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"], keywords: "counter billing barcode" },
+    ],
+    planned: [{ label: "Sales contracts" }],
+  },
+  {
+    code: "IM", name: "Inventory", icon: "▦", summary: "Items, stock by warehouse and bin, movements, batches, serials and valuation.",
+    items: [
+      { href: "items", label: "Items & warehouses", icon: "▦", perm: "inventory.view", keywords: "material master uom" },
+      { href: "stock-adjustments", label: "Stock adjustments", icon: "±", perm: "inventory.view", keywords: "physical count opening stock" },
+      { href: "stock-transfers", label: "Stock transfers", icon: "⇄", perm: "inventory.view" },
+      { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
+      { href: "inventory/movements", label: "Movement ledger", icon: "▤", perm: "inventory.view", keywords: "stock ledger audit trail" },
+      { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view", keywords: "reservations reorder" },
+      { href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view", keywords: "dead stock" },
+      { href: "inventory/batch-expiry", label: "Batch expiry", icon: "⌛", perm: "inventory.view", keywords: "lot" },
+      { href: "inventory/serials", label: "Serial numbers", icon: "#", perm: "inventory.view" },
+    ],
+    planned: [{ label: "Cycle counting plans" }, { label: "Safety-stock policies" }],
+  },
+  {
+    code: "WM", name: "Warehouse", icon: "◰", summary: "Storage bins and goods in transit between warehouses.",
+    items: [
+      { href: "warehouse-bins", label: "Warehouse bins", icon: "◰", perm: "inventory.view", keywords: "storage location bin" },
+      { href: "inventory/in-transit", label: "Goods in transit", icon: "⇢", perm: "inventory.view" },
+    ],
+    planned: [
+      { label: "Inbound putaway tasks" }, { label: "Picking and packing" }, { label: "Handling units" },
+      { label: "Warehouse performance dashboard" },
+    ],
+  },
+  {
+    code: "PP", name: "Production Planning", icon: "⚙", summary: "Bills of materials, MRP, production orders and subcontracting.",
+    items: [
+      { href: "boms", label: "Bills of materials", icon: "❖", perm: "inventory.view", keywords: "bom multi level" },
+      { href: "mrp", label: "MRP planning", icon: "∑", perm: "inventory.view", keywords: "material requirements planning" },
+      { href: "production-orders", label: "Production orders", icon: "⚙", perm: "inventory.view", keywords: "work order manufacturing" },
+      { href: "job-work", label: "Job work & ITC-04", icon: "⇄", perm: "inventory.view", keywords: "subcontracting" },
+    ],
+    planned: [
+      { label: "Routings and work centres" }, { label: "Capacity planning" }, { label: "Production scheduling" },
+      { label: "Production confirmations, scrap and rework" }, { label: "Production variance" },
+    ],
+  },
+  { code: "MES", name: "Shop Floor (MES)", icon: "⛭", summary: "Work-order execution, OEE and downtime.", items: [],
+    planned: [{ label: "Shop-floor dashboard" }, { label: "Operator and shift tracking" }, { label: "OEE and downtime reasons" },
+      { label: "Machine data integration", note: "only from connected machines, never simulated" }] },
+  { code: "QM", name: "Quality", icon: "✓", summary: "Inspections, non-conformance and CAPA.", items: [],
+    planned: [{ label: "Inspection plans and lots" }, { label: "Incoming, in-process and final inspection" },
+      { label: "Non-conformance reports and CAPA" }, { label: "Calibration records" }] },
+  { code: "PM", name: "Plant Maintenance", icon: "⚒", summary: "Equipment, preventive and breakdown maintenance.", items: [],
+    planned: [{ label: "Equipment master and functional locations" }, { label: "Maintenance notifications and work orders" },
+      { label: "Preventive maintenance schedules" }, { label: "Spare parts and maintenance cost" }] },
+  { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.", items: [],
+    planned: [{ label: "Demand planning" }, { label: "Supplier collaboration" }, { label: "Lead-time monitoring" }, { label: "Sales and operations planning" }] },
+  {
+    code: "HR", name: "Human Resources", icon: "☻", summary: "Employees, leave and attendance, payroll and settlements.",
+    items: [
+      { href: "employees", label: "Employees", icon: "☻", perm: "hr.view", keywords: "staff departments designations" },
+      { href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" },
+      { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view", keywords: "salary payslip" },
+      { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view", keywords: "gratuity bonus leave encashment" },
+      { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
+    ],
+    planned: [{ label: "Shift rosters" }, { label: "Timesheets" }, { label: "Performance and training records" }],
+  },
+  { code: "PLM", name: "Engineering (PLM)", icon: "⌬", summary: "Product versions and engineering change control.", items: [],
+    planned: [{ label: "Engineering BOM and product versions" }, { label: "Engineering change requests and orders" }] },
+  {
+    code: "PS", name: "Projects", icon: "◫", summary: "Projects, milestones and project costing.",
+    items: [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs milestone" }],
+    planned: [{ label: "Work breakdown structure" }, { label: "Resource allocation and timesheets" }],
+  },
+  { code: "TM", name: "Logistics", icon: "⛟", summary: "Transport planning and freight.", items: [],
+    planned: [{ label: "Carrier management" }, { label: "Transport orders and route planning" }, { label: "Proof of delivery" }] },
+  {
+    code: "CRM", name: "Customer Service", icon: "★", summary: "Leads, follow-ups, service tickets and AMC.",
+    items: [
+      { href: "crm", label: "CRM leads", icon: "★", perm: "sales.view", keywords: "opportunity pipeline" },
+      { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view", keywords: "complaint warranty" },
+    ],
+    planned: [{ label: "Service contracts" }],
+  },
+  { code: "AI", name: "AI & Automation", icon: "✦", summary: "Assistant, forecasting and document extraction.", items: [],
+    planned: [{ label: "AI business assistant", note: "permission-aware; human approval for postings" },
+      { label: "Demand forecasting" }, { label: "Invoice and document extraction" }] },
+  {
+    code: "RPT", name: "Reports", icon: "☰", summary: "Financial statements, ledgers, aging, registers and variance reports.",
+    items: [
+      { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
+      { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
+      { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
+      { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
+      { href: "reports/cash-flow", label: "Cash flow", icon: "⇅", perm: "reports.view" },
+      { href: "reports/cost-centres", label: "Cost centre P&L", icon: "◎", perm: "reports.view" },
+      { href: "reports/consolidation", label: "Group consolidation", icon: "⊞", perm: "reports.view" },
+      { href: "reports/budget-vs-actual", label: "Budget vs actual", icon: "◩", perm: "budget.view" },
+      { href: "reports/supplier-aging", label: "Payables aging", icon: "⧗", perm: "purchase.view" },
+      { href: "reports/supplier-ledger", label: "Supplier ledger", icon: "▤", perm: "purchase.view" },
+      { href: "reports/grni", label: "Received not invoiced", icon: "⇄", perm: "purchase.view" },
+      { href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" },
+      { href: "reports/customer-aging", label: "Receivables aging", icon: "⧗", perm: "sales.view" },
+      { href: "reports/customer-ledger", label: "Customer ledger", icon: "▤", perm: "sales.view" },
+      { href: "reports/sales-register", label: "Sales register", icon: "☰", perm: "sales.view" },
+      { href: "reports/pending-orders", label: "Pending orders", icon: "⧖", perm: "sales.view" },
+      { href: "reports/interest-calculation", label: "Overdue interest", icon: "%", perm: "sales.view" },
+    ],
+    planned: [],
+  },
+  {
+    code: "ADM", name: "Administration", icon: "⚙", summary: "Company setup, users and roles, approvals, data exchange and audit.",
+    items: [
+      { href: "settings", label: "Company setup", icon: "⚙", perm: "company.view", keywords: "branches financial year number series" },
+      { href: "workflows", label: "Approval workflows", icon: "⇶", perm: "company.view", keywords: "approval matrix" },
+      { href: "import", label: "Bulk CSV import", icon: "⇪", perm: ["items.manage", "customers.manage", "suppliers.manage", "accounts.manage"] },
+      { href: "tally-xml", label: "Tally XML exchange", icon: "⇆", perm: ["reports.view", "items.manage", "customers.manage"] },
+      { href: "users", label: "Users & roles", icon: "👥", perm: "users.view", keywords: "permissions rbac" },
+      { href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" },
+    ],
+    planned: [{ label: "System health and backup status page" }, { label: "Module enable/disable per company" }],
+  },
+];
+
+export function allowed(perm: Perm | undefined, has: (p: string) => boolean): boolean {
+  if (!perm) return true;
+  return Array.isArray(perm) ? perm.some(has) : has(perm);
+}
+
+/** Modules with only the items this user may open; modules with nothing open are dropped. */
+export function visibleModules(has: (p: string) => boolean): ErpModule[] {
+  return MODULES.map((m) => ({ ...m, items: m.items.filter((i) => allowed(i.perm, has)) })).filter((m) => m.items.length > 0);
+}
+
+/** Longest catalogue href matching the current path, for breadcrumbs and active state. */
+export function locate(path: string): { module: ErpModule; item: ModuleItem } | null {
+  let best: { module: ErpModule; item: ModuleItem } | null = null;
+  for (const m of MODULES) for (const i of m.items) {
+    if (path === i.href || path.startsWith(i.href + "/")) {
+      if (!best || i.href.length > best.item.href.length) best = { module: m, item: i };
+    }
+  }
+  return best;
+}

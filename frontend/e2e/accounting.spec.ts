@@ -11,7 +11,7 @@ const nav = (page: Page, name: string) => page.getByRole("complementary").getByR
 async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto("/companies");

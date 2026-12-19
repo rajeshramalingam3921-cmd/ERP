@@ -15,7 +15,7 @@ test("attach, download, refuse a spoofed file and remove with a reason", async (
   test.setTimeout(120_000);
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto("/companies");
