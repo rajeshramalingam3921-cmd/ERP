@@ -69,8 +69,9 @@ export const MODULES: ErpModule[] = [
       { href: "supplier-payments", label: "Supplier payments", icon: "⇱", perm: "purchase.view", keywords: "vendor payment" },
       { href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view", keywords: "purchase return" },
       { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view", keywords: "freight duty" },
+      { href: "reports/supplier-scorecard", label: "Supplier evaluation", icon: "★", perm: "purchase.view", keywords: "vendor rating scorecard on time delivery quality" },
     ],
-    planned: [{ label: "Purchase contracts" }, { label: "Supplier evaluation scorecards" }],
+    planned: [{ label: "Purchase contracts" }],
   },
   {
     code: "SD", name: "Sales & Distribution", icon: "₹", summary: "Customers, pricing, quotations, orders, deliveries, invoicing, receipts and returns.",

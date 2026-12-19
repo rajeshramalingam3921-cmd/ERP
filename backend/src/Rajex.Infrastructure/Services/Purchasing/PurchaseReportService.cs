@@ -27,6 +27,11 @@ public record GrniRow(Guid GoodsReceiptId, string? GrnNumber, DateOnly ReceiptDa
     decimal UninvoicedQuantity, decimal UninvoicedAmount, int AgeDays);
 public record GrniReport(DateOnly AsOf, IReadOnlyList<GrniRow> Rows, decimal TotalUninvoiced, decimal LedgerBalance, decimal Difference);
 
+public record SupplierScoreRow(Guid SupplierId, string Code, string Name, int Orders, decimal OrderedValue, int Receipts, int ReceiptsWithDueDate,
+    int OnTimeReceipts, decimal? OnTimePercent, decimal? AverageLeadDays, decimal ReceivedValue, decimal ReturnedValue, decimal? ReturnPercent,
+    int IssueNotes, decimal? Score, string Grade);
+public record SupplierScorecard(DateOnly From, DateOnly To, IReadOnlyList<SupplierScoreRow> Rows, string Method);
+
 /// <summary>Payables and purchasing reports. Ledger figures come from posted journal lines, so they reconcile to the GL.</summary>
 public class PurchaseReportService(RajexDbContext db)
 {
@@ -176,5 +181,71 @@ public class PurchaseReportService(RajexDbContext db)
         var ledger = await LedgerRows(actor).Where(r => r.AccountSubtype == AccountSubtype.GrniClearing).SumAsync(r => r.Credit - r.Debit, ct);
         var total = rows.Sum(r => r.UninvoicedAmount);
         return new GrniReport(today, rows, total, ledger, ledger - total);
+    }
+
+    public const string ScorecardMethod =
+        "Score = 50% on-time delivery (receipts on or before the PO expected date) + 30% of (100% − returned value ÷ received value) + " +
+        "20% of (100% − price/shortage debit notes ÷ receipts). Receipts without an expected date count for lead time but not for on-time delivery. " +
+        "A supplier needs at least one posted receipt in the period to be scored. Grades: A ≥ 90, B ≥ 75, C ≥ 60, otherwise D.";
+
+    /// <summary>
+    /// Supplier evaluation from posted documents in the period: orders placed, goods receipts against their orders' expected dates,
+    /// purchase returns and price/shortage debit notes. Nothing is entered by hand, so the score can be traced to documents.
+    /// </summary>
+    public async Task<SupplierScorecard> SupplierScorecardAsync(Actor actor, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseView);
+        if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
+        var scope = actor.BranchScope;
+
+        var poQ = db.PurchaseOrders.AsNoTracking().Where(p => p.CompanyId == actor.CompanyId && p.OrderDate >= from && p.OrderDate <= to
+            && (p.Status == PurchaseOrderStatus.Approved || p.Status == PurchaseOrderStatus.Closed));
+        if (scope is not null) poQ = poQ.Where(p => scope.Contains(p.BranchId));
+        var orders = await poQ.GroupBy(p => p.SupplierId).Select(g => new { g.Key, Count = g.Count(), Value = g.Sum(p => p.TaxableAmount) })
+            .ToDictionaryAsync(x => x.Key, ct);
+
+        var grQ = db.GoodsReceipts.AsNoTracking().Where(g => g.CompanyId == actor.CompanyId && g.Status == ReceiptStatus.Posted
+            && g.ReceiptDate >= from && g.ReceiptDate <= to);
+        if (scope is not null) grQ = grQ.Where(g => scope.Contains(g.BranchId));
+        var receipts = await (from g in grQ
+                              join p in db.PurchaseOrders on g.PurchaseOrderId equals p.Id
+                              select new { g.SupplierId, g.ReceiptDate, p.OrderDate, p.ExpectedDate, g.TotalAmount }).ToListAsync(ct);
+
+        var dnQ = db.SupplierDebitNotes.AsNoTracking().Where(n => n.CompanyId == actor.CompanyId && n.Status == DebitNoteStatus.Posted
+            && n.NoteDate >= from && n.NoteDate <= to);
+        if (scope is not null) dnQ = dnQ.Where(n => scope.Contains(n.BranchId));
+        var notes = await dnQ.Select(n => new { n.SupplierId, n.Reason, n.TaxableAmount }).ToListAsync(ct);
+
+        var ids = orders.Keys.Concat(receipts.Select(r => r.SupplierId)).Concat(notes.Select(n => n.SupplierId)).Distinct().ToList();
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => ids.Contains(s.Id)).Select(s => new { s.Id, s.Code, s.Name }).ToListAsync(ct);
+
+        var rows = new List<SupplierScoreRow>();
+        foreach (var s in suppliers)
+        {
+            var o = orders.GetValueOrDefault(s.Id);
+            var rs = receipts.Where(r => r.SupplierId == s.Id).ToList();
+            var dated = rs.Where(r => r.ExpectedDate is not null).ToList();
+            var onTime = dated.Count(r => r.ReceiptDate <= r.ExpectedDate!.Value);
+            decimal? onTimePct = dated.Count == 0 ? null : Math.Round(100m * onTime / dated.Count, 1);
+            decimal? lead = rs.Count == 0 ? null : Math.Round((decimal)rs.Average(r => r.ReceiptDate.DayNumber - r.OrderDate.DayNumber), 1);
+            var received = rs.Sum(r => r.TotalAmount);
+            var returned = notes.Where(n => n.SupplierId == s.Id && n.Reason == DebitNoteReason.PurchaseReturn).Sum(n => n.TaxableAmount);
+            var issues = notes.Count(n => n.SupplierId == s.Id && (n.Reason == DebitNoteReason.PriceAdjustment || n.Reason == DebitNoteReason.Shortage));
+            decimal? returnPct = received == 0 ? null : Math.Round(100m * returned / received, 1);
+
+            decimal? score = null;
+            var grade = "Not rated";
+            if (rs.Count > 0)
+            {
+                var delivery = onTimePct ?? 100m; // no expected dates given: delivery cannot be late
+                var quality = 100m - Math.Clamp(returnPct ?? 0m, 0m, 100m);
+                var accuracy = 100m - Math.Clamp(100m * issues / rs.Count, 0m, 100m);
+                score = Math.Round(0.5m * delivery + 0.3m * quality + 0.2m * accuracy, 1);
+                grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : "D";
+            }
+            rows.Add(new SupplierScoreRow(s.Id, s.Code, s.Name, o?.Count ?? 0, o?.Value ?? 0, rs.Count, dated.Count, onTime, onTimePct, lead,
+                received, returned, returnPct, issues, score, grade));
+        }
+        return new SupplierScorecard(from, to, rows.OrderByDescending(r => r.Score ?? -1).ThenBy(r => r.Code).ToList(), ScorecardMethod);
     }
 }
