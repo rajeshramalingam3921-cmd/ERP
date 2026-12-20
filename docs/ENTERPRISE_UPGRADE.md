@@ -443,6 +443,13 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `P2Backflush`: adds `production_orders.backflushed` (default false); Down drops it. Verified up → down → up, no pending model changes.
 - **Tests**: `BackflushMrpTests` (permission, normal completion still needs issue, proportional issue 19.8 of 22, costs, WIP cleared, stock, retry, issued order cannot be backflushed, cancel reverses; three-level explosion with on-hand and released-order netting, released-order component demand, drivenBy, levels, loop refused, export); `Phase10TallySapTests`, `ProductionHoldTests` and engineering-change tests still pass; E2E `backflush-mrp.spec.ts`.
 
+### P2.1–P2.6 verification (run on 2026-12-20, local)
+- Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
+- `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).
+- Playwright: 58 passed, 1 skipped (SMTP), including the new `cash-book`, `payment-proposal`, `dunning`, `po-amendment`, `pick-pack` and `backflush-mrp` specs.
+- Migrations `P2PaymentProposals`, `P2Dunning`, `P2PoAmendments`, `P2PickPack`, `P2Backflush`: each verified up → down → up on a scratch database, with no pending model changes.
+- `tsc` and `next lint`: clean.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).
