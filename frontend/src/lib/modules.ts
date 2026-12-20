@@ -209,6 +209,7 @@ export const MODULES: ErpModule[] = [
     items: [
       { href: "reports/trial-balance", label: "Trial balance", icon: "⚖", perm: "reports.view" },
       { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
+      { href: "reports/cash-book", label: "Cash and bank book", icon: "₹", perm: "reports.view", keywords: "cash book bank book daybook receipts payments" },
       { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
       { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
       { href: "reports/cash-flow", label: "Cash flow", icon: "⇅", perm: "reports.view" },

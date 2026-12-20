@@ -14,6 +14,7 @@
 > - G4: supplier advance adjustment. **Correction to this audit:** it said every supplier payment must be allocated to invoices. That was wrong: a payment could already be posted with no or partial allocation, and the rest stayed on the supplier as an advance (see `SupplierPaymentService.PostCoreAsync`). The real gap was that such an advance could not be matched to a bill that arrived later. G4 adds that (adjust, reverse with reason), which closes P1-c except TDS on advances (see below).
 > - G5: maintenance spares. Stock issues (and returns) can be linked to a maintenance work order; the order shows the spares cost from the posted documents and cannot be cancelled while spares are booked to it. This closes P1-d, except a cost-centre dimension on the journal (the user still picks the debit ledger).
 > - G6: production orders can be put on hold (with a reason), resumed and rescheduled (with a reason, audited). A held order cannot issue materials, record shop-floor confirmations or complete, enforced by the API.
+> - P2.1: cash and bank book report (day-wise receipts, payments, running balance, particulars, negative-cash warning, export).
 
 ### How to read the status labels
 

@@ -432,3 +432,13 @@ export type UserSession = {
   id: string; client: "web" | "mobile"; deviceName: string; platform: string | null; appVersion: string | null;
   createdAt: string; lastSeenAt: string; lastIp: string | null; expiresAt: string; current: boolean;
 };
+
+export interface CashBookEntry {
+  journalId: string; number: string | null; narration: string; particulars: string; sourceType: string; sourceId: string | null;
+  receipt: number; payment: number; balance: number;
+}
+export interface CashBookDay { date: string; opening: number; receipts: number; payments: number; closing: number; entries: CashBookEntry[] }
+export interface CashBook {
+  accountId: string; code: string; name: string; subtype: string; from: string; to: string; openingBalance: number;
+  days: CashBookDay[]; totalReceipts: number; totalPayments: number; closingBalance: number; negativeDays: string[];
+}

@@ -30,6 +30,12 @@ public record BalanceSheet(DateOnly AsOf, Guid? BranchId, IReadOnlyList<Statemen
     IReadOnlyList<StatementLine> Equity, decimal RetainedProfitPriorYears, decimal ProfitCurrentYear,
     decimal TotalAssets, decimal TotalLiabilities, decimal TotalEquity, bool IsBalanced);
 
+public record CashBookEntry(Guid JournalId, string? Number, string Narration, string Particulars, string SourceType, Guid? SourceId,
+    decimal Receipt, decimal Payment, decimal Balance);
+public record CashBookDay(DateOnly Date, decimal Opening, decimal Receipts, decimal Payments, decimal Closing, IReadOnlyList<CashBookEntry> Entries);
+/// <summary>Day-wise book of one cash or bank account. For a cash account, days that close below zero are flagged (cash cannot be negative).</summary>
+public record CashBook(Guid AccountId, string Code, string Name, AccountSubtype Subtype, DateOnly From, DateOnly To, decimal OpeningBalance,
+    IReadOnlyList<CashBookDay> Days, decimal TotalReceipts, decimal TotalPayments, decimal ClosingBalance, IReadOnlyList<DateOnly> NegativeDays);
 public record MonthlyTrend(string Month, decimal Income, decimal Expenses);
 public record RecentJournal(Guid Id, string? Number, DateOnly Date, string Narration, JournalStatus Status, decimal Amount);
 public record Dashboard(DateOnly From, DateOnly To, decimal CashBalance, decimal BankBalance, decimal Receivables, decimal Payables,
@@ -169,6 +175,56 @@ public class ReportService(RajexDbContext db)
         var dr = totals?.Dr ?? 0; var cr = totals?.Cr ?? 0;
         return new AccountLedger(a.Id, a.Code, a.Name, a.Type, from, to, opening, entries, dr, cr, opening + sign * (dr - cr),
             page, pageSize, totalLines, totalPages, pageOpening, balance);
+    }
+
+    public const int CashBookMaxLines = 20_000;
+
+    /// <summary>
+    /// Cash or bank book: the account's posted lines grouped by day with the day's opening, receipts, payments and closing balance, and
+    /// for each entry the other accounts of its journal as particulars. Refused (never cut short) beyond <see cref="CashBookMaxLines"/>.
+    /// </summary>
+    public async Task<CashBook> CashBookAsync(Actor actor, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.ReportsView);
+        if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
+        if (to.DayNumber - from.DayNumber > 366) throw new BusinessRuleException("report.range", "Choose a period of up to a year.");
+        var a = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == accountId && x.CompanyId == actor.CompanyId, ct)
+            ?? throw new NotFoundException("Account not found.");
+        if (a.Subtype is not (AccountSubtype.Cash or AccountSubtype.Bank))
+            throw new BusinessRuleException("cash_book.account", $"{a.Code} {a.Name} is not a cash or bank account.");
+        var lines = LedgerLines(actor, branchId).Where(l => l.AccountId == accountId);
+        var opening = await (from l in lines join j in db.Journals on l.JournalId equals j.Id where j.JournalDate < @from select l.Debit - l.Credit).SumAsync(ct);
+        var period = LedgerPeriod(actor, accountId, from, to, branchId);
+        var count = await period.CountAsync(ct);
+        if (count > CashBookMaxLines)
+            throw new BusinessRuleException("report.too_large", $"The book has {count:N0} entries in the period; the limit is {CashBookMaxLines:N0}. Choose a shorter period.");
+        var rows = await period.ToListAsync(ct);
+
+        // Particulars: the other accounts on each journal (names, at most three, then "and N more").
+        var jids = rows.Select(r => r.Id).Distinct().ToList();
+        var others = await (from l in db.JournalLines join acc in db.Accounts on l.AccountId equals acc.Id
+                            where jids.Contains(l.JournalId) && l.AccountId != accountId
+                            select new { l.JournalId, acc.Name }).ToListAsync(ct);
+        var particulars = others.GroupBy(x => x.JournalId).ToDictionary(g => g.Key, g =>
+        {
+            var names = g.Select(x => x.Name).Distinct().ToList();
+            return names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} and {names.Count - 3} more";
+        });
+
+        var balance = opening;
+        var days = new List<CashBookDay>();
+        foreach (var day in rows.GroupBy(r => r.JournalDate))
+        {
+            var dayOpening = balance;
+            var entries = day.Select(r =>
+            {
+                balance += r.Debit - r.Credit;
+                return new CashBookEntry(r.Id, r.Number, r.Narration, particulars.GetValueOrDefault(r.Id, ""), r.SourceType, r.SourceId, r.Debit, r.Credit, balance);
+            }).ToList();
+            days.Add(new CashBookDay(day.Key, dayOpening, entries.Sum(e => e.Receipt), entries.Sum(e => e.Payment), balance, entries));
+        }
+        var negative = a.Subtype == AccountSubtype.Cash ? days.Where(d => d.Closing < 0).Select(d => d.Date).ToList() : [];
+        return new CashBook(a.Id, a.Code, a.Name, a.Subtype, from, to, opening, days, days.Sum(d => d.Receipts), days.Sum(d => d.Payments), balance, negative);
     }
 
     /// <summary>

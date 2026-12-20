@@ -380,6 +380,14 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `G6ProductionHold` adds five columns and the check; verified up → down → up with no pending model changes. Down drops them (hold state and reschedule count are lost; the audit log keeps the history).
 - **Tests**: `ProductionHoldTests` (draft cannot be held, date and reason checks, viewer refused, issue/confirm/complete blocked while held, reschedule while held, completed order refused, DB check, audit counts); E2E `production-hold.spec.ts`.
 
+### P2.1 Cash and bank book (Implemented)
+- **Report**: `GET reports/cash-book/{accountId}?from&to&branchId` (`reports.view`) for an account whose subtype is Cash or Bank (else `cash_book.account`). Opening balance from all posted lines before `from`; then each day with its opening, receipts (debits), payments (credits) and closing, and every voucher with a running balance. Particulars are the other accounts of the voucher (up to three names, then "and N more").
+- **Negative cash**: for Cash accounts, days that close below zero are listed in `negativeDays` and the screen warns. Bank accounts are not flagged (an overdraft can be legitimate).
+- **Limits**: up to 366 days (`report.range`) and 20,000 lines (`report.too_large`); refused, never cut short. CSV / Excel / PDF export with opening, day totals and closing rows.
+- **UI**: Reports → **Cash and bank book**; the account list offers only cash and bank ledgers.
+- **No schema change.**
+- **Tests**: `CashBookTests` (opening, day totals, running balance, particulars, negative day, bank book, period carry-forward, export, wrong account, range, permission); E2E `cash-book.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).
