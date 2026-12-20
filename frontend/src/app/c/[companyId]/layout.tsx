@@ -100,10 +100,10 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   const current = pathname.replace(`/c/${companyId}/`, "");
   const here = locate(current);
   const q = filter.trim().toLowerCase();
-  const navEntries: CommandEntry[] = modules.flatMap((m) =>
-    m.items.map((i) => ({ id: `nav-${i.href}`, section: m.name, label: i.label, href: i.href, perm: i.perm, keywords: `${m.code} ${i.keywords ?? ""}` }))
-  );
-  const isActive = (href: string) => here?.item.href === href;
+  const navEntries: CommandEntry[] = modules.flatMap((m) => m.sections.flatMap((s) =>
+    s.items.filter((i) => !i.alias).map((i) => ({ id: `nav-${i.href}`, section: m.name, label: i.label, href: i.href, perm: i.perm,
+      keywords: `${m.code} ${s.num} ${s.label} ${i.keywords ?? ""}` }))
+  ));
 
   return (
     <CompanyContext.Provider value={ctx}>
@@ -124,32 +124,47 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
           </div>
           <nav className="nav">
             {modules.map((m) => {
-              const items = q
-                ? m.items.filter((i) => `${i.label} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q))
-                : m.items;
-              if (!items.length) return null;
+              const match = (i: { label: string; keywords?: string }, sectionLabel: string) =>
+                `${i.label} ${sectionLabel} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q);
+              const sections = m.sections
+                .map((s) => ({ ...s, items: q ? s.items.filter((i) => match(i, s.label)) : s.items }))
+                .filter((s) => s.items.length > 0 || (!q && !collapsed && (s.planned?.length ?? 0) > 0));
+              if (!sections.some((s) => s.items.length > 0)) return null;
               const open = q !== "" || collapsed || !closedGroups.includes(m.code) || here?.module.code === m.code;
               const groupId = `nav-group-${m.code.replace(/\W/g, "")}`;
               return (
                 <div key={m.code} className="nav-group">
                   <button type="button" className="nav-section" aria-expanded={open} aria-controls={groupId} onClick={() => toggleGroup(m.code)}>
-                    <span className="nav-code" aria-hidden>{m.code}</span><span className="nav-section-name">{m.name}</span>
+                    <span className="nav-code" aria-hidden>{m.num}</span><span className="nav-section-name">{m.name}</span>
                     <span className="nav-caret" aria-hidden>{open ? "▾" : "▸"}</span>
                   </button>
                   {open && (
                     <div id={groupId}>
-                      {items.map((i) => (
-                        <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={isActive(i.href) ? "active" : ""}
-                          aria-current={isActive(i.href) ? "page" : undefined} title={collapsed ? i.label : undefined}>
-                          <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{i.label}</span>
-                        </Link>
+                      {sections.map((s) => (
+                        <div key={s.num || "overview"} className="nav-sub">
+                          {s.num && !collapsed && (
+                            <div className={`nav-sub-title ${s.items.length === 0 ? "nav-sub-planned" : ""}`}>
+                              <span className="nav-num">{s.num}</span> {s.label}
+                              {s.items.length === 0 && <span className="nav-planned-tag">Planned</span>}
+                            </div>
+                          )}
+                          {s.items.map((i) => {
+                            const active = here?.item === i;
+                            return (
+                              <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={active ? "active" : ""}
+                                aria-current={active ? "page" : undefined} title={collapsed ? `${s.num ? s.num + " " : ""}${i.label}` : undefined}>
+                                <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{i.label}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
                       ))}
                     </div>
                   )}
                 </div>
               );
             })}
-            {q && !modules.some((m) => m.items.some((i) => `${i.label} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q))) && (
+            {q && !modules.some((m) => m.sections.some((s) => s.items.some((i) => `${i.label} ${s.label} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q)))) && (
               <p className="muted small" style={{ padding: "8px 10px" }}>No menu items match “{filter}”.</p>
             )}
           </nav>
@@ -184,6 +199,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               <ol>
                 <li><Link href={`/c/${companyId}/dashboard`}>{ctx.company.name}</Link></li>
                 <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{here.module.name}</Link></li>
+                {here.section.num && <li><span>{here.section.num} {here.section.label}</span></li>}
                 <li>{current === here.item.href ? <span aria-current="page">{here.item.label}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{here.item.label}</Link>}</li>
                 {current !== here.item.href && <li><span aria-current="page">{current.endsWith("/new") ? "New" : "Details"}</span></li>}
               </ol>
