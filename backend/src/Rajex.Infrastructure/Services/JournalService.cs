@@ -9,7 +9,12 @@ using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Infrastructure.Services;
 
-public record JournalInput(Guid BranchId, DateOnly JournalDate, string Narration, string? Reference, JournalType Type, IReadOnlyList<JournalLineInput> Lines);
+public record JournalInput(Guid BranchId, DateOnly JournalDate, string Narration, string? Reference, JournalType Type, IReadOnlyList<JournalLineInput> Lines,
+    DateOnly? AutoReverseOn = null);
+public record AutoReversalRow(Guid JournalId, string? Number, Guid BranchId, DateOnly JournalDate, DateOnly AutoReverseOn, string Narration, decimal Amount, bool Due);
+public record AutoReversalDone(Guid JournalId, string? Number, Guid ReversalId, string? ReversalNumber, DateOnly ReversalDate);
+public record AutoReversalFailed(Guid JournalId, string? Number, DateOnly AutoReverseOn, string Code, string Message);
+public record AutoReversalRun(DateOnly AsOf, IReadOnlyList<AutoReversalDone> Reversed, IReadOnlyList<AutoReversalFailed> Failed);
 public record JournalFilter(JournalStatus? Status, Guid? BranchId, DateOnly? From, DateOnly? To, string? Search, Guid? AccountId);
 
 public record JournalCreateResult(Journal Journal, bool Replayed);
@@ -207,6 +212,50 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         return rev;
     }
 
+    // ------------------------------------------------------------------ accruals (auto-reversal)
+
+    /// <summary>Posted manual journals marked to reverse and not yet reversed; <c>Due</c> when the reversal date is on or before <paramref name="asOf"/>.</summary>
+    public async Task<IReadOnlyList<AutoReversalRow>> PendingAutoReversalsAsync(Actor actor, DateOnly asOf, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalView);
+        var q = db.Journals.AsNoTracking().Where(j => j.CompanyId == actor.CompanyId && j.Status == JournalStatus.Posted && j.AutoReverseOn != null
+            && j.SourceType == ManualSource);
+        if (actor.BranchScope is { } scope) q = q.Where(j => scope.Contains(j.BranchId));
+        return await q.OrderBy(j => j.AutoReverseOn).ThenBy(j => j.Number)
+            .Select(j => new AutoReversalRow(j.Id, j.Number, j.BranchId, j.JournalDate, j.AutoReverseOn!.Value, j.Narration, j.TotalDebit, j.AutoReverseOn <= asOf))
+            .Take(1000).ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Posts the reversal of every accrual due on or before <paramref name="asOf"/>, each dated on its own auto-reversal date and each in its own
+    /// transaction, so one closed period does not block the rest. Re-running is safe: a reversed journal is no longer pending.
+    /// </summary>
+    public async Task<AutoReversalRun> RunAutoReversalsAsync(Actor actor, DateOnly asOf, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.JournalReverse);
+        if (asOf > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
+            throw new BusinessRuleException("journal.auto_reverse_future", "Reversals can be run up to today only.");
+        var due = (await PendingAutoReversalsAsync(actor, asOf, ct)).Where(r => r.Due).ToList();
+        var done = new List<AutoReversalDone>();
+        var failed = new List<AutoReversalFailed>();
+        foreach (var r in due)
+        {
+            try
+            {
+                var rev = await ReverseAsync(actor, r.JournalId, r.AutoReverseOn, "Automatic reversal of accrual", ct);
+                done.Add(new AutoReversalDone(r.JournalId, r.Number, rev.Id, rev.Number, rev.JournalDate));
+            }
+            catch (BusinessRuleException ex)
+            {
+                db.ChangeTracker.Clear();
+                failed.Add(new AutoReversalFailed(r.JournalId, r.Number, r.AutoReverseOn, ex.Code, ex.Message));
+            }
+        }
+        audit.Add(actor.CompanyId, "journal.auto_reversal_run", nameof(Journal), null, new { asOf, reversed = done.Count, failed = failed.Count });
+        await db.SaveChangesAsync(ct);
+        return new AutoReversalRun(asOf, done, failed);
+    }
+
     /// <summary>
     /// Reverses a journal posted by a source document (GRN, supplier invoice, payment). The caller owns the transaction
     /// and has already checked the caller's permission on the source document.
@@ -329,6 +378,15 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
     private async Task ValidateInputAsync(Actor actor, JournalInput input, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(input.Narration)) throw new BusinessRuleException("journal.narration_required", "Narration is required.");
+        if (input.AutoReverseOn is { } rev)
+        {
+            if (input.Type != JournalType.Manual)
+                throw new BusinessRuleException("journal.auto_reverse_type", "Only manual journals can be set to reverse automatically.");
+            if (rev <= input.JournalDate)
+                throw new BusinessRuleException("journal.auto_reverse_date", "The auto-reversal date must be after the journal date.");
+            if (rev.DayNumber - input.JournalDate.DayNumber > 366)
+                throw new BusinessRuleException("journal.auto_reverse_date", "The auto-reversal date must be within a year of the journal date.");
+        }
         actor.RequireBranch(input.BranchId);
         JournalRules.ValidateLines(input.Lines);
         await ValidateReferencesAsync(actor.CompanyId, input.BranchId, input.Lines, ct);
@@ -420,6 +478,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         j.Narration = input.Narration.Trim();
         j.Reference = string.IsNullOrWhiteSpace(input.Reference) ? null : input.Reference.Trim();
         j.Type = input.Type;
+        j.AutoReverseOn = input.AutoReverseOn;
         AddLines(j, input.Lines);
     }
 

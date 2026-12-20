@@ -32,7 +32,7 @@ export type JournalLine = { id: string; lineNo: number; accountId: string; accou
 export type Journal = {
   id: string; number: string | null; branchId: string; branchCode: string; journalDate: string; type: JournalType; status: JournalStatus;
   narration: string; reference: string | null; sourceType: string; sourceId: string | null; totalDebit: number; totalCredit: number;
-  reversalOfId: string | null; reversedById: string | null; rejectionReason: string | null;
+  reversalOfId: string | null; reversedById: string | null; rejectionReason: string | null; autoReverseOn: string | null;
   createdBy: string | null; createdByName: string | null; createdAt: string; submittedBy: string | null; submittedAt: string | null;
   approvedBy: string | null; approvedByName: string | null; approvedAt: string | null; postedBy: string | null; postedByName: string | null; postedAt: string | null;
   lines: JournalLine[];
@@ -522,4 +522,11 @@ export interface FinancialRatios {
   from: string; to: string; branchId: string | null; ratios: FinancialRatio[];
   basis: { currentAssets: number; cashAndBank: number; inventory: number; receivables: number; currentLiabilities: number; payables: number; debt: number;
     equity: number; totalAssets: number; revenue: number; costOfGoodsSold: number; netProfit: number; creditPurchases: number; periodDays: number };
+}
+
+export interface AutoReversalRow { journalId: string; number: string | null; branchId: string; journalDate: string; autoReverseOn: string; narration: string; amount: number; due: boolean }
+export interface AutoReversalRun {
+  asOf: string;
+  reversed: { journalId: string; number: string | null; reversalId: string; reversalNumber: string | null; reversalDate: string }[];
+  failed: { journalId: string; number: string | null; autoReverseOn: string; code: string; message: string }[];
 }

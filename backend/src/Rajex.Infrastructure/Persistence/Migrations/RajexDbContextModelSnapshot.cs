@@ -429,6 +429,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("approved_by");
 
+                    b.Property<DateOnly?>("AutoReverseOn")
+                        .HasColumnType("date")
+                        .HasColumnName("auto_reverse_on");
+
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
@@ -571,6 +575,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.HasIndex("ReversedById")
                         .HasDatabaseName("ix_journals_reversed_by_id");
 
+                    b.HasIndex("CompanyId", "AutoReverseOn")
+                        .HasDatabaseName("ix_journals_pending_auto_reversal")
+                        .HasFilter("auto_reverse_on IS NOT NULL AND status = 'Posted'");
+
                     b.HasIndex("CompanyId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ix_journals_company_id_idempotency_key");
@@ -590,6 +598,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
                     b.ToTable("journals", null, t =>
                         {
+                            t.HasCheckConstraint("ck_journals_auto_reverse_after_date", "auto_reverse_on IS NULL OR auto_reverse_on > journal_date");
+
                             t.HasCheckConstraint("ck_journals_posted_balanced", "status NOT IN ('Posted','Reversed') OR (total_debit = total_credit AND total_debit > 0 AND number IS NOT NULL AND period_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_journals_totals_nonneg", "total_debit >= 0 AND total_credit >= 0");

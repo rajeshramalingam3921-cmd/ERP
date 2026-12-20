@@ -33,6 +33,7 @@ export const MODULES: ErpModule[] = [
     code: "FI/CO", name: "Finance & Controlling", icon: "≡", summary: "General ledger, banking, budgets, cost centres, period closing and financial statements.",
     items: [
       { href: "journals", label: "Journals", icon: "≡", perm: "journal.view", keywords: "jv journal entry gl" },
+      { href: "accruals", label: "Accruals", icon: "↺", perm: "journal.view", keywords: "accrual auto reversal reversing journal month end provision" },
       { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view", keywords: "coa ledger accounts gl" },
       { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view", keywords: "budget control" },
       { href: "profit-centres", label: "Profit centres", icon: "◎", perm: "accounts.view", keywords: "pca segment profitability responsibility" },

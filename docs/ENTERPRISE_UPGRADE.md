@@ -461,6 +461,15 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Known limits**: debtor days compare GST-inclusive receivables with GST-exclusive income (noted on the ratio); averages use closing balances, not average balances.
 - No schema change. **Tests**: `FinancialRatiosTests` (empty ledger all n/a, each ratio against hand-computed values, Financing loan as debt, range, permissions, export); E2E `financial-ratios.spec.ts`.
 
+### P2.9 Accruals with auto-reversal (Implemented)
+- A journal voucher (type Manual) can carry **Auto-reverse on** (`autoReverseOn`): after the journal date and within a year. Opening, system and reversal journals cannot. The date is fixed once the journal leaves draft (database guard `rajex_guard_journal_auto_reverse`) and checked by `ck_journals_auto_reverse_after_date`.
+- `GET journals/auto-reversals?asOf` (`journal.view`, branch scope): posted accruals not yet reversed, with `due` when the reversal date is on or before `asOf`.
+- `POST journals/auto-reversals/run {asOf}` (`journal.reverse`; `asOf` up to today): posts the reversal of each due accrual **dated on its own auto-reversal date**, each in its own transaction through the normal reversal path (open-period check, numbering, audit). One failure (e.g. a closed period) is reported with its code and does not stop the others; it stays pending. Re-running is safe — a reversed journal is no longer pending, and a concurrent reversal returns the existing one.
+- Deliberately **not** posted by a background job: a person with reversal rights runs it (human approval for postings). The run is audited (`journal.auto_reversal_run`).
+- **UI**: Finance → **Accruals** (pending list, Due/Scheduled, "Post due reversals", results with failures); journal form "Auto-reverse on"; journal page shows the scheduled reversal.
+- **Migration** `20261220070520_P2Accruals`: nullable `journals.auto_reverse_on`, partial index on pending accruals, check constraint and guard trigger. Rollback: `Down` drops the trigger, function, constraint, index and column (accrual dates are lost; posted journals and reversals are untouched). Verified up → down → up on a scratch database.
+- **Tests**: `AccrualTests` (date and type validation, due vs scheduled, closed period fails only that accrual, reversal dated on the accrual date, reopen and re-run, idempotent re-run, liability back to zero, permissions, future `asOf`); E2E `accruals.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

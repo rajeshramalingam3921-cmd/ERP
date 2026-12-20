@@ -22,6 +22,7 @@
 > - P2.6: backflush at production completion (components issued for good + scrap) and multi-level MRP with low-level codes, released-order component demand and loop checks on BOMs.
 > - P2.7: sales margin report by item, customer or invoice (dispatch cost pro rata, credit notes and returns netted, uncosted revenue separate).
 > - P2.8: financial ratios (liquidity, leverage, profitability, efficiency) from the ledger; n/a where a denominator is zero.
+> - P2.9: accruals — journal vouchers with an auto-reversal date; due reversals posted from Finance → Accruals by a person with reversal rights.
 
 ### How to read the status labels
 

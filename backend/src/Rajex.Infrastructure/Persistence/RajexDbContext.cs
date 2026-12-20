@@ -333,6 +333,9 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasIndex(x => new { x.CompanyId, x.JournalDate });
             e.HasIndex(x => new { x.CompanyId, x.Status });
             e.HasIndex(x => new { x.CompanyId, x.SourceType, x.SourceId });
+            e.HasIndex(x => new { x.CompanyId, x.AutoReverseOn }).HasDatabaseName("ix_journals_pending_auto_reversal")
+                .HasFilter("auto_reverse_on IS NOT NULL AND status = 'Posted'");
+            e.ToTable(t => t.HasCheckConstraint("ck_journals_auto_reverse_after_date", "auto_reverse_on IS NULL OR auto_reverse_on > journal_date"));
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<FinancialYear>().WithMany().HasForeignKey(x => x.FinancialYearId).OnDelete(DeleteBehavior.Restrict);
