@@ -40,7 +40,7 @@ public record MaintenanceReport(DateOnly From, DateOnly To, int OpenWorkOrders, 
 /// Plant maintenance: equipment, preventive plans with due dates, work orders (preventive, breakdown, corrective) and a reliability report.
 /// Work orders record downtime, labour hours and parts cost for reporting; spares leave stock through a stock issue linked to the order, which posts the cost.
 /// </summary>
-public class MaintenanceService(RajexDbContext db, PurchasingSupport support, AuditWriter audit)
+public class MaintenanceService(RajexDbContext db, PurchasingSupport support, AuditWriter audit, Inventory.MaterialReservationService materials)
 {
     public const string DocType = "MAINTENANCE_WO";
     public const string Method =
@@ -269,6 +269,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
         if (nums.Any(n => n < 0 || decimal.Round(n, 2) != n)) throw new BusinessRuleException("work_order.values", "Downtime, hours and cost must be zero or more with at most 2 decimals.");
         if (wo.Type == MaintenanceType.Breakdown && input.DowntimeMinutes == 0) throw new BusinessRuleException("work_order.downtime", "Record how long the equipment was down.");
         wo.Status = MaintenanceStatus.Completed; wo.CompletedDate = input.CompletedDate; wo.CompletedAt = DateTimeOffset.UtcNow; wo.StartedAt ??= wo.CompletedAt;
+        await materials.CloseForSourceAsync(wo.Id, "Work order completed", ct);
         wo.DowntimeMinutes = input.DowntimeMinutes; wo.LabourHours = input.LabourHours; wo.PartsCost = input.PartsCost;
         wo.WorkDone = PurchasingSupport.Clean(input.WorkDone, 2000) ?? throw new BusinessRuleException("work_order.work_done", "Record the work done.");
         wo.UpdatedAt = DateTimeOffset.UtcNow; wo.UpdatedBy = actor.UserId;
@@ -293,6 +294,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
                 && (a.Status == StockAdjustmentStatus.Posted || a.Status == StockAdjustmentStatus.PendingApproval), ct))
             throw new BusinessRuleException("work_order.spares", "Spares are issued to this work order; cancel those stock issues (or return the spares) first.");
         wo.Status = MaintenanceStatus.Cancelled; wo.CancelReason = PurchasingSupport.Clean(reason, 500) ?? throw new BusinessRuleException("work_order.reason_required", "Give a reason.");
+        await materials.CloseForSourceAsync(wo.Id, "Work order cancelled", ct);
         wo.UpdatedAt = DateTimeOffset.UtcNow; wo.UpdatedBy = actor.UserId;
         audit.Add(actor.CompanyId, "work_order.cancelled", nameof(MaintenanceWorkOrder), wo.Id, new { wo.Number, wo.CancelReason });
         await db.SaveChangesAsync(ct);

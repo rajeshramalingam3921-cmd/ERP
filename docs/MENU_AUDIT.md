@@ -29,6 +29,7 @@
 > - P2.13: standard costing — BOM/routing roll-up with cost basis per line, manual standards, release by a second person, purchase price and production variance report.
 > - P2.14: account (open-item) reconciliation — clear entries that net to zero on suspense / clearing / advance ledgers, open items with ageing, suggestions, undo.
 > - P2.15: requests for quotation — RFQ to several suppliers with printable copies, technical and price scoring, award with reason raising a draft order.
+> - P2.16: material reservation — released production orders and maintenance work orders hold branch stock (hard-reservation setting); issues, backflush and dispatch respect it.
 
 ### How to read the status labels
 
@@ -296,7 +297,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Equipment | `equipment` |  | `maintenance.view` | `…/equipment/page.tsx` | Screen + API, E2E-covered | 2 |
 | Maintenance plans | `maintenance-plans` |  | `maintenance.view` | `…/maintenance-plans/page.tsx` | Screen + API, E2E-covered | 1 |
 | Maintenance work orders | `maintenance-orders` | detail | `maintenance.view` | `…/maintenance-orders/page.tsx` | Screen + API, E2E-covered | 1 |
-| Spare-parts reservation against work orders | — |  | — | `modules.ts` | MISSING (listed as planned, no link) | 0 |
+| Spare-parts reservation against work orders | `maintenance-orders` | detail panel | `maintenance.manage` | `components/MaterialReservations.tsx` | IMPLEMENTED (P2.16), E2E-covered | 2 |
 | Counter-based (running hours) maintenance | — |  | — | `modules.ts` | MISSING (listed as planned, no link) | 0 |
 
 #### SCM Supply Chain
@@ -528,7 +529,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Stock overview and valuation | Stock valuation | EXISTING & VERIFIED | E2E p9-inventory | — | — |
 | Goods receipt and issue | GRN, deliveries, adjustments | EXISTING & VERIFIED | E2E inventory | — | — |
 | Transfers (warehouse / bin / branch) | Stock transfers, Goods in transit | EXISTING & VERIFIED | E2E inventory, p9-inventory | — | — |
-| Material reservation | Sales-order reservations | PARTIAL | `StockReservationService` (sales orders) | No reservation for production or maintenance | P2 |
+| Material reservation | Sales orders; production order and work order "Reserved stock" panels | IMPLEMENTED (P2.16) | `StockReservationService`, `MaterialReservationService`, issue/dispatch guards | Reservation per warehouse or batch (branch level only) | P2 |
 | Production issue and return | Production order detail | EXISTING & VERIFIED | `ManufacturingService`; T `Phase10TallySapTests` | — | — |
 | Batch / serial tracking | Batch expiry, Serial numbers | EXISTING & VERIFIED | `Item.TrackBatch`; E2E p9-inventory | Planned: cycle count of batch/serial items | P3 |
 | **Quality hold and quarantine** | — | **MISSING** | No blocked or quality stock status; `QualityService` has 0 stock calls | Quality-hold stock type, released or rejected by the usage decision | **P1** |
@@ -710,7 +711,7 @@ These are not counted as defects.
 13. Pick list / packing.
 14. Backflush.
 15. Multi-level BOM explosion in MRP.
-16. Production / maintenance material reservation.
+16. Production / maintenance material reservation. — done (P2.16)
 17. Genealogy report.
 18. Yield / WIP reports.
 19. Standard cost roll-up and variance. — done (P2.13)

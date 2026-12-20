@@ -62,6 +62,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<VendorReconciliation> VendorReconciliations => Set<VendorReconciliation>();
     public DbSet<GlClearing> GlClearings => Set<GlClearing>();
     public DbSet<Rfq> Rfqs => Set<Rfq>();
+    public DbSet<MaterialReservation> MaterialReservations => Set<MaterialReservation>();
     public DbSet<RfqSupplier> RfqSuppliers => Set<RfqSupplier>();
     public DbSet<GlClearingLine> GlClearingLines => Set<GlClearingLine>();
     public DbSet<StandardCost> StandardCosts => Set<StandardCost>();
@@ -1380,6 +1381,25 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Quantity).HasPrecision(18, 6);
             e.Property(x => x.UnitCost).HasPrecision(18, 4);
             e.Property(x => x.Amount).HasPrecision(18, 4);
+        });
+        m.Entity<MaterialReservation>(e =>
+        {
+            // One reservation row per order and item.
+            e.HasIndex(x => new { x.SourceId, x.ItemId }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.BranchId, x.ItemId }).HasFilter("status = 'Open'").HasDatabaseName("ix_material_reservations_open");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.SourceType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.SourceNumber).HasMaxLength(60);
+            e.Property(x => x.CloseReason).HasMaxLength(500);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.IssuedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.RequestedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_material_reservations",
+                "quantity >= 0 AND issued_quantity >= 0 AND requested_quantity >= 0 AND issued_quantity <= quantity AND (status = 'Open' OR closed_at IS NOT NULL)"));
         });
         m.Entity<Rfq>(e =>
         {

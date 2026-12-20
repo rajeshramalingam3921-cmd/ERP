@@ -162,8 +162,7 @@ export const MODULES: ErpModule[] = [
       { href: "maintenance-plans", label: "Maintenance plans", icon: "◷", perm: "maintenance.view", keywords: "preventive pm schedule interval" },
       { href: "maintenance-orders", label: "Maintenance work orders", icon: "≡", perm: "maintenance.view", keywords: "breakdown notification repair corrective" },
     ],
-    planned: [{ label: "Spare-parts reservation against work orders", note: "spares are issued today with a stock issue" },
-      { label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
+    planned: [{ label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
   { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.",
     items: [
       { href: "supply-chain", label: "Demand planning", icon: "⇶", perm: "inventory.view", keywords: "forecast safety stock reorder point" },

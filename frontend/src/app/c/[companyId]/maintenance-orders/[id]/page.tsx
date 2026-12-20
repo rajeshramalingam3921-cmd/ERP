@@ -9,6 +9,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import { MWO_STATUS, PRIORITY_TONE, type MaintenanceWorkOrder } from "@/lib/enterpriseP4Types";
 import type { Paged, StockAdjustment } from "@/lib/types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { MaterialReservations } from "@/components/MaterialReservations";
 
 export default function MaintenanceOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -77,6 +78,7 @@ export default function MaintenanceOrderPage() {
             ))}</tbody></table></div>}
         </div>
       </div>
+      <MaterialReservations kind="maintenance" sourceId={w.id} active={active} />
       <Modal title="Complete work order" open={done !== null} onClose={() => setDone(null)}
         footer={<><Button onClick={() => setDone(null)}>Back</Button><Button variant="primary" busy={act.busy} onClick={() => void complete()}>Complete</Button></>}>
         {done && <div className="stack"><Alert>{act.error}</Alert>

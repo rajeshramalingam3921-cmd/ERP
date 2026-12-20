@@ -113,6 +113,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
         services.AddScoped<Services.Manufacturing.StandardCostService>();
         services.AddScoped<GlClearingService>();
+        services.AddScoped<Services.Inventory.MaterialReservationService>();
         services.AddScoped<Services.Purchasing.RfqService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Quality.QualityService>();
