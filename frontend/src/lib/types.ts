@@ -562,3 +562,13 @@ export interface VendorReconciliation {
   onlyInStatement: number; onlyInLedger: number; amountDifferences: number; unexplained: number; lines: VendorStatementLine[]; unmatchedLedger: VendorLedgerEntry[];
 }
 export interface VendorReconciliationRow { id: string; number: string; supplierId: string; supplierName: string; fromDate: string; toDate: string; status: string; statementBalance: number }
+
+// P2.14 account (open-item) reconciliation
+export type GlOpenItem = { journalLineId: string; journalId: string; journalNumber: string | null; date: string; narration: string; reference: string | null;
+  description: string | null; debit: number; credit: number; ageDays: number; partyType: string | null; partyId: string | null };
+export type GlOpenItemsReport = { accountId: string; accountCode: string; accountName: string; asOf: string; balance: number; openDebit: number; openCredit: number;
+  clearedCount: number; ageing: { label: string; amount: number; count: number }[]; items: GlOpenItem[]; truncated: boolean };
+export type GlClearingSuggestion = { basis: "Reference" | "Amount"; label: string; amount: number; journalLineIds: string[] };
+export type GlClearing = { id: string; number: string; accountId: string; accountCode: string; accountName: string; clearingDate: string; status: "Active" | "Reversed";
+  amount: number; notes: string | null; createdAt: string; reversedAt: string | null; reversalReason: string | null;
+  lines: { journalLineId: string; journalId: string; journalNumber: string | null; date: string; narration: string; reference: string | null; debit: number; credit: number }[] };

@@ -513,6 +513,19 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `20261220075632_P2StandardCost`: two tables, unique released-standard index per item and date, checks, guard triggers. Rollback: `Down` drops triggers, functions and tables (standards only; stock and ledger untouched). Verified up → down → up on a scratch database; no pending model changes.
 - **Tests**: `StandardCostTests` (lot size and BOM checks, missing component cost blocks release, manual standard used by the roll-up, totals 27 + 70 + 3, self-release refused, release retry, duplicate date, released cannot be cancelled, database guard, production variance against actual, CSV export, permissions); E2E `standard-costs.spec.ts`.
 
+### P2.14 Account (open-item) reconciliation (Implemented)
+- `gl-clearings` (view `accounts.view` + `journal.view`; clear and undo `journal.post`). Covers the whole ledger, so branch-restricted users are refused (403). Idempotency-Key supported on clearing.
+- For balance-sheet ledgers such as suspense, clearing accounts, staff advances and deposits. Payables, receivables and bank ledgers are refused (`gl_clearing.account_subledger`); they have their own reconciliations. Income and expense ledgers are refused (`gl_clearing.account_pnl`).
+- **Open items** `GET gl-clearings/open-items?accountId&asOf[&format=csv|xlsx|pdf]`: posted entries on or before the date that are not in an active clearing dated on or before it, with age and ageing buckets (0–30, 31–60, 61–90, 91–180, over 180 days). The open items always sum to the account balance.
+- **Clear** `POST gl-clearings {accountId, clearingDate, journalLineIds, notes}`: at least two posted entries on that account that net exactly to zero, none already cleared (unique index on active lines), clearing date not before the latest entry and not in the future. Clearings of one account are serialised by a row lock. Numbered `GLC…`.
+- **Suggestions** `GET gl-clearings/suggestions`: same journal reference (ignoring case and punctuation) netting to zero, then debit/credit pairs of the same amount (same party preferred, closest date). Suggestions only; the user confirms each.
+- **Undo** `POST gl-clearings/{id}/reverse {reason}`: the clearing stays on record as reversed and its entries are open again.
+- **No posting**: a difference is settled by posting a normal journal and clearing it with the items it corrects.
+- **Database guards**: a clearing can only go Active → Reversed and is never deleted (`rajex_guard_gl_clearing`); reversing opens its lines in the same statement (`rajex_gl_clearing_reversed`); lines are added only to an active clearing and change only when it is reversed (`rajex_guard_gl_clearing_line`).
+- **UI**: Finance → **Account reconciliation** (account and date, balance, ageing, suggested clearings, tick-and-clear with the selected net, history with undo).
+- **Migration** `20261220102053_P2GlClearing`: two tables, indexes, checks and triggers. Rollback: `Down` drops triggers, functions and tables (clearing history only; journals untouched). Verified up → down → up on a scratch database; no pending model changes.
+- **Tests**: `GlClearingTests` (balance equals open items; subledger and P&L accounts refused; reference and amount suggestions; permission, unbalanced, date, too few lines and wrong account refused; idempotent retry; already cleared; as-of before the clearing; CSV; database guards; undo with reason reopens; audit); E2E `account-clearing.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

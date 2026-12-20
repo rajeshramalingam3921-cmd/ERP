@@ -306,6 +306,150 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Accounting.GlClearing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("ClearingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("clearing_date");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reversal_reason");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<Guid?>("ReversedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversed_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gl_clearings");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_gl_clearings_account_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gl_clearings_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gl_clearings_company_id_number");
+
+                    b.HasIndex("CompanyId", "AccountId", "ClearingDate")
+                        .HasDatabaseName("ix_gl_clearings_company_id_account_id_clearing_date");
+
+                    b.ToTable("gl_clearings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gl_clearings", "amount > 0 AND (status <> 'Reversed' OR (reversed_at IS NOT NULL AND reversed_by IS NOT NULL AND reversal_reason IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.GlClearingLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("ClearingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clearing_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("JournalLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_line_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gl_clearing_lines");
+
+                    b.HasIndex("ClearingId")
+                        .HasDatabaseName("ix_gl_clearing_lines_clearing_id");
+
+                    b.HasIndex("JournalLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gl_clearing_lines_active")
+                        .HasFilter("active");
+
+                    b.ToTable("gl_clearing_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gl_clearing_lines", "amount <> 0");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Accounting.InternalOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -18986,6 +19130,40 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_exchange_rates_companies_company_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Accounting.GlClearing", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gl_clearings_accounts_account_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gl_clearings_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.GlClearingLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.GlClearing", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ClearingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gl_clearing_lines_gl_clearings_clearing_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.JournalLine", null)
+                        .WithMany()
+                        .HasForeignKey("JournalLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gl_clearing_lines_journal_lines_journal_line_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Accounting.InternalOrder", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Company", null)
@@ -23619,6 +23797,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_document_approval_records_approval_workflows_workflow_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Accounting.GlClearing", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Accounting.Journal", b =>

@@ -60,6 +60,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
     public DbSet<VendorReconciliation> VendorReconciliations => Set<VendorReconciliation>();
+    public DbSet<GlClearing> GlClearings => Set<GlClearing>();
+    public DbSet<GlClearingLine> GlClearingLines => Set<GlClearingLine>();
     public DbSet<StandardCost> StandardCosts => Set<StandardCost>();
     public DbSet<StandardCostLine> StandardCostLines => Set<StandardCostLine>();
     public DbSet<VendorStatementLine> VendorStatementLines => Set<VendorStatementLine>();
@@ -1376,6 +1378,32 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Quantity).HasPrecision(18, 6);
             e.Property(x => x.UnitCost).HasPrecision(18, 4);
             e.Property(x => x.Amount).HasPrecision(18, 4);
+        });
+        m.Entity<GlClearing>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.AccountId, x.ClearingDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.ReversalReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ClearingId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_gl_clearings",
+                "amount > 0 AND (status <> 'Reversed' OR (reversed_at IS NOT NULL AND reversed_by IS NOT NULL AND reversal_reason IS NOT NULL))"));
+        });
+        m.Entity<GlClearingLine>(e =>
+        {
+            // A journal line is cleared at most once at a time.
+            e.HasIndex(x => x.JournalLineId).IsUnique().HasFilter("active").HasDatabaseName("ux_gl_clearing_lines_active");
+            e.HasIndex(x => x.ClearingId);
+            e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_gl_clearing_lines", "amount <> 0"));
         });
         m.Entity<VendorReconciliation>(e =>
         {

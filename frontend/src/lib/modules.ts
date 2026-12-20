@@ -34,6 +34,7 @@ export const MODULES: ErpModule[] = [
     items: [
       { href: "journals", label: "Journals", icon: "≡", perm: "journal.view", keywords: "jv journal entry gl" },
       { href: "accruals", label: "Accruals", icon: "↺", perm: "journal.view", keywords: "accrual auto reversal reversing journal month end provision" },
+      { href: "account-clearing", label: "Account reconciliation", icon: "⇋", perm: "journal.view", keywords: "open item clearing suspense advance gl account reconciliation match" },
       { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view", keywords: "coa ledger accounts gl" },
       { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view", keywords: "budget control" },
       { href: "profit-centres", label: "Profit centres", icon: "◎", perm: "accounts.view", keywords: "pca segment profitability responsibility" },

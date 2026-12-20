@@ -27,6 +27,7 @@
 > - P2.11: PF ECR / ESI return files from approved payroll via company-mapped components; missing UAN/IP listed as exceptions.
 > - P2.12: supplier statement reconciliation — bill-number and amount matching, explained difference, manual matching, frozen on completion.
 > - P2.13: standard costing — BOM/routing roll-up with cost basis per line, manual standards, release by a second person, purchase price and production variance report.
+> - P2.14: account (open-item) reconciliation — clear entries that net to zero on suspense / clearing / advance ledgers, open items with ageing, suggestions, undo.
 
 ### How to read the status labels
 
@@ -431,7 +432,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Chart of accounts | FI/CO → Chart of accounts | EXISTING & VERIFIED | FE `accounts`; DB `Accounts`; E2E accounting.spec | — | — |
 | Journals: approval, posting, reversal | FI/CO → Journals | EXISTING & VERIFIED | `JournalService`; DB guard triggers (`ledger_integrity`); T `JournalWorkflowTests`; E2E accounting.spec | — | — |
 | GL, trial balance | RPT → General ledger, Trial balance | EXISTING & VERIFIED | `ReportsController`; E2E accounting, p9-accounting | — | — |
-| Account reconciliation | — | PARTIAL | Only bank, GRNI and GST reconciliation exist | Generic open-item reconciliation of GL accounts | P2 |
+| Account reconciliation | Finance → Account reconciliation | IMPLEMENTED (P2.14) | Bank, GRNI and GST reconciliation, plus open-item clearing of balance-sheet ledgers | — | P2 |
 | Financial period management | Administration → Company setup (periods) | EXISTING & VERIFIED | Close/reopen endpoints (`CompaniesController.cs:110,113`); T `EnterpriseP3Tests`, `YearEndTests` | — | — |
 
 **Accounts payable**
@@ -719,7 +720,7 @@ These are not counted as defects.
 24. Rejection-rate report.
 25. Maintenance cost to GL.
 26. PF ECR / ESI export.
-27. Generic GL account reconciliation.
+27. Generic GL account reconciliation. — done (P2.14)
 
 **P3: enhancements**
 - Report builder
