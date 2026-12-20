@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Sales.DunningService>();
         services.AddScoped<Services.Purchasing.PurchaseOrderAmendmentService>();
         services.AddScoped<PurchaseReportService>();
+        services.AddScoped<Services.Purchasing.VendorReconciliationService>();
         services.AddScoped<SupplierDebitNoteService>();
         services.AddScoped<SupplierQuotationService>();
         services.AddScoped<Services.Banking.ContraVoucherService>();

@@ -58,6 +58,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
+    public DbSet<VendorReconciliation> VendorReconciliations => Set<VendorReconciliation>();
+    public DbSet<VendorStatementLine> VendorStatementLines => Set<VendorStatementLine>();
     public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
@@ -1338,6 +1340,32 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_asset_transactions",
                 "amount >= 0 AND opening_accumulated >= 0 AND opening_months_depreciated >= 0 AND ((status = 'Posted') = (decided_at IS NOT NULL) OR status IN ('Rejected', 'Cancelled'))"));
+        });
+        m.Entity<VendorReconciliation>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.ToDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ReconciliationId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_vendor_reconciliations",
+                "to_date >= from_date AND (status <> 'Completed' OR (completed_at IS NOT NULL AND completed_by IS NOT NULL))"));
+        });
+        m.Entity<VendorStatementLine>(e =>
+        {
+            e.HasIndex(x => new { x.ReconciliationId, x.LineNo }).IsUnique();
+            // One of our ledger entries answers at most one statement line in a reconciliation.
+            e.HasIndex(x => new { x.ReconciliationId, x.MatchedJournalLineId }).IsUnique().HasFilter("matched_journal_line_id IS NOT NULL");
+            e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.MatchedJournalLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Reference).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.ToTable(t => t.HasCheckConstraint("ck_vendor_statement_lines",
+                "debit >= 0 AND credit >= 0 AND (debit > 0) <> (credit > 0) AND (matched_journal_line_id IS NOT NULL OR NOT manual_match)"));
         });
         m.Entity<AssetVerification>(e =>
         {

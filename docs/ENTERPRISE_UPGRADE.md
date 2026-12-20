@@ -492,6 +492,16 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `20261220072526_P2StatutoryReturns`: `statutory_return_settings` (one row per company). Rollback: `Down` drops the table (mapping only). Verified up → down → up on a scratch database.
 - **Tests**: `StatutoryReturnTests` (kind validation, draft run refused, permissions incl. hr.personal, pension ceiling, missing UAN/IP exceptions, eligibility limit respected via payslips, exact ECR line, ESI CSV, audit); E2E `statutory-returns.spec.ts`.
 
+### P2.12 Supplier statement reconciliation (Implemented)
+- `vendor-reconciliations` (view `purchase.view`; create, edit, match, complete, cancel `purchase.invoice`). Covers the whole supplier ledger, so a branch-restricted user is refused (403). Idempotency-Key supported.
+- The supplier's statement (date, reference, description, debit = their bills, credit = our payments / their credit notes) and its closing balance are entered for a period of up to a year; the page accepts rows pasted from a spreadsheet (comma or tab, DD/MM/YYYY or ISO dates).
+- **Matching** against our payables-ledger entries for that supplier and period (all branches): (1) bill number — the statement reference against the supplier invoice number, ignoring case, punctuation and leading zeros (an amount difference is reported, not hidden); (2) same side and same amount within 7 days, closest date first. One entry answers one line (unique index). Users can pin or clear a match; pinned matches survive re-matching and an automatic match gives way to a pinned one.
+- **Explained difference**: statement balance − our closing = only in their statement − only in our books + amount differences + unexplained (in practice the opening-balance difference). Each part is shown.
+- **No posting**: corrections go through the normal bill, debit note or journal. Completing freezes the reconciliation and its lines (guards `rajex_guard_vendor_reconciliation`, `rajex_guard_vendor_statement_line`); never deleted. Create, update, complete and cancel are audited.
+- **UI**: Purchasing → **Supplier reconciliation** (paste statement, list) and the reconciliation page (summary, statement lines with match state and manual matching, our unmatched entries).
+- **Migration** `20261220073631_P2VendorReconciliation`: two tables, indexes, checks, guard triggers. Rollback: `Down` drops triggers, functions and tables (reconciliation history only; the ledger is untouched). Verified up → down → up on a scratch database.
+- **Tests**: `VendorReconciliationTests` (bill-number match across formats, amount difference, payment matched by amount and date, only-in-statement, only-in-ledger, zero unexplained, opening difference unexplained, side check on manual match, clear and pin, permissions, frozen once complete); E2E `vendor-reconciliation.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

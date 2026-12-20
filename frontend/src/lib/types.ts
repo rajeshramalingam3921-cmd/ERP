@@ -549,3 +549,16 @@ export interface AssetVerificationRow {
   id: string; number: string; branchId: string; branchName: string; verificationDate: string; location: string | null; status: AssetVerificationStatus;
   total: number; pending: number; notFound: number;
 }
+
+export type StatementMatch = "Matched" | "AmountDifference" | "OnlyInStatement";
+export interface VendorStatementLine {
+  id: string; lineNo: number; date: string; reference: string | null; description: string | null; debit: number; credit: number; match: StatementMatch;
+  journalLineId: string | null; journalNumber: string | null; ledgerDate: string | null; ledgerAmount: number | null; difference: number; manualMatch: boolean;
+}
+export interface VendorLedgerEntry { journalLineId: string; journalId: string; journalNumber: string | null; date: string; narration: string; documentNumber: string | null; debit: number; credit: number }
+export interface VendorReconciliation {
+  id: string; number: string; supplierId: string; supplierCode: string; supplierName: string; fromDate: string; toDate: string;
+  status: "Open" | "Completed" | "Cancelled"; notes: string | null; statementBalance: number; ledgerOpening: number; ledgerClosing: number; difference: number;
+  onlyInStatement: number; onlyInLedger: number; amountDifferences: number; unexplained: number; lines: VendorStatementLine[]; unmatchedLedger: VendorLedgerEntry[];
+}
+export interface VendorReconciliationRow { id: string; number: string; supplierId: string; supplierName: string; fromDate: string; toDate: string; status: string; statementBalance: number }
