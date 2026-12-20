@@ -443,6 +443,15 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `P2Backflush`: adds `production_orders.backflushed` (default false); Down drops it. Verified up → down → up, no pending model changes.
 - **Tests**: `BackflushMrpTests` (permission, normal completion still needs issue, proportional issue 19.8 of 22, costs, WIP cleared, stock, retry, issued order cannot be backflushed, cancel reverses; three-level explosion with on-hand and released-order netting, released-order component demand, drivenBy, levels, loop refused, export); `Phase10TallySapTests`, `ProductionHoldTests` and engineering-change tests still pass; E2E `backflush-mrp.spec.ts`.
 
+### P2.7 Sales margin report (Implemented)
+- `GET reports/sales-margin?from&to&branchId&groupBy=Item|Customer|Invoice&format` (`reports.view` **and** `inventory.view`, because stock cost is shown; up to a year; branch scope applied).
+- **Revenue** = taxable value of posted invoices in the period (GST excluded, as booked to income). **Cost** = dispatch cost of the delivery-challan line billed, pro rata to the quantity billed (`CostValue × billed / dispatched`). Posted credit notes (by note date) reduce revenue; sales returns also put their returned cost back; debit notes add revenue.
+- Lines with no stock cost (services, non-stock items) are reported as **uncosted revenue** and left out of margin % (margin % is on costed revenue only, `null` when there is none), so a service line never shows as a 100% margin.
+- Totals carry credit-note revenue and returned cost. CSV/Excel/PDF export.
+- **UI**: Reports → **Sales margin** (group by item / customer / invoice, totals, uncosted revenue).
+- **Not yet**: margin by salesperson or item group; landed-cost adjustments made after dispatch are not reflected in the dispatch cost.
+- No schema change. **Tests**: `SalesMarginTests` (pro-rata cost 6/10, return and credit note netting, service line uncosted, groupings, empty period, range, permissions, export); E2E `sales-margin.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

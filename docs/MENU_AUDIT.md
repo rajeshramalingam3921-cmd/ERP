@@ -20,6 +20,7 @@
 > - P2.4: purchase order amendments (quantities, rates, new lines, date, terms) with maker-checker approval, version numbers, history and database enforcement.
 > - P2.5: pick lists (bin-wise, picked in full) and packages for delivery challans, with dispatch blocked until picked and fully packed; Pick lists queue under Sales & Distribution.
 > - P2.6: backflush at production completion (components issued for good + scrap) and multi-level MRP with low-level codes, released-order component demand and loop checks on BOMs.
+> - P2.7: sales margin report by item, customer or invoice (dispatch cost pro rata, credit notes and returns netted, uncosted revenue separate).
 
 ### How to read the status labels
 

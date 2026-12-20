@@ -505,3 +505,12 @@ export interface DeliveryPacking {
   packages: DeliveryPackage[]; totalGrossWeightKg: number; readyToDispatch: boolean; blocker: string | null;
   lines: { deliveryLineId: string; lineNo: number; description: string; uom: string; quantity: number; isStock: boolean; pickedQuantity: number | null; packedQuantity: number }[];
 }
+
+export interface MarginRow {
+  key: string; code: string; name: string; quantity: number; revenue: number; cost: number; margin: number; marginPercent: number | null;
+  uncostedRevenue: number; lines: number;
+}
+export interface MarginReport {
+  from: string; to: string; branchId: string | null; groupBy: "Item" | "Customer" | "Invoice"; rows: MarginRow[]; revenue: number; cost: number; margin: number;
+  marginPercent: number | null; uncostedRevenue: number; creditNoteRevenue: number; returnedCost: number;
+}
