@@ -68,6 +68,9 @@ public static class Permissions
     public const string BudgetApprove = "budget.approve";
     public const string BankView = "bank.view";
     public const string BankReconcile = "bank.reconcile";
+    public const string EhsView = "ehs.view";
+    public const string EhsManage = "ehs.manage";
+    public const string EhsApprove = "ehs.approve";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -136,6 +139,9 @@ public static class Permissions
         [BudgetApprove] = "Approve or reject submitted budgets",
         [BankView] = "View bank statements and bank reconciliation",
         [BankReconcile] = "Import bank statements and match them with the bank ledgers",
+        [EhsView] = "View incidents (including injury details), permits to work, safety inspections and environmental readings",
+        [EhsManage] = "Report and investigate incidents, track EHS actions, request permits, record inspections and environmental readings",
+        [EhsApprove] = "Approve or reject permits to work raised by others and close investigated incidents",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -161,5 +167,7 @@ public static class Permissions
         ["Quality"] = [CompanyView, InventoryView, SuppliersView, PurchaseView, QualityView, QualityManage],
         ["Maintenance"] = [CompanyView, InventoryView, AssetsView, MaintenanceView, MaintenanceManage],
         ["Engineering"] = [CompanyView, InventoryView, PlmManage, PlmApprove],
+        ["EHS officer"] = [CompanyView, EhsView, EhsManage],
+        ["EHS manager"] = [CompanyView, EhsView, EhsManage, EhsApprove],
     };
 }

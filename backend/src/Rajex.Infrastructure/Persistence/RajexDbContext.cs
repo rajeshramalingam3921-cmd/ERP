@@ -1878,6 +1878,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
         Phase10Model.Configure(m);
         Phase11Model.Configure(m);
         Phase12Model.Configure(m);
+        EhsModel.Configure(m);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)
