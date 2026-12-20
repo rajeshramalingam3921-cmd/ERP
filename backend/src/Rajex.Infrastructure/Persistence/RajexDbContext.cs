@@ -7,6 +7,7 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Manufacturing;
 using Rajex.Domain.Organization;
 using Rajex.Domain.Planning;
 using Rajex.Domain.Purchasing;
@@ -59,6 +60,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
     public DbSet<VendorReconciliation> VendorReconciliations => Set<VendorReconciliation>();
+    public DbSet<StandardCost> StandardCosts => Set<StandardCost>();
+    public DbSet<StandardCostLine> StandardCostLines => Set<StandardCostLine>();
     public DbSet<VendorStatementLine> VendorStatementLines => Set<VendorStatementLine>();
     public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
@@ -1340,6 +1343,39 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_asset_transactions",
                 "amount >= 0 AND opening_accumulated >= 0 AND opening_months_depreciated >= 0 AND ((status = 'Posted') = (decided_at IS NOT NULL) OR status IN ('Rejected', 'Cancelled'))"));
+        });
+        m.Entity<StandardCost>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.ItemId, x.EffectiveFrom });
+            // One released standard per item and effective date.
+            e.HasIndex(x => new { x.ItemId, x.EffectiveFrom }).IsUnique().HasFilter("status = 'Released'").HasDatabaseName("ux_standard_costs_released");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Bom>().WithMany().HasForeignKey(x => x.BomId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.LotSize).HasPrecision(18, 3);
+            e.Property(x => x.MaterialCost).HasPrecision(18, 4);
+            e.Property(x => x.ConversionCost).HasPrecision(18, 4);
+            e.Property(x => x.OverheadCost).HasPrecision(18, 4);
+            e.Property(x => x.TotalCost).HasPrecision(18, 4);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.StandardCostId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_standard_costs",
+                "lot_size > 0 AND material_cost >= 0 AND conversion_cost >= 0 AND overhead_cost >= 0 AND total_cost >= 0"
+                + " AND (status <> 'Released' OR (released_at IS NOT NULL AND released_by IS NOT NULL))"));
+        });
+        m.Entity<StandardCostLine>(e =>
+        {
+            e.HasIndex(x => new { x.StandardCostId, x.LineNo }).IsUnique();
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ComponentItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WorkCentre>().WithMany().HasForeignKey(x => x.WorkCentreId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.Property(x => x.CostSource).HasMaxLength(20);
+            e.Property(x => x.Quantity).HasPrecision(18, 6);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.Amount).HasPrecision(18, 4);
         });
         m.Entity<VendorReconciliation>(e =>
         {

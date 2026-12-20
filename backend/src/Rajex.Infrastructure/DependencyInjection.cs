@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<CycleCountService>();
         services.AddScoped<Services.Sales.SalesContractService>();
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
+        services.AddScoped<Services.Manufacturing.StandardCostService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Quality.QualityService>();
         services.AddScoped<Services.Maintenance.MaintenanceService>();

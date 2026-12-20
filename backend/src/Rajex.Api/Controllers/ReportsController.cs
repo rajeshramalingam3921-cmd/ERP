@@ -8,7 +8,8 @@ namespace Rajex.Api.Controllers;
 /// <summary>Financial reports. Add ?format=csv, xlsx or pdf to download the report.</summary>
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/reports")]
-public class ReportsController(ReportService reports, MisService mis, SalesMarginService margins, FinancialRatiosService ratios) : ControllerBase
+public class ReportsController(ReportService reports, MisService mis, SalesMarginService margins, FinancialRatiosService ratios,
+    Rajex.Infrastructure.Services.Manufacturing.StandardCostService standards) : ControllerBase
 {
     private Actor Actor => HttpContext.GetActor();
 
@@ -60,6 +61,20 @@ public class ReportsController(ReportService reports, MisService mis, SalesMargi
                 .Concat(b.Days.SelectMany(d => d.Entries.Select(e => new object?[] { d.Date, e.Number ?? "", e.Particulars, e.Narration, e.Receipt, e.Payment, e.Balance })
                     .Append([d.Date, "", "Day total", "", d.Receipts, d.Payments, d.Closing])))
                 .Append([to, "", "Closing balance", "", b.TotalReceipts, b.TotalPayments, b.ClosingBalance]));
+    }
+
+    /// <summary>Purchase price and production variance against released standard costs.</summary>
+    [HttpGet("standard-cost-variance")]
+    public async Task<IActionResult> StandardCostVariance(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, string? format = null, CancellationToken ct = default)
+    {
+        var r = await standards.VarianceAsync(Actor, from, to, branchId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"standard-cost-variance_{from:yyyyMMdd}_{to:yyyyMMdd}", "Standard cost variance",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId),
+            ["Kind", "Code", "Name", "Quantity", "Actual", "Standard", "Variance", "Variance %"],
+            r.Rows.Select(x => new object?[] { x.Kind, x.ItemCode, x.ItemName, x.Quantity, x.ActualValue, x.StandardValue, x.Variance, x.VariancePercent })
+                .Append(["", "", "Purchase price variance", null, null, null, r.PurchasePriceVariance, null])
+                .Append(["", "", "Production variance", null, null, null, r.ProductionVariance, null]));
     }
 
     /// <summary>Gross margin on posted sales by item, customer or invoice.</summary>

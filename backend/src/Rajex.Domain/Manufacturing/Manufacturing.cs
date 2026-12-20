@@ -98,3 +98,51 @@ public class ProductionOrderComponent
     public List<string> SerialNos { get; set; } = [];
     public decimal ActualCost { get; set; }
 }
+
+public enum StandardCostStatus { Draft, Released, Cancelled }
+public enum StandardCostSource { RollUp, Manual }
+public enum StandardCostLineKind { Material, Operation, Overhead }
+
+/// <summary>
+/// A standard (planned) unit cost for an item from a date: a benchmark for price and production variances. It does not change how stock is
+/// valued (that stays at moving average). Prepared by one user — rolled up from the BOM and routing or entered by hand — and released by
+/// another; the released standard with the latest effective date on or before a day is the one that applies that day.
+/// </summary>
+public class StandardCost : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid ItemId { get; set; }
+    public Guid? BomId { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public StandardCostStatus Status { get; set; }
+    public StandardCostSource Source { get; set; }
+    /// <summary>Batch size the setup time is spread over (roll-up only).</summary>
+    public decimal LotSize { get; set; } = 1m;
+    public decimal MaterialCost { get; set; }
+    public decimal ConversionCost { get; set; }
+    public decimal OverheadCost { get; set; }
+    /// <summary>Per stock unit of the item.</summary>
+    public decimal TotalCost { get; set; }
+    public string? Notes { get; set; }
+    public Guid? ReleasedBy { get; set; }
+    public DateTimeOffset? ReleasedAt { get; set; }
+    public List<StandardCostLine> Lines { get; set; } = [];
+}
+
+/// <summary>One element of a rolled-up standard: a component (quantity per unit × unit cost, with where that cost came from), an operation
+/// (minutes per unit × work-centre rate) or the BOM's overhead.</summary>
+public class StandardCostLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid StandardCostId { get; set; }
+    public int LineNo { get; set; }
+    public StandardCostLineKind Kind { get; set; }
+    public Guid? ComponentItemId { get; set; }
+    public Guid? WorkCentreId { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal UnitCost { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>Standard, RollUp, MovingAverage, LastReceipt, Rate or None (no cost found — blocks release).</summary>
+    public string CostSource { get; set; } = "";
+}
