@@ -14,6 +14,12 @@
 > - G4: supplier advance adjustment. **Correction to this audit:** it said every supplier payment must be allocated to invoices. That was wrong: a payment could already be posted with no or partial allocation, and the rest stayed on the supplier as an advance (see `SupplierPaymentService.PostCoreAsync`). The real gap was that such an advance could not be matched to a bill that arrived later. G4 adds that (adjust, reverse with reason), which closes P1-c except TDS on advances (see below).
 > - G5: maintenance spares. Stock issues (and returns) can be linked to a maintenance work order; the order shows the spares cost from the posted documents and cannot be cancelled while spares are booked to it. This closes P1-d, except a cost-centre dimension on the journal (the user still picks the debit ledger).
 > - G6: production orders can be put on hold (with a reason), resumed and rescheduled (with a reason, audited). A held order cannot issue materials, record shop-floor confirmations or complete, enforced by the API.
+> - P2.1: cash and bank book report (day-wise receipts, payments, running balance, particulars, negative-cash warning, export).
+> - P2.2: payment proposal (due list → proposal → one approval → execution into one posted payment per supplier, exactly once).
+> - P2.3: dunning (escalating reminders with a printable letter, interval and promise-to-pay holds) and a collection follow-up log.
+> - P2.4: purchase order amendments (quantities, rates, new lines, date, terms) with maker-checker approval, version numbers, history and database enforcement.
+> - P2.5: pick lists (bin-wise, picked in full) and packages for delivery challans, with dispatch blocked until picked and fully packed; Pick lists queue under Sales & Distribution.
+> - P2.6: backflush at production completion (components issued for good + scrap) and multi-level MRP with low-level codes, released-order component demand and loop checks on BOMs.
 
 ### How to read the status labels
 

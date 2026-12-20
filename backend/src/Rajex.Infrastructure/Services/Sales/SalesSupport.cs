@@ -186,6 +186,7 @@ public class SalesSupport(RajexDbContext db, PurchasingSupport purchasing, Inven
         "sales_invoices" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM sales_invoices WHERE id = {id} FOR UPDATE", ct),
         "customer_receipts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM customer_receipts WHERE id = {id} FOR UPDATE", ct),
         "customer_notes" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM customer_notes WHERE id = {id} FOR UPDATE", ct),
+        "dunning_notices" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM dunning_notices WHERE id = {id} FOR UPDATE", ct),
         "customers" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM customers WHERE id = {id} FOR UPDATE", ct),
         "sales_contracts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM sales_contracts WHERE id = {id} FOR UPDATE", ct),
         _ => throw new ArgumentOutOfRangeException(nameof(table)),

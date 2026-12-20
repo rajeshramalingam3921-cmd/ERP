@@ -43,6 +43,9 @@ public static class DependencyInjection
         services.AddScoped<GoodsReceiptService>();
         services.AddScoped<SupplierInvoiceService>();
         services.AddScoped<SupplierPaymentService>();
+        services.AddScoped<Services.Purchasing.PaymentProposalService>();
+        services.AddScoped<Services.Sales.DunningService>();
+        services.AddScoped<Services.Purchasing.PurchaseOrderAmendmentService>();
         services.AddScoped<PurchaseReportService>();
         services.AddScoped<SupplierDebitNoteService>();
         services.AddScoped<SupplierQuotationService>();
@@ -53,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<QuotationService>();
         services.AddScoped<SalesOrderService>();
         services.AddScoped<DeliveryService>();
+        services.AddScoped<PickingService>();
         services.AddScoped<SalesInvoiceService>();
         services.AddScoped<CustomerReceiptService>();
         services.AddScoped<CustomerNoteService>();

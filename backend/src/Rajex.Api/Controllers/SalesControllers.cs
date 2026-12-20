@@ -108,7 +108,7 @@ public class SalesOrdersController(SalesOrderService svc, Rajex.Infrastructure.D
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/deliveries")]
-public class DeliveriesController(DeliveryService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
+public class DeliveriesController(DeliveryService svc, PickingService picking, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
@@ -135,6 +135,33 @@ public class DeliveriesController(DeliveryService svc, Rajex.Infrastructure.Docu
     [HttpPost("{id:guid}/dispatch")] public Task<DeliveryView> Dispatch(Guid companyId, Guid id, CancellationToken ct) => svc.DispatchAsync(Actor, id, ct);
     [HttpPost("{id:guid}/confirm")] public Task<DeliveryView> Confirm(Guid companyId, Guid id, ConfirmDeliveryBody b, CancellationToken ct) => svc.ConfirmAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/cancel")] public Task<DeliveryView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+
+    /// <summary>Pick list, packages and what is left to pick and pack for one delivery.</summary>
+    [HttpGet("{id:guid}/packing")] public Task<PackingView> Packing(Guid companyId, Guid id, CancellationToken ct) => picking.GetAsync(Actor, id, ct);
+
+    [HttpPost("{id:guid}/pick-list")]
+    public async Task<ActionResult<PickListView>> CreatePickList(Guid companyId, Guid id, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await picking.CreatePickListAsync(Actor, id, Key(key), ct);
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("{id:guid}/packages")]
+    public Task<PackingView> AddPackage(Guid companyId, Guid id, PackageInput b, CancellationToken ct) => picking.AddPackageAsync(Actor, id, b, ct);
+
+    [HttpDelete("{id:guid}/packages/{packageId:guid}")]
+    public Task<PackingView> RemovePackage(Guid companyId, Guid id, Guid packageId, CancellationToken ct) => picking.RemovePackageAsync(Actor, id, packageId, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/pick-lists")]
+public class PickListsController(PickingService svc) : PurchasingControllerBase
+{
+    /// <summary>Open pick lists (the store's queue), or those of one status.</summary>
+    [HttpGet] public Task<List<PickListView>> List(Guid companyId, [FromQuery] PickListStatus? status, CancellationToken ct) => svc.ListAsync(Actor, status, ct);
+    [HttpGet("{id:guid}")] public Task<PickListView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetPickListAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/confirm")] public Task<PickListView> Confirm(Guid companyId, Guid id, PickConfirmBody b, CancellationToken ct) => svc.ConfirmPickAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<PickListView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelPickListAsync(Actor, id, b.Reason, ct);
 }
 
 [ApiController, Authorize, CompanyAccess]
@@ -289,4 +316,37 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
                 x.PendingInvoiceValue })
              .Append(["", null, null, "", "TOTAL", "", "", "", "", "", "", "", "", r.TotalPendingDeliveryValue, r.TotalPendingInvoiceValue]));
     }
+}
+
+/// <summary>Dunning (payment reminders) and collection follow-up notes.</summary>
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/dunning")]
+public class DunningController(DunningService svc) : PurchasingControllerBase
+{
+    [HttpGet("candidates")]
+    public Task<List<DunningCandidate>> Candidates(Guid companyId, [FromQuery] DateOnly asOf, [FromQuery] Guid? branchId, [FromQuery] int minDaysOverdue = 1,
+        [FromQuery] int intervalDays = 7, CancellationToken ct = default) => svc.CandidatesAsync(Actor, asOf, branchId, minDaysOverdue, intervalDays, ct);
+
+    [HttpPost("runs")]
+    public Task<DunningRunResult> Run(Guid companyId, DunningRunInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct) =>
+        svc.RunAsync(Actor, b, Key(key), ct);
+
+    [HttpGet("notices")]
+    public Task<Paged<DunningNoticeView>> Notices(Guid companyId, [FromQuery] Guid? customerId, [FromQuery] DunningNoticeStatus? status,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
+        svc.ListAsync(Actor, customerId, status, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("notices/{id:guid}")]
+    public Task<DunningNoticeView> Notice(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost("notices/{id:guid}/cancel")]
+    public Task<DunningNoticeView> Cancel(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+
+    [HttpGet("customers/{customerId:guid}")]
+    public Task<CustomerCollectionView> Customer(Guid companyId, Guid customerId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
+        svc.CustomerAsync(Actor, customerId, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+
+    [HttpPost("customers/{customerId:guid}/notes")]
+    public async Task<ActionResult<CollectionNoteView>> AddNote(Guid companyId, Guid customerId, CollectionNoteInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await svc.AddNoteAsync(Actor, customerId, b, ct));
 }

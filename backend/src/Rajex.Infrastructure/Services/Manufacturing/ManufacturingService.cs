@@ -31,7 +31,8 @@ public record IssueMaterialsInput(DateOnly? IssueDate = null, List<IssueComponen
 
 public record CompleteProductionInput(DateOnly CompletionDate, [Range(0.001, 999999999)] decimal CompletedQuantity,
     [Range(0, 999999999)] decimal ScrapQuantity = 0m, decimal? OverheadCost = null, Guid? OverheadAccountId = null,
-    [MaxLength(40)] string? FinishedBatchNo = null, DateOnly? FinishedExpiryDate = null, List<string>? FinishedSerialNos = null);
+    [MaxLength(40)] string? FinishedBatchNo = null, DateOnly? FinishedExpiryDate = null, List<string>? FinishedSerialNos = null,
+    bool Backflush = false);
 
 public record ProductionOrderComponentView(Guid Id, int LineNo, Guid ComponentItemId, string ComponentCode, string ComponentName, string Uom,
     decimal PlannedQuantity, decimal IssuedQuantity, string? BatchNo, IReadOnlyList<string> SerialNos, decimal ActualCost);
@@ -42,13 +43,14 @@ public record ProductionOrderView(Guid Id, string? Number, Guid BranchId, Guid B
     string? FinishedBatchNo, DateOnly? FinishedExpiryDate, IReadOnlyList<string> FinishedSerialNos,
     ProductionOrderStatus Status, Guid? IssueJournalId, Guid? CompletionJournalId, string? Notes, DateTimeOffset CreatedAt,
     IReadOnlyList<ProductionOrderComponentView> Components,
-    bool OnHold = false, string? HoldReason = null, DateTimeOffset? HeldAt = null, int RescheduleCount = 0);
+    bool OnHold = false, string? HoldReason = null, DateTimeOffset? HeldAt = null, int RescheduleCount = 0, bool Backflushed = false);
 public record RescheduleInput(DateOnly PlannedDate, [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(500)] string Reason);
 
 public record MrpRequirementRow(Guid ItemId, string ItemCode, string ItemName, string Uom, bool HasBom, string? BomCode,
     decimal SalesDemand, decimal BomComponentDemand, decimal ReorderTarget, decimal GrossRequirement,
-    decimal OnHand, decimal OnOrderPurchase, decimal OnOrderProduction, decimal NetShortage, string SuggestedAction);
-public record MrpReport(DateOnly AsOf, int ShortageCount, IReadOnlyList<MrpRequirementRow> Rows);
+    decimal OnHand, decimal OnOrderPurchase, decimal OnOrderProduction, decimal NetShortage, string SuggestedAction,
+    int Level = 0, decimal ProductionComponentDemand = 0, IReadOnlyList<string>? DrivenBy = null);
+public record MrpReport(DateOnly AsOf, int ShortageCount, IReadOnlyList<MrpRequirementRow> Rows, int Levels = 1, bool LevelsCapped = false);
 
 /// <summary>
 /// SAP PP-style Manufacturing: Bills of Materials, Production Orders with WIP ledger accounting (1148) integrated
@@ -104,6 +106,13 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             if (l.Quantity <= 0) throw new BusinessRuleException("bom.qty", "Component quantity must be positive.");
             if (l.ScrapPercent is < 0 or >= 100) throw new BusinessRuleException("bom.scrap", "Scrap % must be between 0 and 99.99.");
         }
+        // Multi-level: no component may (through its own BOMs, at any depth) need the finished item again.
+        var graph = (await db.Boms.AsNoTracking().Where(b => b.CompanyId == actor.CompanyId && b.IsActive && b.Id != id)
+                .SelectMany(b => b.Lines.Select(l => new { b.FinishedItemId, l.ComponentItemId })).ToListAsync(ct))
+            .GroupBy(x => x.FinishedItemId).ToDictionary(g => g.Key, g => g.Select(x => x.ComponentItemId).ToHashSet());
+        if (input.IsActive && LeadsTo(graph, input.Lines.Select(l => l.ComponentItemId), input.FinishedItemId) is { } loopVia)
+            throw new BusinessRuleException("bom.circular",
+                $"This BOM would make {fg.Code} a component of itself through {(itemMap.TryGetValue(loopVia, out var lv) ? lv.Code : "another BOM")}.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await db.Boms.AnyAsync(b => b.CompanyId == actor.CompanyId && b.Code == code && b.Id != id, ct))
@@ -273,9 +282,21 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         RequireNotHeld(o);
         if (o.Status != ProductionOrderStatus.Released) throw new BusinessRuleException("production.state", $"Only released orders can issue materials (current: {o.Status}).");
 
-        var issueDate = input?.IssueDate ?? o.OrderDate;
-        var overrides = (input?.Overrides ?? []).ToDictionary(x => x.ComponentId);
-        await stock.LockAsync(actor.CompanyId, actor.UserId, o.Components.Select(c => (c.ComponentItemId, o.SourceWarehouseId)), ct);
+        await IssueCoreAsync(actor, o, input?.IssueDate ?? o.OrderDate, input?.Overrides, 1m, ct);
+
+        o.Status = ProductionOrderStatus.InProgress;
+        audit.Add(actor.CompanyId, "production_order.materials_issued", nameof(ProductionOrder), o.Id, new { o.Number, o.ActualMaterialCost });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
+    /// <summary>Issues the components into WIP (Dr WIP / Cr raw-material inventory) at <paramref name="factor"/> × planned quantity.</summary>
+    private async Task IssueCoreAsync(Actor actor, ProductionOrder o, DateOnly issueDate, List<IssueComponentOverride>? overridesIn, decimal factor, CancellationToken ct,
+        bool locked = false)
+    {
+        var overrides = (overridesIn ?? []).ToDictionary(x => x.ComponentId);
+        if (!locked) await stock.LockAsync(actor.CompanyId, actor.UserId, o.Components.Select(c => (c.ComponentItemId, o.SourceWarehouseId)), ct);
 
         var src = new StockSource(IssueSource, o.Id, o.Number, o.BranchId, issueDate);
         var invCredits = new Dictionary<Guid, decimal>();
@@ -286,9 +307,12 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             overrides.TryGetValue(c.Id, out var ov);
             var batch = ov?.BatchNo ?? c.BatchNo;
             var serials = ov?.SerialNos ?? c.SerialNos;
-            var moves = await stock.IssueAsync(src, new StockOut(c.ComponentItemId, o.SourceWarehouseId, c.PlannedQuantity, batch, c.Id, AllowExpired: false, Serials: serials), ct);
+            // Backflush issues what the output actually consumed: the planned quantity scaled by (completed + scrap) / planned output.
+            var qty = factor == 1m ? c.PlannedQuantity : Math.Round(c.PlannedQuantity * factor, 3, MidpointRounding.AwayFromZero);
+            if (qty <= 0) continue;
+            var moves = await stock.IssueAsync(src, new StockOut(c.ComponentItemId, o.SourceWarehouseId, qty, batch, c.Id, AllowExpired: false, Serials: serials), ct);
             var cost = -moves.Sum(m => m.Value);
-            c.IssuedQuantity = c.PlannedQuantity;
+            c.IssuedQuantity = qty;
             c.BatchNo = batch;
             if (serials is { Count: > 0 }) c.SerialNos = serials.ToList();
             c.ActualCost = cost;
@@ -303,18 +327,12 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         if (totalMatCost > 0)
         {
             var wipAccount = await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.WorkInProgress, ct);
-            var jLines = new List<JournalLineInput> { new(wipAccount, totalMatCost, 0, $"Materials issued for {o.Number}") };
+            var jLines = new List<JournalLineInput> { new(wipAccount, totalMatCost, 0, $"{(factor == 1m ? "Materials issued for" : "Materials backflushed for")} {o.Number}") };
             foreach (var (accId, amt) in invCredits.Where(kv => kv.Value > 0))
                 jLines.Add(new(accId, 0, amt, $"Raw materials consumed by {o.Number}"));
             var j = await journals.PostSystemJournalAsync(actor, o.BranchId, issueDate, $"Material issue for production order {o.Number}", o.Number, IssueSource, o.Id, jLines, ct);
             o.IssueJournalId = j.Id;
         }
-
-        o.Status = ProductionOrderStatus.InProgress;
-        audit.Add(actor.CompanyId, "production_order.materials_issued", nameof(ProductionOrder), o.Id, new { o.Number, o.ActualMaterialCost });
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
     }
 
     /// <summary>Receives finished goods into TargetWarehouse: Dr Finished Goods Inventory / Cr 1148 WIP (+ Cr Overhead).</summary>
@@ -324,9 +342,26 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var o = await LockOrderAsync(actor, id, ct);
         if (o.Status == ProductionOrderStatus.Completed) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
-        if (o.Status != ProductionOrderStatus.InProgress) throw new BusinessRuleException("production.state", $"Issue materials before completing (current: {o.Status}).");
         RequireNotHeld(o);
         if (input.CompletedQuantity <= 0) throw new BusinessRuleException("production.completed_qty", "Completed quantity must be positive.");
+        if (input.ScrapQuantity < 0) throw new BusinessRuleException("production.scrap_qty", "Scrap quantity cannot be negative.");
+        if (input.Backflush)
+        {
+            // Backflush: a released order is completed in one step; its components are issued automatically for what was produced.
+            if (o.Status != ProductionOrderStatus.Released)
+                throw new BusinessRuleException("production.backflush_state", $"Only a released order whose materials have not been issued can be backflushed (current: {o.Status}).");
+            if (input.CompletionDate < o.OrderDate) throw new BusinessRuleException("production.dates", "The completion date cannot be before the order date.");
+            var serialItems = await db.Items.AsNoTracking().Where(i => o.Components.Select(c => c.ComponentItemId).Contains(i.Id) && i.TrackSerial).Select(i => i.Code).ToListAsync(ct);
+            if (serialItems.Count > 0)
+                throw new BusinessRuleException("production.backflush_serial", $"Serial-tracked components ({string.Join(", ", serialItems)}) must be issued with their serial numbers, not backflushed.");
+            // Stock is locked once for the components and the finished item.
+            await stock.LockAsync(actor.CompanyId, actor.UserId,
+                o.Components.Select(c => (c.ComponentItemId, o.SourceWarehouseId)).Append((o.FinishedItemId, o.TargetWarehouseId)), ct);
+            await IssueCoreAsync(actor, o, input.CompletionDate, null, (input.CompletedQuantity + input.ScrapQuantity) / o.PlannedQuantity, ct, locked: true);
+            o.Backflushed = true;
+            audit.Add(actor.CompanyId, "production_order.backflushed", nameof(ProductionOrder), o.Id, new { o.Number, o.ActualMaterialCost });
+        }
+        else if (o.Status != ProductionOrderStatus.InProgress) throw new BusinessRuleException("production.state", $"Issue materials before completing (current: {o.Status}).");
 
         var overhead = input.OverheadCost ?? o.OverheadCost;
         var overheadAccId = input.OverheadAccountId ?? o.OverheadAccountId;
@@ -339,7 +374,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         }
 
         var totalCost = o.ActualMaterialCost + overhead;
-        await stock.LockAsync(actor.CompanyId, actor.UserId, [(o.FinishedItemId, o.TargetWarehouseId)], ct);
+        if (!input.Backflush) await stock.LockAsync(actor.CompanyId, actor.UserId, [(o.FinishedItemId, o.TargetWarehouseId)], ct);
         var fgItem = stock.ItemOf(o.FinishedItemId);
         var src = new StockSource(ReceiptSource, o.Id, o.Number, o.BranchId, input.CompletionDate);
         await stock.ReceiveAsync(src, new StockIn(o.FinishedItemId, o.TargetWarehouseId, input.CompletedQuantity, totalCost,
@@ -474,6 +509,32 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
 
     // -------------------- MRP (Material Requirements Planning) --------------------
 
+    /// <summary>The first of <paramref name="starts"/> from which <paramref name="target"/> is reachable in the BOM graph (finished item → components), if any.</summary>
+    internal static Guid? LeadsTo(Dictionary<Guid, HashSet<Guid>> graph, IEnumerable<Guid> starts, Guid target)
+    {
+        foreach (var start in starts.Distinct())
+        {
+            var seen = new HashSet<Guid>();
+            var stack = new Stack<Guid>([start]);
+            while (stack.Count > 0)
+            {
+                var n = stack.Pop();
+                if (n == target) return start;
+                if (!seen.Add(n) || !graph.TryGetValue(n, out var next)) continue;
+                foreach (var x in next) stack.Push(x);
+            }
+        }
+        return null;
+    }
+
+    public const int MrpMaxLevels = 25;
+
+    /// <summary>
+    /// Multi-level MRP. Every stock item gets a low-level code (its deepest position in any active BOM), and items are planned level by level:
+    /// gross requirement = open sales orders + dependent demand from planned orders of its parents + components still to be issued to released
+    /// production orders + reorder level; the net shortage of a manufactured item is exploded through its BOM (with scrap) into its components'
+    /// dependent demand, so a shortage of a finished good reaches sub-assemblies and their raw materials. Nothing is created: the result is a plan.
+    /// </summary>
     public async Task<MrpReport> MrpAsync(Actor actor, CancellationToken ct = default)
     {
         actor.Require(Permissions.InventoryView);
@@ -501,42 +562,64 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             .Where(o => o.CompanyId == actor.CompanyId && (o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress))
             .GroupBy(o => o.FinishedItemId).Select(g => new { g.Key, Qty = g.Sum(x => x.PlannedQuantity - x.CompletedQuantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
 
-        // First compute FG net shortages and explode their BOMs to raw-material component demand.
-        var bomCompDemand = new Dictionary<Guid, decimal>();
-        foreach (var it in items)
+        // Released orders have not drawn their components yet: those quantities are already committed.
+        var moComponentDemand = await (from c in db.ProductionOrderComponents.AsNoTracking()
+                                       join o in db.ProductionOrders.AsNoTracking() on c.ProductionOrderId equals o.Id
+                                       where o.CompanyId == actor.CompanyId && o.Status == ProductionOrderStatus.Released && c.PlannedQuantity > c.IssuedQuantity
+                                       group c by c.ComponentItemId into g
+                                       select new { g.Key, Qty = g.Sum(x => x.PlannedQuantity - x.IssuedQuantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
+
+        // Low-level codes: a component sits one level below the deepest parent that uses it. Capped, so stored data with a loop cannot hang the run.
+        var level = items.ToDictionary(i => i.Id, _ => 0);
+        var capped = false;
+        for (var pass = 0; pass < MrpMaxLevels; pass++)
         {
-            if (!bomByFg.TryGetValue(it.Id, out var bom)) continue;
-            var sd = salesDemand.GetValueOrDefault(it.Id);
-            var gross = sd + it.ReorderLevel;
-            var avail = onHand.GetValueOrDefault(it.Id) + onOrderPo.GetValueOrDefault(it.Id) + onOrderMo.GetValueOrDefault(it.Id);
-            var fgShortage = Math.Max(0m, gross - avail);
-            if (fgShortage <= 0) continue;
-            var scale = fgShortage / bom.OutputQuantity;
-            foreach (var bl in bom.Lines)
+            var changed = false;
+            foreach (var b in boms)
             {
-                var req = Math.Round(bl.Quantity * scale * (1m + bl.ScrapPercent / 100m), 3, MidpointRounding.AwayFromZero);
-                bomCompDemand[bl.ComponentItemId] = bomCompDemand.GetValueOrDefault(bl.ComponentItemId) + req;
+                var parent = level.GetValueOrDefault(b.FinishedItemId);
+                foreach (var l in b.Lines)
+                    if (level.ContainsKey(l.ComponentItemId) && level[l.ComponentItemId] < parent + 1) { level[l.ComponentItemId] = parent + 1; changed = true; }
             }
+            if (!changed) break;
+            if (pass == MrpMaxLevels - 1) capped = true;
         }
 
+        var dependent = new Dictionary<Guid, decimal>();
+        var drivenBy = new Dictionary<Guid, SortedSet<string>>();
+        var code = items.ToDictionary(i => i.Id, i => i.Code);
         var rows = new List<MrpRequirementRow>();
-        foreach (var it in items.OrderBy(i => i.Code))
+        foreach (var it in items.OrderBy(i => level[i.Id]).ThenBy(i => i.Code))
         {
             var sd = salesDemand.GetValueOrDefault(it.Id);
-            var bd = bomCompDemand.GetValueOrDefault(it.Id);
-            var gross = sd + bd + it.ReorderLevel;
+            var bd = dependent.GetValueOrDefault(it.Id);
+            var pd = moComponentDemand.GetValueOrDefault(it.Id);
+            var gross = sd + bd + pd + it.ReorderLevel;
             var oh = onHand.GetValueOrDefault(it.Id);
             var po = onOrderPo.GetValueOrDefault(it.Id);
             var mo = onOrderMo.GetValueOrDefault(it.Id);
             var shortage = Math.Max(0m, gross - (oh + po + mo));
+            var hasBom = bomByFg.TryGetValue(it.Id, out var bom);
+            if (shortage > 0 && hasBom)
+            {
+                var scale = shortage / bom!.OutputQuantity;
+                foreach (var bl in bom.Lines.Where(l => level.ContainsKey(l.ComponentItemId) && level[l.ComponentItemId] > level[it.Id]))
+                {
+                    var req = Math.Round(bl.Quantity * scale * (1m + bl.ScrapPercent / 100m), 3, MidpointRounding.AwayFromZero);
+                    dependent[bl.ComponentItemId] = dependent.GetValueOrDefault(bl.ComponentItemId) + req;
+                    (drivenBy.TryGetValue(bl.ComponentItemId, out var set) ? set : drivenBy[bl.ComponentItemId] = new SortedSet<string>(StringComparer.Ordinal)).Add(it.Code);
+                }
+            }
             if (gross == 0 && oh == 0 && po == 0 && mo == 0) continue;
-            var hasBom = bomByFg.TryGetValue(it.Id, out var b);
             var action = shortage <= 0 ? "Sufficient" : (hasBom ? "Manufacture" : "Purchase");
-            rows.Add(new(it.Id, it.Code, it.Name, units.GetValueOrDefault(it.UnitId, "NOS"), hasBom, b?.Code,
-                sd, bd, it.ReorderLevel, gross, oh, po, mo, shortage, action));
+            rows.Add(new(it.Id, it.Code, it.Name, units.GetValueOrDefault(it.UnitId, "NOS"), hasBom, bom?.Code,
+                sd, bd, it.ReorderLevel, gross, oh, po, mo, shortage, action, level[it.Id], pd,
+                drivenBy.TryGetValue(it.Id, out var parents) ? parents.ToList() : []));
         }
 
-        return new(DateOnly.FromDateTime(DateTime.UtcNow), rows.Count(r => r.NetShortage > 0), rows.OrderByDescending(r => r.NetShortage).ThenBy(r => r.ItemCode).ToList());
+        return new(DateOnly.FromDateTime(DateTime.UtcNow), rows.Count(r => r.NetShortage > 0),
+            rows.OrderByDescending(r => r.NetShortage).ThenBy(r => r.Level).ThenBy(r => r.ItemCode).ToList(),
+            rows.Count == 0 ? 0 : rows.Max(r => r.Level) + 1, capped);
     }
 
     private async Task<ProductionOrder> LockOrderAsync(Actor actor, Guid id, CancellationToken ct)
@@ -592,7 +675,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                     return new ProductionOrderComponentView(c.Id, c.LineNo, c.ComponentItemId, ci?.Code ?? "", ci?.Name ?? "",
                         ci is not null ? units.GetValueOrDefault(ci.UnitId, "NOS") : "NOS",
                         c.PlannedQuantity, c.IssuedQuantity, c.BatchNo, c.SerialNos, c.ActualCost);
-                }).ToList(), o.OnHold, o.HoldReason, o.HeldAt, o.RescheduleCount);
+                }).ToList(), o.OnHold, o.HoldReason, o.HeldAt, o.RescheduleCount, o.Backflushed);
         }).ToList();
     }
 }

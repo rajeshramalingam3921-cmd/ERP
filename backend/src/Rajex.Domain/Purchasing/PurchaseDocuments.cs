@@ -59,6 +59,8 @@ public class PurchaseOrder : PurchaseDocument
     public decimal TaxAmount { get; set; }
     public decimal TotalAmount { get; set; }
     public string? Terms { get; set; }
+    /// <summary>Number of approved amendments applied to this order (0 = as originally approved).</summary>
+    public int AmendmentNo { get; set; }
     public List<PurchaseOrderLine> Lines { get; set; } = [];
 }
 

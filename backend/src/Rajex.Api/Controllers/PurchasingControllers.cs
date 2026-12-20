@@ -91,8 +91,32 @@ public class PurchaseRequisitionsController(RequisitionService svc) : Purchasing
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/purchase-orders")]
-public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
+public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs,
+    PurchaseOrderAmendmentService amendments) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/amendments")]
+    public Task<List<PurchaseOrderAmendmentView>> Amendments(Guid companyId, Guid id, CancellationToken ct) => amendments.ListAsync(Actor, id, ct);
+
+    [HttpPost("{id:guid}/amendments")]
+    public async Task<ActionResult<PurchaseOrderAmendmentView>> Amend(Guid companyId, Guid id, PurchaseOrderAmendmentInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await amendments.RequestAsync(Actor, id, b, Key(key), ct);
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("{id:guid}/amendments/{amendmentId:guid}/approve")]
+    public Task<PurchaseOrderAmendmentView> ApproveAmendment(Guid companyId, Guid id, Guid amendmentId, CancellationToken ct) =>
+        amendments.ApproveAsync(Actor, id, amendmentId, ct);
+
+    [HttpPost("{id:guid}/amendments/{amendmentId:guid}/reject")]
+    public Task<PurchaseOrderAmendmentView> RejectAmendment(Guid companyId, Guid id, Guid amendmentId, ReasonBody b, CancellationToken ct) =>
+        amendments.RejectAsync(Actor, id, amendmentId, b.Reason, ct);
+
+    [HttpPost("{id:guid}/amendments/{amendmentId:guid}/withdraw")]
+    public Task<PurchaseOrderAmendmentView> WithdrawAmendment(Guid companyId, Guid id, Guid amendmentId, CancellationToken ct) =>
+        amendments.WithdrawAsync(Actor, id, amendmentId, ct);
+
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
     {
@@ -235,6 +259,37 @@ public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infras
     [HttpPost("{id:guid}/approve")] public Task<SupplierPaymentView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
     [HttpPost("{id:guid}/reject")] public Task<SupplierPaymentView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<SupplierPaymentView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
+}
+
+/// <summary>Payment proposals (payment runs): due list, proposal, one approval, then execution into posted supplier payments.</summary>
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/payment-proposals")]
+public class PaymentProposalsController(PaymentProposalService svc) : PurchasingControllerBase
+{
+    [HttpGet("due-bills")]
+    public Task<List<DueBillView>> DueBills(Guid companyId, [FromQuery] DateOnly dueOnOrBefore, [FromQuery] Guid? branchId, [FromQuery] Guid? supplierId,
+        CancellationToken ct) => svc.DueListAsync(Actor, dueOnOrBefore, branchId, supplierId, ct);
+
+    [HttpGet]
+    public Task<Paged<PaymentProposalView>> List(Guid companyId, [FromQuery] PaymentProposalStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken ct = default) => svc.ListAsync(Actor, status, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<PaymentProposalView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<PaymentProposalView>> Create(Guid companyId, PaymentProposalInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<PaymentProposalView> Update(Guid companyId, Guid id, PaymentProposalInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<PaymentProposalView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<PaymentProposalView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<PaymentProposalView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/execute")] public Task<PaymentProposalView> Execute(Guid companyId, Guid id, CancellationToken ct) => svc.ExecuteAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<PaymentProposalView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
 }
 
 [ApiController, Authorize, CompanyAccess]

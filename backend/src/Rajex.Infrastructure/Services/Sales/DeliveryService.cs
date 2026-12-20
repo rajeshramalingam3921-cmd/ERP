@@ -31,7 +31,7 @@ public record DeliveryView(Guid Id, string? Number, Guid BranchId, Guid Customer
 /// carrying cost (weighted average or FIFO) and a cost-of-goods-sold journal is posted: Dr COGS / Cr Inventory.
 /// </summary>
 public class DeliveryService(RajexDbContext db, SalesSupport support, InventorySupport inventory, StockEngine stock, JournalService journals, AuditWriter audit,
-    StockReservationService reservations)
+    StockReservationService reservations, PickingService picking)
 {
     public const string DocType = "DELIVERY_CHALLAN";
     public const string Prefix = "DC";
@@ -89,10 +89,13 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         var d = await LockAsync(actor, id, ct);
         if (d.Status != DeliveryStatus.Draft) throw new BusinessRuleException("delivery.not_editable", $"A {d.Status} delivery cannot be edited.");
         if (input.SalesOrderId != d.SalesOrderId) throw new BusinessRuleException("delivery.order", "The sales order of a delivery cannot change.");
+        await picking.EnsureEditableAsync(d.Id, ct);
         db.DeliveryLines.RemoveRange(d.Lines);
         await db.SaveChangesAsync(ct);
         d.Lines.Clear();
         await ApplyAsync(actor, d, input, ct);
+        // New lines carry preset keys: add them explicitly, or EF treats them as existing rows to update (and reports a concurrency conflict).
+        foreach (var l in d.Lines) db.Entry(l).State = EntityState.Added;
         audit.Add(actor.CompanyId, "delivery.updated", nameof(Delivery), d.Id);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -107,6 +110,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         var d = await LockAsync(actor, id, ct);
         if (d.Status is DeliveryStatus.Dispatched or DeliveryStatus.Delivered) return (await ViewsAsync(actor, [d], ct))[0];
         if (d.Status != DeliveryStatus.Draft) throw new BusinessRuleException("delivery.state", $"Only drafts can be dispatched (current: {d.Status}).");
+        await picking.EnsureDispatchableAsync(d, ct);
         await support.LockAsync("sales_orders", d.SalesOrderId, ct);
         var so = await db.SalesOrders.Include(o => o.Lines).FirstAsync(o => o.Id == d.SalesOrderId, ct);
         if (so.Status != SalesOrderStatus.Approved) throw new BusinessRuleException("delivery.order_status", $"Sales order {so.Number} is {so.Status}; only approved orders can be delivered.");
@@ -153,6 +157,7 @@ public class DeliveryService(RajexDbContext db, SalesSupport support, InventoryS
         if (d.Status == DeliveryStatus.Draft)
         {
             actor.Require(Permissions.SalesDeliver);
+            await picking.CancelForDeliveryAsync(actor, d.Id, ct);
             d.Status = DeliveryStatus.Cancelled;
             audit.Add(actor.CompanyId, "delivery.cancelled", nameof(Delivery), d.Id);
         }

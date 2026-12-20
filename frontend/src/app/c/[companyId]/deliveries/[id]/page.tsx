@@ -11,6 +11,7 @@ import { docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { DocumentMovements } from "@/components/inventory";
 import { DeliveryForm } from "@/components/DeliveryForm";
 import { PdfButton } from "@/components/ExportButtons";
+import { DeliveryPacking } from "@/components/DeliveryPacking";
 
 export default function DeliveryDetail() {
   const { id } = useParams<{ id: string }>();
@@ -86,6 +87,7 @@ export default function DeliveryDetail() {
           </dl>
         </div></div>
       </div>
+      <DeliveryPacking key={d.status} deliveryId={d.id} warehouseId={d.warehouseId} onChanged={() => void reload()} />
       <div className="no-print"><DocumentMovements sourceType="Delivery" sourceId={d.id} refreshKey={d.status} /></div>
       <Modal title="Confirm delivery" open={dialog === "confirm"} onClose={() => setDialog(null)}
         footer={<><Button onClick={() => setDialog(null)}>Back</Button><Button variant="primary" busy={act.busy} onClick={() => void call("confirm", { deliveredOn, receivedBy: receivedBy || null }, "Delivery confirmed.")}>Confirm</Button></>}>

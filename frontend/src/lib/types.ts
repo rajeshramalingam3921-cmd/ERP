@@ -83,7 +83,7 @@ export type PurchaseOrderLine = {
 export type PurchaseOrder = DocAudit & {
   id: string; number: string | null; branchId: string; supplierId: string; supplierName: string; orderDate: string; expectedDate: string | null;
   status: "Draft" | "PendingApproval" | "Approved" | "Closed" | "Cancelled"; isInterState: boolean; taxableAmount: number; taxAmount: number; totalAmount: number;
-  terms: string | null; notes: string | null; lines: PurchaseOrderLine[];
+  terms: string | null; notes: string | null; lines: PurchaseOrderLine[]; amendmentNo?: number; amendmentPending?: boolean;
 };
 
 export type GoodsReceiptLine = { id: string; lineNo: number; itemId: string | null; batchNo: string | null; expiryDate: string | null; purchaseOrderLineId: string; description: string; uom: string; quantity: number; rate: number; amount: number; invoicedQuantity: number; invoicedAmount: number; gstRate: number;
@@ -432,3 +432,76 @@ export type UserSession = {
   id: string; client: "web" | "mobile"; deviceName: string; platform: string | null; appVersion: string | null;
   createdAt: string; lastSeenAt: string; lastIp: string | null; expiresAt: string; current: boolean;
 };
+
+export interface CashBookEntry {
+  journalId: string; number: string | null; narration: string; particulars: string; sourceType: string; sourceId: string | null;
+  receipt: number; payment: number; balance: number;
+}
+export interface CashBookDay { date: string; opening: number; receipts: number; payments: number; closing: number; entries: CashBookEntry[] }
+export interface CashBook {
+  accountId: string; code: string; name: string; subtype: string; from: string; to: string; openingBalance: number;
+  days: CashBookDay[]; totalReceipts: number; totalPayments: number; closingBalance: number; negativeDays: string[];
+}
+
+export type PaymentProposalStatus = "Draft" | "PendingApproval" | "Approved" | "Executed" | "Cancelled";
+export interface DueBill {
+  supplierInvoiceId: string; number: string | null; supplierInvoiceNumber: string; supplierId: string; supplierCode: string; supplierName: string;
+  invoiceDate: string; dueDate: string; daysOverdue: number; payableAmount: number; outstanding: number; inProposal: string | null;
+}
+export interface ProposalLine {
+  id: string; supplierId: string; supplierName: string; supplierInvoiceId: string; invoiceNumber: string | null; supplierInvoiceNumber: string;
+  dueDate: string; amount: number; outstanding: number; paymentId: string | null; paymentNumber: string | null;
+}
+export interface PaymentProposal {
+  id: string; number: string | null; branchId: string; proposalDate: string; paymentDate: string; dueOnOrBefore: string; paidFromAccountId: string;
+  paidFromName: string; mode: (typeof PAYMENT_MODES)[number]; status: PaymentProposalStatus; total: number; bills: number; notes: string | null;
+  rejectionReason: string | null; createdBy: string | null; createdAt: string; submittedBy: string | null; approvedBy: string | null; approvedAt: string | null;
+  executedAt: string | null; cancelReason: string | null;
+  suppliers: { supplierId: string; supplierName: string; bills: number; amount: number }[];
+  lines: ProposalLine[];
+}
+
+export interface DunningCandidate {
+  customerId: string; customerCode: string; customerName: string; email: string | null; phone: string | null; invoices: number; overdue: number;
+  oldestDaysOverdue: number; lastLevel: number | null; lastNoticeDate: string | null; nextLevel: number; blocked: string | null; promiseDate: string | null;
+}
+export interface DunningNotice {
+  id: string; number: string; branchId: string; customerId: string; customerName: string; customerAddress: string | null; customerEmail: string | null;
+  noticeDate: string; level: number; totalOverdue: number; outstandingNow: number; status: "Issued" | "Cancelled"; createdAt: string; createdBy: string | null;
+  cancelledAt: string | null; cancelReason: string | null;
+  lines: { salesInvoiceId: string; invoiceNumber: string; invoiceDate: string; dueDate: string; daysOverdue: number; outstanding: number; outstandingNow: number }[];
+}
+export interface CollectionNote {
+  id: string; noteDate: string; kind: "Call" | "Email" | "Visit" | "Promise" | "Dispute" | "Other"; note: string; salesInvoiceId: string | null;
+  invoiceNumber: string | null; promiseDate: string | null; promiseAmount: number | null; promiseBroken: boolean; createdBy: string | null; createdAt: string;
+}
+export interface CustomerCollection {
+  customerId: string; code: string; name: string; email: string | null; phone: string | null; asOf: string; overdue: number;
+  overdueInvoices: { salesInvoiceId: string; number: string | null; invoiceDate: string; dueDate: string; daysOverdue: number; outstanding: number }[];
+  notices: DunningNotice[]; notes: CollectionNote[];
+}
+export const DUNNING_LEVEL_LABEL: Record<number, string> = { 1: "Friendly reminder", 2: "Second reminder", 3: "Final notice" };
+
+export interface PoAmendment {
+  id: string; purchaseOrderId: string; amendmentNo: number; reason: string; status: "PendingApproval" | "Applied" | "Rejected" | "Withdrawn";
+  oldTotal: number; newTotal: number; oldExpectedDate: string | null; newExpectedDate: string | null; oldTerms: string | null; newTerms: string | null;
+  createdBy: string | null; createdAt: string; decidedBy: string | null; decidedAt: string | null; rejectionReason: string | null;
+  lines: { id: string; purchaseOrderLineId: string | null; lineNo: number; description: string; uom: string; gstRate: number; oldQuantity: number;
+    newQuantity: number; oldRate: number; newRate: number; isNew: boolean }[];
+}
+
+export interface PickList {
+  id: string; number: string; deliveryId: string; warehouseId: string; warehouseCode: string; status: "Open" | "Picked" | "Cancelled"; createdAt: string;
+  createdBy: string | null; pickedAt: string | null; pickedBy: string | null; cancelledAt: string | null; cancelReason: string | null;
+  lines: { id: string; lineNo: number; deliveryLineId: string; itemId: string; itemCode: string; description: string; uom: string; binId: string | null;
+    binCode: string | null; batchNo: string | null; requiredQuantity: number; pickedQuantity: number }[];
+}
+export interface DeliveryPackage {
+  id: string; packageNo: number; packageType: string; grossWeightKg: number; netWeightKg: number | null; dimensions: string | null; marks: string | null;
+  lines: { deliveryLineId: string; lineNo: number; description: string; uom: string; quantity: number }[];
+}
+export interface DeliveryPacking {
+  deliveryId: string; deliveryNumber: string | null; deliveryStatus: string; customerName: string; pickList: PickList | null; cancelledPickLists: PickList[];
+  packages: DeliveryPackage[]; totalGrossWeightKg: number; readyToDispatch: boolean; blocker: string | null;
+  lines: { deliveryLineId: string; lineNo: number; description: string; uom: string; quantity: number; isStock: boolean; pickedQuantity: number | null; packedQuantity: number }[];
+}

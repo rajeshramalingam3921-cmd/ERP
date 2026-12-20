@@ -47,6 +47,21 @@ public class ReportsController(ReportService reports, MisService mis) : Controll
                 .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
     }
 
+    [HttpGet("cash-book/{accountId:guid}")]
+    public async Task<IActionResult> CashBook(Guid companyId, Guid accountId, DateOnly from, DateOnly to, Guid? branchId, string? format, CancellationToken ct)
+    {
+        var b = await reports.CashBookAsync(Actor, accountId, from, to, branchId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(b);
+        return await ReportExport.FileAsync(this, format, $"{(b.Subtype == Rajex.Domain.Accounting.AccountSubtype.Cash ? "cash" : "bank")}-book_{b.Code}_{from:yyyyMMdd}_{to:yyyyMMdd}",
+            $"{(b.Subtype == Rajex.Domain.Accounting.AccountSubtype.Cash ? "Cash" : "Bank")} book {b.Code} {b.Name}",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId),
+            ["Date", "Number", "Particulars", "Narration", "Receipt", "Payment", "Balance"],
+            new[] { new object?[] { from, "", "Opening balance", "", null, null, b.OpeningBalance } }
+                .Concat(b.Days.SelectMany(d => d.Entries.Select(e => new object?[] { d.Date, e.Number ?? "", e.Particulars, e.Narration, e.Receipt, e.Payment, e.Balance })
+                    .Append([d.Date, "", "Day total", "", d.Receipts, d.Payments, d.Closing])))
+                .Append([to, "", "Closing balance", "", b.TotalReceipts, b.TotalPayments, b.ClosingBalance]));
+    }
+
     [HttpGet("profit-and-loss")]
     public async Task<IActionResult> ProfitAndLoss(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, string? format, CancellationToken ct)
     {

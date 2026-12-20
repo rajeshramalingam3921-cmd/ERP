@@ -164,6 +164,23 @@ public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support
         return (await ViewsAsync([p], ct))[0];
     }
 
+    /// <summary>
+    /// Creates and posts one payment for an approved payment proposal, inside the caller's transaction. The proposal's approval stands
+    /// for the payment's approval (recorded as its approver); allocations are re-checked against the bills' outstanding balances under lock.
+    /// </summary>
+    internal async Task<SupplierPayment> CreatePostedForProposalAsync(Actor actor, SupplierPaymentInput input, Guid approvedBy, DateTimeOffset approvedAt,
+        string proposalNumber, CancellationToken ct)
+    {
+        var p = new SupplierPayment { CompanyId = actor.CompanyId, Status = PaymentStatus.Draft };
+        await ApplyAsync(actor, p, input, ct);
+        p.Number = await support.NumberAsync(actor.CompanyId, p.BranchId, p.PaymentDate, DocType, Prefix, ct);
+        p.SubmittedBy = actor.UserId; p.SubmittedAt = DateTimeOffset.UtcNow; p.ApprovedBy = approvedBy; p.ApprovedAt = approvedAt;
+        db.SupplierPayments.Add(p);
+        audit.Add(actor.CompanyId, "supplier_payment.created", nameof(SupplierPayment), p.Id, new { p.Number, p.Amount, proposal = proposalNumber });
+        await PostCoreAsync(actor, p, ct);
+        return p;
+    }
+
     /// <summary>Dr supplier payable (party) / Cr bank or cash. Unallocated balance stays on the supplier account as an advance.</summary>
     private async Task PostCoreAsync(Actor actor, SupplierPayment p, CancellationToken ct)
     {

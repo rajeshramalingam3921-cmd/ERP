@@ -53,6 +53,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseOrderAmendment> PurchaseOrderAmendments => Set<PurchaseOrderAmendment>();
+    public DbSet<PurchaseOrderAmendmentLine> PurchaseOrderAmendmentLines => Set<PurchaseOrderAmendmentLine>();
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
@@ -60,6 +62,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<SupplierAdvanceAdjustment> SupplierAdvanceAdjustments => Set<SupplierAdvanceAdjustment>();
+    public DbSet<PaymentProposal> PaymentProposals => Set<PaymentProposal>();
+    public DbSet<PaymentProposalLine> PaymentProposalLines => Set<PaymentProposalLine>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Salesperson> Salespersons => Set<Salesperson>();
     public DbSet<SalesQuotation> SalesQuotations => Set<SalesQuotation>();
@@ -74,6 +78,13 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<ReceiptAllocation> ReceiptAllocations => Set<ReceiptAllocation>();
     public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
     public DbSet<CustomerNoteLine> CustomerNoteLines => Set<CustomerNoteLine>();
+    public DbSet<DunningNotice> DunningNotices => Set<DunningNotice>();
+    public DbSet<DunningNoticeLine> DunningNoticeLines => Set<DunningNoticeLine>();
+    public DbSet<PickList> PickLists => Set<PickList>();
+    public DbSet<PickListLine> PickListLines => Set<PickListLine>();
+    public DbSet<DeliveryPackage> DeliveryPackages => Set<DeliveryPackage>();
+    public DbSet<DeliveryPackageLine> DeliveryPackageLines => Set<DeliveryPackageLine>();
+    public DbSet<CollectionNote> CollectionNotes => Set<CollectionNote>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
     public DbSet<Item> Items => Set<Item>();
@@ -462,6 +473,38 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Terms).HasMaxLength(2000);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
         });
+        m.Entity<PurchaseOrderAmendment>(e =>
+        {
+            e.HasIndex(x => new { x.PurchaseOrderId, x.AmendmentNo }).IsUnique().HasFilter("status = 'Applied'");
+            // At most one amendment awaiting approval per order.
+            e.HasIndex(x => x.PurchaseOrderId).IsUnique().HasFilter("status = 'PendingApproval'").HasDatabaseName("ux_po_amendments_one_pending");
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.OldTerms).HasMaxLength(2000);
+            e.Property(x => x.NewTerms).HasMaxLength(2000);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.AmendmentId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_po_amendments",
+                "amendment_no > 0 AND length(btrim(reason)) > 0 AND (status <> 'Applied' OR applied_txid IS NOT NULL) AND (status <> 'Rejected' OR length(btrim(coalesce(rejection_reason, ''))) > 0)"));
+        });
+        m.Entity<PurchaseOrderAmendmentLine>(e =>
+        {
+            e.HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(x => x.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Uom).HasMaxLength(20);
+            e.Property(x => x.OldQuantity).HasPrecision(18, 3);
+            e.Property(x => x.NewQuantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitFactor).HasPrecision(18, 6);
+            e.Property(x => x.OldRate).HasPrecision(18, 4);
+            e.Property(x => x.NewRate).HasPrecision(18, 4);
+            e.Property(x => x.GstRate).HasPrecision(5, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_po_amendment_lines", "new_quantity > 0 AND new_rate >= 0"));
+        });
         m.Entity<PurchaseOrderLine>(e =>
         {
             e.HasIndex(x => new { x.PurchaseOrderId, x.LineNo }).IsUnique();
@@ -564,6 +607,27 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("ck_payment_allocations_amount", "amount > 0"));
         });
+        m.Entity<PaymentProposal>(e =>
+        {
+            Doc(e);
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ProposalId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_payment_proposals_state",
+                "(status <> 'Executed' OR (executed_at IS NOT NULL AND approved_by IS NOT NULL)) AND (status <> 'Cancelled' OR cancelled_at IS NOT NULL)"));
+        });
+        m.Entity<PaymentProposalLine>(e =>
+        {
+            e.HasIndex(x => new { x.ProposalId, x.SupplierInvoiceId }).IsUnique();
+            e.HasIndex(x => x.SupplierInvoiceId);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierPayment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_payment_proposal_lines_amount", "amount > 0"));
+        });
         m.Entity<SupplierAdvanceAdjustment>(e =>
         {
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
@@ -585,6 +649,93 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
 
     private static void ConfigureSales(ModelBuilder m)
     {
+        m.Entity<PickList>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // At most one live (open or picked) pick list per delivery.
+            e.HasIndex(x => x.DeliveryId).IsUnique().HasFilter("status <> 'Cancelled'").HasDatabaseName("ux_pick_lists_live");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PickListId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_pick_lists",
+                "(status <> 'Picked' OR (picked_at IS NOT NULL AND picked_by IS NOT NULL)) AND (status <> 'Cancelled' OR cancelled_at IS NOT NULL)"));
+        });
+        m.Entity<PickListLine>(e =>
+        {
+            e.HasIndex(x => new { x.PickListId, x.LineNo }).IsUnique();
+            // No foreign key to the challan line: a cancelled pick list keeps its snapshot after the draft challan is edited.
+            e.HasIndex(x => x.DeliveryLineId);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WarehouseBin>().WithMany().HasForeignKey(x => x.BinId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.Property(x => x.RequiredQuantity).HasPrecision(18, 3);
+            e.Property(x => x.PickedQuantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_pick_list_lines", "required_quantity > 0 AND picked_quantity >= 0 AND picked_quantity <= required_quantity"));
+        });
+        m.Entity<DeliveryPackage>(e =>
+        {
+            e.HasIndex(x => new { x.DeliveryId, x.PackageNo }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.PackageType).HasMaxLength(40);
+            e.Property(x => x.GrossWeightKg).HasPrecision(18, 3);
+            e.Property(x => x.NetWeightKg).HasPrecision(18, 3);
+            e.Property(x => x.Dimensions).HasMaxLength(60);
+            e.Property(x => x.Marks).HasMaxLength(200);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PackageId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_delivery_packages",
+                "package_no > 0 AND length(btrim(package_type)) > 0 AND gross_weight_kg > 0 AND (net_weight_kg IS NULL OR (net_weight_kg > 0 AND net_weight_kg <= gross_weight_kg))"));
+        });
+        m.Entity<DeliveryPackageLine>(e =>
+        {
+            e.HasIndex(x => new { x.PackageId, x.DeliveryLineId }).IsUnique();
+            e.HasIndex(x => x.DeliveryLineId);
+            e.HasOne<DeliveryLine>().WithMany().HasForeignKey(x => x.DeliveryLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_delivery_package_lines", "quantity > 0"));
+        });
+        m.Entity<DunningNotice>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // One issued notice per customer per day: a double click or retry cannot send two.
+            e.HasIndex(x => new { x.CustomerId, x.NoticeDate }).IsUnique().HasFilter("status = 'Issued'");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(140);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.NoticeId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_dunning_notices",
+                "level BETWEEN 1 AND 3 AND total_overdue > 0 AND (status = 'Issued' OR (cancelled_at IS NOT NULL AND length(btrim(coalesce(cancel_reason, ''))) > 0))"));
+        });
+        m.Entity<DunningNoticeLine>(e =>
+        {
+            e.HasIndex(x => x.SalesInvoiceId);
+            e.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.InvoiceNumber).HasMaxLength(60);
+            e.ToTable(t => t.HasCheckConstraint("ck_dunning_notice_lines", "outstanding > 0 AND days_overdue > 0"));
+        });
+        m.Entity<CollectionNote>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.CustomerId, x.NoteDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(1000);
+            e.ToTable(t => t.HasCheckConstraint("ck_collection_notes",
+                "length(btrim(note)) > 0 AND (kind <> 'Promise' OR (promise_date IS NOT NULL AND promise_amount > 0)) AND (promise_amount IS NULL OR promise_amount > 0)"));
+        });
         m.Entity<Salesperson>(e =>
         {
             e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();

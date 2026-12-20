@@ -177,8 +177,9 @@ public class ManufacturingController(ManufacturingService svc) : PurchasingContr
         var r = await svc.MrpAsync(Actor, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"mrp_{r.AsOf:yyyyMMdd}", "Material Requirements Planning (MRP)", $"As of {r.AsOf:dd MMM yyyy}",
-            ["Item", "Name", "UOM", "BOM", "Sales demand", "BOM demand", "Reorder", "Gross req.", "On hand", "On PO", "On MO", "Shortage", "Action"],
-            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Uom, x.BomCode ?? "", x.SalesDemand, x.BomComponentDemand, x.ReorderTarget, x.GrossRequirement, x.OnHand, x.OnOrderPurchase, x.OnOrderProduction, x.NetShortage, x.SuggestedAction }));
+            ["Item", "Name", "UOM", "Level", "BOM", "Sales demand", "BOM demand", "For released orders", "Reorder", "Gross req.", "On hand", "On PO", "On MO", "Shortage", "Action", "For"],
+            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Uom, x.Level, x.BomCode ?? "", x.SalesDemand, x.BomComponentDemand, x.ProductionComponentDemand, x.ReorderTarget,
+                x.GrossRequirement, x.OnHand, x.OnOrderPurchase, x.OnOrderProduction, x.NetShortage, x.SuggestedAction, string.Join(", ", x.DrivenBy ?? []) }));
     }
 }
 
