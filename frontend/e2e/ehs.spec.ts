@@ -44,7 +44,7 @@ test("EHS incidents, permits, inspections and environmental monitoring", async (
 
   // The module appears in the menu.
   await page.goto(`/c/${companyId}/modules`);
-  await expect(page.getByText("Environment, Health & Safety").first()).toBeVisible();
+  await expect(page.getByText("EHS (Health & Safety)").first()).toBeVisible();
 
   // Report an injury, investigate, act, close.
   await page.goto(`/c/${companyId}/ehs/incidents`);
