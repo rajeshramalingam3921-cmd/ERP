@@ -28,6 +28,7 @@
 > - P2.12: supplier statement reconciliation — bill-number and amount matching, explained difference, manual matching, frozen on completion.
 > - P2.13: standard costing — BOM/routing roll-up with cost basis per line, manual standards, release by a second person, purchase price and production variance report.
 > - P2.14: account (open-item) reconciliation — clear entries that net to zero on suspense / clearing / advance ledgers, open items with ageing, suggestions, undo.
+> - P2.15: requests for quotation — RFQ to several suppliers with printable copies, technical and price scoring, award with reason raising a draft order.
 
 ### How to read the status labels
 
@@ -508,7 +509,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Material master | Inventory → Items & warehouses | EXISTING & VERIFIED | E2E inventory | — | — |
 | Supplier management and evaluation | Suppliers; Supplier evaluation | EXISTING & VERIFIED | Scorecard; T `EnterpriseP3Tests` | — | — |
 | Purchase requisitions | MM → Requisitions | EXISTING & VERIFIED | E2E purchasing | — | — |
-| RFQ | Supplier quotations (+ compare) | PARTIAL | Quotation entry and comparison exist | No RFQ document sent to several suppliers; no technical/commercial evaluation scoring | P2 |
+| RFQ | Purchasing → Requests for quotation; Supplier quotations (+ compare) | IMPLEMENTED (P2.15) | RFQ document per supplier, technical and commercial weighted evaluation, award to quotation → draft PO | E-mailing RFQs from the system | P2 |
 | PO creation, approval, closure | MM → Purchase orders | EXISTING & VERIFIED | Auto-close in `PurchaseOrderService.cs:175`; E2E purchasing | — | — |
 | **PO amendment** | — | **MISSING** | An approved PO cannot be revised with history | Amendment with version number, re-approval and a diff | P2 |
 | Contracts and rate agreements | MM → Purchase contracts | EXISTING & VERIFIED | E2E enterprise-p3 | — | — |
@@ -666,7 +667,7 @@ These are not counted as defects.
 
 | Flow | Links | Finding |
 |---|---|---|
-| PR → RFQ → PO → GRN → invoice → AP → payment | PR→PO ✔, quotation→PO ✔, PO→GRN ✔, GRN→invoice (3-way match) ✔, invoice→AP / GL ✔, payment ✔ | **Verified** by E2E `purchasing.spec` and `P9AccountingTests`. RFQ is partial (quotations only). |
+| PR → RFQ → PO → GRN → invoice → AP → payment | PR→PO ✔, quotation→PO ✔, PO→GRN ✔, GRN→invoice (3-way match) ✔, invoice→AP / GL ✔, payment ✔ | **Verified** by E2E `purchasing.spec` and `P9AccountingTests`. RFQ document and evaluation added in P2.15. |
 | SO → planning → production → FG → delivery → invoice → AR | SO→availability/MRP ✔, MRP→production order ✔, production→FG receipt ✔, delivery ✔, invoice ✔, AR ✔ | **Verified** per link (sales.spec, enterprise-p4, Phase10 tests). There is no automatic SO→production order creation; planners act on MRP. That link is partial. |
 | BOM → MRP → production order → consumption → WIP → FG | BOM→MRP ✔, order ✔, consumption ✔, FG ✔ | **Partial**: single-level explosion, no WIP valuation account, no backflush. |
 | Inventory txn → stock ledger → valuation → GL | ✔ ✔ ✔ | **Verified**: the stock valuation reconciliation panel compares stock value with the inventory ledgers (E2E p9-inventory). |
@@ -705,7 +706,7 @@ These are not counted as defects.
 9. Dunning / collection follow-up.
 10. Vendor statement / reconciliation.
 11. PO amendment with versions.
-12. RFQ document with evaluation.
+12. RFQ document with evaluation. — done (P2.15)
 13. Pick list / packing.
 14. Backflush.
 15. Multi-level BOM explosion in MRP.

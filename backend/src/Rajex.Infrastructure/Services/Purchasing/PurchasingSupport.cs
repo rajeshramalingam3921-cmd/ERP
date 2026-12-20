@@ -94,6 +94,7 @@ public class PurchasingSupport(RajexDbContext db, SequenceService sequences)
     public Task LockAsync(string table, Guid id, CancellationToken ct) => table switch
     {
         "purchase_requisitions" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchase_requisitions WHERE id = {id} FOR UPDATE", ct),
+        "rfqs" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM rfqs WHERE id = {id} FOR UPDATE", ct),
         "purchase_orders" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchase_orders WHERE id = {id} FOR UPDATE", ct),
         "purchase_contracts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchase_contracts WHERE id = {id} FOR UPDATE", ct),
         "goods_receipts" => db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM goods_receipts WHERE id = {id} FOR UPDATE", ct),

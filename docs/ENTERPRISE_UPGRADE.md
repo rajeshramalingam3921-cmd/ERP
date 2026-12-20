@@ -526,6 +526,19 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `20261220102053_P2GlClearing`: two tables, indexes, checks and triggers. Rollback: `Down` drops triggers, functions and tables (clearing history only; journals untouched). Verified up → down → up on a scratch database; no pending model changes.
 - **Tests**: `GlClearingTests` (balance equals open items; subledger and P&L accounts refused; reference and amount suggestions; permission, unbalanced, date, too few lines and wrong account refused; idempotent retry; already cleared; as-of before the clearing; CSV; database guards; undo with reason reopens; audit); E2E `account-clearing.spec.ts`.
 
+### P2.15 Requests for quotation with evaluation (Implemented)
+- `rfqs` (view `purchase.view`; create, edit, issue, score, award, cancel `purchase.create`). Branch access follows the requisition. Idempotency-Key supported on create.
+- An RFQ is raised for an **approved requisition** with an RFQ date, a response date, invited suppliers (active; at least two to issue), terms, a **technical weight** (0–100 %, price gets the rest) and a **minimum technical score**. One live (draft or issued) RFQ per requisition (unique index). Issuing numbers it (`RFQ…`) and fixes its terms and weights.
+- **RFQ document**: the RFQ page prints a copy per supplier (company, supplier, items and quantities, blank rate / GST / delivery columns, response date, terms). Nothing is emailed by the system.
+- Supplier answers are recorded as **supplier quotations** against the same requisition (existing screen and checks).
+- **Evaluation** `GET/PUT rfqs/{id}/evaluation`: the buyer enters each bidder's technical score (0–100), notes, or marks it declined. Price score = lowest taxable value among complete, valid, technically qualified quotations ÷ the bidder's × 100. Weighted = technical × weight + price × (100 − weight). Standings: ranked, technical score due, below the technical minimum, does not cover every line, expired, no quotation, declined. Late quotations (dated after the response date) are flagged.
+- **Award** `POST rfqs/{id}/award {supplierId, orderDate, reason}`: only a ranked bidder; anyone but rank 1 needs a written reason. It selects that quotation through the existing quotation selection, which raises a **draft purchase order** (normal order approval applies) and marks the other quotations not selected. Retry-safe.
+- **Cancel** with a reason (not after award). Create, update, issue, scores, award and cancel are audited. Nothing is posted.
+- **Database guards** `rajex_guard_rfq` (awarded / cancelled RFQs frozen, issued RFQs keep terms and weights, none deleted) and `rajex_guard_rfq_supplier` (suppliers change only on a draft, scores only while issued).
+- **UI**: Purchasing → **Requests for quotation** (create with supplier checklist, list) and the RFQ page (items, invited suppliers with print, evaluation grid with scores, award with reason, cancel).
+- **Migration** `20261220103658_P2Rfq`: two tables, indexes, checks and triggers. Rollback: `Down` drops triggers, functions and tables (RFQ records only; quotations and orders untouched). Verified up → down → up on a scratch database; no pending model changes.
+- **Tests**: `RfqTests` (approved requisition only, permissions, two suppliers to issue, one live RFQ per requisition, edit only as draft, score range, weighted ranking among qualified bidders with exact scores, disqualified and partial bidders, award reason for rank 2, retry, no second award, draft PO for the winner, cannot cancel awarded, database guards, audit); E2E `rfq.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

@@ -572,3 +572,18 @@ export type GlClearingSuggestion = { basis: "Reference" | "Amount"; label: strin
 export type GlClearing = { id: string; number: string; accountId: string; accountCode: string; accountName: string; clearingDate: string; status: "Active" | "Reversed";
   amount: number; notes: string | null; createdAt: string; reversedAt: string | null; reversalReason: string | null;
   lines: { journalLineId: string; journalId: string; journalNumber: string | null; date: string; narration: string; reference: string | null; debit: number; credit: number }[] };
+
+// P2.15 requests for quotation
+export type RfqStatus = "Draft" | "Issued" | "Awarded" | "Cancelled";
+export type RfqSupplierRow = { supplierId: string; code: string; name: string; address: string | null; gstin: string | null; email: string | null; phone: string | null;
+  technicalScore: number | null; evaluationNotes: string | null; declined: boolean };
+export type Rfq = { id: string; number: string | null; branchId: string; requisitionId: string; requisitionNumber: string | null; requiredBy: string | null;
+  rfqDate: string; responseDueDate: string; status: RfqStatus; technicalWeight: number; minimumTechnicalScore: number; terms: string | null; notes: string | null;
+  issuedAt: string | null; awardedQuotationId: string | null; awardedAt: string | null; awardReason: string | null; cancelReason: string | null; createdAt: string;
+  lines: { lineNo: number; description: string; quantity: number; uom: string }[]; suppliers: RfqSupplierRow[] };
+export type RfqStanding = "Declined" | "NoResponse" | "Partial" | "Expired" | "PendingTechnical" | "Disqualified" | "Ranked";
+export type RfqEvaluationRow = { supplierId: string; supplierName: string; standing: RfqStanding; quotationId: string | null; quotationNumber: string | null;
+  quotationDate: string | null; late: boolean; validUntil: string | null; taxableAmount: number | null; totalAmount: number | null; coversAllLines: boolean;
+  maxDeliveryDays: number | null; technicalScore: number | null; commercialScore: number | null; weightedScore: number | null; rank: number | null; evaluationNotes: string | null };
+export type RfqEvaluation = { rfqId: string; status: RfqStatus; technicalWeight: number; minimumTechnicalScore: number; asOf: string; bestSupplierId: string | null;
+  rows: RfqEvaluationRow[] };
