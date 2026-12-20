@@ -11604,6 +11604,200 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PaymentProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("DueOnOrBefore")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on_or_before");
+
+                    b.Property<DateTimeOffset?>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("executed_at");
+
+                    b.Property<Guid?>("ExecutedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("executed_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("PaidFromAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_from_account_id");
+
+                    b.Property<DateOnly>("PaymentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("payment_date");
+
+                    b.Property<DateOnly>("ProposalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("proposal_date");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_proposals");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_payment_proposals_branch_id");
+
+                    b.HasIndex("PaidFromAccountId")
+                        .HasDatabaseName("ix_payment_proposals_paid_from_account_id");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payment_proposals_company_id_idempotency_key");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payment_proposals_company_id_number");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("ix_payment_proposals_company_id_status");
+
+                    b.ToTable("payment_proposals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_proposals_state", "(status <> 'Executed' OR (executed_at IS NOT NULL AND approved_by IS NOT NULL)) AND (status <> 'Cancelled' OR cancelled_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PaymentProposalLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposal_id");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("SupplierInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_invoice_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_proposal_lines");
+
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("ix_payment_proposal_lines_payment_id");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_payment_proposal_lines_supplier_id");
+
+                    b.HasIndex("SupplierInvoiceId")
+                        .HasDatabaseName("ix_payment_proposal_lines_supplier_invoice_id");
+
+                    b.HasIndex("ProposalId", "SupplierInvoiceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payment_proposal_lines_proposal_id_supplier_invoice_id");
+
+                    b.ToTable("payment_proposal_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_proposal_lines_amount", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseContract", b =>
                 {
                     b.Property<Guid>("Id")
@@ -20356,6 +20550,60 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_payment_allocations_supplier_invoices_supplier_invoice_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PaymentProposal", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_proposals_branches_branch_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_proposals_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PaidFromAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_proposals_accounts_paid_from_account_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PaymentProposalLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierPayment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payment_proposal_lines_supplier_payments_payment_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PaymentProposal", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_proposal_lines_payment_proposals_proposal_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_proposal_lines_suppliers_supplier_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.SupplierInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_proposal_lines_supplier_invoices_supplier_invoice_id");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseContract", b =>
                 {
                     b.HasOne("Rajex.Domain.Organization.Branch", null)
@@ -21822,6 +22070,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Rajex.Domain.Purchasing.GoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PaymentProposal", b =>
                 {
                     b.Navigation("Lines");
                 });

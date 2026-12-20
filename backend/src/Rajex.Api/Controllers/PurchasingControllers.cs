@@ -237,6 +237,37 @@ public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infras
     [HttpPost("{id:guid}/cancel")] public Task<SupplierPaymentView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
 }
 
+/// <summary>Payment proposals (payment runs): due list, proposal, one approval, then execution into posted supplier payments.</summary>
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/payment-proposals")]
+public class PaymentProposalsController(PaymentProposalService svc) : PurchasingControllerBase
+{
+    [HttpGet("due-bills")]
+    public Task<List<DueBillView>> DueBills(Guid companyId, [FromQuery] DateOnly dueOnOrBefore, [FromQuery] Guid? branchId, [FromQuery] Guid? supplierId,
+        CancellationToken ct) => svc.DueListAsync(Actor, dueOnOrBefore, branchId, supplierId, ct);
+
+    [HttpGet]
+    public Task<Paged<PaymentProposalView>> List(Guid companyId, [FromQuery] PaymentProposalStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken ct = default) => svc.ListAsync(Actor, status, new PageRequest(page, pageSize), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<PaymentProposalView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<PaymentProposalView>> Create(Guid companyId, PaymentProposalInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")] public Task<PaymentProposalView> Update(Guid companyId, Guid id, PaymentProposalInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/submit")] public Task<PaymentProposalView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<PaymentProposalView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/reject")] public Task<PaymentProposalView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("{id:guid}/execute")] public Task<PaymentProposalView> Execute(Guid companyId, Guid id, CancellationToken ct) => svc.ExecuteAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<PaymentProposalView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+}
+
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/reports/purchasing")]
 public class PurchaseReportsController(PurchaseReportService reports) : PurchasingControllerBase

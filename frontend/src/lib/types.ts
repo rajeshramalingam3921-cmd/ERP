@@ -442,3 +442,21 @@ export interface CashBook {
   accountId: string; code: string; name: string; subtype: string; from: string; to: string; openingBalance: number;
   days: CashBookDay[]; totalReceipts: number; totalPayments: number; closingBalance: number; negativeDays: string[];
 }
+
+export type PaymentProposalStatus = "Draft" | "PendingApproval" | "Approved" | "Executed" | "Cancelled";
+export interface DueBill {
+  supplierInvoiceId: string; number: string | null; supplierInvoiceNumber: string; supplierId: string; supplierCode: string; supplierName: string;
+  invoiceDate: string; dueDate: string; daysOverdue: number; payableAmount: number; outstanding: number; inProposal: string | null;
+}
+export interface ProposalLine {
+  id: string; supplierId: string; supplierName: string; supplierInvoiceId: string; invoiceNumber: string | null; supplierInvoiceNumber: string;
+  dueDate: string; amount: number; outstanding: number; paymentId: string | null; paymentNumber: string | null;
+}
+export interface PaymentProposal {
+  id: string; number: string | null; branchId: string; proposalDate: string; paymentDate: string; dueOnOrBefore: string; paidFromAccountId: string;
+  paidFromName: string; mode: (typeof PAYMENT_MODES)[number]; status: PaymentProposalStatus; total: number; bills: number; notes: string | null;
+  rejectionReason: string | null; createdBy: string | null; createdAt: string; submittedBy: string | null; approvedBy: string | null; approvedAt: string | null;
+  executedAt: string | null; cancelReason: string | null;
+  suppliers: { supplierId: string; supplierName: string; bills: number; amount: number }[];
+  lines: ProposalLine[];
+}

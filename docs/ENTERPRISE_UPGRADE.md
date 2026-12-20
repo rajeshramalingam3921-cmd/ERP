@@ -388,6 +388,18 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **No schema change.**
 - **Tests**: `CashBookTests` (opening, day totals, running balance, particulars, negative day, bank book, period carry-forward, export, wrong account, range, permission); E2E `cash-book.spec.ts`.
 
+### P2.2 Payment proposal (payment run) (Implemented)
+- **Due list**: `GET payment-proposals/due-bills?dueOnOrBefore&branchId&supplierId` (`purchase.view`): posted bills with an outstanding balance due by the cut-off, oldest due first, with days overdue and the live proposal (if any) already holding each bill.
+- **Proposal**: `POST payment-proposals` (`payments.create`, `Idempotency-Key`) with branch, proposal date, payment date, cut-off, paid-from bank/cash ledger and mode. Without `lines` it takes every free due bill in full; with `lines` the user picks bills and amounts (part payment allowed). Up to 500 bills. A bill can be on only one live (draft, awaiting approval, approved) proposal; amounts must fit the outstanding; bills must be posted, of the same branch and of active suppliers. Drafts can be edited (`PUT`).
+- **Approval**: `submit` → `approve` (`payments.approve`, not the maker, within the approver's limit for the whole total) or `reject` with a reason (back to draft). When the company does not require payment approval, submit approves it directly (audited as self-approved). Every check is repeated at approval with the bills locked.
+- **Execute**: `POST payment-proposals/{id}/execute` (`payments.create`) creates and posts one supplier payment per supplier, allocated to the chosen bills, in a single transaction: either all post or none. The proposal's approver is recorded as each payment's approver. Retrying an executed proposal returns it unchanged (no double payment). If a bill was settled meanwhile, execution is refused (`payment.over_allocation`) and nothing is paid; cancel the proposal and build a new one.
+- **Cancel**: drafts and pending proposals by the maker; approved ones need `payments.approve` and a reason. Executed proposals cannot be cancelled (cancel the individual payments, which re-opens the bills as before).
+- **Database**: `payment_proposals`, `payment_proposal_lines` (amount > 0, one line per bill per proposal); check `ck_payment_proposals_state`; guard triggers make executed/cancelled proposals final, an executed proposal's lines unchangeable and proposals undeletable (`ledger_integrity`).
+- **UI**: Purchasing → **Payment proposals**: list; new proposal from the due list (tick bills, edit amounts, running total); proposal screen with per-supplier totals, approve / reject / execute / cancel, and links to the posted payments.
+- **Not yet**: bank payment file (NEFT/RTGS bulk upload) export, TDS deduction at payment time, proposals in the approval inbox.
+- **Migration** `P2PaymentProposals`: verified up → down → up on a scratch database, no pending model changes. Down drops both tables and triggers (proposal history is lost; the payments it created remain).
+- **Tests**: `PaymentProposalTests` (due list and order, permission, auto-fill, idempotency, one live proposal per bill, over-payment, edit only in draft, maker-checker, execute once per supplier, retry safety, outstanding after payment, DB guard, stale proposal pays nothing, cancel with reason frees the bills, reject back to draft); E2E `payment-proposal.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).

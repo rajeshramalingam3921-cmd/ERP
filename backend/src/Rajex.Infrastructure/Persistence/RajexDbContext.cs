@@ -60,6 +60,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<SupplierAdvanceAdjustment> SupplierAdvanceAdjustments => Set<SupplierAdvanceAdjustment>();
+    public DbSet<PaymentProposal> PaymentProposals => Set<PaymentProposal>();
+    public DbSet<PaymentProposalLine> PaymentProposalLines => Set<PaymentProposalLine>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Salesperson> Salespersons => Set<Salesperson>();
     public DbSet<SalesQuotation> SalesQuotations => Set<SalesQuotation>();
@@ -563,6 +565,27 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasIndex(x => x.SupplierInvoiceId);
             e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("ck_payment_allocations_amount", "amount > 0"));
+        });
+        m.Entity<PaymentProposal>(e =>
+        {
+            Doc(e);
+            e.HasIndex(x => new { x.CompanyId, x.Status });
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Mode).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ProposalId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_payment_proposals_state",
+                "(status <> 'Executed' OR (executed_at IS NOT NULL AND approved_by IS NOT NULL)) AND (status <> 'Cancelled' OR cancelled_at IS NOT NULL)"));
+        });
+        m.Entity<PaymentProposalLine>(e =>
+        {
+            e.HasIndex(x => new { x.ProposalId, x.SupplierInvoiceId }).IsUnique();
+            e.HasIndex(x => x.SupplierInvoiceId);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierPayment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_payment_proposal_lines_amount", "amount > 0"));
         });
         m.Entity<SupplierAdvanceAdjustment>(e =>
         {
