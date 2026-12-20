@@ -9991,6 +9991,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("actual_material_cost");
 
+                    b.Property<bool>("Backflushed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("backflushed");
+
                     b.Property<Guid>("BomId")
                         .HasColumnType("uuid")
                         .HasColumnName("bom_id");

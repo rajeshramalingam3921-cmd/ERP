@@ -163,6 +163,12 @@ public class EngineeringChangeService(RajexDbContext db, PurchasingSupport suppo
         var bom = await db.Boms.Include(b => b.Lines).FirstAsync(b => b.Id == e.BomId, ct);
         if (bom.Revision != e.BaseRevision)
             throw new BusinessRuleException("eco.stale", $"The BOM is at revision {bom.Revision}, but this change was made against revision {e.BaseRevision}. Raise a new change.");
+        // Checked when implemented, against the BOMs as they are now: no multi-level loop back to the finished item.
+        var graph = (await db.Boms.AsNoTracking().Where(b => b.CompanyId == bom.CompanyId && b.IsActive && b.Id != bom.Id)
+                .SelectMany(b => b.Lines.Select(l => new { b.FinishedItemId, l.ComponentItemId })).ToListAsync(ct))
+            .GroupBy(x => x.FinishedItemId).ToDictionary(g => g.Key, g => g.Select(x => x.ComponentItemId).ToHashSet());
+        if (bom.IsActive && ManufacturingService.LeadsTo(graph, e.Lines.Select(l => l.ComponentItemId), bom.FinishedItemId) is not null)
+            throw new BusinessRuleException("eco.circular", "This change would make the finished item a component of itself through another BOM.");
         Snapshot(db, bom, e.Number ?? "Engineering change", e.Id);
         db.BomLines.RemoveRange(bom.Lines);
         await db.SaveChangesAsync(ct);

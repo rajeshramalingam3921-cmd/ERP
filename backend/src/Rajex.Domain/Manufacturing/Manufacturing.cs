@@ -76,6 +76,8 @@ public class ProductionOrder : Entity, IBranchDocument
     public Guid? HeldBy { get; set; }
     /// <summary>How many times the planned date was moved (each move is audited with the old and new date and the reason).</summary>
     public int RescheduleCount { get; set; }
+    /// <summary>Completed with backflush: components were issued automatically at completion for the quantity produced plus scrap.</summary>
+    public bool Backflushed { get; set; }
     public Guid? IssueJournalId { get; set; }
     public Guid? CompletionJournalId { get; set; }
     public string? Notes { get; set; }

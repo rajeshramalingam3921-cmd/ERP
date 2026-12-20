@@ -22,6 +22,7 @@ export default function ProductionOrderDetailPage() {
   const [compQty, setCompQty] = useState("");
   const [scrapQty, setScrapQty] = useState("0");
   const [batchNo, setBatchNo] = useState("");
+  const [backflush, setBackflush] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [holdOpen, setHoldOpen] = useState(false);
   const [resched, setResched] = useState<{ date: string; reason: string } | null>(null);
@@ -49,7 +50,8 @@ export default function ProductionOrderDetailPage() {
               <Button variant="ghost" onClick={() => setResched({ date: o.plannedDate ?? o.orderDate, reason: "" })}>Reschedule</Button>}
             {o.status === "Draft" && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} onClick={() => void runAction("release", undefined, "Production order released.")}>Release order</Button>}
             {o.status === "Released" && !o.onHold && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} onClick={() => void runAction("issue", { issueDate: o.orderDate }, "Raw materials issued to WIP.")}>Issue raw materials</Button>}
-            {o.status === "InProgress" && !o.onHold && c.has("inventory.adjust") && <Button variant="primary" onClick={() => { setCompQty(String(o.plannedQuantity)); setCompDate(o.orderDate); setCompleteOpen(true); }}>Complete &amp; receive FG</Button>}
+            {o.status === "Released" && !o.onHold && c.has("inventory.adjust") && <Button onClick={() => { setBackflush(true); setCompQty(String(o.plannedQuantity)); setCompDate(o.orderDate); setCompleteOpen(true); }}>Complete with backflush</Button>}
+            {o.status === "InProgress" && !o.onHold && c.has("inventory.adjust") && <Button variant="primary" onClick={() => { setBackflush(false); setCompQty(String(o.plannedQuantity)); setCompDate(o.orderDate); setCompleteOpen(true); }}>Complete &amp; receive FG</Button>}
             {o.status !== "Cancelled" && (o.status === "Draft" || o.status === "Released" ? c.has("inventory.adjust") : c.has("inventory.approve")) && (
               <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel order</Button>
             )}
@@ -68,7 +70,7 @@ export default function ProductionOrderDetailPage() {
 
       <div className="grid grid-3">
         <div className="card">
-          <div className="card-head"><h2>Raw-material components</h2></div>
+          <div className="card-head"><h2>Raw-material components</h2>{o.backflushed && <Badge tone="info">Backflushed</Badge>}</div>
           <div className="table-wrap"><table className="table">
             <thead><tr><th>#</th><th>Component</th><th className="num">Planned</th><th className="num">Issued</th><th>Batch</th><th className="num">Actual cost</th></tr></thead>
             <tbody>
@@ -108,8 +110,9 @@ export default function ProductionOrderDetailPage() {
 
       <Modal title="Complete production & receive finished goods" open={completeOpen} onClose={() => setCompleteOpen(false)}
         footer={<><Button onClick={() => setCompleteOpen(false)}>Back</Button><Button variant="primary" busy={act.busy}
-          onClick={() => void runAction("complete", { completionDate: compDate, completedQuantity: Number(compQty) || 0, scrapQuantity: Number(scrapQty) || 0, finishedBatchNo: batchNo || null }, "Production completed and finished goods received into stock.")}>Complete order</Button></>}>
+          onClick={() => void runAction("complete", { completionDate: compDate, completedQuantity: Number(compQty) || 0, scrapQuantity: Number(scrapQty) || 0, finishedBatchNo: batchNo || null, backflush }, backflush ? "Components backflushed and finished goods received into stock." : "Production completed and finished goods received into stock.")}>Complete order</Button></>}>
         <div className="stack">
+          {backflush && <Alert kind="info">Backflush: the components are issued now, in proportion to the good plus scrap quantity against the planned {qtyFmt(o.plannedQuantity)}, and the finished goods are received in the same step.</Alert>}
           <Field label="Completion date" required><input type="date" value={compDate} onChange={(e) => setCompDate(e.target.value)} /></Field>
           <Field label="Completed good quantity" required><input type="number" step="0.001" value={compQty} onChange={(e) => setCompQty(e.target.value)} /></Field>
           <Field label="Scrap quantity"><input type="number" step="0.001" value={scrapQty} onChange={(e) => setScrapQty(e.target.value)} /></Field>

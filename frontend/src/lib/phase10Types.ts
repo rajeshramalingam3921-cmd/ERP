@@ -59,14 +59,15 @@ export type ProductionOrder = {
   finishedBatchNo: string | null; finishedExpiryDate: string | null; finishedSerialNos: string[];
   status: ProductionOrderStatus; issueJournalId: string | null; completionJournalId: string | null; notes: string | null; createdAt: string;
   components: ProductionOrderComponent[];
-  onHold: boolean; holdReason: string | null; heldAt: string | null; rescheduleCount: number;
+  onHold: boolean; holdReason: string | null; heldAt: string | null; rescheduleCount: number; backflushed?: boolean;
 };
 export type MrpRow = {
   itemId: string; itemCode: string; itemName: string; uom: string; hasBom: boolean; bomCode: string | null;
   salesDemand: number; bomComponentDemand: number; reorderTarget: number; grossRequirement: number;
   onHand: number; onOrderPurchase: number; onOrderProduction: number; netShortage: number; suggestedAction: string;
+  level: number; productionComponentDemand: number; drivenBy: string[] | null;
 };
-export type MrpReport = { asOf: string; shortageCount: number; rows: MrpRow[] };
+export type MrpReport = { asOf: string; shortageCount: number; rows: MrpRow[]; levels: number; levelsCapped: boolean };
 
 export type WarehouseBin = {
   id: string; warehouseId: string; warehouseCode: string; code: string; zone: string | null; aisle: string | null;
