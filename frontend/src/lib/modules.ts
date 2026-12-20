@@ -87,6 +87,7 @@ export const MODULES: ErpModule[] = [
       { href: "sales-contracts", label: "Sales contracts", icon: "⚖", perm: "sales.view", keywords: "quantity contract rate contract outline agreement" },
       { href: "sales-orders", label: "Sales orders", icon: "▣", perm: "sales.view", keywords: "so" },
       { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view", keywords: "delivery challan dispatch" },
+      { href: "pick-lists", label: "Pick lists", icon: "☰", perm: "sales.view", keywords: "picking packing bin store dispatch packing list carton" },
       { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view", keywords: "tax invoice billing" },
       { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view", keywords: "customer payment collection" },
       { href: "collections", label: "Collections and dunning", icon: "☎", perm: "sales.view", keywords: "dunning reminder overdue follow up promise to pay" },

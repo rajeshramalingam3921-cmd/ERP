@@ -108,7 +108,7 @@ public class SalesOrdersController(SalesOrderService svc, Rajex.Infrastructure.D
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/deliveries")]
-public class DeliveriesController(DeliveryService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
+public class DeliveriesController(DeliveryService svc, PickingService picking, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
 {
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
@@ -135,6 +135,33 @@ public class DeliveriesController(DeliveryService svc, Rajex.Infrastructure.Docu
     [HttpPost("{id:guid}/dispatch")] public Task<DeliveryView> Dispatch(Guid companyId, Guid id, CancellationToken ct) => svc.DispatchAsync(Actor, id, ct);
     [HttpPost("{id:guid}/confirm")] public Task<DeliveryView> Confirm(Guid companyId, Guid id, ConfirmDeliveryBody b, CancellationToken ct) => svc.ConfirmAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/cancel")] public Task<DeliveryView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+
+    /// <summary>Pick list, packages and what is left to pick and pack for one delivery.</summary>
+    [HttpGet("{id:guid}/packing")] public Task<PackingView> Packing(Guid companyId, Guid id, CancellationToken ct) => picking.GetAsync(Actor, id, ct);
+
+    [HttpPost("{id:guid}/pick-list")]
+    public async Task<ActionResult<PickListView>> CreatePickList(Guid companyId, Guid id, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await picking.CreatePickListAsync(Actor, id, Key(key), ct);
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("{id:guid}/packages")]
+    public Task<PackingView> AddPackage(Guid companyId, Guid id, PackageInput b, CancellationToken ct) => picking.AddPackageAsync(Actor, id, b, ct);
+
+    [HttpDelete("{id:guid}/packages/{packageId:guid}")]
+    public Task<PackingView> RemovePackage(Guid companyId, Guid id, Guid packageId, CancellationToken ct) => picking.RemovePackageAsync(Actor, id, packageId, ct);
+}
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/pick-lists")]
+public class PickListsController(PickingService svc) : PurchasingControllerBase
+{
+    /// <summary>Open pick lists (the store's queue), or those of one status.</summary>
+    [HttpGet] public Task<List<PickListView>> List(Guid companyId, [FromQuery] PickListStatus? status, CancellationToken ct) => svc.ListAsync(Actor, status, ct);
+    [HttpGet("{id:guid}")] public Task<PickListView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetPickListAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/confirm")] public Task<PickListView> Confirm(Guid companyId, Guid id, PickConfirmBody b, CancellationToken ct) => svc.ConfirmPickAsync(Actor, id, b, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<PickListView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelPickListAsync(Actor, id, b.Reason, ct);
 }
 
 [ApiController, Authorize, CompanyAccess]

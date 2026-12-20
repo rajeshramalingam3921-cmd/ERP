@@ -163,6 +163,8 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .card-body { padding: 16px 18px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
 .card-head h2 { margin: 0; }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.card-head .row-actions { margin-top: 0; }
 .grid { display: grid; gap: 16px; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -223,8 +225,8 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 
 /* ---------- Badges, alerts ---------- */
 .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
-.badge-posted, .badge-approved, .badge-capitalised, .badge-active, .badge-accepted, .badge-delivered, .tone-good { background: var(--good-soft); color: var(--good); }
-.badge-pendingapproval, .badge-pending, .badge-sent, .badge-dispatched, .tone-warn { background: var(--warn-soft); color: var(--warn); }
+.badge-posted, .badge-approved, .badge-picked, .badge-capitalised, .badge-active, .badge-accepted, .badge-delivered, .tone-good { background: var(--good-soft); color: var(--good); }
+.badge-pendingapproval, .badge-pending, .badge-open, .badge-sent, .badge-dispatched, .tone-warn { background: var(--warn-soft); color: var(--warn); }
 .badge-reversed, .badge-cancelled, .badge-disposed, .badge-exited, .badge-rejected, .badge-lost, .tone-bad { background: var(--bad-soft); color: var(--bad); }
 .badge-draft, .badge-closed, .badge-superseded, .tone-neutral { background: var(--surface-2); color: var(--text-2); }
 .tone-info { background: var(--info-soft); color: var(--info); }

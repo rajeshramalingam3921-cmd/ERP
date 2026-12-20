@@ -80,6 +80,10 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<CustomerNoteLine> CustomerNoteLines => Set<CustomerNoteLine>();
     public DbSet<DunningNotice> DunningNotices => Set<DunningNotice>();
     public DbSet<DunningNoticeLine> DunningNoticeLines => Set<DunningNoticeLine>();
+    public DbSet<PickList> PickLists => Set<PickList>();
+    public DbSet<PickListLine> PickListLines => Set<PickListLine>();
+    public DbSet<DeliveryPackage> DeliveryPackages => Set<DeliveryPackage>();
+    public DbSet<DeliveryPackageLine> DeliveryPackageLines => Set<DeliveryPackageLine>();
     public DbSet<CollectionNote> CollectionNotes => Set<CollectionNote>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
@@ -645,6 +649,58 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
 
     private static void ConfigureSales(ModelBuilder m)
     {
+        m.Entity<PickList>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // At most one live (open or picked) pick list per delivery.
+            e.HasIndex(x => x.DeliveryId).IsUnique().HasFilter("status <> 'Cancelled'").HasDatabaseName("ux_pick_lists_live");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PickListId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_pick_lists",
+                "(status <> 'Picked' OR (picked_at IS NOT NULL AND picked_by IS NOT NULL)) AND (status <> 'Cancelled' OR cancelled_at IS NOT NULL)"));
+        });
+        m.Entity<PickListLine>(e =>
+        {
+            e.HasIndex(x => new { x.PickListId, x.LineNo }).IsUnique();
+            // No foreign key to the challan line: a cancelled pick list keeps its snapshot after the draft challan is edited.
+            e.HasIndex(x => x.DeliveryLineId);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WarehouseBin>().WithMany().HasForeignKey(x => x.BinId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.BatchNo).HasMaxLength(40);
+            e.Property(x => x.RequiredQuantity).HasPrecision(18, 3);
+            e.Property(x => x.PickedQuantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_pick_list_lines", "required_quantity > 0 AND picked_quantity >= 0 AND picked_quantity <= required_quantity"));
+        });
+        m.Entity<DeliveryPackage>(e =>
+        {
+            e.HasIndex(x => new { x.DeliveryId, x.PackageNo }).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Delivery>().WithMany().HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.PackageType).HasMaxLength(40);
+            e.Property(x => x.GrossWeightKg).HasPrecision(18, 3);
+            e.Property(x => x.NetWeightKg).HasPrecision(18, 3);
+            e.Property(x => x.Dimensions).HasMaxLength(60);
+            e.Property(x => x.Marks).HasMaxLength(200);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PackageId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_delivery_packages",
+                "package_no > 0 AND length(btrim(package_type)) > 0 AND gross_weight_kg > 0 AND (net_weight_kg IS NULL OR (net_weight_kg > 0 AND net_weight_kg <= gross_weight_kg))"));
+        });
+        m.Entity<DeliveryPackageLine>(e =>
+        {
+            e.HasIndex(x => new { x.PackageId, x.DeliveryLineId }).IsUnique();
+            e.HasIndex(x => x.DeliveryLineId);
+            e.HasOne<DeliveryLine>().WithMany().HasForeignKey(x => x.DeliveryLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_delivery_package_lines", "quantity > 0"));
+        });
         m.Entity<DunningNotice>(e =>
         {
             e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();

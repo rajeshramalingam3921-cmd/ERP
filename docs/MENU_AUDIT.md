@@ -18,6 +18,7 @@
 > - P2.2: payment proposal (due list → proposal → one approval → execution into one posted payment per supplier, exactly once).
 > - P2.3: dunning (escalating reminders with a printable letter, interval and promise-to-pay holds) and a collection follow-up log.
 > - P2.4: purchase order amendments (quantities, rates, new lines, date, terms) with maker-checker approval, version numbers, history and database enforcement.
+> - P2.5: pick lists (bin-wise, picked in full) and packages for delivery challans, with dispatch blocked until picked and fully packed; Pick lists queue under Sales & Distribution.
 
 ### How to read the status labels
 

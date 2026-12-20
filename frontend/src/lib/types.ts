@@ -489,3 +489,19 @@ export interface PoAmendment {
   lines: { id: string; purchaseOrderLineId: string | null; lineNo: number; description: string; uom: string; gstRate: number; oldQuantity: number;
     newQuantity: number; oldRate: number; newRate: number; isNew: boolean }[];
 }
+
+export interface PickList {
+  id: string; number: string; deliveryId: string; warehouseId: string; warehouseCode: string; status: "Open" | "Picked" | "Cancelled"; createdAt: string;
+  createdBy: string | null; pickedAt: string | null; pickedBy: string | null; cancelledAt: string | null; cancelReason: string | null;
+  lines: { id: string; lineNo: number; deliveryLineId: string; itemId: string; itemCode: string; description: string; uom: string; binId: string | null;
+    binCode: string | null; batchNo: string | null; requiredQuantity: number; pickedQuantity: number }[];
+}
+export interface DeliveryPackage {
+  id: string; packageNo: number; packageType: string; grossWeightKg: number; netWeightKg: number | null; dimensions: string | null; marks: string | null;
+  lines: { deliveryLineId: string; lineNo: number; description: string; uom: string; quantity: number }[];
+}
+export interface DeliveryPacking {
+  deliveryId: string; deliveryNumber: string | null; deliveryStatus: string; customerName: string; pickList: PickList | null; cancelledPickLists: PickList[];
+  packages: DeliveryPackage[]; totalGrossWeightKg: number; readyToDispatch: boolean; blocker: string | null;
+  lines: { deliveryLineId: string; lineNo: number; description: string; uom: string; quantity: number; isStock: boolean; pickedQuantity: number | null; packedQuantity: number }[];
+}
