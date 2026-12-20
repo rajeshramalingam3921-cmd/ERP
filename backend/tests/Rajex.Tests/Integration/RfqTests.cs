@@ -73,8 +73,8 @@ public class RfqTests(ApiFixture fx)
         {
             scores = new[]
             {
-                new { supplierId = s1, technicalScore = (decimal?)90m, notes = "ISO certified", declined = false },
-                new { supplierId = s2, technicalScore = (decimal?)55m, notes = "Late deliveries", declined = false },
+                new { supplierId = s1, technicalScore = (decimal?)90m, notes = (string?)"ISO certified", declined = false },
+                new { supplierId = s2, technicalScore = (decimal?)55m, notes = (string?)"Late deliveries", declined = false },
                 new { supplierId = s3, technicalScore = (decimal?)80m, notes = (string?)null, declined = false },
                 new { supplierId = s4, technicalScore = (decimal?)70m, notes = (string?)null, declined = false },
             },
