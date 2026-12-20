@@ -83,7 +83,7 @@ export type PurchaseOrderLine = {
 export type PurchaseOrder = DocAudit & {
   id: string; number: string | null; branchId: string; supplierId: string; supplierName: string; orderDate: string; expectedDate: string | null;
   status: "Draft" | "PendingApproval" | "Approved" | "Closed" | "Cancelled"; isInterState: boolean; taxableAmount: number; taxAmount: number; totalAmount: number;
-  terms: string | null; notes: string | null; lines: PurchaseOrderLine[];
+  terms: string | null; notes: string | null; lines: PurchaseOrderLine[]; amendmentNo?: number; amendmentPending?: boolean;
 };
 
 export type GoodsReceiptLine = { id: string; lineNo: number; itemId: string | null; batchNo: string | null; expiryDate: string | null; purchaseOrderLineId: string; description: string; uom: string; quantity: number; rate: number; amount: number; invoicedQuantity: number; invoicedAmount: number; gstRate: number;
@@ -481,3 +481,11 @@ export interface CustomerCollection {
   notices: DunningNotice[]; notes: CollectionNote[];
 }
 export const DUNNING_LEVEL_LABEL: Record<number, string> = { 1: "Friendly reminder", 2: "Second reminder", 3: "Final notice" };
+
+export interface PoAmendment {
+  id: string; purchaseOrderId: string; amendmentNo: number; reason: string; status: "PendingApproval" | "Applied" | "Rejected" | "Withdrawn";
+  oldTotal: number; newTotal: number; oldExpectedDate: string | null; newExpectedDate: string | null; oldTerms: string | null; newTerms: string | null;
+  createdBy: string | null; createdAt: string; decidedBy: string | null; decidedAt: string | null; rejectionReason: string | null;
+  lines: { id: string; purchaseOrderLineId: string | null; lineNo: number; description: string; uom: string; gstRate: number; oldQuantity: number;
+    newQuantity: number; oldRate: number; newRate: number; isNew: boolean }[];
+}

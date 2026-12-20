@@ -91,8 +91,32 @@ public class PurchaseRequisitionsController(RequisitionService svc) : Purchasing
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/purchase-orders")]
-public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs) : PurchasingControllerBase
+public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs,
+    PurchaseOrderAmendmentService amendments) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/amendments")]
+    public Task<List<PurchaseOrderAmendmentView>> Amendments(Guid companyId, Guid id, CancellationToken ct) => amendments.ListAsync(Actor, id, ct);
+
+    [HttpPost("{id:guid}/amendments")]
+    public async Task<ActionResult<PurchaseOrderAmendmentView>> Amend(Guid companyId, Guid id, PurchaseOrderAmendmentInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await amendments.RequestAsync(Actor, id, b, Key(key), ct);
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("{id:guid}/amendments/{amendmentId:guid}/approve")]
+    public Task<PurchaseOrderAmendmentView> ApproveAmendment(Guid companyId, Guid id, Guid amendmentId, CancellationToken ct) =>
+        amendments.ApproveAsync(Actor, id, amendmentId, ct);
+
+    [HttpPost("{id:guid}/amendments/{amendmentId:guid}/reject")]
+    public Task<PurchaseOrderAmendmentView> RejectAmendment(Guid companyId, Guid id, Guid amendmentId, ReasonBody b, CancellationToken ct) =>
+        amendments.RejectAsync(Actor, id, amendmentId, b.Reason, ct);
+
+    [HttpPost("{id:guid}/amendments/{amendmentId:guid}/withdraw")]
+    public Task<PurchaseOrderAmendmentView> WithdrawAmendment(Guid companyId, Guid id, Guid amendmentId, CancellationToken ct) =>
+        amendments.WithdrawAsync(Actor, id, amendmentId, ct);
+
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
     {

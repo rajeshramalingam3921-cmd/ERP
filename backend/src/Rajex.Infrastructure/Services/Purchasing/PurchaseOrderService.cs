@@ -18,7 +18,8 @@ public record PurchaseOrderLineView(Guid Id, int LineNo, Guid? RequisitionLineId
     decimal UnitFactor = 1, Guid? ContractLineId = null);
 public record PurchaseOrderView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, DateOnly OrderDate, DateOnly? ExpectedDate,
     PurchaseOrderStatus Status, bool IsInterState, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount, string? Terms, string? Notes,
-    string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines);
+    string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines,
+    int AmendmentNo = 0, bool AmendmentPending = false);
 
 public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit, Tax.TaxPolicy tax)
 {
@@ -166,6 +167,8 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         else
         {
             actor.Require(Permissions.PurchaseApprove);
+            if (await db.PurchaseOrderAmendments.AnyAsync(a => a.PurchaseOrderId == po.Id && a.Status == PurchaseOrderAmendmentStatus.PendingApproval, ct))
+                throw new BusinessRuleException("purchase_order.amendment_pending", "An amendment of this order is awaiting approval; approve, reject or withdraw it first.");
             var hasReceipts = po.Lines.Any(l => l.ReceivedQuantity > 0) ||
                 await db.GoodsReceipts.AnyAsync(g => g.PurchaseOrderId == po.Id && g.Status == ReceiptStatus.Draft, ct);
             if (hasReceipts)
@@ -369,9 +372,13 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
     {
         var ids = list.Select(p => p.SupplierId).Distinct().ToList();
         var names = await db.Suppliers.AsNoTracking().Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+        var poIds = list.Select(p => p.Id).ToList();
+        var pending = (await db.PurchaseOrderAmendments.Where(a => poIds.Contains(a.PurchaseOrderId) && a.Status == PurchaseOrderAmendmentStatus.PendingApproval)
+            .Select(a => a.PurchaseOrderId).ToListAsync(ct)).ToHashSet();
         return list.Select(p => new PurchaseOrderView(p.Id, p.Number, p.BranchId, p.SupplierId, names.GetValueOrDefault(p.SupplierId, ""), p.OrderDate, p.ExpectedDate,
             p.Status, p.IsInterState, p.TaxableAmount, p.TaxAmount, p.TotalAmount, p.Terms, p.Notes, p.RejectionReason, p.CreatedBy, p.CreatedAt, p.ApprovedBy, p.ApprovedAt,
             p.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineView(l.Id, l.LineNo, l.RequisitionLineId, l.Description, l.AccountId, l.Quantity, l.Uom,
-                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId, l.UnitFactor, l.ContractLineId)).ToList())).ToList();
+                l.Rate, l.GstRate, l.TaxableAmount, l.TaxAmount, l.ReceivedQuantity, l.InvoicedQuantity, l.ItemId, l.UnitFactor, l.ContractLineId)).ToList(),
+            p.AmendmentNo, pending.Contains(p.Id))).ToList();
     }
 }

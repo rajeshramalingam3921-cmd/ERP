@@ -53,6 +53,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseOrderAmendment> PurchaseOrderAmendments => Set<PurchaseOrderAmendment>();
+    public DbSet<PurchaseOrderAmendmentLine> PurchaseOrderAmendmentLines => Set<PurchaseOrderAmendmentLine>();
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
@@ -466,6 +468,38 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Terms).HasMaxLength(2000);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        m.Entity<PurchaseOrderAmendment>(e =>
+        {
+            e.HasIndex(x => new { x.PurchaseOrderId, x.AmendmentNo }).IsUnique().HasFilter("status = 'Applied'");
+            // At most one amendment awaiting approval per order.
+            e.HasIndex(x => x.PurchaseOrderId).IsUnique().HasFilter("status = 'PendingApproval'").HasDatabaseName("ux_po_amendments_one_pending");
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.OldTerms).HasMaxLength(2000);
+            e.Property(x => x.NewTerms).HasMaxLength(2000);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.AmendmentId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_po_amendments",
+                "amendment_no > 0 AND length(btrim(reason)) > 0 AND (status <> 'Applied' OR applied_txid IS NOT NULL) AND (status <> 'Rejected' OR length(btrim(coalesce(rejection_reason, ''))) > 0)"));
+        });
+        m.Entity<PurchaseOrderAmendmentLine>(e =>
+        {
+            e.HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(x => x.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Uom).HasMaxLength(20);
+            e.Property(x => x.OldQuantity).HasPrecision(18, 3);
+            e.Property(x => x.NewQuantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitFactor).HasPrecision(18, 6);
+            e.Property(x => x.OldRate).HasPrecision(18, 4);
+            e.Property(x => x.NewRate).HasPrecision(18, 4);
+            e.Property(x => x.GstRate).HasPrecision(5, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_po_amendment_lines", "new_quantity > 0 AND new_rate >= 0"));
         });
         m.Entity<PurchaseOrderLine>(e =>
         {

@@ -17,6 +17,7 @@
 > - P2.1: cash and bank book report (day-wise receipts, payments, running balance, particulars, negative-cash warning, export).
 > - P2.2: payment proposal (due list → proposal → one approval → execution into one posted payment per supplier, exactly once).
 > - P2.3: dunning (escalating reminders with a printable letter, interval and promise-to-pay holds) and a collection follow-up log.
+> - P2.4: purchase order amendments (quantities, rates, new lines, date, terms) with maker-checker approval, version numbers, history and database enforcement.
 
 ### How to read the status labels
 

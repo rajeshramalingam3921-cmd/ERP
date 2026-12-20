@@ -12015,6 +12015,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AmendmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("amendment_no");
+
                     b.Property<DateTimeOffset?>("ApprovedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at");
@@ -12144,6 +12148,214 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_purchase_orders_company_id_supplier_id_status");
 
                     b.ToTable("purchase_orders", (string)null);
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderAmendment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AmendmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("amendment_no");
+
+                    b.Property<long?>("AppliedTxid")
+                        .HasColumnType("bigint")
+                        .HasColumnName("applied_txid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateOnly?>("NewExpectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_expected_date");
+
+                    b.Property<string>("NewTerms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("new_terms");
+
+                    b.Property<decimal>("NewTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("new_total");
+
+                    b.Property<DateOnly?>("OldExpectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("old_expected_date");
+
+                    b.Property<string>("OldTerms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("old_terms");
+
+                    b.Property<decimal>("OldTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("old_total");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order_amendments");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_po_amendments_one_pending")
+                        .HasFilter("status = 'PendingApproval'");
+
+                    b.HasIndex("CompanyId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_order_amendments_company_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("PurchaseOrderId", "AmendmentNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_order_amendments_purchase_order_id_amendment_no")
+                        .HasFilter("status = 'Applied'");
+
+                    b.ToTable("purchase_order_amendments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_po_amendments", "amendment_no > 0 AND length(btrim(reason)) > 0 AND (status <> 'Applied' OR applied_txid IS NOT NULL) AND (status <> 'Rejected' OR length(btrim(coalesce(rejection_reason, ''))) > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderAmendmentLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("AmendmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("amendment_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("GstRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("gst_rate");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("NewQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("new_quantity");
+
+                    b.Property<decimal>("NewRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("new_rate");
+
+                    b.Property<decimal>("OldQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("old_quantity");
+
+                    b.Property<decimal>("OldRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("old_rate");
+
+                    b.Property<Guid?>("PurchaseOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_line_id");
+
+                    b.Property<decimal>("UnitFactor")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("unit_factor");
+
+                    b.Property<string>("Uom")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("uom");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order_amendment_lines");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_purchase_order_amendment_lines_account_id");
+
+                    b.HasIndex("AmendmentId")
+                        .HasDatabaseName("ix_purchase_order_amendment_lines_amendment_id");
+
+                    b.HasIndex("PurchaseOrderLineId")
+                        .HasDatabaseName("ix_purchase_order_amendment_lines_purchase_order_line_id");
+
+                    b.ToTable("purchase_order_amendment_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_po_amendment_lines", "new_quantity > 0 AND new_rate >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderLine", b =>
@@ -20909,6 +21121,46 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_purchase_orders_suppliers_supplier_id");
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderAmendment", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_amendments_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_amendments_purchase_orders_purchase_order_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderAmendmentLine", b =>
+                {
+                    b.HasOne("Rajex.Domain.Accounting.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_amendment_lines_accounts_account_id");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PurchaseOrderAmendment", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("AmendmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_amendment_lines_purchase_order_amendments_am");
+
+                    b.HasOne("Rajex.Domain.Purchasing.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchase_order_amendment_lines_purchase_order_lines_purchas");
+                });
+
             modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderLine", b =>
                 {
                     b.HasOne("Rajex.Domain.Accounting.Account", null)
@@ -22384,6 +22636,11 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Purchasing.PurchaseOrderAmendment", b =>
                 {
                     b.Navigation("Lines");
                 });

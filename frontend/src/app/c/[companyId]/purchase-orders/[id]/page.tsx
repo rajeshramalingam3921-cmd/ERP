@@ -13,13 +13,14 @@ import { docAction, ReasonModal } from "@/components/purchasing";
 import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
 import { Attachments } from "@/components/Attachments";
 import { PdfButton } from "@/components/ExportButtons";
+import { PoAmendments } from "@/components/PoAmendments";
 
 export default function PurchaseOrderDetail() {
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const router = useRouter();
   const { me } = useAuth();
-  const { data: po, error, loading, setData } = useApi<PurchaseOrder>(`${c.base}/purchase-orders/${id}`);
+  const { data: po, error, loading, setData, reload } = useApi<PurchaseOrder>(`${c.base}/purchase-orders/${id}`);
   const { data: grns } = useApi<Paged<GoodsReceipt>>(`${c.base}/goods-receipts${qs({ purchaseOrderId: id, pageSize: 100 })}`);
   const [editing, setEditing] = useState(false);
   const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
@@ -41,7 +42,7 @@ export default function PurchaseOrderDetail() {
   const openToReceive = po.status === "Approved" && po.lines.some((l) => l.receivedQuantity < l.quantity);
   return (
     <>
-      <PageHeader title={po.number ?? "Purchase order"} subtitle={<><StatusBadge status={po.status} /> &nbsp;{po.supplierName} · {date(po.orderDate)}</>}
+      <PageHeader title={po.number ?? "Purchase order"} subtitle={<><StatusBadge status={po.status} /> &nbsp;{po.supplierName} · {date(po.orderDate)}{po.amendmentNo ? ` · amendment ${po.amendmentNo}` : ""}</>}
         actions={<>
           <PdfButton path={`${c.base}/purchase-orders/${po.id}/pdf`} name={`purchase-order_${(po.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {po.status === "Draft" && c.has("purchase.create") && <>
@@ -78,6 +79,8 @@ export default function PurchaseOrderDetail() {
         {(po.terms || po.notes) && <div className="card-body">{po.terms && <p><strong>Terms:</strong> {po.terms}</p>}{po.notes && <p><strong>Notes:</strong> {po.notes}</p>}</div>}
         <div className="card-body muted small">Created {dateTime(po.createdAt)}{po.approvedAt && <> · approved {dateTime(po.approvedAt)}</>}{po.expectedDate && <> · expected {date(po.expectedDate)}</>}</div>
       </div>
+      {po.amendmentPending && <Alert kind="info">An amendment is awaiting approval; the order below is as currently approved.</Alert>}
+      {(po.status !== "Draft" && po.status !== "PendingApproval") && <div className="no-print"><PoAmendments po={po} onChanged={reload} /></div>}
       {grns && grns.items.length > 0 && <div className="card">
         <div className="card-head"><h2>Goods receipts</h2></div>
         <div className="table-wrap"><table>
