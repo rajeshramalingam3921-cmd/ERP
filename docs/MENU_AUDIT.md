@@ -30,6 +30,7 @@
 > - P2.14: account (open-item) reconciliation — clear entries that net to zero on suspense / clearing / advance ledgers, open items with ageing, suggestions, undo.
 > - P2.15: requests for quotation — RFQ to several suppliers with printable copies, technical and price scoring, award with reason raising a draft order.
 > - P2.16: material reservation — released production orders and maintenance work orders hold branch stock (hard-reservation setting); issues, backflush and dispatch respect it.
+> - P2.17: batch genealogy (backward / forward through production from the stock ledger), production yield & WIP with ledger comparison, rejection rate by supplier / item / inspection type.
 
 ### How to read the status labels
 
@@ -577,8 +578,8 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | **Backflush** | — | MISSING | — | Auto-consumption on confirmation | P2 |
 | Labour / machine time, downtime | Confirmation setup/run/downtime minutes, downtime reasons | EXISTING & VERIFIED | E2E enterprise-p4 | — | — |
 | Finished goods receipt, scrap | Production order completion | EXISTING & VERIFIED | `ManufacturingService` scrap | Rework order not separate | P3 |
-| Traceability / genealogy | Batch and serial on movements | PARTIAL | Batch on movements | No genealogy (component batch → FG batch) report | P2 |
-| Shift / WIP / yield reports | — | PARTIAL | Shop-floor KPIs | No yield or WIP valuation report | P2 |
+| Traceability / genealogy | Batch and serial on movements; Production Planning → Batch genealogy | IMPLEMENTED (P2.17) | `ManufacturingReportService.GenealogyAsync` from stock movements | Serial-number genealogy (batches only) | P2 |
+| Shift / WIP / yield reports | Shop-floor KPIs; Production Planning → Production yield & WIP | IMPLEMENTED (P2.17) | Yield / plan attainment / cost per unit; WIP vs ledger | Shift-wise report; WIP as of a past date | P2 |
 | Machine data integration | — | MISSING (planned) | — | Must not be simulated as real (rule from master prompt) | P3 |
 
 ### Module 08: Quality management
@@ -592,7 +593,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | **Usage decision → stock** | Inspection lot decision | **PARTIAL** | Decision is recorded only | Release / reject must move stock out of quality hold | **P1** |
 | NCR, root cause, CAPA | QM → Non-conformances & CAPA | EXISTING & VERIFIED | `RootCause` fields; T quality tests | No E2E for the NCR page | — |
 | Supplier / customer complaints | Service tickets (customer) | PARTIAL | `service-tickets` | Supplier complaint linked to NCR | P3 |
-| Quality / rejection reports | Quality overview | PARTIAL | Overview KPIs | Rejection rate by supplier/item report | P2 |
+| Quality / rejection reports | Quality overview; Quality → Rejection rate | IMPLEMENTED (P2.17) | Rejection rate by supplier / item / inspection type with NCR counts | PPM and trend charts | P2 |
 | Calibration | QM → Gauges & calibration | EXISTING & VERIFIED | E2E enterprise-p4 | — | — |
 
 ### Module 09: Plant maintenance
@@ -712,14 +713,14 @@ These are not counted as defects.
 14. Backflush.
 15. Multi-level BOM explosion in MRP.
 16. Production / maintenance material reservation. — done (P2.16)
-17. Genealogy report.
-18. Yield / WIP reports.
+17. Genealogy report. — done (P2.17)
+18. Yield / WIP reports. — done (P2.17)
 19. Standard cost roll-up and variance. — done (P2.13)
 20. Accruals with auto-reversal.
 21. Financial ratios.
 22. Asset physical verification.
 23. Sales margin report.
-24. Rejection-rate report.
+24. Rejection-rate report. — done (P2.17)
 25. Maintenance cost to GL.
 26. PF ECR / ESI export.
 27. Generic GL account reconciliation. — done (P2.14)
