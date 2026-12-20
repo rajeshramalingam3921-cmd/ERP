@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ReportService>();
         services.AddScoped<SalesMarginService>();
         services.AddScoped<Services.Manufacturing.ManufacturingReportService>();
+        services.AddScoped<Services.Maintenance.MaintenanceCostService>();
         services.AddScoped<FinancialRatiosService>();
         services.AddScoped<MisService>();
         services.AddScoped<BudgetService>();

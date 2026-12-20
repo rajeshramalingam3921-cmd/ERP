@@ -28,7 +28,7 @@ public record WorkOrderView(Guid Id, string? Number, Guid BranchId, Guid Equipme
     DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, DateOnly? CompletedDate, decimal DowntimeMinutes, decimal LabourHours, decimal PartsCost,
     string? WorkDone, string? AssignedTo, string? CancelReason, DateTimeOffset CreatedAt, bool Overdue,
     // Cost of spares issued from stock to this order (posted issues less posted returns); PartsCost stays for outside parts and services.
-    decimal SparesCost = 0, int SpareDocuments = 0);
+    decimal SparesCost = 0, int SpareDocuments = 0, Guid? CostJournalId = null);
 public record GenerateResult(DateOnly AsOf, int Created, IReadOnlyList<WorkOrderView> WorkOrders);
 
 public record EquipmentReliability(Guid EquipmentId, string Code, string Name, EquipmentCriticality Criticality, int Breakdowns, decimal DowntimeHours,
@@ -321,7 +321,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
             w.PlanId is { } p ? plans.GetValueOrDefault(p) : null, w.Type, w.Priority, w.Description, w.Status, w.PlannedDate, w.BreakdownAt, w.StartedAt, w.CompletedAt,
             w.CompletedDate, w.DowntimeMinutes, w.LabourHours, w.PartsCost, w.WorkDone, w.AssignedTo, w.CancelReason, w.CreatedAt,
             w.Status is MaintenanceStatus.Open or MaintenanceStatus.InProgress && w.PlannedDate < today,
-            spares.GetValueOrDefault(w.Id).Cost, spares.GetValueOrDefault(w.Id).Documents)).ToList();
+            spares.GetValueOrDefault(w.Id).Cost, spares.GetValueOrDefault(w.Id).Documents, w.CostJournalId)).ToList();
     }
 
     /// <summary>Net cost of posted spare issues (less returns) per work order. An adjustment's value is the change in stock value:

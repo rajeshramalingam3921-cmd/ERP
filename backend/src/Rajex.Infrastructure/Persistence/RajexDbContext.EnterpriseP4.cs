@@ -223,6 +223,8 @@ public partial class RajexDbContext
             e.HasIndex(x => new { x.CompanyId, x.Status });
             e.HasIndex(x => x.EquipmentId);
             e.HasIndex(x => x.PlanId);
+            e.HasIndex(x => x.CostJournalId);
+            e.HasOne<Rajex.Domain.Accounting.Journal>().WithMany().HasForeignKey(x => x.CostJournalId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);

@@ -31,6 +31,7 @@
 > - P2.15: requests for quotation — RFQ to several suppliers with printable copies, technical and price scoring, award with reason raising a draft order.
 > - P2.16: material reservation — released production orders and maintenance work orders hold branch stock (hard-reservation setting); issues, backflush and dispatch respect it.
 > - P2.17: batch genealogy (backward / forward through production from the stock ledger), production yield & WIP with ledger comparison, rejection rate by supplier / item / inspection type.
+> - P2.18: maintenance cost to the ledger — outside parts / services and labour of completed work orders booked through a draft journal approved in the normal workflow (spares already post through stock issues).
 
 ### How to read the status labels
 
@@ -674,7 +675,7 @@ These are not counted as defects.
 | BOM → MRP → production order → consumption → WIP → FG | BOM→MRP ✔, order ✔, consumption ✔, FG ✔ | **Partial**: single-level explosion, no WIP valuation account, no backflush. |
 | Inventory txn → stock ledger → valuation → GL | ✔ ✔ ✔ | **Verified**: the stock valuation reconciliation panel compares stock value with the inventory ledgers (E2E p9-inventory). |
 | Quality inspection → release / reject → inventory status | Inspection ✔, decision ✔, **stock status ✘** | **Missing link**: P1. |
-| Maintenance → spare parts → WO → cost | WO ✔, spares ✘, cost (manual, not GL) | **Missing/partial**: P1 / P2. |
+| Maintenance → spare parts → WO → cost | WO ✔, spares ✔ (G5, posted through stock issues), outside cost and labour ✔ (P2.18, approved journal) | **Implemented**; verified by `MaintenanceSparesTests`, `MaintenanceCostTests` and E2E. |
 | Payroll → approval → GL | ✔ | **Verified** (E2E hr-assets: approve, post, pay; `JournalIds` on the run). |
 | AP / AR sub-ledgers → GL → statements | ✔ | **Verified**: aging reports show the ledger balance and difference. GL immutability is enforced by DB triggers. Retry-safety uses idempotency keys. |
 
@@ -721,7 +722,7 @@ These are not counted as defects.
 22. Asset physical verification.
 23. Sales margin report.
 24. Rejection-rate report. — done (P2.17)
-25. Maintenance cost to GL.
+25. Maintenance cost to GL. — done (P2.18)
 26. PF ECR / ESI export.
 27. Generic GL account reconciliation. — done (P2.14)
 

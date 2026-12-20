@@ -63,5 +63,7 @@ public class MaintenanceWorkOrder : Entity, IBranchDocument
     public string? WorkDone { get; set; }
     public string? AssignedTo { get; set; }
     public string? CancelReason { get; set; }
+    /// <summary>Draft (then approved and posted) journal carrying the outside parts / services and labour cost to the ledger; spares post through their stock issues.</summary>
+    public Guid? CostJournalId { get; set; }
     public string? IdempotencyKey { get; set; }
 }

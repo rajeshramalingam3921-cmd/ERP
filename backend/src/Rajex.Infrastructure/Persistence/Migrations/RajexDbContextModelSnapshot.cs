@@ -9837,6 +9837,10 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("completed_date");
 
+                    b.Property<Guid?>("CostJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_journal_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -9928,6 +9932,9 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BranchId")
                         .HasDatabaseName("ix_maintenance_work_orders_branch_id");
+
+                    b.HasIndex("CostJournalId")
+                        .HasDatabaseName("ix_maintenance_work_orders_cost_journal_id");
 
                     b.HasIndex("EquipmentId")
                         .HasDatabaseName("ix_maintenance_work_orders_equipment_id");
@@ -21967,6 +21974,12 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_maintenance_work_orders_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Accounting.Journal", null)
+                        .WithMany()
+                        .HasForeignKey("CostJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_maintenance_work_orders_journals_cost_journal_id");
 
                     b.HasOne("Rajex.Domain.Maintenance.Equipment", null)
                         .WithMany()
