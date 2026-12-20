@@ -221,8 +221,8 @@ export const MODULES: ErpModule[] = [
       sec("6.2", "Routing & Work Centers", [{ href: "work-centres", label: "Work centres", icon: "⚒", perm: "inventory.view", keywords: "machine line routing operation cost rate capacity" }]),
       sec("6.3", "Demand Planning & Forecasting", [{ href: "supply-chain", label: "Demand planning", icon: "⇶", perm: "inventory.view", module: "SCM", keywords: "forecast trend safety stock reorder point" }]),
       sec("6.5", "Material Requirements (MRP)", [{ href: "mrp", label: "MRP planning", icon: "∑", perm: "inventory.view", keywords: "material requirements planning" }]),
-      sec("6.6", "Capacity Planning", [], [{ label: "Capacity planning" }]),
-      sec("6.7", "Production Scheduling", [], [{ label: "Production scheduling" }]),
+      sec("6.6", "Capacity Planning", [{ href: "capacity-planning", label: "Capacity & scheduling", icon: "◷", perm: "inventory.view", keywords: "capacity planning production scheduling work centre load bottleneck reschedule" }]),
+      sec("6.7", "Production Scheduling", [{ href: "capacity-planning", label: "Production scheduling", icon: "◷", perm: "inventory.view", alias: true, keywords: "schedule reschedule work centre load" }]),
       sec("6.8", "Production Orders", [{ href: "production-orders", label: "Production orders", icon: "⚙", perm: "inventory.view", keywords: "work order manufacturing" }]),
       sec("6.9", "Subcontracting", [{ href: "job-work", label: "Job work & ITC-04", icon: "⇄", perm: "inventory.view", keywords: "subcontracting" }]),
       sec("6.10", "Planning Reports", [{ href: "reports/production-yield", label: "Production yield & WIP", icon: "◔", perm: "reports.view", keywords: "yield scrap plan attainment work in progress wip valuation" }]),
@@ -279,48 +279,51 @@ export const MODULES: ErpModule[] = [
     planned: [{ label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }],
   }),
   mod({
-    num: "10", code: "HR", name: "HRMS", icon: "☻", summary: "Employees, leave and attendance, shifts, timesheets, payroll, statutory returns and training.",
+    num: "10", code: "HR", name: "HRMS", icon: "☻", summary: "Employees, recruitment, leave and attendance, shifts, timesheets, performance, payroll, statutory returns, training and ESS.",
     sections: [
       sec("10.1", "Employee Master", [{ href: "employees", label: "Employees", icon: "☻", perm: "hr.view", keywords: "staff departments designations" }]),
-      sec("10.2", "Leave & Attendance", [{ href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" }]),
-      sec("10.3", "Shifts & Roster", [{ href: "shifts", label: "Shifts & roster", icon: "◷", perm: "hr.view", keywords: "shift roster rota night" }]),
-      sec("10.4", "Timesheets", [{ href: "timesheets", label: "Timesheets", icon: "≡", perm: "hr.view", keywords: "hours project booking" }]),
-      sec("10.5", "Payroll", [
+      sec("10.2", "Recruitment & Hiring", [{ href: "recruitment", label: "Recruitment & hiring", icon: "✎", perm: "hr.view", keywords: "job requisition candidate interview offer hire applicant" }]),
+      sec("10.3", "Leave & Attendance", [{ href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" }]),
+      sec("10.4", "Shifts & Roster", [{ href: "shifts", label: "Shifts & roster", icon: "◷", perm: "hr.view", keywords: "shift roster rota night" }]),
+      sec("10.5", "Timesheets", [{ href: "timesheets", label: "Timesheets", icon: "≡", perm: "hr.view", keywords: "hours project booking" }]),
+      sec("10.6", "Payroll", [
         { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view", keywords: "salary payslip" },
         { href: "statutory-returns", label: "PF / ESI returns", icon: "⇪", perm: "payroll.view", keywords: "pf ecr epfo esi esic challan statutory return uan" },
         { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view", keywords: "gratuity bonus leave encashment" },
         { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
       ]),
-      sec("10.6", "Training", [{ href: "training", label: "Training", icon: "✓", perm: "hr.view", keywords: "course certificate certification skill" }]),
+      sec("10.7", "Performance & KPIs", [{ href: "performance", label: "Performance & KPIs", icon: "★", perm: "hr.view", keywords: "appraisal goal kpi review rating development plan" }]),
+      sec("10.8", "Training", [{ href: "training", label: "Training", icon: "✓", perm: "hr.view", keywords: "course certificate certification skill" }]),
+      sec("10.9", "Employee Self-Service", [{ href: "ess", label: "Employee self-service", icon: "☺", perm: "company.view", keywords: "ess my profile my payslips my leave my claims self assessment" }]),
     ],
-    planned: [{ label: "Recruitment" }, { label: "Performance appraisals" }, { label: "Employee self-service" }],
   }),
   mod({
-    num: "11", code: "CRM", name: "CRM", icon: "★", summary: "Leads, follow-ups, service tickets and AMC.",
+    num: "11", code: "CRM", name: "CRM", icon: "★", summary: "Leads, sales pipeline, campaigns, customer 360, service tickets and AMC.",
     sections: [
       sec("11.1", "Leads & Opportunities", [{ href: "crm", label: "CRM leads", icon: "★", perm: "sales.view", keywords: "opportunity pipeline enquiry" }]),
-      sec("11.2", "Service & AMC", [
+      sec("11.2", "Sales Pipeline", [{ href: "crm/pipeline", label: "Sales pipeline", icon: "◫", perm: "sales.view", keywords: "pipeline board forecast conversion lost deals" }]),
+      sec("11.3", "Campaigns & ROI", [{ href: "crm/campaigns", label: "Campaigns & ROI", icon: "✦", perm: "sales.view", keywords: "campaign marketing audience budget roi" }]),
+      sec("11.4", "Service & AMC", [
         { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view", keywords: "complaint warranty" },
         { href: "service-contracts", label: "Service contracts", icon: "▤", perm: "sales.view", keywords: "amc warranty renewal expiry" },
       ]),
     ],
-    planned: [{ label: "Marketing campaigns" }, { label: "Field technician scheduling" }],
+    planned: [{ label: "Field technician scheduling" }],
   }),
   mod({
-    num: "12", code: "PS", name: "Project Management", icon: "◫", summary: "Projects, milestones, timesheets and project costing.",
+    num: "12", code: "PS", name: "Project Management", icon: "◫", summary: "Projects, WBS, tasks, risks, milestones, timesheets and project costing.",
     sections: [
-      sec("12.1", "Projects & Costing", [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone" }]),
+      sec("12.1", "Projects & Costing", [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone tasks risks profitability" }]),
       sec("12.2", "Project Timesheets", [{ href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", alias: true, keywords: "hours resource" }]),
     ],
-    planned: [{ label: "Resource capacity planning" }],
   }),
   mod({
-    num: "13", code: "PLM", name: "Product Lifecycle (PLM)", icon: "⌬", summary: "Product versions and engineering change control.",
+    num: "13", code: "PLM", name: "Product Lifecycle (PLM)", icon: "⌬", summary: "Product versions, CAD drawings and engineering change control.",
     sections: [
       sec("13.1", "Engineering Changes", [{ href: "engineering-changes", label: "Engineering changes", icon: "⌬", perm: "inventory.view", keywords: "eco ecr ecn change order revision approval" }]),
       sec("13.2", "BOM Versions", [{ href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", module: "PP", alias: true, keywords: "revision history change control" }]),
+      sec("13.3", "Drawings & CAD Specs", [{ href: "engineering-drawings", label: "Drawings & CAD specs", icon: "◰", perm: "documents.view", keywords: "cad drawing specification revision blueprint design plm" }]),
     ],
-    planned: [{ label: "Document and drawing management" }],
   }),
   mod({
     num: "14", code: "EHS", name: "EHS (Health & Safety)", icon: "⛑", summary: "Incidents, permits to work, safety inspections and environmental monitoring.",
@@ -340,32 +343,36 @@ export const MODULES: ErpModule[] = [
     ],
   }),
   mod({
-    num: "15", code: "TM", name: "Logistics & Transport", icon: "⛟", summary: "Shipments, carriers and freight performance.",
+    num: "15", code: "TM", name: "Logistics & Transport", icon: "⛟", summary: "Shipments, fleet vehicles, route trip sheets, carriers and freight performance.",
     sections: [
       sec("15.1", "Shipments & POD", [{ href: "shipments", label: "Shipments & POD", icon: "⛟", perm: "sales.view", keywords: "transport order lr lorry vehicle proof of delivery freight" }]),
-      sec("15.2", "Carriers", [{ href: "carriers", label: "Carriers", icon: "⚑", perm: "sales.view", keywords: "transporter courier" }]),
-      sec("15.3", "Carrier Performance", [{ href: "transport-report", label: "Carrier performance", icon: "◔", perm: "sales.view", keywords: "freight on time transit" }]),
+      sec("15.2", "Vehicle Master", [{ href: "vehicles", label: "Vehicle master", icon: "⛟", perm: "sales.view", keywords: "fleet truck permit insurance fitness driver compliance" }]),
+      sec("15.3", "Route & Trip Sheets", [{ href: "trips", label: "Route & trip sheets", icon: "⇢", perm: "sales.view", keywords: "trip sheet route stops odometer fuel toll dispatch" }]),
+      sec("15.4", "Carriers", [{ href: "carriers", label: "Carriers", icon: "⚑", perm: "sales.view", keywords: "transporter courier" }]),
+      sec("15.5", "Carrier Performance", [{ href: "transport-report", label: "Carrier performance", icon: "◔", perm: "sales.view", keywords: "freight on time transit" }]),
     ],
-    planned: [{ label: "Route planning and load optimisation" }, { label: "Vehicle master" }],
   }),
   mod({
-    num: "16", code: "RPT", name: "Reports & Analytics", icon: "☰", summary: "Every report in one place, the business assistant and the module launcher.",
+    num: "16", code: "RPT", name: "Reports & Analytics", icon: "☰", summary: "Every report in one place, custom report builder, business assistant and module launcher.",
     sections: [
       sec("16.1", "Report Centre", [{ href: "reports", label: "Report centre", icon: "☰", keywords: "all reports list catalogue" }]),
-      sec("16.2", "Business Assistant", [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat" }]),
-      sec("16.3", "All Modules", [{ href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" }]),
+      sec("16.2", "Report Builder", [{ href: "reports/builder", label: "Report builder", icon: "⊞", perm: "reports.view", keywords: "custom report saved reports export csv pdf analytics" }]),
+      sec("16.3", "Business Assistant", [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat" }]),
+      sec("16.4", "All Modules", [{ href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" }]),
     ],
     planned: [
-      { label: "Report builder" },
       { label: "Invoice and document extraction", note: "needs an AI service the company approves; none is connected" },
       { label: "Free-form questions via a language model", note: "only with an approved service and data controls" },
     ],
   }),
   mod({
-    num: "17", code: "ADM", name: "Administration", icon: "⚙", summary: "Company setup, users and roles, approvals, data exchange, audit and system health.",
+    num: "17", code: "ADM", name: "Administration", icon: "⚙", summary: "Company setup, users and roles, SoD audit, approvals, data exchange, audit and system health.",
     sections: [
       sec("17.1", "Company Setup", [{ href: "settings", label: "Company setup", icon: "⚙", perm: "company.view", keywords: "branches financial year number series" }]),
-      sec("17.2", "Users & Roles", [{ href: "users", label: "Users & roles", icon: "👥", perm: "users.view", keywords: "permissions rbac" }]),
+      sec("17.2", "Users & Roles", [
+        { href: "users", label: "Users & roles", icon: "👥", perm: "users.view", keywords: "permissions rbac" },
+        { href: "sod-audit", label: "Segregation of duties", icon: "⚖", perm: ["users.view", "audit.view"], keywords: "sod conflict role separation maker checker security audit" },
+      ]),
       sec("17.3", "Approval Workflows", [{ href: "workflows", label: "Approval workflows", icon: "⇶", perm: "company.view", keywords: "approval matrix" }]),
       sec("17.4", "Data Import & Exchange", [
         { href: "import", label: "Bulk CSV import", icon: "⇪", perm: ["items.manage", "customers.manage", "suppliers.manage", "accounts.manage"] },
@@ -374,6 +381,12 @@ export const MODULES: ErpModule[] = [
       sec("17.5", "Audit Log", [{ href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" }]),
       sec("17.6", "Module Switches", [{ href: "module-switches", label: "Module switches", icon: "⏻", perm: "company.view", keywords: "enable disable modules" }]),
       sec("17.7", "System Health", [{ href: "system-health", label: "System health", icon: "♥", perm: "company.manage", keywords: "backup status database migrations monitoring" }]),
+    ],
+  }),
+  mod({
+    num: "18", code: "DMS", name: "Document Management", icon: "▤", summary: "Controlled document library, version control, check-out/in, approvals, expiry alerts and audit history.",
+    sections: [
+      sec("18.1", "Document Library", [{ href: "documents", label: "Document library", icon: "▤", perm: "documents.view", keywords: "dms controlled document version checkout approval expiry pdf" }]),
     ],
   }),
 ];

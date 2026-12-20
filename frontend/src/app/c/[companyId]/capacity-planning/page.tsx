@@ -1,0 +1,645 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { api, download, qs } from "@/lib/api";
+import { useCompany } from "@/lib/company";
+import { date, qtyFmt, todayIso } from "@/lib/format";
+import { useAction, useApi } from "@/lib/hooks";
+import type { WorkCentre } from "@/lib/enterpriseP4Types";
+import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
+
+type CapacitySummary = {
+  activeWorkCentres: number;
+  scheduledOrders: number;
+  onHoldOrders: number;
+  overdueOrders: number;
+  ordersWithoutRouting: number;
+  overloadedBuckets: number;
+  totalAvailableMinutes: number;
+  totalLoadMinutes: number;
+  overallUtilisationPercent: number | null;
+};
+
+type WorkCentreLoadRow = {
+  workCentreId: string;
+  code: string;
+  name: string;
+  capacityHoursPerDay: number;
+  dailyCapacityMinutes: number;
+  periodAvailableMinutes: number;
+  scheduledMinutes: number;
+  utilisationPercent: number | null;
+  peakDayUtilisationPercent: number;
+  overloadedDays: number;
+  orderCount: number;
+};
+
+type ScheduledOrderSlot = {
+  orderId: string;
+  orderNumber: string | null;
+  finishedItemCode: string;
+  finishedItemName: string;
+  status: string;
+  onHold: boolean;
+  scheduleDate: string;
+  orderDate: string;
+  plannedDate: string | null;
+  plannedQuantity: number;
+  completedQuantity: number;
+  operationSequence: number;
+  operationDescription: string;
+  remainingMinutes: number;
+  rescheduleCount: number;
+  workCentreId: string;
+  workCentreCode: string;
+};
+
+type CapacityBucket = {
+  workCentreId: string;
+  workCentreCode: string;
+  date: string;
+  availableMinutes: number;
+  scheduledMinutes: number;
+  utilisationPercent: number;
+  isOverloaded: boolean;
+  orders: ScheduledOrderSlot[];
+};
+
+type UnroutedOrderRow = {
+  orderId: string;
+  orderNumber: string | null;
+  finishedItemCode: string;
+  finishedItemName: string;
+  status: string;
+  onHold: boolean;
+  scheduleDate: string;
+  plannedQuantity: number;
+};
+
+type CapacityPlanReport = {
+  from: string;
+  to: string;
+  includeDrafts: boolean;
+  method: string;
+  summary: CapacitySummary;
+  workCentres: WorkCentreLoadRow[];
+  dailyLoad: CapacityBucket[];
+  schedule: ScheduledOrderSlot[];
+  ordersWithoutRouting: UnroutedOrderRow[];
+};
+
+type RescheduleModalState = {
+  orderId: string;
+  orderLabel: string;
+  itemLabel: string;
+  orderDate: string;
+  plannedDate: string;
+  reason: string;
+};
+
+const ORDER_STATUS_TONE: Record<string, "neutral" | "info" | "warn" | "good" | "bad"> = {
+  Draft: "neutral",
+  Released: "info",
+  InProgress: "warn",
+  Completed: "good",
+  Cancelled: "bad",
+};
+
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  Draft: "Draft",
+  Released: "Released",
+  InProgress: "In progress",
+  Completed: "Completed",
+  Cancelled: "Cancelled",
+};
+
+function addDaysIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function pctFmt(n: number | null | undefined): string {
+  return n === null || n === undefined ? "—" : `${n.toFixed(1)}%`;
+}
+
+function hoursFmt(minutes: number): string {
+  return `${qtyFmt(Math.round((minutes / 60) * 10) / 10)} h`;
+}
+
+function CapacityBar({ percent, overloaded }: { percent: number | null; overloaded?: boolean }) {
+  const val = percent ?? 0;
+  const width = Math.max(0, Math.min(100, val));
+  const isOver = Boolean(overloaded) || val > 100;
+  const color = isOver ? "var(--bad)" : val >= 85 ? "var(--warn)" : "var(--good)";
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 150 }}>
+      <div
+        role="progressbar"
+        aria-valuenow={Math.round(val)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        style={{
+          flex: 1,
+          height: 8,
+          borderRadius: 999,
+          background: "var(--surface-2)",
+          border: "1px solid var(--border)",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${width}%`,
+            height: "100%",
+            background: color,
+            borderRadius: 999,
+            transition: "width .2s ease",
+          }}
+        />
+      </div>
+      <span className={`num small ${isOver ? "neg" : ""}`} style={{ minWidth: 46, fontWeight: isOver ? 650 : 500 }}>
+        {pctFmt(percent)}
+      </span>
+    </div>
+  );
+}
+
+export default function CapacityPlanningPage() {
+  const c = useCompany();
+  const [from, setFrom] = useState(todayIso);
+  const [to, setTo] = useState(() => addDaysIso(13));
+  const [branchId, setBranchId] = useState("");
+  const [workCentreId, setWorkCentreId] = useState("");
+  const [includeDrafts, setIncludeDrafts] = useState(false);
+  const [resched, setResched] = useState<RescheduleModalState | null>(null);
+
+  const act = useAction();
+  const exportAct = useAction();
+
+  const { data: workCentres } = useApi<WorkCentre[]>(`${c.base}/manufacturing/work-centres`);
+  const query = qs({
+    from,
+    to,
+    branchId,
+    workCentreId,
+    includeDrafts: includeDrafts ? true : undefined,
+  });
+  const planPath = from && to ? `${c.base}/manufacturing/capacity-plan${query}` : null;
+  const { data, error, loading, reload } = useApi<CapacityPlanReport>(planPath);
+
+  const canReschedule = c.has("inventory.adjust");
+  const activeWorkCentres = (workCentres ?? []).filter((w) => w.isActive);
+
+  const exportCsv = () =>
+    exportAct.run(async () => {
+      const csvQuery = qs({
+        from,
+        to,
+        branchId,
+        workCentreId,
+        includeDrafts: includeDrafts ? true : undefined,
+        format: "csv",
+      });
+      await download(`${c.base}/manufacturing/capacity-plan${csvQuery}`, `capacity-plan_${from}_${to}.csv`);
+    });
+
+  const openReschedule = (slot: ScheduledOrderSlot) => {
+    act.setError(null);
+    setResched({
+      orderId: slot.orderId,
+      orderLabel: slot.orderNumber ?? "(Draft)",
+      itemLabel: `${slot.finishedItemCode} · ${slot.finishedItemName}`,
+      orderDate: slot.orderDate,
+      plannedDate: slot.plannedDate ?? slot.scheduleDate,
+      reason: "",
+    });
+  };
+
+  const saveReschedule = () =>
+    act.run(async () => {
+      if (!resched) return;
+      await api(`${c.base}/manufacturing/orders/${resched.orderId}/reschedule`, {
+        method: "POST",
+        body: { plannedDate: resched.plannedDate, reason: resched.reason.trim() },
+      });
+      setResched(null);
+      await reload();
+    }, "Production order rescheduled and capacity load updated.");
+
+  return (
+    <div className="stack">
+      <PageHeader
+        title="Capacity planning & production schedule"
+        subtitle="Work-centre daily load versus available capacity from open production orders and BOM routings, with bottleneck alerts and order rescheduling."
+        actions={
+          <>
+            <Link href={`${c.path}/work-centres`}><Button variant="ghost">Work centres</Button></Link>
+            <Link href={`${c.path}/production-orders`}><Button variant="ghost">Production orders</Button></Link>
+            <Button variant="secondary" disabled={!from || !to} busy={exportAct.busy} onClick={() => void exportCsv()}>
+              Export CSV
+            </Button>
+          </>
+        }
+      />
+
+      <div className="filters">
+        <Field label="From">
+          <input type="date" aria-label="From date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label="To">
+          <input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+        <Field label="Branch">
+          <select aria-label="Branch" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <option value="">All branches</option>
+            {c.branches.map((b) => (
+              <option key={b.id} value={b.id}>{b.code} · {b.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Work centre">
+          <select aria-label="Work centre" value={workCentreId} onChange={(e) => setWorkCentreId(e.target.value)}>
+            <option value="">All active work centres</option>
+            {activeWorkCentres.map((w) => (
+              <option key={w.id} value={w.id}>{w.code} · {w.name}</option>
+            ))}
+          </select>
+        </Field>
+        <label className="check" style={{ paddingBottom: 8 }}>
+          <input type="checkbox" checked={includeDrafts} onChange={(e) => setIncludeDrafts(e.target.checked)} />
+          Include draft orders
+        </label>
+      </div>
+
+      <Alert>{error}</Alert>
+      <Alert>{exportAct.error}</Alert>
+      {!resched && <Alert>{act.error}</Alert>}
+      <Alert kind="success">{act.notice}</Alert>
+
+      {loading && !data ? (
+        <Loading label="Calculating work-centre capacity plan…" />
+      ) : data && (
+        <div className="stack">
+          <div className="grid grid-4">
+            <div className="stat card">
+              <div className="stat-label">Active work centres / Utilisation</div>
+              <div className="stat-value">
+                {data.summary.activeWorkCentres} <span className="muted" style={{ fontSize: 16, fontWeight: 500 }}>· {pctFmt(data.summary.overallUtilisationPercent)}</span>
+              </div>
+              <div className="stat-sub">
+                {hoursFmt(data.summary.totalLoadMinutes)} scheduled of {hoursFmt(data.summary.totalAvailableMinutes)} available
+              </div>
+            </div>
+
+            <div className="stat card">
+              <div className="stat-label">Overloaded work-centre days</div>
+              <div className={`stat-value ${data.summary.overloadedBuckets > 0 ? "neg" : "pos"}`}>
+                {data.summary.overloadedBuckets}
+              </div>
+              <div className="stat-sub">
+                {data.summary.overloadedBuckets > 0
+                  ? "Daily load exceeds available capacity"
+                  : "All scheduled days within capacity"}
+              </div>
+            </div>
+
+            <div className="stat card">
+              <div className="stat-label">Scheduled / On-hold / Overdue</div>
+              <div className="stat-value">
+                {data.summary.scheduledOrders} / {data.summary.onHoldOrders} /{" "}
+                <span className={data.summary.overdueOrders > 0 ? "neg" : undefined}>{data.summary.overdueOrders}</span>
+              </div>
+              <div className="stat-sub">
+                {data.summary.overdueOrders > 0
+                  ? `${data.summary.overdueOrders} open order(s) scheduled before ${date(data.from)}`
+                  : `Horizon ${date(data.from)} – ${date(data.to)}`}
+              </div>
+            </div>
+
+            <div className="stat card">
+              <div className="stat-label">Orders without routing</div>
+              <div
+                className={`stat-value ${data.summary.ordersWithoutRouting === 0 ? "pos" : ""}`}
+                style={data.summary.ordersWithoutRouting > 0 ? { color: "var(--warn)" } : undefined}
+              >
+                {data.summary.ordersWithoutRouting}
+              </div>
+              <div className="stat-sub">
+                {data.summary.ordersWithoutRouting > 0
+                  ? "Unscheduled until BOM routing is defined"
+                  : "All open orders have BOM routings"}
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <h2>Work-centre load summary</h2>
+              {data.summary.overloadedBuckets > 0 && (
+                <Badge tone="bad">{data.summary.overloadedBuckets} overloaded day(s)</Badge>
+              )}
+            </div>
+            {data.workCentres.length === 0 ? (
+              <Empty title="No active work centres match the selected filter.">
+                <Link href={`${c.path}/work-centres`}>Set up work centres</Link>
+              </Empty>
+            ) : (
+              <>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Work centre</th>
+                        <th className="num">Daily capacity</th>
+                        <th className="num">Period capacity</th>
+                        <th className="num">Scheduled load</th>
+                        <th>Period utilisation</th>
+                        <th className="num">Peak day</th>
+                        <th className="num">Overloaded days</th>
+                        <th className="num">Orders</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.workCentres.map((w) => {
+                        const periodOver = (w.utilisationPercent ?? 0) > 100;
+                        const hasOverload = periodOver || w.overloadedDays > 0;
+                        return (
+                          <tr key={w.workCentreId}>
+                            <td>
+                              <span className="mono">{w.code}</span> · {w.name}
+                            </td>
+                            <td className="num">
+                              {qtyFmt(w.capacityHoursPerDay)} h <span className="muted small">({qtyFmt(w.dailyCapacityMinutes)} m)</span>
+                            </td>
+                            <td className="num">{qtyFmt(w.periodAvailableMinutes)} m</td>
+                            <td className="num"><strong>{qtyFmt(w.scheduledMinutes)} m</strong></td>
+                            <td>
+                              <CapacityBar percent={w.utilisationPercent} overloaded={periodOver} />
+                            </td>
+                            <td className={`num ${w.peakDayUtilisationPercent > 100 ? "neg" : ""}`}>
+                              {pctFmt(w.peakDayUtilisationPercent)}
+                            </td>
+                            <td className={`num ${w.overloadedDays > 0 ? "neg" : ""}`}>{w.overloadedDays}</td>
+                            <td className="num">{w.orderCount}</td>
+                            <td>
+                              {hasOverload ? (
+                                <Badge tone="bad">Overloaded</Badge>
+                              ) : (w.utilisationPercent ?? 0) >= 85 || w.peakDayUtilisationPercent >= 85 ? (
+                                <Badge tone="warn">High load</Badge>
+                              ) : w.scheduledMinutes > 0 ? (
+                                <Badge tone="good">Within capacity</Badge>
+                              ) : (
+                                <Badge tone="neutral">Idle</Badge>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="card-body">
+                  <p className="small muted" style={{ margin: 0 }}>{data.method}</p>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <h2>Daily capacity load &amp; bottlenecks</h2>
+              <span className="muted small">{data.dailyLoad.length} active work-centre day(s)</span>
+            </div>
+            {data.dailyLoad.length === 0 ? (
+              <Empty title="No scheduled work-centre load in this date range." />
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Work centre</th>
+                      <th>Date</th>
+                      <th className="num">Available mins</th>
+                      <th className="num">Scheduled mins</th>
+                      <th>Utilisation</th>
+                      <th>Status</th>
+                      <th>Orders on slot</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.dailyLoad.map((b) => (
+                      <tr key={`${b.workCentreId}-${b.date}`}>
+                        <td className="mono">{b.workCentreCode}</td>
+                        <td>{date(b.date)}</td>
+                        <td className="num">{qtyFmt(b.availableMinutes)}</td>
+                        <td className={`num ${b.isOverloaded ? "neg" : ""}`}><strong>{qtyFmt(b.scheduledMinutes)}</strong></td>
+                        <td>
+                          <CapacityBar percent={b.utilisationPercent} overloaded={b.isOverloaded} />
+                        </td>
+                        <td>
+                          {b.isOverloaded ? (
+                            <Badge tone="bad">Overloaded</Badge>
+                          ) : b.utilisationPercent >= 85 ? (
+                            <Badge tone="warn">High load</Badge>
+                          ) : (
+                            <Badge tone="good">Within capacity</Badge>
+                          )}
+                        </td>
+                        <td>
+                          <div className="row wrap gap-sm">
+                            {b.orders.map((o) => (
+                              <span key={`${o.orderId}-${o.operationSequence}`} className="small">
+                                <Link className="mono" href={`${c.path}/production-orders/${o.orderId}`}>
+                                  {o.orderNumber ?? "(Draft)"}
+                                </Link>{" "}
+                                <span className="muted">
+                                  Op {o.operationSequence} ({qtyFmt(o.remainingMinutes)}m)
+                                </span>
+                                {o.onHold && <> <Badge tone="warn">On hold</Badge></>}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <h2>Production schedule board</h2>
+              <Link href={`${c.path}/production-orders`} className="small">All production orders →</Link>
+            </div>
+            {data.schedule.length === 0 ? (
+              <Empty title="No routed production orders scheduled in this window.">
+                <Link href={`${c.path}/production-orders`}>Review production orders</Link>
+              </Empty>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Schedule date</th>
+                      <th>Order #</th>
+                      <th>Finished item</th>
+                      <th>Work centre</th>
+                      <th>Operation</th>
+                      <th className="num">Qty (done / plan)</th>
+                      <th className="num">Remaining mins</th>
+                      <th>Status</th>
+                      <th className="num">Reschedules</th>
+                      {canReschedule && <th />}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.schedule.map((s) => (
+                      <tr key={`${s.orderId}-${s.operationSequence}`}>
+                        <td>
+                          {date(s.scheduleDate)}
+                          {!s.plannedDate && <div className="small muted">Order date</div>}
+                        </td>
+                        <td className="mono">
+                          <Link href={`${c.path}/production-orders/${s.orderId}`}>{s.orderNumber ?? "(Draft)"}</Link>
+                        </td>
+                        <td>
+                          <strong>{s.finishedItemCode}</strong> · {s.finishedItemName}
+                        </td>
+                        <td className="mono">{s.workCentreCode}</td>
+                        <td>
+                          <span className="mono">#{s.operationSequence}</span> · {s.operationDescription}
+                        </td>
+                        <td className="num">
+                          {qtyFmt(s.completedQuantity)} / {qtyFmt(s.plannedQuantity)}
+                        </td>
+                        <td className="num"><strong>{qtyFmt(s.remainingMinutes)}</strong></td>
+                        <td>
+                          <Badge tone={ORDER_STATUS_TONE[s.status] ?? "neutral"}>
+                            {ORDER_STATUS_LABEL[s.status] ?? s.status}
+                          </Badge>
+                          {s.onHold && <> <Badge tone="warn">On hold</Badge></>}
+                        </td>
+                        <td className="num">{s.rescheduleCount > 0 ? `${s.rescheduleCount}×` : "—"}</td>
+                        {canReschedule && (
+                          <td>
+                            <Button variant="ghost" onClick={() => openReschedule(s)}>
+                              Reschedule
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {data.ordersWithoutRouting.length > 0 && (
+            <div className="card">
+              <div className="card-head">
+                <h2>Orders without routing ({data.ordersWithoutRouting.length})</h2>
+                <Link href={`${c.path}/boms`}><Button variant="secondary">Add BOM routings</Button></Link>
+              </div>
+              <div className="card-body" style={{ paddingBottom: 0 }}>
+                <Alert kind="warning">
+                  These open production orders use BOMs with no routing operations, so their work-centre load is not included in the capacity plan above.
+                  Add routing operations on <Link href={`${c.path}/boms`}>Bills of Materials</Link> to schedule them.
+                </Alert>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order #</th>
+                      <th>Schedule date</th>
+                      <th>Finished item</th>
+                      <th className="num">Planned qty</th>
+                      <th>Status</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.ordersWithoutRouting.map((u) => (
+                      <tr key={u.orderId}>
+                        <td className="mono">
+                          <Link href={`${c.path}/production-orders/${u.orderId}`}>{u.orderNumber ?? "(Draft)"}</Link>
+                        </td>
+                        <td>{date(u.scheduleDate)}</td>
+                        <td>
+                          <strong>{u.finishedItemCode}</strong> · {u.finishedItemName}
+                        </td>
+                        <td className="num">{qtyFmt(u.plannedQuantity)}</td>
+                        <td>
+                          <Badge tone={ORDER_STATUS_TONE[u.status] ?? "neutral"}>
+                            {ORDER_STATUS_LABEL[u.status] ?? u.status}
+                          </Badge>
+                          {u.onHold && <> <Badge tone="warn">On hold</Badge></>}
+                        </td>
+                        <td>
+                          <Link href={`${c.path}/boms`} className="small">Set routing →</Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <Modal
+        title="Reschedule production order"
+        open={resched !== null}
+        onClose={() => setResched(null)}
+        footer={
+          <>
+            <Button onClick={() => setResched(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              busy={act.busy}
+              disabled={!resched?.plannedDate || !resched?.reason.trim()}
+              onClick={() => void saveReschedule()}
+            >
+              Save new date
+            </Button>
+          </>
+        }
+      >
+        {resched && (
+          <div className="stack">
+            <Alert>{act.error}</Alert>
+            <p className="muted" style={{ margin: 0 }}>
+              Order <strong className="mono">{resched.orderLabel}</strong> · {resched.itemLabel}
+            </p>
+            <div className="form-grid">
+              <Field label="New planned date" required hint={`On or after order date (${date(resched.orderDate)})`}>
+                <input
+                  type="date"
+                  aria-label="New planned date"
+                  min={resched.orderDate}
+                  value={resched.plannedDate}
+                  onChange={(e) => setResched({ ...resched, plannedDate: e.target.value })}
+                />
+              </Field>
+              <Field label="Reason" required wide>
+                <input
+                  aria-label="Reschedule reason"
+                  maxLength={500}
+                  placeholder="e.g. Level work-centre overload to next available day"
+                  value={resched.reason}
+                  onChange={(e) => setResched({ ...resched, reason: e.target.value })}
+                />
+              </Field>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

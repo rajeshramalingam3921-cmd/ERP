@@ -25,10 +25,29 @@ public class Lead : Entity, ICompanyOwned
     public int ProbabilityPercent { get; set; } = 20;
     public DateOnly? ExpectedCloseDate { get; set; }
     public Guid? SalespersonId { get; set; }
+    public Guid? CampaignId { get; set; }
     public Guid? ConvertedCustomerId { get; set; }
     public string? LostReason { get; set; }
     public string? Notes { get; set; }
     public List<LeadActivity> Activities { get; set; } = [];
+}
+
+public enum CampaignStatus { Planned, Active, Completed, Cancelled }
+
+/// <summary>Marketing or outreach campaign linked to CRM leads for ROI tracking.</summary>
+public class CrmCampaign : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Channel { get; set; } = "Direct";
+    public string? AudienceSegment { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public decimal Budget { get; set; }
+    public decimal ActualSpend { get; set; }
+    public CampaignStatus Status { get; set; } = CampaignStatus.Planned;
+    public string? Notes { get; set; }
 }
 
 public class LeadActivity

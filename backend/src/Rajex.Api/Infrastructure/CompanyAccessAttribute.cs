@@ -37,7 +37,7 @@ public class CompanyAccessAttribute : Attribute, IAsyncActionFilter, IOrderedFil
 
         // Optional modules a company has switched off are refused here, for every caller, so hiding them in the menu is not the only control.
         var segments = http.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        if (segments.Length > 4 && ModuleSwitches.ForSegment(segments[4]) is { } module)
+        if (segments.Length > 4 && ModuleSwitches.ForPath(segments[4..]) is { } module)
         {
             var db = http.RequestServices.GetRequiredService<RajexDbContext>();
             var disabled = await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.DisabledModules).FirstOrDefaultAsync(http.RequestAborted);

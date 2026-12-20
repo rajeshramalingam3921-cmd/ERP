@@ -59,3 +59,57 @@ public class ShipmentDelivery
     /// <summary>False once the shipment is cancelled, so the delivery can go on another shipment.</summary>
     public bool Active { get; set; } = true;
 }
+
+public enum VehicleStatus { Active, Maintenance, Inactive }
+
+/// <summary>Company-owned or carrier-operated vehicle with permit, insurance and fitness expiry tracking.</summary>
+public class Vehicle : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public string RegistrationNo { get; set; } = "";
+    public string VehicleType { get; set; } = "Truck";
+    public decimal? CapacityKg { get; set; }
+    public bool OwnFleet { get; set; } = true;
+    public Guid? CarrierId { get; set; }
+    public string? DriverName { get; set; }
+    public string? DriverPhone { get; set; }
+    public DateOnly? PermitExpiry { get; set; }
+    public DateOnly? InsuranceExpiry { get; set; }
+    public DateOnly? FitnessExpiry { get; set; }
+    public VehicleStatus Status { get; set; } = VehicleStatus.Active;
+    public string? Notes { get; set; }
+}
+
+public enum TripStatus { Planned, Dispatched, Completed, Cancelled }
+
+/// <summary>Route and trip sheet linking a vehicle, driver, stops, odometer readings, expenses and shipments.</summary>
+public class TripSheet : Entity, IBranchDocument
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = "";
+    public Guid? VehicleId { get; set; }
+    public Guid? CarrierId { get; set; }
+    public string? DriverName { get; set; }
+    public string? DriverPhone { get; set; }
+    public DateOnly PlannedDate { get; set; }
+    public DateTimeOffset? DispatchedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public string Origin { get; set; } = "";
+    public string Destination { get; set; } = "";
+    public string? RouteStops { get; set; }
+    public decimal? OdometerStart { get; set; }
+    public decimal? OdometerEnd { get; set; }
+    public decimal FuelCost { get; set; }
+    public decimal TollAndOtherCost { get; set; }
+    public string? DelayNotes { get; set; }
+    public TripStatus Status { get; set; } = TripStatus.Planned;
+    public List<TripShipment> Shipments { get; set; } = [];
+}
+
+public class TripShipment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TripSheetId { get; set; }
+    public Guid ShipmentId { get; set; }
+}

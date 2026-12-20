@@ -131,6 +131,8 @@ public static class DependencyInjection
         services.AddScoped<Services.Overview.SalesOverviewService>();
         services.AddScoped<Services.Overview.ProductionOverviewService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
+        services.AddScoped<Services.Manufacturing.CapacityPlanningService>();
+        services.AddScoped<SodAuditService>();
         services.AddScoped<Services.Quality.QualityService>();
         services.AddScoped<Services.Maintenance.MaintenanceService>();
         services.AddScoped<Services.Hr.WorkforceService>();
@@ -152,6 +154,11 @@ public static class DependencyInjection
         services.AddScoped<Services.Manufacturing.JobWorkService>();
         services.AddScoped<ProjectService>();
         services.AddScoped<ConsolidationService>();
+        services.AddScoped<Services.Hr.HrEnterpriseService>();
+        services.AddScoped<ReportBuilderService>();
+        services.AddScoped<Services.Enterprise.CrmProjectsEnterpriseService>();
+        services.AddScoped<Services.Logistics.FleetService>();
+        services.AddScoped<Services.Documents.DocumentManagementService>();
         return services;
     }
 }

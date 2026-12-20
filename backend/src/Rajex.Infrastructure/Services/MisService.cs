@@ -5,11 +5,16 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Manufacturing;
+using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Domain.Tax;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Maintenance;
+using Rajex.Infrastructure.Services.Manufacturing;
 using Rajex.Infrastructure.Services.Purchasing;
+using Rajex.Infrastructure.Services.Quality;
 using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure.Services;
@@ -32,18 +37,26 @@ public record ApprovalCount(string Kind, string Label, int Count);
 public record BudgetSection(Guid FinancialYearId, string FinancialYear, DateOnly From, DateOnly To, string Basis, decimal IncomeBudget, decimal IncomeActual,
     decimal ExpenseBudget, decimal ExpenseActual, decimal NetBudget, decimal NetActual);
 public record BranchPerformance(Guid BranchId, string Code, string Name, decimal Income, decimal Expenses, decimal NetProfit, decimal? NetSales);
+public record ManufacturingOverviewSection(int DraftOrders, int ReleasedOrders, int InProgressOrders, int OnHoldOrders, int CompletedInPeriod,
+    decimal GoodQuantity, decimal ScrapQuantity, decimal? YieldPercent, decimal DowntimeMinutes, decimal? AverageOeePercent, decimal OpenWipCost);
+public record QualityOverviewSection(int OpenLots, int LotsDecided, decimal? AcceptancePercent, int OpenNcrs, int OverdueCapaActions,
+    int GaugesDue, decimal QualityHeldStock, decimal BlockedStock);
+public record MaintenanceOverviewSection(int OpenWorkOrders, int OverdueWorkOrders, int PlansDue, int BreakdownsInPeriod,
+    decimal DowntimeHoursInPeriod, decimal? PreventiveSharePercent);
 public record ExecutiveDashboard(DateOnly From, DateOnly To, Guid? BranchId, DateOnly PreviousFrom, DateOnly PreviousTo,
     FinanceSection? Finance, SalesSection? Sales, PurchaseSection? Purchases, IReadOnlyList<MonthlyTrade>? Trade, InventorySection? Inventory,
-    TaxSection? Tax, BudgetSection? Budget, IReadOnlyList<ApprovalCount> Approvals, IReadOnlyList<BranchPerformance>? Branches, IReadOnlyList<string> Notes);
+    TaxSection? Tax, BudgetSection? Budget, IReadOnlyList<ApprovalCount> Approvals, IReadOnlyList<BranchPerformance>? Branches, IReadOnlyList<string> Notes,
+    ManufacturingOverviewSection? Manufacturing, QualityOverviewSection? Quality, MaintenanceOverviewSection? Maintenance, DateTimeOffset GeneratedAtUtc);
 
 /// <summary>
-/// Executive dashboard. Each section is computed only when the user holds the permission that guards its source report, from the
-/// same data and rules as that report, so every figure can be traced to it: ledger figures from posted journal lines, sales from the
-/// sales register (posted invoices and notes by document date), purchases from posted supplier bills by posting date, stock value from
-/// stock movements, aging from the aging reports.
+/// Executive dashboard. Each section is computed only when the user holds the permission that guards its source report (and, for
+/// optional operational modules, when the module is switched on), from the same data and rules as that report, so every figure can be
+/// traced to it: ledger figures from posted journal lines, sales from the sales register (posted invoices and notes by document date),
+/// purchases from posted supplier bills by posting date, stock value from stock movements, aging from the aging reports, and operational
+/// figures from production orders, shop-floor confirmations, quality records and maintenance work orders.
 /// </summary>
 public class MisService(RajexDbContext db, ReportService reports, SalesReportService salesReports, PurchaseReportService purchaseReports,
-    BudgetService budgets)
+    BudgetService budgets, ShopFloorService shopFloor, QualityService quality, MaintenanceService maintenance)
 {
     private const int MaxDays = 732;
 
@@ -62,6 +75,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         var prevFrom = prevTo.AddDays(1 - days);
         var notes = new List<string>();
         var branches = BranchFilter(actor, branchId);
+        var disabled = ModuleSwitches.Parse(await db.Companies.AsNoTracking().Where(c => c.Id == actor.CompanyId).Select(c => c.DisabledModules).FirstAsync(ct));
 
         var finance = actor.Has(Permissions.ReportsView) ? await FinanceAsync(actor, from, to, prevFrom, prevTo, branchId, ct) : null;
 
@@ -117,7 +131,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
 
         var inventory = actor.Has(Permissions.InventoryView) ? await InventoryAsync(actor, to, branchId, ct) : null;
         var tax = actor.Has(Permissions.TaxView) ? await TaxAsync(actor, to, branchId, ct) : null;
-        var approvals = await ApprovalsAsync(actor, branches, branchId, ct);
+        var approvals = await ApprovalsAsync(actor, branches, branchId, disabled, ct);
 
         // Budget versus actual, where an approved budget covers the period: whole months of the financial year that contains 'to'.
         BudgetSection? budget = null;
@@ -154,7 +168,19 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             }
         }
 
-        return new ExecutiveDashboard(from, to, branchId, prevFrom, prevTo, finance, sales, purchases, trade, inventory, tax, budget, approvals, perf, notes);
+        var opsFrom = to.DayNumber - from.DayNumber > 366 ? to.AddDays(-366) : from;
+        var scopedActor = branchId is { } sb ? actor with { BranchScope = [sb] } : actor;
+        var manufacturing = !disabled.Contains("PP") && actor.Has(Permissions.InventoryView)
+            ? await ManufacturingAsync(actor, branches, from, opsFrom, to, branchId, ct) : null;
+        var qualitySection = !disabled.Contains("QM") && actor.Has(Permissions.QualityView)
+            ? await QualityAsync(scopedActor, from, to, ct) : null;
+        var maintenanceSection = !disabled.Contains("PM") && actor.Has(Permissions.MaintenanceView)
+            ? await MaintenanceAsync(scopedActor, opsFrom, to, ct) : null;
+        if (opsFrom != from && (manufacturing is not null || maintenanceSection is not null))
+            notes.Add($"Shop-floor and maintenance period metrics cover {opsFrom:dd MMM yyyy} to {to:dd MMM yyyy} (at most one year).");
+
+        return new ExecutiveDashboard(from, to, branchId, prevFrom, prevTo, finance, sales, purchases, trade, inventory, tax, budget, approvals, perf, notes,
+            manufacturing, qualitySection, maintenanceSection, DateTimeOffset.UtcNow);
     }
 
     /// <summary>Null means every branch of the company.</summary>
@@ -258,9 +284,64 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         return new TaxSection(asOf, output, input, output - input, -Sum([AccountSubtype.TdsPayable]), Sum([AccountSubtype.TdsReceivable]));
     }
 
+    private async Task<ManufacturingOverviewSection> ManufacturingAsync(Actor actor, IReadOnlyCollection<Guid>? branches, DateOnly from, DateOnly opsFrom, DateOnly to,
+        Guid? branchId, CancellationToken ct)
+    {
+        var orders = db.ProductionOrders.AsNoTracking().Where(o => o.CompanyId == actor.CompanyId);
+        if (branches is not null) orders = orders.Where(o => branches.Contains(o.BranchId));
+        var open = await orders
+            .Where(o => o.Status == ProductionOrderStatus.Draft || o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress)
+            .Select(o => new { o.Status, o.OnHold, o.ActualMaterialCost })
+            .ToListAsync(ct);
+        var completedInPeriod = await orders.CountAsync(o => o.Status == ProductionOrderStatus.Completed && o.CompletedDate >= from && o.CompletedDate <= to, ct);
+        var sf = await shopFloor.PerformanceAsync(actor, opsFrom, to, branchId, ct);
+        var good = sf.WorkCentres.Sum(w => w.GoodQuantity);
+        var scrap = sf.WorkCentres.Sum(w => w.ScrapQuantity);
+        decimal? yieldPct = good + scrap == 0 ? null : decimal.Round(good * 100m / (good + scrap), 1);
+        var downtime = sf.WorkCentres.Sum(w => w.DowntimeMinutes);
+        var oees = sf.WorkCentres.Where(w => w.OeePercent.HasValue).Select(w => w.OeePercent!.Value).ToList();
+        decimal? avgOee = oees.Count == 0 ? null : decimal.Round(oees.Average(), 1);
+        var openWip = open.Where(o => o.Status == ProductionOrderStatus.InProgress).Sum(o => o.ActualMaterialCost);
+        return new ManufacturingOverviewSection(
+            open.Count(o => o.Status == ProductionOrderStatus.Draft),
+            open.Count(o => o.Status == ProductionOrderStatus.Released),
+            open.Count(o => o.Status == ProductionOrderStatus.InProgress),
+            open.Count(o => o.OnHold && (o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress)),
+            completedInPeriod, good, scrap, yieldPct, downtime, avgOee, openWip);
+    }
+
+    private async Task<QualityOverviewSection> QualityAsync(Actor scopedActor, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var summary = await quality.SummaryAsync(scopedActor, from, to, ct);
+        var wq = db.Warehouses.AsNoTracking().Where(w => w.CompanyId == scopedActor.CompanyId);
+        if (scopedActor.BranchScope is { } scope) wq = wq.Where(w => scope.Contains(w.BranchId));
+        var whIds = await wq.Select(w => w.Id).ToListAsync(ct);
+        decimal qualityHeld = 0m, blocked = 0m;
+        if (whIds.Count > 0)
+        {
+            var sb = db.StockBalances.AsNoTracking().Where(x => x.CompanyId == scopedActor.CompanyId && whIds.Contains(x.WarehouseId));
+            qualityHeld = await sb.SumAsync(x => (decimal?)x.QualityQuantity, ct) ?? 0m;
+            blocked = await sb.SumAsync(x => (decimal?)x.BlockedQuantity, ct) ?? 0m;
+        }
+        return new QualityOverviewSection(summary.OpenLots, summary.LotsDecided, summary.AcceptancePercent, summary.OpenNcrs, summary.OverdueActions,
+            summary.GaugesDue, qualityHeld, blocked);
+    }
+
+    private async Task<MaintenanceOverviewSection> MaintenanceAsync(Actor scopedActor, DateOnly opsFrom, DateOnly to, CancellationToken ct)
+    {
+        var report = await maintenance.ReportAsync(scopedActor, opsFrom, to, ct);
+        return new MaintenanceOverviewSection(
+            report.OpenWorkOrders,
+            report.OverdueWorkOrders,
+            report.PlansDue,
+            report.Equipment.Sum(e => e.Breakdowns),
+            report.Equipment.Sum(e => e.DowntimeHours),
+            report.PreventiveShare);
+    }
+
     /// <summary>Documents waiting for a decision, for the kinds the user may approve, in the user's branches.
-    /// Payroll and depreciation runs cover the whole company, so they are counted only without a branch filter.</summary>
-    private async Task<List<ApprovalCount>> ApprovalsAsync(Actor actor, IReadOnlyCollection<Guid>? br, Guid? branchId, CancellationToken ct)
+    /// Company-wide queues (supplier bank accounts, standard costs, year-end closings, payroll and depreciation runs) are counted only without a branch filter.</summary>
+    private async Task<List<ApprovalCount>> ApprovalsAsync(Actor actor, IReadOnlyCollection<Guid>? br, Guid? branchId, IReadOnlySet<string> disabled, CancellationToken ct)
     {
         var c = actor.CompanyId;
         var list = new List<ApprovalCount>();
@@ -275,10 +356,15 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             db.PurchaseRequisitions.CountAsync(x => x.CompanyId == c && x.Status == RequisitionStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PurchaseApprove, "purchase-orders", "Purchase orders", () =>
             db.PurchaseOrders.CountAsync(x => x.CompanyId == c && x.Status == PurchaseOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await Add(Permissions.PurchaseApprove, "po-amendments", "Purchase order amendments", () =>
+            (from a in db.PurchaseOrderAmendments join po in db.PurchaseOrders on a.PurchaseOrderId equals po.Id
+             where a.CompanyId == c && a.Status == PurchaseOrderAmendmentStatus.PendingApproval && (br == null || br.Contains(po.BranchId)) select a).CountAsync(ct));
         await Add(Permissions.PurchaseApprove, "supplier-invoices", "Supplier bills (match exceptions)", () =>
             db.SupplierInvoices.CountAsync(x => x.CompanyId == c && x.Status == SupplierInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PaymentsApprove, "supplier-payments", "Supplier payments", () =>
             db.SupplierPayments.CountAsync(x => x.CompanyId == c && x.Status == PaymentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await Add(Permissions.PaymentsApprove, "payment-proposals", "Payment proposals", () =>
+            db.PaymentProposals.CountAsync(x => x.CompanyId == c && x.Status == PaymentProposalStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PaymentsApprove, "tds-challans", "TDS challans", () =>
             db.TdsChallans.CountAsync(x => x.CompanyId == c && x.Status == TdsChallanStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.SalesApprove, "sales-orders", "Sales orders", () =>
@@ -295,6 +381,11 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             db.CustomerRefunds.CountAsync(x => x.CompanyId == c && x.Status == RefundStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.InventoryApprove, "stock-adjustments", "Stock adjustments", () =>
             db.StockAdjustments.CountAsync(x => x.CompanyId == c && x.Status == StockAdjustmentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        if (!disabled.Contains("PLM"))
+        {
+            await Add(Permissions.PlmApprove, "engineering-changes", "Engineering changes", () =>
+                db.EngineeringChanges.CountAsync(x => x.CompanyId == c && x.Status == EngineeringChangeStatus.Submitted && (br == null || br.Contains(x.BranchId)), ct));
+        }
         await Add(Permissions.HrApprove, "leave", "Leave applications", () =>
             (from l in db.LeaveApplications join e in db.Employees on l.EmployeeId equals e.Id
              where l.CompanyId == c && l.Status == LeaveStatus.Pending && (br == null || br.Contains(e.BranchId)) select l).CountAsync(ct));
@@ -309,8 +400,17 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         await Add(Permissions.BudgetApprove, "budgets", "Budgets", () =>
             db.Budgets.CountAsync(x => x.CompanyId == c && x.Status == Rajex.Domain.Planning.BudgetStatus.PendingApproval
                                        && (br == null || (x.BranchId != null && br.Contains(x.BranchId.Value))), ct));
+        if (branchId is null)
+        {
+            await Add(Permissions.PaymentsApprove, "supplier-banks", "Supplier bank accounts", () =>
+                db.SupplierBankAccounts.CountAsync(x => x.CompanyId == c && x.Status == SupplierBankStatus.Pending, ct));
+            await Add(Permissions.InventoryApprove, "standard-costs", "Standard costs to release", () =>
+                db.StandardCosts.CountAsync(x => x.CompanyId == c && x.Status == StandardCostStatus.Draft, ct));
+        }
         if (branchId is null && actor.BranchScope is null)
         {
+            await Add(Permissions.JournalApprove, "year-end", "Year-end closings", () =>
+                db.YearEndClosings.CountAsync(x => x.CompanyId == c && x.Status == YearEndClosingStatus.PendingApproval, ct));
             await Add(Permissions.PayrollApprove, "payroll", "Payroll runs", () =>
                 db.PayrollRuns.CountAsync(x => x.CompanyId == c && x.Status == PayrollRunStatus.PendingApproval, ct));
             await Add(Permissions.AssetsApprove, "depreciation", "Depreciation runs to post", () =>

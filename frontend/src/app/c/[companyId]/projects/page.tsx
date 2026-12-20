@@ -118,6 +118,7 @@ export default function ProjectsPage() {
                   <td>{p.milestones.filter((m) => m.isCompleted).length}/{p.milestones.length}</td>
                   <td><StatusBadge status={p.status} /></td>
                   <td>
+                    <Link className="btn btn-ghost" href={`${c.path}/projects/${p.id}`}>Workspace</Link>
                     <Link className="btn btn-ghost" href={`${c.path}/projects/${p.id}/wbs`}>WBS</Link>
                     {c.has("company.manage") && <Button variant="ghost" onClick={() => setMsProject(p)}>+ Milestone</Button>}
                   </td>
