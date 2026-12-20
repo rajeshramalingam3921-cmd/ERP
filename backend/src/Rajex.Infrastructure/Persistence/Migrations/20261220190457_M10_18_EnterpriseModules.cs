@@ -96,84 +96,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "environmental_permits",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    company_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    branch_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    permit_number = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false),
-                    name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    authority = table.Column<string>(type: "character varying(160)", maxLength: 160, nullable: false),
-                    category = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    issue_date = table.Column<DateOnly>(type: "date", nullable: false),
-                    expiry_date = table.Column<DateOnly>(type: "date", nullable: false),
-                    measurement_summary = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    notes = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    updated_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_environmental_permits", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_environmental_permits_branches_branch_id",
-                        column: x => x.branch_id,
-                        principalTable: "branches",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_environmental_permits_companies_company_id",
-                        column: x => x.company_id,
-                        principalTable: "companies",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "hazard_risks",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    company_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    branch_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    code = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                    area = table.Column<string>(type: "character varying(140)", maxLength: 140, nullable: false),
-                    hazard = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
-                    likelihood = table.Column<int>(type: "integer", nullable: false),
-                    severity = table.Column<int>(type: "integer", nullable: false),
-                    controls = table.Column<string>(type: "character varying(1500)", maxLength: 1500, nullable: true),
-                    residual_likelihood = table.Column<int>(type: "integer", nullable: false),
-                    residual_severity = table.Column<int>(type: "integer", nullable: false),
-                    review_due_date = table.Column<DateOnly>(type: "date", nullable: true),
-                    status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    updated_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_hazard_risks", x => x.id);
-                    table.CheckConstraint("ck_hazard_risk_scores", "likelihood BETWEEN 1 AND 5 AND severity BETWEEN 1 AND 5 AND residual_likelihood BETWEEN 1 AND 5 AND residual_severity BETWEEN 1 AND 5");
-                    table.ForeignKey(
-                        name: "fk_hazard_risks_branches_branch_id",
-                        column: x => x.branch_id,
-                        principalTable: "branches",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_hazard_risks_companies_company_id",
-                        column: x => x.company_id,
-                        principalTable: "companies",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "job_requisitions",
                 columns: table => new
                 {
@@ -365,90 +287,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "safety_incidents",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    company_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    branch_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    number = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                    kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    location = table.Column<string>(type: "character varying(160)", maxLength: 160, nullable: false),
-                    severity = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    injury_reported = table.Column<bool>(type: "boolean", nullable: false),
-                    property_damage = table.Column<bool>(type: "boolean", nullable: false),
-                    is_confidential = table.Column<bool>(type: "boolean", nullable: false),
-                    title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false),
-                    confidential_injury_details = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    root_cause = table.Column<string>(type: "character varying(1500)", maxLength: 1500, nullable: true),
-                    investigation_notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    closed_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    updated_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_safety_incidents", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_safety_incidents_branches_branch_id",
-                        column: x => x.branch_id,
-                        principalTable: "branches",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_safety_incidents_companies_company_id",
-                        column: x => x.company_id,
-                        principalTable: "companies",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "safety_inspections",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    company_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    branch_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    number = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                    title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    area = table.Column<string>(type: "character varying(140)", maxLength: 140, nullable: false),
-                    scheduled_date = table.Column<DateOnly>(type: "date", nullable: false),
-                    completed_date = table.Column<DateOnly>(type: "date", nullable: true),
-                    inspector_name = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
-                    checklist_json = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    findings = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    passed = table.Column<bool>(type: "boolean", nullable: true),
-                    status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    updated_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_safety_inspections", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_safety_inspections_branches_branch_id",
-                        column: x => x.branch_id,
-                        principalTable: "branches",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_safety_inspections_companies_company_id",
-                        column: x => x.company_id,
-                        principalTable: "companies",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "saved_reports",
                 columns: table => new
                 {
@@ -457,8 +295,8 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     name = table.Column<string>(type: "character varying(140)", maxLength: 140, nullable: false),
                     description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     data_source = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false),
-                    columns_json = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    filters_json = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    columns_json = table.Column<string>(type: "text", maxLength: 200, nullable: false),
+                    filters_json = table.Column<string>(type: "text", maxLength: 200, nullable: false),
                     group_by = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
                     sort_by = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
                     sort_descending = table.Column<bool>(type: "boolean", nullable: false),
@@ -674,68 +512,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ehs_capas",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "uuid", nullable: false),
-                    company_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    branch_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    number = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                    action_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    incident_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    inspection_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    hazard_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false),
-                    owner_name = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: false),
-                    due_date = table.Column<DateOnly>(type: "date", nullable: false),
-                    priority = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    completion_notes = table.Column<string>(type: "character varying(1500)", maxLength: 1500, nullable: true),
-                    verification_notes = table.Column<string>(type: "character varying(1500)", maxLength: 1500, nullable: true),
-                    verified_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    verified_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    updated_by = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_ehs_capas", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_ehs_capas_branches_branch_id",
-                        column: x => x.branch_id,
-                        principalTable: "branches",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_ehs_capas_companies_company_id",
-                        column: x => x.company_id,
-                        principalTable: "companies",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_ehs_capas_hazard_risks_hazard_id",
-                        column: x => x.hazard_id,
-                        principalTable: "hazard_risks",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.SetNull);
-                    table.ForeignKey(
-                        name: "fk_ehs_capas_safety_incidents_incident_id",
-                        column: x => x.incident_id,
-                        principalTable: "safety_incidents",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.SetNull);
-                    table.ForeignKey(
-                        name: "fk_ehs_capas_safety_inspections_inspection_id",
-                        column: x => x.inspection_id,
-                        principalTable: "safety_inspections",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.SetNull);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "trip_sheets",
                 columns: table => new
                 {
@@ -916,59 +692,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "ix_ehs_capas_branch_id",
-                table: "ehs_capas",
-                column: "branch_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_ehs_capas_company_id_number",
-                table: "ehs_capas",
-                columns: new[] { "company_id", "number" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_ehs_capas_company_id_status_due_date",
-                table: "ehs_capas",
-                columns: new[] { "company_id", "status", "due_date" });
-
-            migrationBuilder.CreateIndex(
-                name: "ix_ehs_capas_hazard_id",
-                table: "ehs_capas",
-                column: "hazard_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_ehs_capas_incident_id",
-                table: "ehs_capas",
-                column: "incident_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_ehs_capas_inspection_id",
-                table: "ehs_capas",
-                column: "inspection_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_environmental_permits_branch_id",
-                table: "environmental_permits",
-                column: "branch_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_environmental_permits_company_id_permit_number",
-                table: "environmental_permits",
-                columns: new[] { "company_id", "permit_number" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_hazard_risks_branch_id",
-                table: "hazard_risks",
-                column: "branch_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_hazard_risks_company_id_code",
-                table: "hazard_risks",
-                columns: new[] { "company_id", "code" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "ix_job_requisitions_branch_id",
                 table: "job_requisitions",
                 column: "branch_id");
@@ -1063,33 +786,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 column: "wbs_element_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_safety_incidents_branch_id",
-                table: "safety_incidents",
-                column: "branch_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_safety_incidents_company_id_number",
-                table: "safety_incidents",
-                columns: new[] { "company_id", "number" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_safety_incidents_company_id_status_occurred_at",
-                table: "safety_incidents",
-                columns: new[] { "company_id", "status", "occurred_at" });
-
-            migrationBuilder.CreateIndex(
-                name: "ix_safety_inspections_branch_id",
-                table: "safety_inspections",
-                column: "branch_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_safety_inspections_company_id_number",
-                table: "safety_inspections",
-                columns: new[] { "company_id", "number" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "ix_saved_reports_company_id_name",
                 table: "saved_reports",
                 columns: new[] { "company_id", "name" },
@@ -1179,12 +875,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                 name: "document_versions");
 
             migrationBuilder.DropTable(
-                name: "ehs_capas");
-
-            migrationBuilder.DropTable(
-                name: "environmental_permits");
-
-            migrationBuilder.DropTable(
                 name: "performance_goals");
 
             migrationBuilder.DropTable(
@@ -1204,15 +894,6 @@ namespace Rajex.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "controlled_documents");
-
-            migrationBuilder.DropTable(
-                name: "hazard_risks");
-
-            migrationBuilder.DropTable(
-                name: "safety_incidents");
-
-            migrationBuilder.DropTable(
-                name: "safety_inspections");
 
             migrationBuilder.DropTable(
                 name: "performance_reviews");

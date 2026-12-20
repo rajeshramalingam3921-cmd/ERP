@@ -19,7 +19,7 @@ public static class ModuleSwitches
         new("PS", "Projects", ["projects"]),
         new("TM", "Transport", ["transport"]),
         new("CRM", "CRM and service", ["crm", "service-contracts"]),
-        new("EHS", "Environment, Health & Safety", ["ehs"]),
+        new("EHS", "Environment, health and safety", ["ehs"]),
     ];
 
     public static IReadOnlySet<string> Parse(string? stored) =>

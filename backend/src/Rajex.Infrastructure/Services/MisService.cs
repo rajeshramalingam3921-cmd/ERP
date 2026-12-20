@@ -242,7 +242,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
 
     /// <summary>Stock value from movements up to the date in the user's warehouses (of the branch, if one is chosen); low stock as on the
     /// availability report — current on-hand less approved-order reservations at or below the item's reorder level, across those warehouses.</summary>
-    private async Task<InventorySection> InventoryAsync(Actor actor, DateOnly asOf, Guid? branchId, CancellationToken ct)
+    internal async Task<InventorySection> InventoryAsync(Actor actor, DateOnly asOf, Guid? branchId, CancellationToken ct)
     {
         var wq = db.Warehouses.AsNoTracking().Where(w => w.CompanyId == actor.CompanyId);
         if (branchId is { } b) wq = wq.Where(w => w.BranchId == b);

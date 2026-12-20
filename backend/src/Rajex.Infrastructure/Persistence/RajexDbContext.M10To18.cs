@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Crm;
 using Rajex.Domain.Documents;
-using Rajex.Domain.Ehs;
 using Rajex.Domain.Enterprise;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
@@ -11,7 +10,7 @@ using Rajex.Domain.Reporting;
 
 namespace Rajex.Infrastructure.Persistence;
 
-/// <summary>Modules 10–18 enterprise additions: HR Recruitment &amp; Performance, Report Builder, CRM Campaigns, Project Tasks/Risks, EHS, Logistics Fleet/Trips, and Controlled DMS.</summary>
+/// <summary>Modules 10–18 enterprise additions (layered cleanly on top of main's EHS &amp; MyTasks): HR Recruitment &amp; Performance, Report Builder, CRM Campaigns, Project Tasks/Risks, Logistics Fleet/Trips, and Controlled DMS.</summary>
 public partial class RajexDbContext
 {
     // Module 10 — HRMS Recruitment & Performance
@@ -30,13 +29,6 @@ public partial class RajexDbContext
     // Module 14 — Project Tasks & Risk/Issue Register
     public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<ProjectRiskIssue> ProjectRiskIssues => Set<ProjectRiskIssue>();
-
-    // Module 16 — EHS
-    public DbSet<SafetyIncident> SafetyIncidents => Set<SafetyIncident>();
-    public DbSet<HazardRisk> HazardRisks => Set<HazardRisk>();
-    public DbSet<SafetyInspection> SafetyInspections => Set<SafetyInspection>();
-    public DbSet<EhsCapa> EhsCapas => Set<EhsCapa>();
-    public DbSet<EnvironmentalPermit> EnvironmentalPermits => Set<EnvironmentalPermit>();
 
     // Module 17 — Logistics Vehicles & Trip Sheets
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
@@ -140,6 +132,8 @@ public partial class RajexDbContext
             e.Property(x => x.Name).HasMaxLength(140);
             e.Property(x => x.Description).HasMaxLength(500);
             e.Property(x => x.DataSource).HasMaxLength(60);
+            e.Property(x => x.ColumnsJson).HasColumnType("text");
+            e.Property(x => x.FiltersJson).HasColumnType("text");
             e.Property(x => x.GroupBy).HasMaxLength(60);
             e.Property(x => x.SortBy).HasMaxLength(60);
         });
@@ -195,81 +189,6 @@ public partial class RajexDbContext
             e.Property(x => x.MitigationPlan).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.ToTable(t => t.HasCheckConstraint("ck_project_risk_likelihood", "likelihood >= 1 AND likelihood <= 5"));
-        });
-
-        // Module 16 — EHS
-        m.Entity<SafetyIncident>(e =>
-        {
-            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
-            e.HasIndex(x => new { x.CompanyId, x.Status, x.OccurredAt });
-            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-            e.Property(x => x.Number).HasMaxLength(40);
-            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
-            e.Property(x => x.Location).HasMaxLength(160);
-            e.Property(x => x.Severity).HasConversion<string>().HasMaxLength(20);
-            e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.Description).HasMaxLength(2000);
-            e.Property(x => x.ConfidentialInjuryDetails).HasMaxLength(2000);
-            e.Property(x => x.RootCause).HasMaxLength(1500);
-            e.Property(x => x.InvestigationNotes).HasMaxLength(2000);
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
-        });
-        m.Entity<HazardRisk>(e =>
-        {
-            e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
-            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-            e.Property(x => x.Code).HasMaxLength(40);
-            e.Property(x => x.Area).HasMaxLength(140);
-            e.Property(x => x.Hazard).HasMaxLength(300);
-            e.Property(x => x.Controls).HasMaxLength(1500);
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-            e.ToTable(t => t.HasCheckConstraint("ck_hazard_risk_scores", "likelihood BETWEEN 1 AND 5 AND severity BETWEEN 1 AND 5 AND residual_likelihood BETWEEN 1 AND 5 AND residual_severity BETWEEN 1 AND 5"));
-        });
-        m.Entity<SafetyInspection>(e =>
-        {
-            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
-            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-            e.Property(x => x.Number).HasMaxLength(40);
-            e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.Area).HasMaxLength(140);
-            e.Property(x => x.InspectorName).HasMaxLength(120);
-            e.Property(x => x.Findings).HasMaxLength(2000);
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-        });
-        m.Entity<EhsCapa>(e =>
-        {
-            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
-            e.HasIndex(x => new { x.CompanyId, x.Status, x.DueDate });
-            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<SafetyIncident>().WithMany().HasForeignKey(x => x.IncidentId).OnDelete(DeleteBehavior.SetNull);
-            e.HasOne<SafetyInspection>().WithMany().HasForeignKey(x => x.InspectionId).OnDelete(DeleteBehavior.SetNull);
-            e.HasOne<HazardRisk>().WithMany().HasForeignKey(x => x.HazardId).OnDelete(DeleteBehavior.SetNull);
-            e.Property(x => x.Number).HasMaxLength(40);
-            e.Property(x => x.ActionType).HasConversion<string>().HasMaxLength(20);
-            e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.Description).HasMaxLength(2000);
-            e.Property(x => x.OwnerName).HasMaxLength(120);
-            e.Property(x => x.Priority).HasConversion<string>().HasMaxLength(20);
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
-            e.Property(x => x.CompletionNotes).HasMaxLength(1500);
-            e.Property(x => x.VerificationNotes).HasMaxLength(1500);
-        });
-        m.Entity<EnvironmentalPermit>(e =>
-        {
-            e.HasIndex(x => new { x.CompanyId, x.PermitNumber }).IsUnique();
-            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-            e.Property(x => x.PermitNumber).HasMaxLength(60);
-            e.Property(x => x.Name).HasMaxLength(200);
-            e.Property(x => x.Authority).HasMaxLength(160);
-            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(30);
-            e.Property(x => x.MeasurementSummary).HasMaxLength(1000);
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-            e.Property(x => x.Notes).HasMaxLength(1000);
         });
 
         // Module 17 — Vehicles & Trip Sheets

@@ -1,191 +1,127 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Ehs;
-using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Ehs;
 
 namespace Rajex.Api.Controllers;
 
-/// <summary>Module 16 — Environment, Health &amp; Safety (EHS). Switchable optional module ("EHS").</summary>
+/// <summary>Environment, health and safety: incidents, actions, permits to work, safety inspections, environmental readings and the summary.</summary>
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/ehs")]
-public class EhsController(EhsService svc) : ControllerBase
+public class EhsController(EhsSupport support, EhsActionService actions, EhsIncidentService incidents, EhsPermitService permits,
+    EhsInspectionService inspections, EhsEnvironmentService environment, EhsReportService reports) : PurchasingControllerBase
 {
-    private Actor Actor => HttpContext.GetActor();
+    [HttpGet("lookups")] public Task<EhsLookups> Lookups(Guid companyId, CancellationToken ct) => support.LookupsAsync(Actor, ct);
 
-    [HttpGet("dashboard")]
-    public Task<EhsDashboardView> Dashboard(Guid companyId, [FromQuery] Guid? branchId, CancellationToken ct) =>
-        svc.GetDashboardAsync(Actor, branchId, ct);
+    [HttpGet("summary")]
+    public Task<EhsSummary> Summary(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? branchId,
+        [FromQuery] decimal? hoursWorked, CancellationToken ct) => reports.SummaryAsync(Actor, from, to, branchId, hoursWorked, ct);
 
-    // ------------------------------------------------------------------ Incidents & Near-Misses
-
+    // Incidents
     [HttpGet("incidents")]
-    public async Task<IActionResult> Incidents(
-        Guid companyId,
-        [FromQuery] IncidentKind? kind,
-        [FromQuery] IncidentSeverity? severity,
-        [FromQuery] IncidentStatus? status,
-        [FromQuery] Guid? branchId,
-        [FromQuery] string? search,
-        [FromQuery] string? format,
-        CancellationToken ct)
-    {
-        var items = await svc.ListIncidentsAsync(Actor, kind, severity, status, branchId, search, ct);
-        if (!ReportExport.IsExport(format)) return Ok(items);
-        var subtitle = "Safety incidents & near-misses" + await ReportExport.BranchSuffixAsync(this, branchId);
-        return await ReportExport.FileAsync(
-            this,
-            format,
-            $"ehs-incidents_{DateOnly.FromDateTime(DateTime.UtcNow):yyyyMMdd}",
-            "Safety Incidents & Near-Misses",
-            subtitle,
-            ["Number", "Branch", "Occurred At", "Kind", "Severity", "Status", "Location", "Title", "Injury", "Property Damage", "Confidential", "Root Cause"],
-            items.Select(x => new object?[]
-            {
-                x.Number,
-                x.BranchCode,
-                x.OccurredAt.ToString("yyyy-MM-dd HH:mm"),
-                x.Kind.ToString(),
-                x.Severity.ToString(),
-                x.Status.ToString(),
-                x.Location,
-                x.Title,
-                x.InjuryReported ? "Yes" : "No",
-                x.PropertyDamage ? "Yes" : "No",
-                x.IsConfidential ? "Yes" : "No",
-                x.RootCause ?? "",
-            }));
-    }
-
-    [HttpGet("incidents/{id:guid}")]
-    public Task<SafetyIncidentView> Incident(Guid companyId, Guid id, CancellationToken ct) =>
-        svc.GetIncidentAsync(Actor, id, ct);
+    public Task<IReadOnlyList<IncidentView>> Incidents(Guid companyId, [FromQuery] IncidentStatus? status, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        CancellationToken ct) => incidents.ListAsync(Actor, status, from, to, ct);
+    [HttpGet("incidents/{id:guid}")] public Task<IncidentView> Incident(Guid companyId, Guid id, CancellationToken ct) => incidents.GetAsync(Actor, id, ct);
 
     [HttpPost("incidents")]
-    public async Task<ActionResult<SafetyIncidentView>> ReportIncident(Guid companyId, ReportIncidentInput input, CancellationToken ct)
+    public async Task<ActionResult<IncidentView>> Report(Guid companyId, IncidentInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
     {
-        var created = await svc.ReportIncidentAsync(Actor, input, ct);
-        return CreatedAtAction(nameof(Incident), new { companyId, id = created.Id }, created);
+        var (v, replayed) = await incidents.ReportAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Incident), companyId, v.Id, v, replayed);
     }
 
-    [HttpPost("incidents/{id:guid}/investigate")]
-    public Task<SafetyIncidentView> InvestigateIncident(Guid companyId, Guid id, InvestigateIncidentInput input, CancellationToken ct) =>
-        svc.InvestigateIncidentAsync(Actor, id, input, ct);
-
+    [HttpPut("incidents/{id:guid}")] public Task<IncidentView> UpdateIncident(Guid companyId, Guid id, IncidentInput b, CancellationToken ct) => incidents.UpdateAsync(Actor, id, b, ct);
+    [HttpPut("incidents/{id:guid}/investigation")]
+    public Task<IncidentView> Investigate(Guid companyId, Guid id, IncidentInvestigationInput b, CancellationToken ct) => incidents.InvestigateAsync(Actor, id, b.RootCause, ct);
+    [HttpPost("incidents/{id:guid}/actions")]
+    public Task<IncidentView> AddIncidentAction(Guid companyId, Guid id, EhsActionInput b, CancellationToken ct) => incidents.AddActionAsync(Actor, id, b, ct);
     [HttpPost("incidents/{id:guid}/close")]
-    public Task<SafetyIncidentView> CloseIncident(Guid companyId, Guid id, [FromBody] CloseIncidentInput? input = null, CancellationToken ct = default) =>
-        svc.CloseIncidentAsync(Actor, id, input ?? new CloseIncidentInput(), ct);
+    public Task<IncidentView> CloseIncident(Guid companyId, Guid id, IncidentCloseInput b, CancellationToken ct) => incidents.CloseAsync(Actor, id, b.Note, ct);
+    [HttpPost("incidents/{id:guid}/cancel")]
+    public Task<IncidentView> CancelIncident(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => incidents.CancelAsync(Actor, id, b.Reason, ct);
 
-    // ------------------------------------------------------------------ Hazards & 5x5 Risk Matrix
+    // Action tracker
+    [HttpGet("actions")]
+    public Task<List<EhsActionView>> Actions(Guid companyId, [FromQuery] EhsActionStatus? status, [FromQuery] bool overdue, CancellationToken ct) =>
+        actions.ListAsync(Actor, status, overdue, ct);
+    [HttpPut("actions/{id:guid}")] public Task<EhsActionView> UpdateAction(Guid companyId, Guid id, EhsActionInput b, CancellationToken ct) => actions.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("actions/{id:guid}/done")]
+    public Task<EhsActionView> CompleteAction(Guid companyId, Guid id, EhsActionDoneInput b, CancellationToken ct) => actions.CompleteAsync(Actor, id, b.Outcome, ct);
+    [HttpPost("actions/{id:guid}/cancel")]
+    public Task<EhsActionView> CancelAction(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => actions.CancelAsync(Actor, id, b.Reason, ct);
 
-    [HttpGet("hazards")]
-    public Task<List<HazardRiskView>> Hazards(
-        Guid companyId,
-        [FromQuery] HazardStatus? status,
-        [FromQuery] Guid? branchId,
-        [FromQuery] bool? highRiskOnly,
-        [FromQuery] bool? overdueOnly,
-        CancellationToken ct) =>
-        svc.ListHazardsAsync(Actor, status, branchId, highRiskOnly, overdueOnly, ct);
-
-    [HttpPost("hazards")]
-    public async Task<ActionResult<HazardRiskView>> CreateHazard(Guid companyId, HazardRiskInput input, CancellationToken ct) =>
-        StatusCode(StatusCodes.Status201Created, await svc.SaveHazardAsync(Actor, null, input, ct));
-
-    [HttpPut("hazards/{id:guid}")]
-    public Task<HazardRiskView> UpdateHazard(Guid companyId, Guid id, HazardRiskInput input, CancellationToken ct) =>
-        svc.SaveHazardAsync(Actor, id, input, ct);
-
-    // ------------------------------------------------------------------ Safety Inspections
-
-    [HttpGet("inspections")]
-    public Task<List<SafetyInspectionView>> Inspections(
-        Guid companyId,
-        [FromQuery] SafetyInspectionStatus? status,
-        [FromQuery] Guid? branchId,
-        CancellationToken ct) =>
-        svc.ListInspectionsAsync(Actor, status, branchId, ct);
-
-    [HttpPost("inspections")]
-    public async Task<ActionResult<SafetyInspectionView>> ScheduleInspection(Guid companyId, ScheduleInspectionInput input, CancellationToken ct) =>
-        StatusCode(StatusCodes.Status201Created, await svc.ScheduleInspectionAsync(Actor, input, ct));
-
-    [HttpPost("inspections/{id:guid}/complete")]
-    public Task<SafetyInspectionView> CompleteInspection(Guid companyId, Guid id, CompleteInspectionInput input, CancellationToken ct) =>
-        svc.CompleteInspectionAsync(Actor, id, input, ct);
-
-    // ------------------------------------------------------------------ EHS CAPA
-
-    [HttpGet("capas")]
-    public async Task<IActionResult> Capas(
-        Guid companyId,
-        [FromQuery] EhsCapaStatus? status,
-        [FromQuery] bool? overdueOnly,
-        [FromQuery] Guid? branchId,
-        [FromQuery] string? format,
-        CancellationToken ct)
-    {
-        var items = await svc.ListCapasAsync(Actor, status, overdueOnly, branchId, ct);
-        if (!ReportExport.IsExport(format)) return Ok(items);
-        var subtitle = "EHS Corrective & Preventive Actions" + await ReportExport.BranchSuffixAsync(this, branchId);
-        return await ReportExport.FileAsync(
-            this,
-            format,
-            $"ehs-capas_{DateOnly.FromDateTime(DateTime.UtcNow):yyyyMMdd}",
-            "EHS CAPA Register",
-            subtitle,
-            ["Number", "Branch", "Type", "Priority", "Title", "Owner", "Due Date", "Status", "Overdue", "Linked Ref", "Completion Notes", "Verification Notes"],
-            items.Select(x => new object?[]
-            {
-                x.Number,
-                x.BranchCode,
-                x.ActionType.ToString(),
-                x.Priority.ToString(),
-                x.Title,
-                x.OwnerName,
-                x.DueDate,
-                x.Status.ToString(),
-                x.IsOverdue ? $"Yes ({x.DaysOverdue}d)" : "No",
-                string.Join(" / ", new[] { x.IncidentNumber, x.InspectionNumber, x.HazardCode }.Where(s => !string.IsNullOrEmpty(s))),
-                x.CompletionNotes ?? "",
-                x.VerificationNotes ?? "",
-            }));
-    }
-
-    [HttpPost("capas")]
-    public async Task<ActionResult<EhsCapaView>> CreateCapa(Guid companyId, CreateCapaInput input, CancellationToken ct) =>
-        StatusCode(StatusCodes.Status201Created, await svc.CreateCapaAsync(Actor, input, ct));
-
-    [HttpPost("capas/{id:guid}/start")]
-    public Task<EhsCapaView> StartCapa(Guid companyId, Guid id, CancellationToken ct) =>
-        svc.StartCapaAsync(Actor, id, ct);
-
-    [HttpPost("capas/{id:guid}/complete")]
-    public Task<EhsCapaView> CompleteCapa(Guid companyId, Guid id, CompleteCapaInput input, CancellationToken ct) =>
-        svc.CompleteCapaAsync(Actor, id, input, ct);
-
-    [HttpPost("capas/{id:guid}/verify")]
-    public Task<EhsCapaView> VerifyCapa(Guid companyId, Guid id, [FromBody] VerifyCapaInput? input = null, CancellationToken ct = default) =>
-        svc.VerifyCapaAsync(Actor, id, input ?? new VerifyCapaInput(), ct);
-
-    // ------------------------------------------------------------------ Environmental Permits
-
+    // Permits to work
     [HttpGet("permits")]
-    public Task<List<EnvironmentalPermitView>> Permits(
-        Guid companyId,
-        [FromQuery] EnvironmentalCategory? category,
-        [FromQuery] PermitStatus? status,
-        [FromQuery] string? expiryAlert,
-        [FromQuery] Guid? branchId,
-        CancellationToken ct) =>
-        svc.ListPermitsAsync(Actor, category, status, expiryAlert, branchId, ct);
+    public Task<IReadOnlyList<PermitView>> Permits(Guid companyId, [FromQuery] PermitStatus? status, CancellationToken ct) => permits.ListAsync(Actor, status, ct);
+    [HttpGet("permits/{id:guid}")] public Task<PermitView> Permit(Guid companyId, Guid id, CancellationToken ct) => permits.GetAsync(Actor, id, ct);
 
     [HttpPost("permits")]
-    public async Task<ActionResult<EnvironmentalPermitView>> CreatePermit(Guid companyId, EnvironmentalPermitInput input, CancellationToken ct) =>
-        StatusCode(StatusCodes.Status201Created, await svc.SavePermitAsync(Actor, null, input, ct));
+    public async Task<ActionResult<PermitView>> CreatePermit(Guid companyId, PermitInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await permits.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Permit), companyId, v.Id, v, replayed);
+    }
 
-    [HttpPut("permits/{id:guid}")]
-    public Task<EnvironmentalPermitView> UpdatePermit(Guid companyId, Guid id, EnvironmentalPermitInput input, CancellationToken ct) =>
-        svc.SavePermitAsync(Actor, id, input, ct);
+    [HttpPut("permits/{id:guid}")] public Task<PermitView> UpdatePermit(Guid companyId, Guid id, PermitInput b, CancellationToken ct) => permits.UpdateAsync(Actor, id, b, ct);
+    [HttpPost("permits/{id:guid}/request")] public Task<PermitView> RequestPermit(Guid companyId, Guid id, CancellationToken ct) => permits.RequestAsync(Actor, id, ct);
+    [HttpPost("permits/{id:guid}/approve")]
+    public Task<PermitView> ApprovePermit(Guid companyId, Guid id, PermitDecisionInput b, CancellationToken ct) => permits.ApproveAsync(Actor, id, b.Note, ct);
+    [HttpPost("permits/{id:guid}/reject")]
+    public Task<PermitView> RejectPermit(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => permits.RejectAsync(Actor, id, b.Reason, ct);
+    [HttpPost("permits/{id:guid}/close")]
+    public Task<PermitView> ClosePermit(Guid companyId, Guid id, PermitCloseInput b, CancellationToken ct) => permits.CloseAsync(Actor, id, b.Note, ct);
+    [HttpPost("permits/{id:guid}/cancel")]
+    public Task<PermitView> CancelPermit(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => permits.CancelAsync(Actor, id, b.Reason, ct);
+
+    // Checklists and safety inspections
+    [HttpGet("checklists")] public Task<IReadOnlyList<ChecklistView>> Checklists(Guid companyId, CancellationToken ct) => inspections.ChecklistsAsync(Actor, ct);
+    [HttpPost("checklists")] public Task<ChecklistView> CreateChecklist(Guid companyId, ChecklistInput b, CancellationToken ct) => inspections.SaveChecklistAsync(Actor, null, b, ct);
+    [HttpPut("checklists/{id:guid}")]
+    public Task<ChecklistView> UpdateChecklist(Guid companyId, Guid id, ChecklistInput b, CancellationToken ct) => inspections.SaveChecklistAsync(Actor, id, b, ct);
+
+    [HttpGet("inspections")]
+    public Task<IReadOnlyList<SafetyInspectionView>> Inspections(Guid companyId, [FromQuery] SafetyInspectionStatus? status, CancellationToken ct) =>
+        inspections.ListAsync(Actor, status, ct);
+    [HttpGet("inspections/{id:guid}")] public Task<SafetyInspectionView> Inspection(Guid companyId, Guid id, CancellationToken ct) => inspections.GetAsync(Actor, id, ct);
+
+    [HttpPost("inspections")]
+    public async Task<ActionResult<SafetyInspectionView>> CreateInspection(Guid companyId, SafetyInspectionInput b, [FromHeader(Name = "Idempotency-Key")] string? key,
+        CancellationToken ct)
+    {
+        var (v, replayed) = await inspections.CreateAsync(Actor, b, Key(key), ct);
+        return Created(nameof(Inspection), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("inspections/{id:guid}/results")]
+    public Task<SafetyInspectionView> SaveResults(Guid companyId, Guid id, InspectionResultsInput b, CancellationToken ct) => inspections.SaveResultsAsync(Actor, id, b, ct);
+    [HttpPost("inspections/{id:guid}/complete")]
+    public Task<SafetyInspectionView> CompleteInspection(Guid companyId, Guid id, InspectionCompleteInput b, CancellationToken ct) => inspections.CompleteAsync(Actor, id, b, ct);
+    [HttpPost("inspections/{id:guid}/cancel")]
+    public Task<SafetyInspectionView> CancelInspection(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => inspections.CancelAsync(Actor, id, b.Reason, ct);
+
+    // Environmental monitoring (manual entry)
+    [HttpGet("parameters")] public Task<IReadOnlyList<EnvParameterView>> Parameters(Guid companyId, CancellationToken ct) => environment.ParametersAsync(Actor, ct);
+    [HttpPost("parameters")]
+    public Task<EnvParameterView> CreateParameter(Guid companyId, EnvParameterInput b, CancellationToken ct) => environment.SaveParameterAsync(Actor, null, b, ct);
+    [HttpPut("parameters/{id:guid}")]
+    public Task<EnvParameterView> UpdateParameter(Guid companyId, Guid id, EnvParameterInput b, CancellationToken ct) => environment.SaveParameterAsync(Actor, id, b, ct);
+
+    [HttpGet("readings")]
+    public Task<IReadOnlyList<EnvReadingView>> Readings(Guid companyId, [FromQuery] Guid? parameterId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromQuery] bool exceeded, CancellationToken ct) => environment.ReadingsAsync(Actor, parameterId, from, to, exceeded, ct);
+
+    [HttpPost("readings")]
+    public async Task<ActionResult<EnvReadingView>> RecordReading(Guid companyId, EnvReadingInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await environment.RecordAsync(Actor, b, Key(key), ct);
+        if (replayed) { Response.Headers["Idempotent-Replayed"] = "true"; return Ok(v); }
+        return StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("readings/{id:guid}/cancel")]
+    public Task<EnvReadingView> CancelReading(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => environment.CancelAsync(Actor, id, b.Reason, ct);
+    [HttpPost("readings/{id:guid}/action")]
+    public Task<EnvReadingView> RaiseReadingAction(Guid companyId, Guid id, EhsActionInput b, CancellationToken ct) => environment.RaiseActionAsync(Actor, id, b, ct);
 }

@@ -139,7 +139,7 @@ Every item below was directly verified in source files on `dev/erp-master-build`
 - [x] `MOD-1` (`ModuleSwitches.cs` & `CompanyAccessAttribute.cs`) fixed so nested module-owned report routes and `standard-costs` respect `PP`/`QM` switches (covered in `EnterpriseP6Tests.cs`).
 - [ ] `SEC-3` partial closure: static 15-rule SoD audit API & UI (`/sod-audit`) implemented and verified on `dev/erp-master-build`; optional hard-blocking on `SaveRoleAsync`/`SetRolesAsync` remains a policy choice for owner approval.
 - [x] `SEC-4` (anonymous `POST /api/v1/auth/refresh` 401 on public pages) fixed in `frontend/src/lib/auth.tsx` via non-sensitive client session hint flag (`vornlo.hasSession`).
-- [x] Additive EF Core migration `20261220174922_M10_18_EnterpriseModules` verified strictly additive in `Up()` and cleanly reversible via `Down()` (`dotnet ef database update 20261220113505_P2MaintenanceCostJournal`).
+- [x] Additive EF Core migration `20261220190457_M10_18_EnterpriseModules` verified strictly additive in `Up()` and cleanly reversible via `Down()` (`dotnet ef database update 20261220163640_MyTasks`).
 - [ ] PR from `dev/erp-master-build` reviewed, approved, and merged to `main` by repository owner.
 - [ ] GitHub Actions `CI` (`ci.yml`) is **100% green** on the exact release commit on `main` across all 5 jobs (`backend`, `frontend`, `mobile`, `e2e`, `deploy`), with 0 warnings (`-warnaserror`), 0 vulnerable NuGet packages, and 0 high/critical runtime `npm audit` findings.
 - [ ] Release tag created (e.g., `v2.0.0`) with release notes listing all 20 new migrations added since `v1.1.0` (`P3*` through `M10_18_EnterpriseModules`).

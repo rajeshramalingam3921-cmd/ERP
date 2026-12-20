@@ -569,6 +569,60 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `20261220113505_P2MaintenanceCostJournal`: column, index, foreign key and the updated guard function. Rollback: `Down` restores the previous guard function and drops the column (the journals themselves are untouched). Verified up → down → up on a scratch database; no pending model changes.
 - **Tests**: `MaintenanceCostTests` (completed orders only, permissions, date / expense / credit-account rules, nothing to book, open list, exact amounts 1200 + 3.5 h × 250, idempotent retry, one live journal, no ledger effect until a second person approves, trial balance after posting, re-booking after reversal, database guard); regression `MaintenanceSparesTests`, `EnterpriseP4Tests`; E2E `maintenance-cost.spec.ts`.
 
+### Numbered module menu and module overviews (built 2026-12-20, from the user's screen designs)
+
+The menu follows the user's 17-module design: **01 Executive Dashboard** to **17 Administration**, each with numbered sections
+(for example 2.1 General Ledger to 2.11 Period Close). Every page that existed before is still in the menu, under the section it
+belongs to; a page shown in a second place (for example the module overviews under 01, or production orders as 4.4 Material issue)
+is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (1.12 KPI Dashboards, 3.8 Service Procurement, 5.2 Sales Enquiry, 5.8 Customer Returns register, 6.6 Capacity Planning,
+6.7 Production Scheduling, 7.3 Operation start/stop clock, 8.9 Complaints, 9.2 Maintenance Requests, 9.6 Spare Parts register,
+9.9 Maintenance Reports) are shown as **Planned**, never as links. A **Report centre** (16.1) lists every report by module.
+
+New read-only overview dashboards, each for a chosen month with the month before and a six-month trend per KPI:
+
+| Overview | API | Permission | Figures and their source |
+|---|---|---|---|
+| 02 Finance | `GET overview/finance?month=yyyy-MM` | reports.view | Assets, liabilities, equity (balance sheet at month end), current ratio and net profit (financial ratios), trial balance by account type, AP and AR aging, supplier payments due in 15 days, cash and bank, month and year-to-date P&L, expenses vs approved budget, period-close checklist worked out from the books (journals not posted, unmatched bank lines, depreciation run, trial balance, period status) |
+| 03 Procurement | `GET overview/procurement` | purchase.view | Requisition, RFQ, PO, GRN and posted-bill values by month (before tax); recent PRs, RFQs (invited vs quotes), open POs (open / partly received / overdue), GRNs, contracts by expiry, supplier scorecard, month's spend by item category |
+| 04 Inventory | `GET overview/inventory` | inventory.view | Stock value and quantity at each month end from the movement ledger, by warehouse; active items, low stock, quality-hold and blocked stock at average cost; recent movements, batches, open cycle counts. No bin heat map: stock is kept per warehouse, not per bin |
+| 05 Sales | `GET overview/sales` | sales.view | Enquiry (CRM leads, only when CRM is on), quotation, order, dispatch and invoice values by month; recent quotations, open orders, dispatch board, settlement of the month's invoices, return credit notes, revenue and margin (needs reports.view and inventory.view), top customers |
+| 06 Production | `GET manufacturing/overview` | inventory.view, production module on | Planned and completed quantity, released orders, component shortages against unrestricted stock, plan attainment, schedule adherence, orders by status, average lead time |
+
+Nothing on these pages is estimated or simulated: a figure that cannot be worked out (a ratio over zero, CRM switched off) is shown
+as "—", and empty books show zeros and empty states. Tests: `OverviewTests` (figures agree with the balance sheet, P&L, aging and
+sales register; permissions; module switch; invalid month) and `e2e/module-overviews.spec.ts`.
+
+### My Tasks (1.9) and My Approvals (1.10) (built 2026-12-20)
+
+- **My Approvals** (`/approvals` page) is the web view of the approval inbox the mobile app already uses (`GET approvals`,
+  `POST approvals/{kind}/{id}/approve|reject`). It lists only documents the user may decide, in their branches, oldest first; each is
+  reviewed with its lines and approved (optional note) or rejected (reason required). Decisions go through each document's own
+  service, so the approval limits and maker-checker rules are unchanged. Documents that are decided on their own page (budgets,
+  depreciation runs, debit notes, contra vouchers, refunds, year-end closings) are listed with a count and a link.
+- **My Tasks** (`/my-tasks`, API `my-tasks`): to-dos for company members — title, notes, assignee (self or another active member),
+  due date, priority and an optional link to a page of the application (a relative path; external addresses are refused). A task is
+  seen only by the person who raised it and the assignee; only the raiser edits or cancels it (cancel needs a reason); the assignee
+  or raiser marks it done (repeats are harmless) or reopens it. Every change is audited. Service tickets assigned to the user are
+  listed too, when they hold sales.view and CRM is switched on. No e-mail or bell notification is sent for tasks yet.
+- **Migration** `MyTasks`: one new table `user_tasks` with indexes. Rollback: `Down` drops that table only (tasks only; nothing else
+  is touched).
+- **Tests**: `MyTaskTests` (privacy, raiser/assignee rules, lifecycle, link and assignee validation, tickets with CRM on/off);
+  E2E `my-approvals.spec.ts` (second user approves one journal and rejects another with a reason) and `my-tasks.spec.ts`.
+
+### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
+- Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
+- **Permissions**: `ehs.view` (includes injury details, so it is *not* given to the Viewer role), `ehs.manage`, `ehs.approve`. New template roles **EHS officer** (view, manage) and **EHS manager** (view, manage, approve) for new companies; existing companies' Administrator role gets all three in the migration, other roles are assigned by the company.
+- **Incidents** (`ehs/incidents`): injury, near miss, property damage, environmental, fire, other; severity; time, location, employee and equipment involved; injury nature, body part, lost time and lost days (injuries only); reportable flag and authority reference. Numbered `INC…` when reported (Idempotency-Key supported). Investigation records the root cause (Reported → UnderInvestigation). Closing (`ehs.approve`) needs the root cause, every action done or cancelled, a note when no action was completed, and the authority reference when reportable. Cancelling (logged in error) cancels its open actions and is refused once an action was carried out.
+- **EHS actions** (`ehs/actions`): one tracker for actions raised from incidents, failed inspection lines and environmental exceedances — owner, due date (not in the past), overdue flag; done with an outcome or cancelled with a reason.
+- **Permits to work** (`ehs/permits`): hot work, confined space, work at height, electrical, excavation, general; location, equipment or maintenance work order (same branch, not finished), work, hazards and precautions (required except for general work), workers, validity window. Draft → Requested (numbered `PTW…`) → Approved by an `ehs.approve` holder **who is not the requester** (also a database check) → Closed with a note that the area is safe; or Rejected / Cancelled (not after the window has started). Two approved permits of the same kind may not overlap on the same equipment (`permit.overlap`; approvals on one equipment are serialised). An approved permit shows as Pending, Active or Expired. The system records the permit; it does not isolate anything.
+- **Safety inspections** (`ehs/checklists`, `ehs/inspections`): reusable checklists; an inspection (`SIN…`) copies the checklist's lines, records Pass / Fail / N/A with remarks, and on completion needs a result on every line and a remark on every failure, raising one action per failed line. Score = passed ÷ (passed + failed).
+- **Environmental monitoring** (`ehs/parameters`, `ehs/readings`): parameters with category, unit and optional lower / upper limits; readings are **entered by hand** (labelled "Manual entry"; nothing is read from sensors or simulated), checked against the limits in force at entry and keep those limits. Readings are immutable — corrected by cancelling (not while an open action exists); an exceedance can raise one action.
+- **Summary** (`ehs/summary?from&to&branchId&hoursWorked`): incidents by type and severity, injuries, lost-time injuries, lost days, near misses, reportable, open incidents, open and overdue actions, permits approved / active now / expired but not closed, inspections and average score, readings and exceedances (and those without an action). LTIFR (lost-time injuries × 1,000,000 ÷ hours) and severity rate (lost days × 1,000,000 ÷ hours) only when the hours worked are supplied — never estimated.
+- **Database**: nine `ehs_*` tables with check constraints (lost days only for lost-time injuries, closed incidents have a root cause, approved permits have a different approver, readings' exceeded flag matches their limits). Guard triggers: EHS records are never deleted; closed / cancelled incidents, finished actions, closed / rejected / cancelled permits, completed / cancelled inspections and their lines are final; a reading may only be cancelled or linked to an action.
+- **UI**: new module **Environment, Health & Safety** — EHS overview, Incidents (report, investigate, actions, close / cancel), EHS actions, Permits to work, Safety inspections (with checklists), Environmental monitoring. Not built (listed as planned): PPE issue register, safety training records, sensor-based readings.
+- **Migration** `20261220132622_EhsModule`: tables, indexes, guards and the Administrator grants. Rollback: `Down` removes the grants, triggers, functions and tables (EHS data would be lost, so take the pre-deploy backup first — the deploy workflow does). Verified up → down → up on a scratch database; no pending model changes.
+- **Tests**: `EhsTests` (incident permissions, validation, idempotent report, investigation, action rules, closing rules and database guards; cancel and close-with-note; permit precautions and window, self-approval refused, overlap refused, reject, close, guard; inspection completion rules, actions from failed lines, line guard; reading limits, exceedance action, cancel rule, immutability, limits kept after a change; summary counts and LTIFR / severity rate; module switch); E2E `ehs.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

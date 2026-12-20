@@ -2,112 +2,195 @@ using Rajex.Domain.Common;
 
 namespace Rajex.Domain.Ehs;
 
-public enum IncidentKind { SafetyIncident, NearMiss, EnvironmentalIncident }
-public enum IncidentSeverity { Low, Medium, High, Critical }
-public enum IncidentStatus { Reported, UnderInvestigation, ActionAssigned, Closed }
+public enum IncidentKind { Injury, NearMiss, PropertyDamage, Environmental, Fire, Other }
+public enum IncidentSeverity { Minor, Moderate, Major, Fatal }
+/// <summary>Reported (open) → UnderInvestigation → Closed; or Cancelled (logged in error).</summary>
+public enum IncidentStatus { Reported, UnderInvestigation, Closed, Cancelled }
 
-/// <summary>Safety incident, near-miss or environmental incident (Modules 16.1 & 16.2). Confidential injury details are restricted to ehs.approve.</summary>
-public class SafetyIncident : Entity, IBranchDocument
+public enum EhsActionSource { Incident, Inspection, Environmental }
+public enum EhsActionStatus { Open, Done, Cancelled }
+
+public enum PermitKind { HotWork, ConfinedSpace, WorkAtHeight, Electrical, Excavation, General }
+/// <summary>Draft → Requested → Approved (work may start inside the validity window) → Closed; Requested → Rejected; Draft / Requested / Approved → Cancelled.</summary>
+public enum PermitStatus { Draft, Requested, Approved, Closed, Rejected, Cancelled }
+
+public enum SafetyInspectionStatus { Draft, Completed, Cancelled }
+public enum ChecklistResult { Pass, Fail, NotApplicable }
+
+public enum EnvironmentalCategory { Air, Water, Noise, Waste, Energy, Other }
+
+/// <summary>
+/// A safety or environmental incident: an injury, near miss, damage, spill or fire. It is investigated (root cause), corrective actions are
+/// tracked in <see cref="EhsAction"/>, and it is closed by someone holding the EHS approval permission once every action is finished.
+/// </summary>
+public class EhsIncident : Entity, IBranchDocument
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }
     public string Number { get; set; } = "";
-    public IncidentKind Kind { get; set; } = IncidentKind.SafetyIncident;
+    public IncidentKind Kind { get; set; }
+    public IncidentSeverity Severity { get; set; }
+    public IncidentStatus Status { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
-    public string Location { get; set; } = "";
-    public IncidentSeverity Severity { get; set; } = IncidentSeverity.Medium;
-    public bool InjuryReported { get; set; }
-    public bool PropertyDamage { get; set; }
-    /// <summary>When true, confidential medical/injury notes are redacted unless the caller holds ehs.approve.</summary>
-    public bool IsConfidential { get; set; }
+    public DateOnly ReportedDate { get; set; }
     public string Title { get; set; } = "";
-    public string Description { get; set; } = "";
-    public string? ConfidentialInjuryDetails { get; set; }
+    public string? Description { get; set; }
+    public string? Location { get; set; }
+    public string? ImmediateAction { get; set; }
+    /// <summary>The injured (or involved) employee, if any.</summary>
+    public Guid? EmployeeId { get; set; }
+    public Guid? EquipmentId { get; set; }
+    public string? InjuryNature { get; set; }
+    public string? BodyPart { get; set; }
+    /// <summary>The injury kept the person off work for at least one shift after the day of the incident.</summary>
+    public bool LostTime { get; set; }
+    public int LostDays { get; set; }
+    /// <summary>Must be notified to the authorities under the applicable law; the company decides, the system only records it.</summary>
+    public bool Reportable { get; set; }
+    public string? AuthorityReference { get; set; }
     public string? RootCause { get; set; }
-    public string? InvestigationNotes { get; set; }
-    public IncidentStatus Status { get; set; } = IncidentStatus.Reported;
+    public Guid? InvestigationStartedBy { get; set; }
+    public DateTimeOffset? InvestigationStartedAt { get; set; }
+    public string? ClosureNote { get; set; }
     public Guid? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+    public string? CancelReason { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public uint Version { get; set; }
 }
 
-public enum HazardStatus { Open, Controlled, Closed }
+/// <summary>A corrective or preventive action raised from an incident, a failed inspection item or an environmental exceedance.</summary>
+public class EhsAction : Entity, IBranchDocument
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public EhsActionSource Source { get; set; }
+    public Guid SourceId { get; set; }
+    public string Description { get; set; } = "";
+    public string? Owner { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public EhsActionStatus Status { get; set; }
+    public string? Outcome { get; set; }
+    public Guid? CompletedBy { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public uint Version { get; set; }
+}
 
-/// <summary>Workplace hazard and 5x5 risk assessment matrix record (Module 16.3).</summary>
-public class HazardRisk : Entity, IBranchDocument
+/// <summary>Permit to work for hazardous work. Approved by someone other than the requester; valid only inside its window.</summary>
+public class EhsPermit : Entity, IBranchDocument
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    /// <summary>Assigned when requested.</summary>
+    public string? Number { get; set; }
+    public PermitKind Kind { get; set; }
+    public PermitStatus Status { get; set; }
+    public string Location { get; set; } = "";
+    public Guid? EquipmentId { get; set; }
+    public Guid? WorkOrderId { get; set; }
+    public string Description { get; set; } = "";
+    public string? Hazards { get; set; }
+    public string? Precautions { get; set; }
+    public string? Workers { get; set; }
+    public DateTimeOffset ValidFrom { get; set; }
+    public DateTimeOffset ValidTo { get; set; }
+    public Guid? RequestedBy { get; set; }
+    public DateTimeOffset? RequestedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? ApprovalNote { get; set; }
+    public string? RejectReason { get; set; }
+    public Guid? ClosedBy { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public string? ClosureNote { get; set; }
+    public string? CancelReason { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public uint Version { get; set; }
+}
+
+/// <summary>A reusable safety checklist; its items are copied onto every inspection made from it.</summary>
+public class EhsChecklist : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public List<EhsChecklistItem> Items { get; set; } = [];
+}
+
+public class EhsChecklistItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ChecklistId { get; set; }
+    public int LineNo { get; set; }
+    public string Text { get; set; } = "";
+}
+
+/// <summary>A safety inspection of an area against a checklist. Completing it raises an action for every failed item.</summary>
+public class EhsInspection : Entity, IBranchDocument
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = "";
+    public Guid ChecklistId { get; set; }
+    public DateOnly InspectionDate { get; set; }
+    public string Area { get; set; } = "";
+    public string? Inspector { get; set; }
+    public SafetyInspectionStatus Status { get; set; }
+    public string? Notes { get; set; }
+    public Guid? CompletedBy { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public string? CancelReason { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public uint Version { get; set; }
+    public List<EhsInspectionItem> Items { get; set; } = [];
+}
+
+public class EhsInspectionItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid InspectionId { get; set; }
+    public int LineNo { get; set; }
+    public string Text { get; set; } = "";
+    public ChecklistResult? Result { get; set; }
+    public string? Remarks { get; set; }
+    public Guid? ActionId { get; set; }
+}
+
+/// <summary>Something measured for environmental compliance (stack emission, effluent pH, noise, waste…), with optional limits.</summary>
+public class EhsParameter : Entity, ICompanyOwned
 {
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }
     public string Code { get; set; } = "";
-    public string Area { get; set; } = "";
-    public string Hazard { get; set; } = "";
-    public int Likelihood { get; set; } = 3;
-    public int Severity { get; set; } = 3;
-    public string? Controls { get; set; }
-    public int ResidualLikelihood { get; set; } = 2;
-    public int ResidualSeverity { get; set; } = 2;
-    public DateOnly? ReviewDueDate { get; set; }
-    public HazardStatus Status { get; set; } = HazardStatus.Open;
-}
-
-public enum SafetyInspectionStatus { Scheduled, Completed, ActionRequired }
-
-/// <summary>Scheduled or completed workplace safety inspection with checklist results (Module 16.4).</summary>
-public class SafetyInspection : Entity, IBranchDocument
-{
-    public Guid CompanyId { get; set; }
-    public Guid BranchId { get; set; }
-    public string Number { get; set; } = "";
-    public string Title { get; set; } = "";
-    public string Area { get; set; } = "";
-    public DateOnly ScheduledDate { get; set; }
-    public DateOnly? CompletedDate { get; set; }
-    public string? InspectorName { get; set; }
-    public string ChecklistJson { get; set; } = "[]";
-    public string? Findings { get; set; }
-    public bool? Passed { get; set; }
-    public SafetyInspectionStatus Status { get; set; } = SafetyInspectionStatus.Scheduled;
-}
-
-public enum EhsCapaType { Corrective, Preventive }
-public enum EhsCapaStatus { Open, InProgress, VerificationPending, Closed }
-
-/// <summary>EHS Corrective and Preventive Action linked to an incident, hazard or inspection (Module 16.5).</summary>
-public class EhsCapa : Entity, IBranchDocument
-{
-    public Guid CompanyId { get; set; }
-    public Guid BranchId { get; set; }
-    public string Number { get; set; } = "";
-    public EhsCapaType ActionType { get; set; } = EhsCapaType.Corrective;
-    public Guid? IncidentId { get; set; }
-    public Guid? InspectionId { get; set; }
-    public Guid? HazardId { get; set; }
-    public string Title { get; set; } = "";
-    public string Description { get; set; } = "";
-    public string OwnerName { get; set; } = "";
-    public DateOnly DueDate { get; set; }
-    public IncidentSeverity Priority { get; set; } = IncidentSeverity.Medium;
-    public EhsCapaStatus Status { get; set; } = EhsCapaStatus.Open;
-    public string? CompletionNotes { get; set; }
-    public string? VerificationNotes { get; set; }
-    public Guid? VerifiedBy { get; set; }
-    public DateTimeOffset? VerifiedAt { get; set; }
-}
-
-public enum EnvironmentalCategory { Waste, Emissions, Water, HazardousMaterial, SafetyPermit }
-public enum PermitStatus { Active, RenewalPending, Expired, Closed }
-
-/// <summary>Environmental compliance permit or monitoring record with expiry tracking (Module 16.7).</summary>
-public class EnvironmentalPermit : Entity, IBranchDocument
-{
-    public Guid CompanyId { get; set; }
-    public Guid BranchId { get; set; }
-    public string PermitNumber { get; set; } = "";
     public string Name { get; set; } = "";
-    public string Authority { get; set; } = "";
-    public EnvironmentalCategory Category { get; set; } = EnvironmentalCategory.SafetyPermit;
-    public DateOnly IssueDate { get; set; }
-    public DateOnly ExpiryDate { get; set; }
-    public string? MeasurementSummary { get; set; }
-    public PermitStatus Status { get; set; } = PermitStatus.Active;
+    public EnvironmentalCategory Category { get; set; }
+    public string Unit { get; set; } = "";
+    public decimal? LowerLimit { get; set; }
+    public decimal? UpperLimit { get; set; }
+    public bool IsActive { get; set; } = true;
     public string? Notes { get; set; }
+}
+
+/// <summary>
+/// One measurement, entered by a person (a lab report, a meter read by hand). Nothing is read from machines or sensors.
+/// The limits in force are copied onto the reading so later limit changes do not rewrite history. Readings are corrected by cancelling.
+/// </summary>
+public class EhsReading : Entity, IBranchDocument
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ParameterId { get; set; }
+    public DateOnly ReadingDate { get; set; }
+    public decimal Value { get; set; }
+    public decimal? LowerLimit { get; set; }
+    public decimal? UpperLimit { get; set; }
+    public bool Exceeded { get; set; }
+    public string? Location { get; set; }
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
+    public Guid? ActionId { get; set; }
+    public bool Cancelled { get; set; }
+    public string? CancelReason { get; set; }
+    public string? IdempotencyKey { get; set; }
 }

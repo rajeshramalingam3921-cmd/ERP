@@ -280,7 +280,7 @@ The following P1/P2 items from Section 4 above have been **implemented and verif
 
 ## 6. Modules 10–18 Enterprise Implementation Delta (`dev/erp-master-build` — Verified Locally)
 
-All remaining gaps across Modules 10–18 plus security/platform items (`MOD-1`, `SEC-4`, `SHELL-APR`) were implemented using a single strictly additive EF Core migration (`20261220174922_M10_18_EnterpriseModules`, reversible via `dotnet ef database update 20261220113505_P2MaintenanceCostJournal`):
+All remaining gaps across Modules 10–18 plus security/platform items (`MOD-1`, `SEC-4`, `SHELL-APR`) were implemented using a single strictly additive EF Core migration (`20261220190457_M10_18_EnterpriseModules`, reversible via `dotnet ef database update 20261220163640_MyTasks`):
 
 | Module | Deliverables Implemented | Backend & DB Evidence | Frontend Routes | Automated Test Evidence |
 |---|---|---|---|---|
@@ -298,4 +298,4 @@ All remaining gaps across Modules 10–18 plus security/platform items (`MOD-1`,
 - `dotnet build backend/Rajex.sln -warnaserror`: **0 warnings, 0 errors**.
 - `dotnet test backend/tests/Rajex.Tests/Rajex.Tests.csproj --no-build` (full suite): **458 / 458 passed, 0 failed, 0 skipped** (including `PermissionSweepTests` verifying auth, cross-company isolation, and Viewer write-denial across all endpoints).
 - `frontend`: `npx tsc --noEmit` (**exit 0**), `npm run lint` (**0 errors**), `npm run build` (**exit 0**).
-- Additive Migration Rollback: `dotnet ef database update 20261220113505_P2MaintenanceCostJournal --project src/Rajex.Infrastructure --startup-project src/Rajex.Api` cleanly reverts all 20 tables and 2 nullable columns added by `20261220174922_M10_18_EnterpriseModules` without affecting pre-existing ERP data.
+- Additive Migration Rollback: `dotnet ef database update 20261220163640_MyTasks --project src/Rajex.Infrastructure --startup-project src/Rajex.Api` cleanly reverts all 20 tables and 2 nullable columns added by `20261220190457_M10_18_EnterpriseModules` without affecting pre-existing ERP data.

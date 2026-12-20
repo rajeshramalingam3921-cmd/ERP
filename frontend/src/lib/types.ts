@@ -603,3 +603,22 @@ export type RfqEvaluationRow = { supplierId: string; supplierName: string; stand
   maxDeliveryDays: number | null; technicalScore: number | null; commercialScore: number | null; weightedScore: number | null; rank: number | null; evaluationNotes: string | null };
 export type RfqEvaluation = { rfqId: string; status: RfqStatus; technicalWeight: number; minimumTechnicalScore: number; asOf: string; bestSupplierId: string | null;
   rows: RfqEvaluationRow[] };
+
+// Approval inbox (GET approvals): documents waiting for the caller's decision.
+export type ApprovalItem = {
+  kind: string; kindLabel: string; id: string; reference: string; date: string; title: string; subtitle: string | null; amount: number | null;
+  status: string; branchCode: string | null; createdByName: string | null; createdAt: string; createdByMe: boolean; attachmentType: string | null;
+};
+export type ApprovalDetail = { item: ApprovalItem; fields: { label: string; value: string }[]; lines: { description: string; detail: string | null; amount: number | null }[] };
+export type ApprovalInbox = { items: ApprovalItem[]; webOnly: { kind: string; label: string; count: number }[]; truncated: boolean };
+
+// My Tasks (GET my-tasks).
+export type UserTaskPriority = "Low" | "Normal" | "High";
+export type UserTask = {
+  id: string; title: string; notes: string | null; assignedToUserId: string; assignedToName: string; createdBy: string | null; createdByName: string | null;
+  dueDate: string | null; priority: UserTaskPriority; status: "Open" | "Done" | "Cancelled"; link: string | null; createdAt: string; completedAt: string | null;
+  cancelReason: string | null; overdue: boolean; canEdit: boolean; canComplete: boolean; canCancel: boolean;
+};
+export type MyTicket = { id: string; number: string; subject: string; priority: string; status: string; openedOn: string; dueOn: string | null; overdue: boolean };
+export type MyTaskList = { summary: { open: number; overdue: number; dueToday: number }; tasks: UserTask[]; tickets: MyTicket[] | null };
+export type TaskAssignee = { userId: string; name: string };

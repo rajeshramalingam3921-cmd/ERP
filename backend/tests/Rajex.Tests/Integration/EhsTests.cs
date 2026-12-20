@@ -1,508 +1,246 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Tests.Integration;
 
-/// <summary>Module 16 — Environment, Health &amp; Safety (EHS) integration tests.</summary>
+/// <summary>Environment, health and safety: incidents, actions, permits to work, safety inspections, environmental readings, summary.</summary>
 [Collection("api")]
 public class EhsTests(ApiFixture fx)
 {
     private static Guid Id(JsonNode n) => n["id"]!.GetValue<Guid>();
-    private static string S(JsonNode n, string prop) => n[prop]!.GetValue<string>();
-    private static JsonNode Ok(ApiResult r)
+    private static string S(JsonNode n, string p) => n[p]!.GetValue<string>();
+    private static int I(JsonNode n, string p) => n[p]!.GetValue<int>();
+    private static JsonNode OkBody(ApiResult r) { r.EnsureOk(); return r.Body!; }
+    private static JsonNode CreatedBody(ApiResult r) { r.EnsureStatus(HttpStatusCode.Created); return r.Body!; }
+    private static string Ts(DateTimeOffset t) => t.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ");
+    private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd");
+
+    private static async Task GuardAsync(ApiFixture fx, string sql, Guid id)
     {
-        if ((int)r.Status >= 300) Assert.Fail($"Expected 2xx, got {(int)r.Status}: {r.Body?.ToJsonString()}");
-        return r.Body!;
+        using var scope = fx.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<RajexDbContext>();
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql, id));
+        Assert.Contains("ledger_integrity", ex.MessageText);
     }
 
     [PgFact]
-    public async Task Incident_and_near_miss_lifecycle_enforces_confidential_redaction_and_branch_scope()
+    public async Task Incident_is_reported_investigated_and_closed_only_when_its_actions_are_finished()
     {
-        var co = await fx.NewCompanyAsync(requireApproval: true);
-        var (viewer, _) = await co.UserAsync("Viewer");
-        var (officer, officerId) = await co.UserAsync("EHS Officer");
+        var co = await fx.NewCompanyAsync();
+        var officer = (await co.UserAsync("EHS officer")).Api;
+        var manager = (await co.UserAsync("EHS manager")).Api;
+        var viewer = (await co.UserAsync("Viewer")).Api;
+        var p = $"{co.Base}/ehs";
+        var emp = Id(CreatedBody(await co.Admin.PostAsync($"{co.Base}/employees",
+            new { branchId = co.HeadOffice, code = "E1", name = "Arun K", employmentType = "Permanent", dateOfJoining = "2026-04-01" })));
+        var people = OkBody(await officer.GetAsync($"{p}/lookups"));
+        Assert.Equal("Arun K", S(people["employees"]!.AsArray().Single()!, "name"));
 
-        // Create a custom role with ehs.view + ehs.manage (NO ehs.approve) to test confidential injury redaction.
-        var roleRes = Ok(await co.Admin.PostAsync($"{co.Base}/roles", new
+        var occurred = DateTimeOffset.UtcNow.AddHours(-3);
+        object Body(string kind = "Injury", bool lostTime = true, int lostDays = 2, bool reportable = true, string? authorityReference = null,
+            DateTimeOffset? at = null) => new
         {
-            name = "EHS Reporter",
-            description = "Reports and investigates safety incidents without approval rights",
-            permissions = new[] { "company.view", "ehs.view", "ehs.manage" },
-        }));
-        var reporterRoleId = Id(roleRes);
-        var reporterEmail = $"ehsrep{Guid.NewGuid():N}@test.rajex";
-        (await co.Admin.PostAsync($"{co.Base}/users", new
+            branchId = co.HeadOffice, kind, severity = "Major", occurredAt = Ts(at ?? occurred), title = "Hand caught in press guard",
+            description = "Operator reached past the guard", location = "Press shop", immediateAction = "First aid, machine stopped",
+            employeeId = kind == "Injury" ? emp : (Guid?)null, injuryNature = kind == "Injury" ? "Laceration" : null, bodyPart = kind == "Injury" ? "Left hand" : null,
+            lostTime = kind == "Injury" && lostTime, lostDays = kind == "Injury" ? lostDays : 0, reportable, authorityReference,
+        };
+
+        // Permissions and validation.
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"{p}/incidents")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"{p}/incidents", Body())).Status);
+        Assert.Equal("incident.occurred_at", (await officer.PostAsync($"{p}/incidents", Body(at: DateTimeOffset.UtcNow.AddHours(2)))).Code);
+        Assert.Equal("incident.lost_days", (await officer.PostAsync($"{p}/incidents", Body(lostTime: false))).Code);
+        var nearMiss = new
         {
-            email = reporterEmail,
-            fullName = "EHS Reporter",
-            initialPassword = ApiFixture.UserPassword,
-            roles = new[] { new { roleId = reporterRoleId } },
-        })).EnsureOk();
-        var reporter = await fx.LoginAsync(reporterEmail, ApiFixture.UserPassword);
+            branchId = co.HeadOffice, kind = "NearMiss", severity = "Minor", occurredAt = Ts(occurred), title = "Forklift near miss", lostTime = false, lostDays = 3,
+            reportable = false,
+        };
+        Assert.Equal("incident.injury_fields", (await officer.PostAsync($"{p}/incidents", nearMiss)).Code);
 
-        // Viewer cannot report an incident.
-        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"{co.Base}/ehs/incidents", new
-        {
-            kind = "SafetyIncident",
-            location = "Press Shop",
-            severity = "High",
-            injuryReported = true,
-            propertyDamage = false,
-            isConfidential = true,
-            title = "Unauthorized report",
-            description = "Should be blocked",
-        })).Status);
+        // Reported and numbered at once; a retry with the same key does not report twice.
+        var key = new Dictionary<string, string> { ["Idempotency-Key"] = Guid.NewGuid().ToString() };
+        var inc = CreatedBody(await officer.PostAsync($"{p}/incidents", Body(), key));
+        var id = Id(inc);
+        Assert.StartsWith("INC", S(inc, "number"));
+        Assert.Equal("Reported", S(inc, "status"));
+        Assert.Contains("Arun K", S(inc, "employeeName"));
+        var replay = await officer.PostAsync($"{p}/incidents", Body(), key);
+        replay.EnsureOk();
+        Assert.Equal(id, Id(replay.Body!));
+        Assert.Single(OkBody(await officer.GetAsync($"{p}/incidents")).AsArray());
 
-        // Reporter submits a confidential safety incident with medical details.
-        var secretDetails = "Operator laceration on left forearm; treated at plant clinic, 3 stitches.";
-        var incRes = await reporter.PostAsync($"{co.Base}/ehs/incidents", new
-        {
-            branchId = co.HeadOffice,
-            kind = "SafetyIncident",
-            location = "Press Shop Bay 2",
-            severity = "High",
-            injuryReported = true,
-            propertyDamage = false,
-            isConfidential = true,
-            title = "Guard pinch point injury",
-            description = "Hand contacted moving die guard during cycle change.",
-            confidentialInjuryDetails = secretDetails,
-        });
-        incRes.EnsureStatus(HttpStatusCode.Created);
-        var incId = Id(incRes.Body!);
-        Assert.Equal("INC-0001", S(incRes.Body!, "number"));
-        Assert.Equal("Reported", S(incRes.Body!, "status"));
-        // Reporter lacks ehs.approve -> confidential details are redacted immediately in the view.
-        Assert.True(incRes.Body!["confidentialRedacted"]!.GetValue<bool>());
-        Assert.Null(incRes.Body!["confidentialInjuryDetails"]);
-
-        // Report a non-confidential near-miss -> sequential INC-0002.
-        var nmRes = await reporter.PostAsync($"{co.Base}/ehs/incidents", new
-        {
-            branchId = co.HeadOffice,
-            kind = "NearMiss",
-            location = "Warehouse Aisle 4",
-            severity = "Medium",
-            injuryReported = false,
-            propertyDamage = false,
-            isConfidential = false,
-            title = "Forklift pallet slip",
-            description = "Pallet shifted during cornering; no injury or damage.",
-        });
-        nmRes.EnsureStatus(HttpStatusCode.Created);
-        Assert.Equal("INC-0002", S(nmRes.Body!, "number"));
-
-        // Viewer sees redacted confidential injury details on both GET list and GET detail.
-        var viewerDetail = Ok(await viewer.GetAsync($"{co.Base}/ehs/incidents/{incId}"));
-        Assert.True(viewerDetail["confidentialRedacted"]!.GetValue<bool>());
-        Assert.Null(viewerDetail["confidentialInjuryDetails"]);
-        var viewerList = Ok(await viewer.GetAsync($"{co.Base}/ehs/incidents")).AsArray();
-        var viewerInc = viewerList.Single(x => Id(x!) == incId)!;
-        Assert.True(viewerInc["confidentialRedacted"]!.GetValue<bool>());
-        Assert.Null(viewerInc["confidentialInjuryDetails"]);
-
-        // EHS Officer (holds ehs.approve) sees unredacted confidential injury details.
-        var officerDetail = Ok(await officer.GetAsync($"{co.Base}/ehs/incidents/{incId}"));
-        Assert.False(officerDetail["confidentialRedacted"]!.GetValue<bool>());
-        Assert.Equal(secretDetails, S(officerDetail, "confidentialInjuryDetails"));
-
-        // Reporter investigates -> UnderInvestigation, then ActionAssigned.
-        var inv1 = Ok(await reporter.PostAsync($"{co.Base}/ehs/incidents/{incId}/investigate", new
-        {
-            rootCause = "Interlock switch misalignment allowed door to open mid-cycle.",
-            investigationNotes = "Maintenance verified sensor gap exceeded 8mm tolerance.",
-            assignAction = false,
-        }));
-        Assert.Equal("UnderInvestigation", S(inv1, "status"));
-        Assert.Contains("Interlock", S(inv1, "rootCause"));
-
-        var inv2 = Ok(await reporter.PostAsync($"{co.Base}/ehs/incidents/{incId}/investigate", new
-        {
-            rootCause = "Interlock switch misalignment allowed door to open mid-cycle.",
-            investigationNotes = "Assigned interlock replacement CAPA.",
-            assignAction = true,
-        }));
-        Assert.Equal("ActionAssigned", S(inv2, "status"));
-
-        // Reporter lacks ehs.approve -> cannot close incident.
-        Assert.Equal(HttpStatusCode.Forbidden, (await reporter.PostAsync($"{co.Base}/ehs/incidents/{incId}/close", new
-        {
-            closureNotes = "Attempted unauthorized close",
-        })).Status);
-
-        // EHS Officer closes incident.
-        var closed = Ok(await officer.PostAsync($"{co.Base}/ehs/incidents/{incId}/close", new
-        {
-            closureNotes = "Interlock replaced and verified by EHS Officer.",
-        }));
+        // Closing needs an investigation, the manager's permission, finished actions and, if reportable, the authority's reference.
+        Assert.Equal(HttpStatusCode.Forbidden, (await officer.PostAsync($"{p}/incidents/{id}/close", new { note = "done" })).Status);
+        Assert.Equal("incident.state", (await manager.PostAsync($"{p}/incidents/{id}/close", new { note = "done" })).Code);
+        Assert.Equal("UnderInvestigation", S(OkBody(await officer.PutAsync($"{p}/incidents/{id}/investigation", new { rootCause = "Guard interlock bypassed" })), "status"));
+        var withAction = OkBody(await officer.PostAsync($"{p}/incidents/{id}/actions", new { description = "Repair interlock and retrain operators", owner = "Maintenance lead", dueDate = Today }));
+        var actionId = Id(withAction["actions"]!.AsArray().Single()!);
+        Assert.Equal(1, I(withAction, "openActions"));
+        Assert.Equal("ehs_action.due_date", (await officer.PutAsync($"{p}/actions/{actionId}", new { description = "x", dueDate = "2020-01-01" })).Code);
+        Assert.Equal("incident.open_actions", (await manager.PostAsync($"{p}/incidents/{id}/close", new { note = "done" })).Code);
+        OkBody(await officer.PostAsync($"{p}/actions/{actionId}/done", new { outcome = "Interlock repaired; 12 operators retrained" }));
+        Assert.Equal("ehs_action.state", (await officer.PostAsync($"{p}/actions/{actionId}/cancel", new { reason = "x" })).Code);
+        Assert.Equal("incident.authority_reference", (await manager.PostAsync($"{p}/incidents/{id}/close", new { note = "done" })).Code);
+        OkBody(await officer.PutAsync($"{p}/incidents/{id}", Body(authorityReference: "FORM-18/2026/044")));
+        var closed = OkBody(await manager.PostAsync($"{p}/incidents/{id}/close", new { note = "Actions verified on site" }));
         Assert.Equal("Closed", S(closed, "status"));
-        Assert.Equal(officerId, closed["closedBy"]!.GetValue<Guid>());
-        Assert.NotNull(closed["closedAt"]);
 
-        // Cannot investigate a closed incident.
-        var closedEdit = await reporter.PostAsync($"{co.Base}/ehs/incidents/{incId}/investigate", new
-        {
-            rootCause = "Late edit",
-            investigationNotes = "Should fail",
-        });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, closedEdit.Status);
+        // Final: no edits, no cancel, and the database refuses changes and deletes.
+        Assert.Equal("incident.state", (await officer.PutAsync($"{p}/incidents/{id}", Body(authorityReference: "X"))).Code);
+        Assert.Equal("incident.state", (await manager.PostAsync($"{p}/incidents/{id}/cancel", new { reason = "x" })).Code);
+        await GuardAsync(fx, "UPDATE ehs_incidents SET title = 'x' WHERE id = {0}", id);
+        await GuardAsync(fx, "DELETE FROM ehs_incidents WHERE id = {0}", id);
+        await GuardAsync(fx, "UPDATE ehs_actions SET description = 'x' WHERE id = {0}", actionId);
 
-        // Branch-scoped user on a second branch cannot view Head Office incidents.
-        var br2 = Ok(await co.Admin.PostAsync($"{co.Base}/branches", new { code = "PLT2", name = "Plant 2" }));
-        var br2Id = Id(br2);
-        var scopedEmail = $"ehsbr2{Guid.NewGuid():N}@test.rajex";
-        (await co.Admin.PostAsync($"{co.Base}/users", new
-        {
-            email = scopedEmail,
-            fullName = "Branch 2 EHS",
-            initialPassword = ApiFixture.UserPassword,
-            roles = new[] { new { roleId = co.Roles["EHS Officer"], branchId = (Guid?)br2Id } },
-        })).EnsureOk();
-        var branch2User = await fx.LoginAsync(scopedEmail, ApiFixture.UserPassword);
-
-        Assert.Empty(Ok(await branch2User.GetAsync($"{co.Base}/ehs/incidents")).AsArray());
-        Assert.Equal(HttpStatusCode.Forbidden, (await branch2User.GetAsync($"{co.Base}/ehs/incidents/{incId}")).Status);
+        // An incident logged in error is cancelled with its open actions; a near miss with no actions closes with a note.
+        var wrong = Id(CreatedBody(await officer.PostAsync($"{p}/incidents", Body(kind: "PropertyDamage", reportable: false))));
+        OkBody(await officer.PostAsync($"{p}/incidents/{wrong}/actions", new { description = "Check rack" }));
+        var cancelled = OkBody(await manager.PostAsync($"{p}/incidents/{wrong}/cancel", new { reason = "Duplicate of another report" }));
+        Assert.Equal("Cancelled", S(cancelled, "status"));
+        Assert.Equal("Cancelled", S(cancelled["actions"]!.AsArray().Single()!, "status"));
+        var nm = Id(CreatedBody(await officer.PostAsync($"{p}/incidents", Body(kind: "NearMiss", reportable: false))));
+        OkBody(await officer.PutAsync($"{p}/incidents/{nm}/investigation", new { rootCause = "Blind corner" }));
+        Assert.Equal("incident.no_actions", (await manager.PostAsync($"{p}/incidents/{nm}/close", new { })).Code);
+        Assert.Equal("Closed", S(OkBody(await manager.PostAsync($"{p}/incidents/{nm}/close", new { note = "Mirror already installed the same day" })), "status"));
     }
 
     [PgFact]
-    public async Task Hazard_5x5_matrix_inspection_completion_and_capa_overdue_maker_checker()
+    public async Task Permit_to_work_needs_a_second_person_and_cannot_overlap_on_the_same_equipment()
     {
-        var co = await fx.NewCompanyAsync(requireApproval: true);
-        var (officer1, _) = await co.UserAsync("EHS Officer");
-        var (officer2, officer2Id) = await co.UserAsync("EHS Officer");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        // 1. Hazard & 5x5 Risk Matrix
-        var hazCreate = await officer1.PostAsync($"{co.Base}/ehs/hazards", new
+        var co = await fx.NewCompanyAsync();
+        var officer = (await co.UserAsync("EHS officer")).Api;
+        var (manager, managerId) = await co.UserAsync("EHS manager");
+        var manager2 = (await co.UserAsync("EHS manager")).Api;
+        var p = $"{co.Base}/ehs";
+        var press = Id(OkBody(await co.Admin.PostAsync($"{co.Base}/maintenance/equipment", new { code = "BOILER", name = "Boiler 1", branchId = co.HeadOffice, criticality = "High" })));
+        var from = DateTimeOffset.UtcNow.AddHours(1);
+        object Body(string kind = "HotWork", string? precautions = "Fire watch, extinguisher, gas test", int startHours = 1, int hours = 8) => new
         {
-            branchId = co.HeadOffice,
-            area = "Chemical Store",
-            hazard = "Acid drum transfer splash exposure",
-            likelihood = 4,
-            severity = 5,
-            controls = "Initial PPE only",
-            residualLikelihood = 4,
-            residualSeverity = 3,
-            reviewDueDate = today.AddDays(-5).ToString("yyyy-MM-dd"),
-            status = "Open",
-        });
-        hazCreate.EnsureStatus(HttpStatusCode.Created);
-        var hazId = Id(hazCreate.Body!);
-        Assert.Equal("HAZ-0001", S(hazCreate.Body!, "code"));
-        Assert.Equal(20, hazCreate.Body!["inherentScore"]!.GetValue<int>());
-        Assert.Equal("Critical", S(hazCreate.Body!, "inherentLevel"));
-        Assert.Equal(12, hazCreate.Body!["residualScore"]!.GetValue<int>());
-        Assert.Equal("High", S(hazCreate.Body!, "residualLevel"));
-        Assert.True(hazCreate.Body!["reviewOverdue"]!.GetValue<bool>());
+            branchId = co.HeadOffice, kind, location = "Boiler house", equipmentId = press, description = "Weld repair on feed line",
+            hazards = "Fire, burns, fumes", precautions, workers = "Ravi (welder), Suresh (fire watch)",
+            validFrom = Ts(DateTimeOffset.UtcNow.AddHours(startHours)), validTo = Ts(DateTimeOffset.UtcNow.AddHours(startHours + hours)),
+        };
 
-        // Update hazard with engineering controls -> lower residual risk & future review date.
-        var hazUpdated = Ok(await officer1.PutAsync($"{co.Base}/ehs/hazards/{hazId}", new
-        {
-            branchId = co.HeadOffice,
-            area = "Chemical Store",
-            hazard = "Acid drum transfer splash exposure",
-            likelihood = 4,
-            severity = 5,
-            controls = "Closed-loop pneumatic pump, bunded containment, eye-wash station",
-            residualLikelihood = 2,
-            residualSeverity = 2,
-            reviewDueDate = today.AddDays(90).ToString("yyyy-MM-dd"),
-            status = "Controlled",
-        }));
-        Assert.Equal(4, hazUpdated["residualScore"]!.GetValue<int>());
-        Assert.Equal("Low", S(hazUpdated, "residualLevel"));
-        Assert.False(hazUpdated["reviewOverdue"]!.GetValue<bool>());
-        Assert.Equal("Controlled", S(hazUpdated, "status"));
+        Assert.Equal("permit.precautions", (await officer.PostAsync($"{p}/permits", Body(precautions: null))).Code);
+        Assert.Equal("permit.window", (await officer.PostAsync($"{p}/permits", Body(startHours: -10, hours: 2))).Code);
+        var permit = CreatedBody(await manager.PostAsync($"{p}/permits", Body()));
+        var id = Id(permit);
+        Assert.Equal("Draft", S(permit, "status"));
+        Assert.Null(permit["number"]);
+        var requested = OkBody(await manager.PostAsync($"{p}/permits/{id}/request"));
+        Assert.StartsWith("PTW", S(requested, "number"));
+        Assert.Equal("permit.state", (await manager.PutAsync($"{p}/permits/{id}", Body())).Code);
 
-        // 2. Safety Inspections: failed -> ActionRequired; passed -> Completed.
-        var inspFailCreate = await officer1.PostAsync($"{co.Base}/ehs/inspections", new
-        {
-            branchId = co.HeadOffice,
-            title = "Monthly Fire Safety Audit",
-            area = "Assembly Line 1",
-            scheduledDate = today.ToString("yyyy-MM-dd"),
-            inspectorName = "R. Kumar",
-        });
-        inspFailCreate.EnsureStatus(HttpStatusCode.Created);
-        var inspFailId = Id(inspFailCreate.Body!);
-        Assert.Equal("INSP-0001", S(inspFailCreate.Body!, "number"));
-        Assert.Equal("Scheduled", S(inspFailCreate.Body!, "status"));
+        // The requester may not approve, even holding the approval permission; an officer has no approval permission at all.
+        Assert.Equal(HttpStatusCode.Forbidden, (await officer.PostAsync($"{p}/permits/{id}/approve", new { })).Status);
+        Assert.Equal("permit.self_approval", (await manager.PostAsync($"{p}/permits/{id}/approve", new { })).Code);
+        var approved = OkBody(await manager2.PostAsync($"{p}/permits/{id}/approve", new { note = "Gas test 0% LEL" }));
+        Assert.Equal(("Approved", "Pending"), (S(approved, "status"), S(approved, "phase")));
+        Assert.NotEqual(managerId, approved["approvedBy"]!.GetValue<Guid>());
 
-        var inspFailDone = Ok(await officer1.PostAsync($"{co.Base}/ehs/inspections/{inspFailId}/complete", new
-        {
-            completedDate = today.ToString("yyyy-MM-dd"),
-            inspectorName = "R. Kumar",
-            findings = "Exit aisle B partially obstructed by empty crates.",
-            checklist = new[]
-            {
-                new { item = "Extinguishers tagged", passed = true, notes = "OK" },
-                new { item = "Exit aisles clear", passed = false, notes = "Blocked" },
-            },
-        }));
-        Assert.False(inspFailDone["passed"]!.GetValue<bool>());
-        Assert.Equal("ActionRequired", S(inspFailDone, "status"));
-        Assert.Equal(2, inspFailDone["checklist"]!.AsArray().Count);
+        // A second hot-work permit on the boiler overlapping in time is refused; a non-overlapping one is fine.
+        var clash = Id(CreatedBody(await officer.PostAsync($"{p}/permits", Body(startHours: 5, hours: 4))));
+        OkBody(await officer.PostAsync($"{p}/permits/{clash}/request"));
+        Assert.Equal("permit.overlap", (await manager.PostAsync($"{p}/permits/{clash}/approve", new { })).Code);
+        OkBody(await officer.PostAsync($"{p}/permits/{clash}/cancel", new { reason = "Combined with the earlier permit" }));
+        var later = Id(CreatedBody(await officer.PostAsync($"{p}/permits", Body(startHours: 12, hours: 4))));
+        OkBody(await officer.PostAsync($"{p}/permits/{later}/request"));
+        Assert.Equal("Approved", S(OkBody(await manager.PostAsync($"{p}/permits/{later}/approve", new { })), "status"));
+        var general = Id(CreatedBody(await officer.PostAsync($"{p}/permits", Body(kind: "General", precautions: null, startHours: 30))));
+        Assert.Equal("permit.state", (await manager.PostAsync($"{p}/permits/{general}/reject", new { reason = "Not requested yet" })).Code);
+        OkBody(await officer.PostAsync($"{p}/permits/{general}/request"));
+        Assert.Equal("Rejected", S(OkBody(await manager.PostAsync($"{p}/permits/{general}/reject", new { reason = "Do it during the shutdown" })), "status"));
 
-        var inspPassCreate = await officer1.PostAsync($"{co.Base}/ehs/inspections", new
-        {
-            branchId = co.HeadOffice,
-            title = "Electrical Panel Check",
-            area = "Utility Room",
-            scheduledDate = today.ToString("yyyy-MM-dd"),
-            inspectorName = "S. Nair",
-        });
-        inspPassCreate.EnsureStatus(HttpStatusCode.Created);
-        var inspPassId = Id(inspPassCreate.Body!);
-        Assert.Equal("INSP-0002", S(inspPassCreate.Body!, "number"));
-        var inspPassDone = Ok(await officer1.PostAsync($"{co.Base}/ehs/inspections/{inspPassId}/complete", new
-        {
-            findings = "All panels labelled and rubber mats intact.",
-            checklist = new[]
-            {
-                new { item = "Rubber mats intact", passed = true },
-                new { item = "LOTO tags present", passed = true },
-            },
-            passed = true,
-        }));
-        Assert.True(inspPassDone["passed"]!.GetValue<bool>());
-        Assert.Equal("Completed", S(inspPassDone, "status"));
-
-        // 3. EHS CAPA: Overdue detection + Start -> Complete -> Maker-Checker Verify.
-        var capaCreate = await officer1.PostAsync($"{co.Base}/ehs/capas", new
-        {
-            branchId = co.HeadOffice,
-            actionType = "Corrective",
-            inspectionId = inspFailId,
-            hazardId = hazId,
-            title = "Clear fire exit aisle B and paint floor markings",
-            description = "Remove empty crates and mark yellow keep-clear zone.",
-            ownerName = "Line Supervisor",
-            dueDate = today.AddDays(-3).ToString("yyyy-MM-dd"),
-            priority = "High",
-        });
-        capaCreate.EnsureStatus(HttpStatusCode.Created);
-        var capaId = Id(capaCreate.Body!);
-        Assert.Equal("CAPA-0001", S(capaCreate.Body!, "number"));
-        Assert.Equal("Open", S(capaCreate.Body!, "status"));
-        Assert.True(capaCreate.Body!["isOverdue"]!.GetValue<bool>());
-        Assert.Equal(3, capaCreate.Body!["daysOverdue"]!.GetValue<int>());
-        Assert.Equal("INSP-0001", S(capaCreate.Body!, "inspectionNumber"));
-        Assert.Equal("HAZ-0001", S(capaCreate.Body!, "hazardCode"));
-
-        // Start CAPA -> InProgress.
-        var started = Ok(await officer1.PostAsync($"{co.Base}/ehs/capas/{capaId}/start"));
-        Assert.Equal("InProgress", S(started, "status"));
-
-        // Submit completion -> VerificationPending.
-        var completed = Ok(await officer1.PostAsync($"{co.Base}/ehs/capas/{capaId}/complete", new
-        {
-            completionNotes = "Crates relocated to staging bay; floor markings painted.",
-        }));
-        Assert.Equal("VerificationPending", S(completed, "status"));
-
-        // Maker-checker: creator (officer1) CANNOT verify their own CAPA when requireApproval is true!
-        var selfVerify = await officer1.PostAsync($"{co.Base}/ehs/capas/{capaId}/verify", new
-        {
-            approved = true,
-            verificationNotes = "Self verification should be rejected",
-        });
-        Assert.Equal(HttpStatusCode.Forbidden, selfVerify.Status);
-
-        // Second EHS Officer verifies & closes the CAPA.
-        var verified = Ok(await officer2.PostAsync($"{co.Base}/ehs/capas/{capaId}/verify", new
-        {
-            approved = true,
-            verificationNotes = "Site checked; exit aisle clear and marked.",
-        }));
-        Assert.Equal("Closed", S(verified, "status"));
-        Assert.False(verified["isOverdue"]!.GetValue<bool>());
-        Assert.Equal(officer2Id, verified["verifiedBy"]!.GetValue<Guid>());
-        Assert.NotNull(verified["verifiedAt"]);
+        // Closing confirms the area is safe; a closed permit is final.
+        Assert.Equal("validation", (await officer.PostAsync($"{p}/permits/{id}/close", new { note = " " })).Code);
+        var done = OkBody(await officer.PostAsync($"{p}/permits/{id}/close", new { note = "Work complete, area inspected 30 min after, no smouldering" }));
+        Assert.Equal(("Closed", "Closed"), (S(done, "status"), S(done, "phase")));
+        Assert.Equal("permit.state", (await officer.PostAsync($"{p}/permits/{id}/cancel", new { reason = "x" })).Code);
+        await GuardAsync(fx, "UPDATE ehs_permits SET location = 'x' WHERE id = {0}", id);
+        Assert.Equal(3, OkBody(await officer.GetAsync($"{p}/permits")).AsArray().Count(x => S(x!, "status") is "Closed" or "Approved" or "Cancelled"));
     }
 
     [PgFact]
-    public async Task Environmental_permits_expiry_classification_dashboard_metrics_and_csv_exports()
+    public async Task Inspections_and_environmental_exceedances_raise_actions_and_feed_the_summary()
     {
-        var co = await fx.NewCompanyAsync(requireApproval: false);
-        var (officer, _) = await co.UserAsync("EHS Officer");
-        var (viewer, _) = await co.UserAsync("Viewer");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var co = await fx.NewCompanyAsync();
+        var officer = (await co.UserAsync("EHS officer")).Api;
+        var p = $"{co.Base}/ehs";
 
-        // Seed 3 permits: Expired, ExpiringSoon (<= 30 days), Valid (> 30 days).
-        var expiredPermit = await officer.PostAsync($"{co.Base}/ehs/permits", new
-        {
-            branchId = co.HeadOffice,
-            permitNumber = "TNPCB-AIR-01",
-            name = "Air Consent to Operate",
-            authority = "TNPCB",
-            category = "Emissions",
-            issueDate = today.AddYears(-1).ToString("yyyy-MM-dd"),
-            expiryDate = today.AddDays(-10).ToString("yyyy-MM-dd"),
-            measurementSummary = "Stack SPM 42 mg/Nm3 (limit 150)",
-            status = "Active",
-        });
-        expiredPermit.EnsureStatus(HttpStatusCode.Created);
-        Assert.Equal("Expired", S(expiredPermit.Body!, "expiryAlert"));
+        // Checklist → inspection: every line needs a result, failures need a remark, and each failure raises an action.
+        var cl = OkBody(await officer.PostAsync($"{p}/checklists", new { code = "fire", name = "Monthly fire safety", isActive = true,
+            items = new[] { "Extinguishers charged and tagged", "Exits clear", "Alarm tested", " " } }));
+        Assert.Equal(3, cl["items"]!.AsArray().Count);
+        Assert.Equal("checklist.code_taken", (await officer.PostAsync($"{p}/checklists", new { code = "FIRE", name = "x", isActive = true, items = new[] { "a" } })).Code);
+        var ins = CreatedBody(await officer.PostAsync($"{p}/inspections", new { branchId = co.HeadOffice, checklistId = Id(cl), inspectionDate = Today, area = "Stores", inspector = "Priya" }));
+        var insId = Id(ins);
+        Assert.StartsWith("SIN", S(ins, "number"));
+        Assert.Equal(3, I(ins, "pending"));
+        Assert.Equal("inspection.pending", (await officer.PostAsync($"{p}/inspections/{insId}/complete", new { })).Code);
+        OkBody(await officer.PutAsync($"{p}/inspections/{insId}/results", new { items = new object[] {
+            new { lineNo = 1, result = "Pass" }, new { lineNo = 2, result = "Fail" }, new { lineNo = 3, result = "NotApplicable" } } }));
+        Assert.Equal("inspection.remarks", (await officer.PostAsync($"{p}/inspections/{insId}/complete", new { })).Code);
+        OkBody(await officer.PutAsync($"{p}/inspections/{insId}/results", new { items = new[] { new { lineNo = 2, result = "Fail", remarks = "Pallets blocking exit B" } } }));
+        var done = OkBody(await officer.PostAsync($"{p}/inspections/{insId}/complete", new { actionOwner = "Stores supervisor", actionDueDate = Today }));
+        Assert.Equal(("Completed", 50m), (S(done, "status"), done["score"]!.GetValue<decimal>()));
+        Assert.NotNull(done["items"]![1]!["actionId"]);
+        Assert.Equal("inspection.state", (await officer.PutAsync($"{p}/inspections/{insId}/results", new { items = Array.Empty<object>() })).Code);
+        await GuardAsync(fx, "UPDATE ehs_inspection_items SET remarks = 'x' WHERE inspection_id = {0}", insId);
+        var actions = OkBody(await officer.GetAsync($"{p}/actions?status=Open"));
+        var insAction = actions.AsArray().Single()!;
+        Assert.Equal(("Inspection", S(done, "number")), (S(insAction, "source"), S(insAction, "sourceNumber")));
+        Assert.Contains("Pallets blocking exit B", S(insAction, "description"));
 
-        var soonPermit = await officer.PostAsync($"{co.Base}/ehs/permits", new
-        {
-            branchId = co.HeadOffice,
-            permitNumber = "TNPCB-WAT-02",
-            name = "Effluent Discharge Permit",
-            authority = "TNPCB",
-            category = "Water",
-            issueDate = today.AddYears(-1).ToString("yyyy-MM-dd"),
-            expiryDate = today.AddDays(15).ToString("yyyy-MM-dd"),
-            measurementSummary = "BOD 18 mg/L, COD 85 mg/L",
-            status = "RenewalPending",
-        });
-        soonPermit.EnsureStatus(HttpStatusCode.Created);
-        Assert.Equal("ExpiringSoon", S(soonPermit.Body!, "expiryAlert"));
+        // Environmental readings are manual, checked against the limits in force, and immutable.
+        var ph = OkBody(await officer.PostAsync($"{p}/parameters", new { branchId = co.HeadOffice, code = "etp-ph", name = "ETP outlet pH", category = "Water",
+            unit = "pH", lowerLimit = 6.5m, upperLimit = 8.5m, isActive = true }));
+        Assert.Equal("parameter.limits", (await officer.PostAsync($"{p}/parameters", new { branchId = co.HeadOffice, code = "X", name = "x", category = "Air",
+            unit = "mg", lowerLimit = 5m, upperLimit = 1m, isActive = true })).Code);
+        var ok = CreatedBody(await officer.PostAsync($"{p}/readings", new { parameterId = Id(ph), readingDate = Today, value = 7.2m, reference = "Lab 101" }));
+        Assert.False(ok["exceeded"]!.GetValue<bool>());
+        Assert.Equal("Manual entry", S(ok, "source"));
+        Assert.Equal("reading.within_limits", (await officer.PostAsync($"{p}/readings/{Id(ok)}/action", new { description = "x" })).Code);
+        var high = CreatedBody(await officer.PostAsync($"{p}/readings", new { parameterId = Id(ph), readingDate = Today, value = 9.1m, reference = "Lab 102" }));
+        Assert.True(high["exceeded"]!.GetValue<bool>());
+        Assert.Equal("reading.date", (await officer.PostAsync($"{p}/readings", new { parameterId = Id(ph), readingDate = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd"), value = 7m })).Code);
+        var raised = OkBody(await officer.PostAsync($"{p}/readings/{Id(high)}/action", new { description = "Check dosing pump", dueDate = Today }));
+        Assert.NotNull(raised["actionId"]);
+        Assert.Equal("reading.action_exists", (await officer.PostAsync($"{p}/readings/{Id(high)}/action", new { description = "x" })).Code);
+        Assert.Equal("reading.open_action", (await officer.PostAsync($"{p}/readings/{Id(high)}/cancel", new { reason = "x" })).Code);
+        await GuardAsync(fx, "UPDATE ehs_readings SET value = 7 WHERE id = {0}", Id(high));
+        Assert.True(OkBody(await officer.PostAsync($"{p}/readings/{Id(ok)}/cancel", new { reason = "Sample mislabelled" }))["cancelled"]!.GetValue<bool>());
+        Assert.Single(OkBody(await officer.GetAsync($"{p}/readings?exceeded=true")).AsArray());
+        // Limits changed later do not rewrite old readings.
+        OkBody(await officer.PutAsync($"{p}/parameters/{Id(ph)}", new { branchId = co.HeadOffice, code = "ETP-PH", name = "ETP outlet pH", category = "Water",
+            unit = "pH", lowerLimit = 6m, upperLimit = 9.5m, isActive = true }));
+        Assert.Equal(8.5m, OkBody(await officer.GetAsync($"{p}/readings?parameterId={Id(ph)}")).AsArray().Single(r => Id(r!) == Id(high))!["upperLimit"]!.GetValue<decimal>());
 
-        var validPermit = await officer.PostAsync($"{co.Base}/ehs/permits", new
-        {
-            branchId = co.HeadOffice,
-            permitNumber = "HAZ-WST-03",
-            name = "Hazardous Waste Authorization",
-            authority = "SPCB",
-            category = "Waste",
-            issueDate = today.AddMonths(-2).ToString("yyyy-MM-dd"),
-            expiryDate = today.AddDays(240).ToString("yyyy-MM-dd"),
-            measurementSummary = "Used oil manifested 320 kg/quarter",
-            status = "Active",
-        });
-        validPermit.EnsureStatus(HttpStatusCode.Created);
-        Assert.Equal("Valid", S(validPermit.Body!, "expiryAlert"));
+        // One lost-time injury with 4 lost days.
+        var inc = CreatedBody(await officer.PostAsync($"{p}/incidents", new { branchId = co.HeadOffice, kind = "Injury", severity = "Moderate",
+            occurredAt = Ts(DateTimeOffset.UtcNow.AddHours(-1)), title = "Slip", description = "Contract worker slipped on oil", lostTime = true, lostDays = 4, reportable = false }));
 
-        // Seed incidents, high-risk hazard, inspections (1 pass + 1 fail = 50%), and an overdue CAPA.
-        var secretText = "CONFIDENTIAL_MEDICAL_RECORD_DO_NOT_EXPORT";
-        (await officer.PostAsync($"{co.Base}/ehs/incidents", new
-        {
-            branchId = co.HeadOffice,
-            kind = "SafetyIncident",
-            location = "Foundry",
-            severity = "Critical",
-            injuryReported = true,
-            propertyDamage = true,
-            isConfidential = true,
-            title = "Molten metal splash",
-            description = "Crucible lip chipped during pour.",
-            confidentialInjuryDetails = secretText,
-        })).EnsureStatus(HttpStatusCode.Created);
+        // Summary: without hours worked the rates are not estimated.
+        var url = $"{p}/summary?from={Today}&to={Today}";
+        var s = OkBody(await officer.GetAsync(url));
+        Assert.Equal((1, 1, 1, 4), (I(s, "incidents"), I(s, "injuries"), I(s, "lostTimeInjuries"), I(s, "lostDays")));
+        Assert.Null(s["ltifr"]);
+        Assert.Equal((2, 1, 50m), (I(s, "openActions"), I(s, "inspectionsCompleted"), s["averageInspectionScore"]!.GetValue<decimal>()));
+        Assert.Equal((1, 1, 0), (I(s, "readings"), I(s, "exceedances"), I(s, "exceedancesWithoutAction")));
+        var rated = OkBody(await officer.GetAsync(url + "&hoursWorked=200000"));
+        Assert.Equal((5m, 20m), (rated["ltifr"]!.GetValue<decimal>(), rated["severityRate"]!.GetValue<decimal>()));
+        Assert.Equal("validation", (await officer.GetAsync(url + "&hoursWorked=0")).Code);
+        Assert.Equal(1, I(s, "openIncidents"));
+        Assert.Equal("Reported", S(inc, "status"));
 
-        (await officer.PostAsync($"{co.Base}/ehs/incidents", new
-        {
-            branchId = co.HeadOffice,
-            kind = "NearMiss",
-            location = "Loading Dock",
-            severity = "Low",
-            injuryReported = false,
-            propertyDamage = false,
-            isConfidential = false,
-            title = "Unchocked truck wheel",
-            description = "Caught before dock plate lowered.",
-        })).EnsureStatus(HttpStatusCode.Created);
-
-        (await officer.PostAsync($"{co.Base}/ehs/hazards", new
-        {
-            branchId = co.HeadOffice,
-            area = "Foundry",
-            hazard = "Furnace thermal radiation",
-            likelihood = 4,
-            severity = 4,
-            residualLikelihood = 3,
-            residualSeverity = 4,
-            status = "Open",
-        })).EnsureStatus(HttpStatusCode.Created);
-
-        var i1 = await officer.PostAsync($"{co.Base}/ehs/inspections", new
-        {
-            branchId = co.HeadOffice,
-            title = "Crane Hook Inspection",
-            area = "Bay 1",
-            scheduledDate = today.ToString("yyyy-MM-dd"),
-        });
-        i1.EnsureStatus(HttpStatusCode.Created);
-        Ok(await officer.PostAsync($"{co.Base}/ehs/inspections/{Id(i1.Body!)}/complete", new { passed = true, findings = "OK" }));
-
-        var i2 = await officer.PostAsync($"{co.Base}/ehs/inspections", new
-        {
-            branchId = co.HeadOffice,
-            title = "PPE Compliance Walk",
-            area = "Bay 2",
-            scheduledDate = today.ToString("yyyy-MM-dd"),
-        });
-        i2.EnsureStatus(HttpStatusCode.Created);
-        Ok(await officer.PostAsync($"{co.Base}/ehs/inspections/{Id(i2.Body!)}/complete", new { passed = false, findings = "2 operators without ear plugs" }));
-
-        (await officer.PostAsync($"{co.Base}/ehs/capas", new
-        {
-            branchId = co.HeadOffice,
-            actionType = "Preventive",
-            title = "Install acoustic warning signs",
-            description = "Place mandatory hearing protection boards at Bay 2 doors.",
-            ownerName = "Safety Lead",
-            dueDate = today.AddDays(-2).ToString("yyyy-MM-dd"),
-            priority = "Medium",
-        })).EnsureStatus(HttpStatusCode.Created);
-
-        // Dashboard metrics
-        var dash = Ok(await viewer.GetAsync($"{co.Base}/ehs/dashboard"));
-        Assert.Equal(2, dash["totalIncidents"]!.GetValue<int>());
-        Assert.Equal(2, dash["openIncidents"]!.GetValue<int>());
-        Assert.Equal(1, dash["nearMissCount"]!.GetValue<int>());
-        Assert.Equal(1, dash["openCapas"]!.GetValue<int>());
-        Assert.Equal(1, dash["overdueCapas"]!.GetValue<int>());
-        Assert.Equal(1, dash["highRiskHazards"]!.GetValue<int>());
-        Assert.Equal(50m, dash["inspectionPassRatePercent"]!.GetValue<decimal>());
-        Assert.Equal(1, dash["expiringSoonPermits"]!.GetValue<int>());
-        Assert.Equal(1, dash["expiredPermits"]!.GetValue<int>());
-        Assert.Equal(6, dash["monthlyTrend"]!.AsArray().Count);
-
-        // CSV exports for incidents & CAPAs
-        var incCsvRes = await viewer.GetAsync($"{co.Base}/ehs/incidents?format=csv");
-        Assert.Equal(HttpStatusCode.OK, incCsvRes.Status);
-        Assert.Equal("text/csv", incCsvRes.Raw.Content.Headers.ContentType?.MediaType);
-        var incCsv = await incCsvRes.Raw.Content.ReadAsStringAsync();
-        Assert.Contains("INC-0001", incCsv);
-        Assert.Contains("Molten metal splash", incCsv);
-        Assert.DoesNotContain(secretText, incCsv);
-
-        var capaCsvRes = await viewer.GetAsync($"{co.Base}/ehs/capas?format=csv");
-        Assert.Equal(HttpStatusCode.OK, capaCsvRes.Status);
-        Assert.Equal("text/csv", capaCsvRes.Raw.Content.Headers.ContentType?.MediaType);
-        var capaCsv = await capaCsvRes.Raw.Content.ReadAsStringAsync();
-        Assert.Contains("CAPA-0001", capaCsv);
-        Assert.Contains("Install acoustic warning signs", capaCsv);
-    }
-
-    [PgFact]
-    public async Task Disabling_EHS_module_switch_returns_403_module_disabled()
-    {
-        var co = await fx.NewCompanyAsync(requireApproval: false);
-        Ok(await co.Admin.GetAsync($"{co.Base}/ehs/dashboard"));
-
-        Ok(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = new[] { "EHS" } }));
-
-        foreach (var path in new[] { "ehs/dashboard", "ehs/incidents", "ehs/hazards", "ehs/inspections", "ehs/capas", "ehs/permits" })
-        {
-            var r = await co.Admin.GetAsync($"{co.Base}/{path}");
-            Assert.Equal(HttpStatusCode.Forbidden, r.Status);
-            Assert.Equal("module.disabled", r.Code);
-        }
-
-        var writeBlocked = await co.Admin.PostAsync($"{co.Base}/ehs/hazards", new
-        {
-            area = "Yard",
-            hazard = "Traffic",
-            likelihood = 3,
-            severity = 3,
-        });
-        Assert.Equal(HttpStatusCode.Forbidden, writeBlocked.Status);
-        Assert.Equal("module.disabled", writeBlocked.Code);
-
-        // Switching EHS back on restores access.
-        Ok(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = Array.Empty<string>() }));
-        Ok(await co.Admin.GetAsync($"{co.Base}/ehs/dashboard"));
+        // The module can be switched off; the API then refuses it.
+        OkBody(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = new[] { "EHS" } }));
+        var off = await officer.GetAsync($"{p}/incidents");
+        Assert.Equal(HttpStatusCode.Forbidden, off.Status);
+        Assert.Equal("module.disabled", off.Code);
     }
 }

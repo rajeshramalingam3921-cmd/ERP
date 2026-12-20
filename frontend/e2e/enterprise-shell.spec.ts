@@ -28,12 +28,12 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   // Functional-area groups with SAP-style codes; the current financial year is shown as context.
-  await expect(sidebar(page).getByRole("button", { name: /Finance & Controlling/ })).toBeVisible();
+  await expect(sidebar(page).getByRole("button", { name: /Finance & Accounting/ })).toBeVisible();
   await expect(sidebar(page).getByRole("button", { name: /Procurement/ })).toBeVisible();
   await expect(page.locator(".context-chip")).toContainText(/^FY /);
 
   // A group can be folded away and comes back.
-  const group = sidebar(page).getByRole("button", { name: /Human Resources/ });
+  const group = sidebar(page).getByRole("button", { name: /HRMS/ });
   await group.click();
   await expect(group).toHaveAttribute("aria-expanded", "false");
   await expect(sidebar(page).getByRole("link", { name: "Payroll", exact: true })).toHaveCount(0);
@@ -52,7 +52,7 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
   await sidebar(page).getByRole("link", { name: "Journals", exact: true }).click();
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(crumbs).toContainText(`Shell Works ${code}`);
-  await expect(crumbs.getByRole("link", { name: "Finance & Controlling" })).toBeVisible();
+  await expect(crumbs.getByRole("link", { name: "Finance & Accounting" })).toBeVisible();
   await expect(crumbs.locator('[aria-current="page"]')).toHaveText("Journals");
 
   // Collapsing to an icon rail keeps every link reachable by name, and the choice survives a reload.
@@ -67,20 +67,20 @@ test("enterprise shell: module menu, filter, collapse, breadcrumbs and module la
 
   // Module launcher: live pages are links; planned capabilities are labelled and never links.
   await page.getByRole("link", { name: "All modules" }).first().click();
-  await expect(page.getByRole("heading", { name: "All modules" })).toBeVisible();
-  const quality = page.getByRole("region", { name: "Quality" });
+  await expect(page.getByRole("heading", { name: "All modules", exact: true })).toBeVisible();
+  const quality = page.getByRole("region", { name: /Quality Management/ });
   // Built items are links; planned ones are listed as Planned and are not links.
   await expect(quality.getByRole("link", { name: "Inspection lots" })).toBeVisible();
   await expect(quality.getByText("Planned").first()).toBeVisible();
   await expect(quality.getByText("Sampling plans (AQL tables)")).toBeVisible();
   await expect(quality.getByRole("link", { name: /Sampling plans/ })).toHaveCount(0);
-  const procurement = page.getByRole("region", { name: "Procurement" });
+  const procurement = page.getByRole("region", { name: /Materials Management/ });
   await expect(procurement.getByRole("link", { name: "Purchase orders" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/enterprise-shell-modules.png`, fullPage: true });
 
   await page.getByLabel("Search modules").fill("payroll");
-  await expect(page.getByRole("region", { name: "Human Resources" }).getByRole("link", { name: "Payroll" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Procurement" })).toHaveCount(0);
-  await page.getByRole("region", { name: "Human Resources" }).getByRole("link", { name: "Payroll" }).click();
+  await expect(page.getByRole("region", { name: "HRMS" }).getByRole("link", { name: "Payroll" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Materials Management/ })).toHaveCount(0);
+  await page.getByRole("region", { name: "HRMS" }).getByRole("link", { name: "Payroll" }).click();
   await expect(page).toHaveURL(/\/payroll$/);
 });

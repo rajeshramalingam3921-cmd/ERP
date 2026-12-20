@@ -117,6 +117,19 @@ public static class DependencyInjection
         services.AddScoped<GlClearingService>();
         services.AddScoped<Services.Inventory.MaterialReservationService>();
         services.AddScoped<Services.Purchasing.RfqService>();
+        services.AddScoped<Services.Ehs.EhsSupport>();
+        services.AddScoped<Services.Ehs.EhsActionService>();
+        services.AddScoped<Services.Ehs.EhsIncidentService>();
+        services.AddScoped<Services.Ehs.EhsPermitService>();
+        services.AddScoped<Services.Ehs.EhsInspectionService>();
+        services.AddScoped<Services.Ehs.EhsEnvironmentService>();
+        services.AddScoped<Services.Ehs.EhsReportService>();
+        services.AddScoped<Services.Workflow.MyTaskService>();
+        services.AddScoped<Services.Overview.FinanceOverviewService>();
+        services.AddScoped<Services.Overview.ProcurementOverviewService>();
+        services.AddScoped<Services.Overview.InventoryOverviewService>();
+        services.AddScoped<Services.Overview.SalesOverviewService>();
+        services.AddScoped<Services.Overview.ProductionOverviewService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Manufacturing.CapacityPlanningService>();
         services.AddScoped<SodAuditService>();
@@ -144,7 +157,6 @@ public static class DependencyInjection
         services.AddScoped<Services.Hr.HrEnterpriseService>();
         services.AddScoped<ReportBuilderService>();
         services.AddScoped<Services.Enterprise.CrmProjectsEnterpriseService>();
-        services.AddScoped<Services.Ehs.EhsService>();
         services.AddScoped<Services.Logistics.FleetService>();
         services.AddScoped<Services.Documents.DocumentManagementService>();
         return services;

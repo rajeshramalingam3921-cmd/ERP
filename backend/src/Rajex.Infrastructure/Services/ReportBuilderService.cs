@@ -783,7 +783,7 @@ public class ReportBuilderService(RajexDbContext db, AuditWriter audit)
 
             case "ehs-incidents":
             {
-                var q = db.SafetyIncidents.AsNoTracking().Where(x => x.CompanyId == c && (br == null || br.Contains(x.BranchId)));
+                var q = db.EhsIncidents.AsNoTracking().Where(x => x.CompanyId == c && (br == null || br.Contains(x.BranchId)));
                 if (from.HasValue)
                 {
                     var fromUtc = new DateTimeOffset(from.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -800,17 +800,17 @@ public class ReportBuilderService(RajexDbContext db, AuditWriter audit)
                     q = q.Where(x => x.Status == st);
                 }
                 var list = await q.OrderByDescending(x => x.OccurredAt).Take(SqlReadCap)
-                    .Select(x => new { x.Number, x.Kind, x.OccurredAt, x.Location, x.Severity, x.Status, x.InjuryReported })
+                    .Select(x => new { x.Number, x.Kind, x.OccurredAt, x.Location, x.Severity, x.Status, x.LostTime })
                     .ToListAsync(ct);
                 return list.Select(x => new Dictionary<string, object?>
                 {
                     ["number"] = x.Number,
                     ["kind"] = x.Kind.ToString(),
                     ["occurredAt"] = x.OccurredAt.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    ["location"] = x.Location,
+                    ["location"] = x.Location ?? "",
                     ["severity"] = x.Severity.ToString(),
                     ["status"] = x.Status.ToString(),
-                    ["injuryReported"] = x.InjuryReported ? "Yes" : "No",
+                    ["injuryReported"] = x.LostTime ? "Yes" : "No",
                 }).ToList();
             }
 
