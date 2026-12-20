@@ -33,15 +33,17 @@ export const pct = (n: number | null | undefined) => (n === null || n === undefi
 export type CharacteristicKind = "Measured" | "PassFail";
 export type CharacteristicInput = { name: string; kind: CharacteristicKind; lowerLimit: number | null; upperLimit: number | null; unit: string | null };
 export type InspectionPlan = { itemId: string; itemCode: string; itemName: string; characteristics: CharacteristicInput[] };
-export type InspectionStatus = "Open" | "Accepted" | "PartiallyAccepted" | "Rejected";
+export type InspectionStatus = "Open" | "Accepted" | "PartiallyAccepted" | "Rejected" | "Cancelled";
 export const LOT_STATUS: Record<InspectionStatus, { label: string; tone: "neutral" | "good" | "warn" | "bad" | "info" }> = {
   Open: { label: "Open", tone: "info" }, Accepted: { label: "Accepted", tone: "good" }, PartiallyAccepted: { label: "Partly accepted", tone: "warn" }, Rejected: { label: "Rejected", tone: "bad" },
+  Cancelled: { label: "Cancelled", tone: "neutral" },
 };
 export type InspectionLot = {
   id: string; number: string | null; branchId: string; origin: "Incoming" | "InProcess" | "Final" | "Other"; goodsReceiptId: string | null; receiptNumber: string | null;
   productionOrderId: string | null; productionOrderNumber: string | null; itemId: string; itemCode: string; itemName: string; quantity: number; sampleSize: number;
   inspectionDate: string; status: InspectionStatus; acceptedQuantity: number; rejectedQuantity: number; decisionNote: string | null; decidedAt: string | null; notes: string | null;
   failed: number; pending: number; nonConformanceIds: string[];
+  warehouseId: string | null; warehouseCode: string | null; automatic: boolean; heldQuantity: number; blockedQuantity: number; releasedFromBlocked: number;
   characteristics: { id: string; lineNo: number; name: string; kind: CharacteristicKind; lowerLimit: number | null; upperLimit: number | null; unit: string | null;
     measuredValue: number | null; passed: boolean | null; result: "Pending" | "Pass" | "Fail"; remarks: string | null }[];
 };
@@ -89,6 +91,8 @@ export type MaintenanceWorkOrder = {
   type: MaintenanceType; priority: MaintenancePriority; description: string; status: MaintenanceStatus; plannedDate: string; breakdownAt: string | null;
   startedAt: string | null; completedAt: string | null; completedDate: string | null; downtimeMinutes: number; labourHours: number; partsCost: number;
   workDone: string | null; assignedTo: string | null; cancelReason: string | null; createdAt: string; overdue: boolean;
+  /** Posted spare issues less returns, from stock adjustments linked to this order. */
+  sparesCost: number; spareDocuments: number;
 };
 export type MaintenanceReport = {
   from: string; to: string; openWorkOrders: number; overdueWorkOrders: number; plansDue: number; preventiveShare: number | null; method: string;

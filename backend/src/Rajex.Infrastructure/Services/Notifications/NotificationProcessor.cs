@@ -147,7 +147,7 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
             var open = await db.Notifications.Where(n => n.CompanyId == c && n.Event == "stock.low" && n.ResolvedAt == null).ToListAsync(ct);
             if (items.Count == 0 && open.Count == 0) continue;
             var onHand = await db.StockBalances.AsNoTracking().Where(x => x.CompanyId == c)
-                .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Q = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
+                .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Q = g.Sum(x => x.Quantity - x.BlockedQuantity) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
             var reserved = await (from l in db.SalesOrderLines join so in db.SalesOrders on l.SalesOrderId equals so.Id
                                   where so.CompanyId == c && so.Status == SalesOrderStatus.Approved && l.ItemId != null
                                   group l by l.ItemId into g

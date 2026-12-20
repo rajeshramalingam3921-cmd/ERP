@@ -205,3 +205,29 @@ public class PaymentAllocation
     public Guid SupplierInvoiceId { get; set; }
     public decimal Amount { get; set; }
 }
+
+public enum AdvanceAdjustmentStatus { Active, Reversed }
+
+/// <summary>
+/// Settles part of a posted payment's unallocated (advance) balance against a posted invoice of the same supplier, after both exist.
+/// No journal: the payment and the invoice already sit on the supplier's payables sub-ledger; this only matches them. Rows are never
+/// deleted; a mistaken adjustment is reversed with a reason, which re-opens both sides.
+/// </summary>
+public class SupplierAdvanceAdjustment : ICompanyOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CompanyId { get; set; }
+    public Guid SupplierId { get; set; }
+    public Guid PaymentId { get; set; }
+    public Guid SupplierInvoiceId { get; set; }
+    public decimal Amount { get; set; }
+    public DateOnly AdjustmentDate { get; set; }
+    public string? Note { get; set; }
+    public AdvanceAdjustmentStatus Status { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? ReversedBy { get; set; }
+    public DateTimeOffset? ReversedAt { get; set; }
+    public string? ReversalReason { get; set; }
+}

@@ -61,7 +61,7 @@ public class PosService(
         var unitIds = items.Select(i => i.UnitId).Distinct().ToList();
         var units = await db.Units.AsNoTracking().Where(u => unitIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Code, ct);
         var stockMap = await db.StockBalances.AsNoTracking().Where(b => b.CompanyId == actor.CompanyId && b.WarehouseId == warehouseId && itemIds.Contains(b.ItemId))
-            .ToDictionaryAsync(b => b.ItemId, b => b.Quantity, ct);
+            .ToDictionaryAsync(b => b.ItemId, b => b.Quantity - b.QualityQuantity - b.BlockedQuantity, ct);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var result = new List<PosItemLookup>(items.Count);

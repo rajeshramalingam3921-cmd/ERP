@@ -11,12 +11,13 @@ import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui
 import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
 import { PdfButton } from "@/components/ExportButtons";
+import { AdvanceAdjustments } from "@/components/AdvanceAdjustments";
 
 export default function PaymentDetail() {
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const { me } = useAuth();
-  const { data: p, error, loading, setData } = useApi<SupplierPayment>(`${c.base}/supplier-payments/${id}`);
+  const { data: p, error, loading, setData, reload } = useApi<SupplierPayment>(`${c.base}/supplier-payments/${id}`);
   const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
@@ -76,6 +77,7 @@ export default function PaymentDetail() {
           <p><JournalLink id={p.journalId} /></p>
         </div></div>
       </div>
+      <AdvanceAdjustments payment={p} onChanged={reload} />
       <ReasonModal title="Reject payment" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={p.paymentDate} what="payment"
         onConfirm={(body) => void call("cancel", body, () => "Payment cancelled.")} />

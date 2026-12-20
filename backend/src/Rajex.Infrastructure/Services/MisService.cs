@@ -228,7 +228,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             .GroupBy(m => m.ItemId).Select(g => new { ItemId = g.Key, Q = g.Sum(m => m.Quantity), V = g.Sum(m => m.Value) }).ToListAsync(ct);
 
         var onHand = await db.StockBalances.AsNoTracking().Where(x => x.CompanyId == actor.CompanyId && whIds.Contains(x.WarehouseId))
-            .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Q = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
+            .GroupBy(x => x.ItemId).Select(g => new { ItemId = g.Key, Q = g.Sum(x => x.Quantity - x.QualityQuantity - x.BlockedQuantity) }).ToDictionaryAsync(x => x.ItemId, x => x.Q, ct);
         var reserved = await (from l in db.SalesOrderLines
                               join o in db.SalesOrders on l.SalesOrderId equals o.Id
                               where o.CompanyId == actor.CompanyId && o.Status == SalesOrderStatus.Approved && l.ItemId != null && branchIds.Contains(o.BranchId)

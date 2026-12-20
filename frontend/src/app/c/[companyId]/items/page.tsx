@@ -28,10 +28,10 @@ export default function ItemsPage() {
 type Form = {
   code: string; barcode: string; name: string; description: string; categoryId: string; unitId: string; type: "Stock" | "Service"; hsnCode: string; gstRate: string;
   salesRate: string; purchaseRate: string; trackBatch: boolean; trackExpiry: boolean; reorderLevel: string; reorderQuantity: string; inventoryAccountId: string;
-  cogsAccountId: string; incomeAccountId: string; expenseAccountId: string; isActive: boolean; trackSerial: boolean; alts: { unitId: string; factor: string }[];
+  cogsAccountId: string; incomeAccountId: string; expenseAccountId: string; isActive: boolean; trackSerial: boolean; inspectionRequired: boolean; alts: { unitId: string; factor: string }[];
 };
 const empty: Form = { code: "", barcode: "", name: "", description: "", categoryId: "", unitId: "", type: "Stock", hsnCode: "", gstRate: "18", salesRate: "", purchaseRate: "",
-  trackBatch: false, trackExpiry: false, reorderLevel: "0", reorderQuantity: "0", inventoryAccountId: "", cogsAccountId: "", incomeAccountId: "", expenseAccountId: "", isActive: true, trackSerial: false, alts: [] };
+  trackBatch: false, trackExpiry: false, reorderLevel: "0", reorderQuantity: "0", inventoryAccountId: "", cogsAccountId: "", incomeAccountId: "", expenseAccountId: "", isActive: true, trackSerial: false, inspectionRequired: false, alts: [] };
 
 const ledgers = (accounts: Account[], pred: (a: Account) => boolean) => accounts.filter((a) => !a.isGroup && (a.isActive) && pred(a));
 
@@ -68,7 +68,7 @@ function ItemsTab() {
       hsnCode: x.hsnCode ?? "", gstRate: String(x.gstRate), salesRate: x.salesRate === null ? "" : String(x.salesRate), purchaseRate: x.purchaseRate === null ? "" : String(x.purchaseRate),
       trackBatch: x.trackBatch, trackExpiry: x.trackExpiry, reorderLevel: String(x.reorderLevel), reorderQuantity: String(x.reorderQuantity),
       inventoryAccountId: x.inventoryAccountId ?? "", cogsAccountId: x.cogsAccountId ?? "", incomeAccountId: x.incomeAccountId ?? "", expenseAccountId: x.expenseAccountId ?? "", isActive: x.isActive,
-      trackSerial: x.trackSerial, alts: (x.alternateUnits ?? []).map((a) => ({ unitId: a.unitId, factor: String(a.factor) })),
+      trackSerial: x.trackSerial, inspectionRequired: x.inspectionRequired ?? false, alts: (x.alternateUnits ?? []).map((a) => ({ unitId: a.unitId, factor: String(a.factor) })),
     });
   };
 
@@ -90,7 +90,7 @@ function ItemsTab() {
         trackBatch: stock && (f.trackBatch || f.trackExpiry), trackExpiry: stock && f.trackExpiry, reorderLevel: stock ? reorderLevel : 0, reorderQuantity: stock ? reorderQuantity : 0,
         inventoryAccountId: stock ? f.inventoryAccountId || null : null, cogsAccountId: stock ? f.cogsAccountId || null : null,
         incomeAccountId: f.incomeAccountId || null, expenseAccountId: f.expenseAccountId || null, isActive: f.isActive,
-        trackSerial: stock && f.trackSerial, alternateUnits: stock ? alternateUnits : [],
+        trackSerial: stock && f.trackSerial, inspectionRequired: stock && f.inspectionRequired, alternateUnits: stock ? alternateUnits : [],
       };
       if (editing === "new") await api(`${c.base}/items`, { method: "POST", body });
       else if (editing) await api(`${c.base}/items/${editing.id}`, { method: "PUT", body });
@@ -122,7 +122,7 @@ function ItemsTab() {
                 <td>{x.name}</td><td>{itemTypeBadge(x)}</td><td>{x.categoryName}</td><td>{x.unitCode}</td><td className="num">{x.gstRate}</td>
                 <td className="num">{x.type === "Stock" ? qtyFmt(x.onHand) : ""}{x.type === "Stock" && x.reorderLevel > 0 && x.onHand <= x.reorderLevel && <> <Badge tone="warn">Reorder</Badge></>}</td>
                 <td className="num">{x.type === "Stock" ? money(x.stockValue) : ""}</td>
-                <td className="small">{[x.trackBatch && "Batch", x.trackExpiry && "Expiry", x.trackSerial && "Serial"].filter(Boolean).join(" + ")}
+                <td className="small">{[x.trackBatch && "Batch", x.trackExpiry && "Expiry", x.trackSerial && "Serial", x.inspectionRequired && "QC"].filter(Boolean).join(" + ")}
                   {(x.alternateUnits ?? []).length > 0 && <div className="muted">{(x.alternateUnits ?? []).map((a) => `1 ${a.unitCode} = ${qtyFmt(a.factor)} ${x.unitCode}`).join(", ")}</div>}</td>
                 <td>{x.isActive ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
                 <td className="row gap-sm">
@@ -160,6 +160,7 @@ function ItemsTab() {
             <label className="check field"><input type="checkbox" checked={f.trackBatch || f.trackExpiry} disabled={locked || f.trackExpiry} onChange={(e) => setF({ ...f, trackBatch: e.target.checked })} /> Track batches</label>
             <label className="check field"><input type="checkbox" checked={f.trackExpiry} disabled={locked && !f.trackBatch} onChange={(e) => setF({ ...f, trackExpiry: e.target.checked, trackBatch: f.trackBatch || e.target.checked })} /> Track expiry dates</label>
             <label className="check field"><input type="checkbox" aria-label="Track serial numbers" checked={f.trackSerial} disabled={locked} onChange={(e) => setF({ ...f, trackSerial: e.target.checked })} /> Track serial numbers (one per unit)</label>
+            <label className="check field"><input type="checkbox" aria-label="Inspection required" checked={f.inspectionRequired} onChange={(e) => setF({ ...f, inspectionRequired: e.target.checked })} /> Inspection required (receipts wait in quality stock for a usage decision)</label>
             <AccountSelect label="Inventory ledger" ariaLabel="Inventory ledger" value={f.inventoryAccountId} onChange={(v) => setF({ ...f, inventoryAccountId: v })}
               accounts={ledgers(c.accounts, (a) => a.subtype === "Inventory")} />
             <AccountSelect label="Cost of goods sold ledger" ariaLabel="COGS ledger" value={f.cogsAccountId} onChange={(v) => setF({ ...f, cogsAccountId: v })}

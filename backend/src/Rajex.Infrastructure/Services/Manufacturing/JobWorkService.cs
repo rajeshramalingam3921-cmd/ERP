@@ -47,7 +47,8 @@ public class JobWorkService(
     PurchasingSupport support,
     StockEngine stock,
     JournalService journals,
-    AuditWriter audit)
+    AuditWriter audit,
+    Quality.QualityService quality)
 {
     private const string DocType = "JobWorkOrder";
     private const string Prefix = "JW";
@@ -202,7 +203,11 @@ public class JobWorkService(
         await stock.LockAsync(actor.CompanyId, actor.UserId, [(o.FinishedItemId, o.TargetWarehouseId)], ct);
         var fgItem = stock.ItemOf(o.FinishedItemId);
         var src = new StockSource(ReceiptSource, receipt.Id, recNo, o.BranchId, input.ReceiptDate);
-        await stock.ReceiveAsync(src, new StockIn(o.FinishedItemId, o.TargetWarehouseId, input.ReceivedQuantity, totalRecCost, null, null, receipt.Id), ct);
+        await stock.ReceiveAsync(src, new StockIn(o.FinishedItemId, o.TargetWarehouseId, input.ReceivedQuantity, totalRecCost, null, null, receipt.Id,
+            Use: fgItem.InspectionRequired ? Domain.Inventory.StockUse.Quality : Domain.Inventory.StockUse.Unrestricted), ct);
+        if (fgItem.InspectionRequired)
+            await quality.CreateAutomaticLotAsync(actor, o.BranchId, Domain.Quality.InspectionOrigin.Other, null, null, o.FinishedItemId, o.TargetWarehouseId,
+                input.ReceivedQuantity, input.ReceiptDate, $"Opened automatically by job work receipt {recNo}.", ct);
 
         if (totalRecCost > 0)
         {

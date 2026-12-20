@@ -31,8 +31,21 @@ public abstract class PurchasingControllerBase : ControllerBase
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/suppliers")]
-public class SuppliersController(SupplierService suppliers) : PurchasingControllerBase
+public class SuppliersController(SupplierService suppliers, SupplierBankService banks) : PurchasingControllerBase
 {
+    [HttpGet("{id:guid}/bank-accounts")]
+    public Task<List<SupplierBankView>> BankAccounts(Guid companyId, Guid id, CancellationToken ct) => banks.ListAsync(Actor, id, ct);
+
+    [HttpPost("{id:guid}/bank-accounts")]
+    public async Task<ActionResult<SupplierBankView>> RequestBankAccount(Guid companyId, Guid id, SupplierBankInput b, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await banks.RequestAsync(Actor, id, b, ct));
+
+    [HttpPost("{id:guid}/bank-accounts/{bankId:guid}/approve")]
+    public Task<SupplierBankView> ApproveBankAccount(Guid companyId, Guid id, Guid bankId, CancellationToken ct) => banks.DecideAsync(Actor, id, bankId, true, null, ct);
+
+    [HttpPost("{id:guid}/bank-accounts/{bankId:guid}/reject")]
+    public Task<SupplierBankView> RejectBankAccount(Guid companyId, Guid id, Guid bankId, ReasonBody b, CancellationToken ct) => banks.DecideAsync(Actor, id, bankId, false, b.Reason, ct);
+
     [HttpGet]
     public Task<Paged<SupplierView>> List(Guid companyId, [FromQuery] string? search, [FromQuery] bool? active, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
         suppliers.ListAsync(Actor, search, active, new PageRequest(page, pageSize), ct);
@@ -163,8 +176,31 @@ public class SupplierInvoicesController(SupplierInvoiceService svc) : Purchasing
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/supplier-payments")]
 public class SupplierPaymentsController(SupplierPaymentService svc, Rajex.Infrastructure.Documents.ExtraDocumentPdfService pdfs,
-    Rajex.Infrastructure.Documents.ChequePdfService cheques) : PurchasingControllerBase
+    Rajex.Infrastructure.Documents.ChequePdfService cheques, SupplierAdvanceService advances) : PurchasingControllerBase
 {
+    /// <summary>Posted payments with an unadjusted (advance) balance.</summary>
+    [HttpGet("advances")]
+    public Task<List<OpenAdvanceView>> OpenAdvances(Guid companyId, [FromQuery] Guid? supplierId, CancellationToken ct) => advances.OpenAsync(Actor, supplierId, ct);
+
+    [HttpGet("adjustments")]
+    public Task<List<AdvanceAdjustmentView>> Adjustments(Guid companyId, [FromQuery] Guid? supplierInvoiceId, CancellationToken ct) =>
+        advances.ListAsync(Actor, null, supplierInvoiceId, ct);
+
+    [HttpGet("{id:guid}/adjustments")]
+    public Task<List<AdvanceAdjustmentView>> PaymentAdjustments(Guid companyId, Guid id, CancellationToken ct) => advances.ListAsync(Actor, id, null, ct);
+
+    [HttpPost("{id:guid}/adjustments")]
+    public async Task<ActionResult<AdvanceAdjustmentView>> Adjust(Guid companyId, Guid id, AdvanceAdjustmentInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)
+    {
+        var (v, replayed) = await advances.AdjustAsync(Actor, id, b, Key(key), ct);
+        return replayed ? Ok(v) : StatusCode(StatusCodes.Status201Created, v);
+    }
+
+    [HttpPost("{id:guid}/adjustments/{adjustmentId:guid}/reverse")]
+    public Task<AdvanceAdjustmentView> ReverseAdjustment(Guid companyId, Guid id, Guid adjustmentId, ReasonBody b, CancellationToken ct) =>
+        advances.ReverseAsync(Actor, id, adjustmentId, b.Reason, ct);
+
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid companyId, Guid id, CancellationToken ct)
     {

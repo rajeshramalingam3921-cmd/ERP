@@ -21,6 +21,7 @@ public static class Permissions
     public const string AuditView = "audit.view";
     public const string SuppliersView = "suppliers.view";
     public const string SuppliersManage = "suppliers.manage";
+    public const string SuppliersBank = "suppliers.bank";
     public const string PurchaseView = "purchase.view";
     public const string PurchaseCreate = "purchase.create";
     public const string PurchaseApprove = "purchase.approve";
@@ -88,6 +89,7 @@ public static class Permissions
         [AuditView] = "View audit logs",
         [SuppliersView] = "View suppliers and supplier ledgers",
         [SuppliersManage] = "Create and edit suppliers",
+        [SuppliersBank] = "See suppliers' full bank account numbers and request bank-account changes (a payment approver approves them)",
         [PurchaseView] = "View requisitions, purchase orders, receipts, invoices and payments",
         [PurchaseCreate] = "Create and submit requisitions and purchase orders",
         [PurchaseApprove] = "Approve requisitions, purchase orders and invoice match exceptions",
@@ -141,7 +143,7 @@ public static class Permissions
     {
         ["Administrator"] = All.Keys.ToArray(),
         ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView,
-            SuppliersView, SuppliersManage, PurchaseView, PurchaseInvoice, PaymentsCreate,
+            SuppliersView, SuppliersManage, SuppliersBank, PurchaseView, PurchaseInvoice, PaymentsCreate,
             CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit, BudgetView, BudgetManage, BankView, BankReconcile],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
             SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView, BudgetView, BudgetApprove, BankView],

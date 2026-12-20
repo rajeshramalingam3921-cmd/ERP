@@ -25,5 +25,30 @@ public class Supplier : Entity, ICompanyOwned
     public bool IsActive { get; set; } = true;
 }
 
+public enum SupplierBankStatus { Pending, Active, Rejected, Superseded }
+
+/// <summary>
+/// A supplier's bank account. A new or changed account is a request that a second person must approve before it becomes the
+/// supplier's active account (payment-fraud control). Rows are never edited or deleted: an approved account is later superseded.
+/// </summary>
+public class SupplierBankAccount : ICompanyOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CompanyId { get; set; }
+    public Guid SupplierId { get; set; }
+    public string AccountName { get; set; } = "";
+    public string AccountNumber { get; set; } = "";
+    public string Ifsc { get; set; } = "";
+    public string? BankName { get; set; }
+    public string? BranchName { get; set; }
+    public SupplierBankStatus Status { get; set; }
+    public string? Note { get; set; }
+    public Guid? RequestedBy { get; set; }
+    public DateTimeOffset RequestedAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public string? RejectionReason { get; set; }
+}
+
 /// <summary>Sub-ledger dimension on journal lines. Every line on a payables account carries the supplier.</summary>
 public enum PartyType { Supplier, Customer, Employee }

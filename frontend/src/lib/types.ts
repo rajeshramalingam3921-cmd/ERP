@@ -114,7 +114,15 @@ export type SupplierPayment = DocAudit & {
   id: string; number: string | null; branchId: string; supplierId: string; supplierName: string; paymentDate: string; paidFromAccountId: string; amount: number;
   allocatedAmount: number; mode: (typeof PAYMENT_MODES)[number]; reference: string | null; status: "Draft" | "PendingApproval" | "Posted" | "Cancelled";
   journalId: string | null; notes: string | null; allocations: PaymentAllocation[];
+  /** Advance settled later against invoices (active adjustments). */
+  adjustedAmount: number;
 };
+export type AdvanceAdjustment = {
+  id: string; supplierId: string; paymentId: string; paymentNumber: string | null; supplierInvoiceId: string; invoiceNumber: string | null; supplierInvoiceNumber: string;
+  amount: number; adjustmentDate: string; note: string | null; status: "Active" | "Reversed"; createdBy: string | null; createdAt: string;
+  reversedBy: string | null; reversedAt: string | null; reversalReason: string | null;
+};
+export type OpenAdvance = { paymentId: string; number: string | null; supplierId: string; supplierName: string; paymentDate: string; amount: number; allocated: number; adjusted: number; balance: number };
 
 export type SupplierAgingRow = { supplierId: string; code: string; name: string; notDue: number; days1To30: number; days31To60: number; days61To90: number; over90: number; openInvoices: number; ledgerBalance: number; unallocated: number };
 export type SupplierAging = { asOf: string; rows: SupplierAgingRow[]; totalNotDue: number; totalDays1To30: number; totalDays31To60: number; totalDays61To90: number; totalOver90: number; totalOpenInvoices: number; totalLedgerBalance: number; totalUnallocated: number; controlAccountBalance: number; isReconciled: boolean };
@@ -201,17 +209,18 @@ export type Item = {
   unitId: string; unitCode: string; allowsFraction: boolean; type: "Stock" | "Service"; hsnCode: string | null; gstRate: number; salesRate: number | null;
   purchaseRate: number | null; trackBatch: boolean; trackExpiry: boolean; reorderLevel: number; reorderQuantity: number; inventoryAccountId: string | null;
   cogsAccountId: string | null; incomeAccountId: string | null; expenseAccountId: string | null; isActive: boolean; onHand: number; stockValue: number; hasMovements: boolean;
-  trackSerial: boolean; alternateUnits: ItemUnit[] | null;
+  trackSerial: boolean; alternateUnits: ItemUnit[] | null; inspectionRequired?: boolean; qualityQuantity?: number; blockedQuantity?: number;
 };
 export type ItemUnit = { unitId: string; unitCode: string; factor: number; allowsFraction: boolean };
 export const ADJUSTMENT_KINDS = ["Opening", "Receipt", "Issue", "Count"] as const;
 export type StockAdjustmentLine = { id: string; lineNo: number; itemId: string; itemCode: string; itemName: string; unit: string; quantity: number; unitCost: number | null;
-  batchNo: string | null; expiryDate: string | null; bookQuantity: number | null; postedQuantity: number; postedValue: number; serialNos?: string[] };
+  batchNo: string | null; expiryDate: string | null; bookQuantity: number | null; postedQuantity: number; postedValue: number; serialNos?: string[]; fromBlocked?: boolean };
 export type StockAdjustment = {
   id: string; number: string | null; kind: (typeof ADJUSTMENT_KINDS)[number]; branchId: string; warehouseId: string; warehouseCode: string; adjustmentDate: string;
   status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; offsetAccountId: string | null; reason: string; notes: string | null; totalValue: number;
   journalId: string | null; rejectionReason: string | null; createdBy: string | null; createdAt: string; submittedBy: string | null; approvedBy: string | null;
   approvedAt: string | null; lines: StockAdjustmentLine[];
+  maintenanceWorkOrderId: string | null; maintenanceWorkOrderNumber: string | null;
 };
 export type StockTransferLine = { id: string; lineNo: number; itemId: string; itemCode: string; itemName: string; unit: string; quantity: number; batchNo: string | null; postedValue: number;
   serialNos: string[] | null; receivedQuantity: number; receivedValue: number; shortageQuantity: number; shortageValue: number; outstandingQuantity: number; outstandingValue: number; trackSerial: boolean };
@@ -251,7 +260,8 @@ export type MovementRow = { id: string; sequence: number; date: string; warehous
 export type MovementLedger = { itemId: string; itemCode: string; itemName: string; unit: string; warehouseId: string | null; from: string; to: string; openingQuantity: number;
   openingValue: number; rows: MovementRow[]; inQuantity: number; outQuantity: number; closingQuantity: number; closingValue: number };
 export type AvailabilityRow = { itemId: string; itemCode: string; itemName: string; unit: string; onHand: number; reserved: number; available: number; onOrder: number;
-  reorderLevel: number; reorderQuantity: number; belowReorder: boolean; warehouses: { warehouseId: string; warehouseCode: string; quantity: number }[] };
+  reorderLevel: number; reorderQuantity: number; belowReorder: boolean; warehouses: { warehouseId: string; warehouseCode: string; quantity: number }[];
+  qualityQuantity: number; blockedQuantity: number };
 export type SlowMovingRow = { itemId: string; itemCode: string; itemName: string; unit: string; onHand: number; value: number; lastIssueDate: string | null;
   daysSinceLastIssue: number | null; issuedInWindow: number; class: "NonMoving" | "SlowMoving" | "Moving" };
 export type SlowMovingReport = { asOf: string; days: number; rows: SlowMovingRow[]; nonMovingValue: number; slowMovingValue: number };

@@ -11,15 +11,16 @@ using Rajex.Infrastructure.Services.Purchasing;
 namespace Rajex.Infrastructure.Services.Inventory;
 
 public record StockAdjustmentLineInput(Guid ItemId, decimal Quantity, decimal? UnitCost, [MaxLength(40)] string? BatchNo, DateOnly? ExpiryDate,
-    [MaxLength(10000)] List<string>? SerialNos = null);
+    [MaxLength(10000)] List<string>? SerialNos = null, bool FromBlocked = false);
 public record StockAdjustmentInput(Guid WarehouseId, StockAdjustmentKind Kind, DateOnly AdjustmentDate, Guid? OffsetAccountId, [Required, MaxLength(500)] string Reason,
-    [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(500)] List<StockAdjustmentLineInput> Lines);
+    [MaxLength(1000)] string? Notes, [Required, MinLength(1), MaxLength(500)] List<StockAdjustmentLineInput> Lines, Guid? MaintenanceWorkOrderId = null);
 
 public record StockAdjustmentLineView(Guid Id, int LineNo, Guid ItemId, string ItemCode, string ItemName, string Unit, decimal Quantity, decimal? UnitCost,
-    string? BatchNo, DateOnly? ExpiryDate, decimal? BookQuantity, decimal PostedQuantity, decimal PostedValue, IReadOnlyList<string>? SerialNos = null);
+    string? BatchNo, DateOnly? ExpiryDate, decimal? BookQuantity, decimal PostedQuantity, decimal PostedValue, IReadOnlyList<string>? SerialNos = null, bool FromBlocked = false);
 public record StockAdjustmentView(Guid Id, string? Number, StockAdjustmentKind Kind, Guid BranchId, Guid WarehouseId, string WarehouseCode, DateOnly AdjustmentDate,
     StockAdjustmentStatus Status, Guid? OffsetAccountId, string Reason, string? Notes, decimal TotalValue, Guid? JournalId, string? RejectionReason,
-    Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? SubmittedBy, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<StockAdjustmentLineView> Lines);
+    Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? SubmittedBy, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<StockAdjustmentLineView> Lines,
+    Guid? MaintenanceWorkOrderId = null, string? MaintenanceWorkOrderNumber = null);
 
 /// <summary>
 /// Stock adjustments: opening stock, receipts and issues that are not purchases or sales (samples, scrap, own use), and physical counts.
@@ -39,7 +40,8 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         AccountSubtype.OutputSgst, AccountSubtype.OutputIgst, AccountSubtype.RetainedEarnings,
     ];
 
-    public async Task<Paged<StockAdjustmentView>> ListAsync(Actor actor, StockAdjustmentStatus? status, StockAdjustmentKind? kind, Guid? warehouseId, PageRequest page, CancellationToken ct = default)
+    public async Task<Paged<StockAdjustmentView>> ListAsync(Actor actor, StockAdjustmentStatus? status, StockAdjustmentKind? kind, Guid? warehouseId, PageRequest page, CancellationToken ct = default,
+        Guid? workOrderId = null)
     {
         actor.Require(Permissions.InventoryView);
         var q = db.StockAdjustments.AsNoTracking().Include(a => a.Lines).Where(a => a.CompanyId == actor.CompanyId);
@@ -47,6 +49,7 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         if (status is { } s) q = q.Where(a => a.Status == s);
         if (kind is { } k) q = q.Where(a => a.Kind == k);
         if (warehouseId is { } w) q = q.Where(a => a.WarehouseId == w);
+        if (workOrderId is { } wo) q = q.Where(a => a.MaintenanceWorkOrderId == wo);
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(a => a.AdjustmentDate).ThenByDescending(a => a.CreatedAt).Skip(page.Skip).Take(page.SafeSize).ToListAsync(ct);
         return new Paged<StockAdjustmentView>(await ViewsAsync(items, ct), page.SafePage, page.SafeSize, total);
@@ -186,6 +189,7 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
 
     private async Task PostCoreAsync(Actor actor, StockAdjustment a, CancellationToken ct)
     {
+        if (a.MaintenanceWorkOrderId is { } woId) await WorkOrderAsync(actor, woId, ct);
         var w = await db.Warehouses.AsNoTracking().FirstAsync(x => x.Id == a.WarehouseId, ct);
         if (!w.IsActive) throw new BusinessRuleException("warehouse.inactive", $"Warehouse {w.Code} is inactive.");
         var items = await inventory.ItemsAsync(actor.CompanyId, a.Lines.Select(l => (Guid?)l.ItemId), requireActive: false, ct);
@@ -203,7 +207,8 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
                     await stock.ReceiveAsync(source, new StockIn(item.Id, a.WarehouseId, moved, value, l.BatchNo, l.ExpiryDate, l.Id, Serials: l.SerialNos), ct);
                     break;
                 case StockAdjustmentKind.Issue:
-                    var outs = await stock.IssueAsync(source, new StockOut(item.Id, a.WarehouseId, l.Quantity, l.BatchNo, l.Id, Serials: l.SerialNos), ct);
+                    var outs = await stock.IssueAsync(source, new StockOut(item.Id, a.WarehouseId, l.Quantity, l.BatchNo, l.Id, Serials: l.SerialNos,
+                        From: l.FromBlocked ? StockUse.Blocked : StockUse.Unrestricted), ct);
                     (moved, value) = (-l.Quantity, outs.Sum(m => m.Value));
                     break;
                 case StockAdjustmentKind.Count:
@@ -287,6 +292,13 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         var items = await inventory.ItemsAsync(actor.CompanyId, input.Lines.Select(l => (Guid?)l.ItemId), requireActive: true, ct);
         a.WarehouseId = w.Id; a.BranchId = w.BranchId; a.Kind = input.Kind; a.AdjustmentDate = input.AdjustmentDate; a.OffsetAccountId = input.OffsetAccountId;
         a.Reason = reason; a.Notes = PurchasingSupport.Clean(input.Notes, 1000);
+        if (input.MaintenanceWorkOrderId is { } woId)
+        {
+            if (input.Kind is not (StockAdjustmentKind.Issue or StockAdjustmentKind.Receipt))
+                throw new BusinessRuleException("stock_adjustment.work_order", "Only a stock issue (spares out) or receipt (spares returned) can be linked to a work order.");
+            await WorkOrderAsync(actor, woId, ct);
+        }
+        a.MaintenanceWorkOrderId = input.MaintenanceWorkOrderId;
         var seen = new HashSet<(Guid, string?)>();
         var n = 0;
         foreach (var l in input.Lines)
@@ -314,11 +326,13 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
             var batch = r.Item.TrackBatch ? InventorySupport.Batch(l.BatchNo) : null;
             if (r.Item.TrackBatch && batch is null && input.Kind != StockAdjustmentKind.Issue)
                 throw new BusinessRuleException("stock_adjustment.batch", $"Line {n}: {r.Item.Code} is batch-tracked; enter the batch number.");
+            if (l.FromBlocked && input.Kind != StockAdjustmentKind.Issue)
+                throw new BusinessRuleException("stock_adjustment.from_blocked", $"Line {n}: only an issue (write-off) can take stock out of blocked stock.");
             if (!seen.Add((r.Item.Id, batch))) throw new BusinessRuleException("stock_adjustment.duplicate", $"Line {n}: {r.Item.Code}{(batch is null ? "" : $" batch {batch}")} appears twice.");
             a.Lines.Add(new StockAdjustmentLine
             {
                 AdjustmentId = a.Id, LineNo = n, ItemId = r.Item.Id, Quantity = l.Quantity, UnitCost = l.UnitCost, BatchNo = batch,
-                ExpiryDate = r.Item.TrackExpiry ? l.ExpiryDate : null, SerialNos = serials,
+                ExpiryDate = r.Item.TrackExpiry ? l.ExpiryDate : null, SerialNos = serials, FromBlocked = l.FromBlocked,
             });
         }
     }
@@ -337,8 +351,19 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         return a;
     }
 
+    /// <summary>The linked work order must be visible to the user and not cancelled (checked when saved and again when posted).</summary>
+    private async Task WorkOrderAsync(Actor actor, Guid id, CancellationToken ct)
+    {
+        var wo = await db.MaintenanceWorkOrders.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id && w.CompanyId == actor.CompanyId, ct);
+        if (wo is null || !actor.CanAccessBranch(wo.BranchId)) throw new NotFoundException("Work order not found.");
+        if (wo.Status == Rajex.Domain.Maintenance.MaintenanceStatus.Cancelled)
+            throw new BusinessRuleException("stock_adjustment.work_order", $"Work order {wo.Number} is cancelled; spares cannot be booked to it.");
+    }
+
     private async Task<List<StockAdjustmentView>> ViewsAsync(IReadOnlyList<StockAdjustment> list, CancellationToken ct)
     {
+        var woIds = list.Where(a => a.MaintenanceWorkOrderId != null).Select(a => a.MaintenanceWorkOrderId!.Value).Distinct().ToList();
+        var wos = await db.MaintenanceWorkOrders.AsNoTracking().Where(w => woIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Number, ct);
         var whIds = list.Select(a => a.WarehouseId).Distinct().ToList();
         var whs = await db.Warehouses.AsNoTracking().Where(w => whIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Code, ct);
         var itemIds = list.SelectMany(a => a.Lines).Select(l => l.ItemId).Distinct().ToList();
@@ -347,6 +372,7 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         return list.Select(a => new StockAdjustmentView(a.Id, a.Number, a.Kind, a.BranchId, a.WarehouseId, whs.GetValueOrDefault(a.WarehouseId, ""), a.AdjustmentDate,
             a.Status, a.OffsetAccountId, a.Reason, a.Notes, a.TotalValue, a.JournalId, a.RejectionReason, a.CreatedBy, a.CreatedAt, a.SubmittedBy, a.ApprovedBy, a.ApprovedAt,
             a.Lines.OrderBy(l => l.LineNo).Select(l => new StockAdjustmentLineView(l.Id, l.LineNo, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, items[l.ItemId].Unit,
-                l.Quantity, l.UnitCost, l.BatchNo, l.ExpiryDate, l.BookQuantity, l.PostedQuantity, l.PostedValue, l.SerialNos)).ToList())).ToList();
+                l.Quantity, l.UnitCost, l.BatchNo, l.ExpiryDate, l.BookQuantity, l.PostedQuantity, l.PostedValue, l.SerialNos, l.FromBlocked)).ToList(),
+            a.MaintenanceWorkOrderId, a.MaintenanceWorkOrderId is { } w ? wos.GetValueOrDefault(w) : null)).ToList();
     }
 }

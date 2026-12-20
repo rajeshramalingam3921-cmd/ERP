@@ -49,6 +49,8 @@ public class Item : Entity, ICompanyOwned
     /// <summary>Default purchase rate.</summary>
     public decimal? PurchaseRate { get; set; }
     public bool TrackBatch { get; set; }
+    /// <summary>Receipts of this item (purchase and production) land in quality stock until an inspection lot's usage decision releases them.</summary>
+    public bool InspectionRequired { get; set; }
     public bool TrackExpiry { get; set; }
     /// <summary>Every unit carries a serial number (whole-number unit, not combined with batch tracking).</summary>
     public bool TrackSerial { get; set; }
@@ -86,8 +88,16 @@ public class StockBalance : ICompanyOwned
     public Guid WarehouseId { get; set; }
     public decimal Quantity { get; set; }
     public decimal Value { get; set; }
+    /// <summary>Part of <see cref="Quantity"/> awaiting a quality usage decision. Valued and counted, but not available for use.</summary>
+    public decimal QualityQuantity { get; set; }
+    /// <summary>Part of <see cref="Quantity"/> rejected by quality: only a supplier return, a scrap adjustment or a quality release takes it out.</summary>
+    public decimal BlockedQuantity { get; set; }
+    public decimal UnrestrictedQuantity => Quantity - QualityQuantity - BlockedQuantity;
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>Which part of a balance a movement used: free stock, quality-inspection stock or blocked (rejected) stock.</summary>
+public enum StockUse { Unrestricted = 0, Quality = 1, Blocked = 2 }
 
 /// <summary>Quantity on hand per batch (batch-tracked items only).</summary>
 public class StockBatch : ICompanyOwned
@@ -155,6 +165,8 @@ public class StockMovement : ICompanyOwned
     /// <summary>For returns: the delivery line the goods originally left on.</summary>
     public Guid? RelatedLineId { get; set; }
     public Guid? ReversalOfId { get; set; }
+    /// <summary>The stock type the movement came from or went to; reversals use the same one.</summary>
+    public StockUse Use { get; set; }
     public decimal BalanceQuantity { get; set; }
     public decimal BalanceValue { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -172,6 +184,8 @@ public class StockAdjustment : Entity, IBranchDocument
     public StockAdjustmentStatus Status { get; set; }
     /// <summary>Receipt/Issue: the ledger on the other side (e.g. samples, scrap). Opening and Count use system accounts.</summary>
     public Guid? OffsetAccountId { get; set; }
+    /// <summary>Spares issued to (or returned from) a maintenance work order. Only on Issue and Receipt adjustments.</summary>
+    public Guid? MaintenanceWorkOrderId { get; set; }
     public string Reason { get; set; } = "";
     public string? Notes { get; set; }
     public decimal TotalValue { get; set; }
@@ -200,6 +214,8 @@ public class StockAdjustmentLine
     public DateOnly? ExpiryDate { get; set; }
     /// <summary>Serial-tracked items: one serial per unit moved (inward lines: new serials; issues: serials in stock).</summary>
     public List<string> SerialNos { get; set; } = [];
+    /// <summary>Issue lines: write off blocked (quality-rejected) stock instead of free stock.</summary>
+    public bool FromBlocked { get; set; }
     /// <summary>Count: book quantity when posted.</summary>
     public decimal? BookQuantity { get; set; }
     /// <summary>Signed quantity actually moved when posted.</summary>

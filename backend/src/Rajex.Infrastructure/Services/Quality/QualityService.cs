@@ -5,6 +5,8 @@ using Rajex.Domain.Identity;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Quality;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Domain.Inventory;
+using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Quality;
@@ -18,13 +20,15 @@ public record InspectionLotInput(InspectionOrigin Origin, Guid ItemId, Guid? Bra
 public record ResultInput(Guid CharacteristicId, decimal? MeasuredValue, bool? Passed, [MaxLength(500)] string? Remarks);
 public record ResultsInput([Required, MaxLength(50)] List<ResultInput> Results);
 public record DecisionInput(decimal AcceptedQuantity, decimal RejectedQuantity, [MaxLength(500)] string? Note);
+public record ReleaseBlockedInput(decimal Quantity, [Required, MaxLength(500)] string Note);
 
 public record CharacteristicView(Guid Id, int LineNo, string Name, CharacteristicKind Kind, decimal? LowerLimit, decimal? UpperLimit, string? Unit,
     decimal? MeasuredValue, bool? Passed, CharacteristicResult Result, string? Remarks);
 public record InspectionLotView(Guid Id, string? Number, Guid BranchId, InspectionOrigin Origin, Guid? GoodsReceiptId, string? ReceiptNumber, Guid? ProductionOrderId,
     string? ProductionOrderNumber, Guid ItemId, string ItemCode, string ItemName, decimal Quantity, decimal SampleSize, DateOnly InspectionDate, InspectionStatus Status,
     decimal AcceptedQuantity, decimal RejectedQuantity, string? DecisionNote, DateTimeOffset? DecidedAt, string? Notes, int Failed, int Pending,
-    IReadOnlyList<CharacteristicView> Characteristics, IReadOnlyList<Guid> NonConformanceIds);
+    IReadOnlyList<CharacteristicView> Characteristics, IReadOnlyList<Guid> NonConformanceIds,
+    Guid? WarehouseId = null, string? WarehouseCode = null, bool Automatic = false, decimal HeldQuantity = 0, decimal BlockedQuantity = 0, decimal ReleasedFromBlocked = 0);
 
 public record NcrInput(Guid? InspectionLotId, Guid? ItemId, Guid? SupplierId, Guid? BranchId, decimal? Quantity, DateOnly ReportedDate, [Required, MaxLength(200)] string Title,
     [MaxLength(2000)] string? Description, NcrSeverity Severity);
@@ -50,10 +54,12 @@ public record SupplierQuality(Guid SupplierId, string SupplierName, int Lots, de
 
 /// <summary>
 /// Quality management: inspection plans per item, inspection lots with results and a usage decision, non-conformance reports with
-/// CAPA actions, and gauge calibration. Decisions are quality records: they do not move stock by themselves. Rejected goods are
-/// returned with a supplier debit note or written off with a stock issue, which keeps stock and the ledger under their own controls.
+/// CAPA actions, and gauge calibration.
+/// Stock: receipts of inspection-required items land in quality stock with an automatic lot; the usage decision releases the accepted
+/// quantity and moves the rejected quantity to blocked stock (for any lot tied to a warehouse). Quantity and value on hand do not change,
+/// so the ledger is untouched; blocked goods leave by a supplier debit note, a scrap stock adjustment, or a quality release.
 /// </summary>
-public class QualityService(RajexDbContext db, PurchasingSupport support, AuditWriter audit)
+public class QualityService(RajexDbContext db, PurchasingSupport support, AuditWriter audit, StockEngine stock)
 {
     public const string LotDocType = "INSPECTION_LOT";
     public const string NcrDocType = "NCR";
@@ -137,21 +143,24 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         if (input.SampleSize <= 0 || input.SampleSize > input.Quantity || decimal.Round(input.SampleSize, 3) != input.SampleSize)
             throw new BusinessRuleException("inspection.sample", "The sample must be more than zero and not more than the lot.");
         Guid branchId;
+        Guid? warehouseId = null;
         if (input.GoodsReceiptId is { } grnId)
         {
             if (input.Origin != InspectionOrigin.Incoming) throw new BusinessRuleException("inspection.origin", "A goods receipt is inspected as an incoming lot.");
             var grn = await db.GoodsReceipts.AsNoTracking().FirstOrDefaultAsync(g => g.Id == grnId && g.CompanyId == actor.CompanyId, ct)
                 ?? throw new BusinessRuleException("inspection.receipt", "Goods receipt not found.");
             if (grn.Status != ReceiptStatus.Posted) throw new BusinessRuleException("inspection.receipt", "Only posted goods receipts can be inspected.");
-            var received = await (from l in db.GoodsReceiptLines.AsNoTracking()
-                                  join pl in db.PurchaseOrderLines.AsNoTracking() on l.PurchaseOrderLineId equals pl.Id
-                                  where l.GoodsReceiptId == grnId && pl.ItemId == item.Id
-                                  select (decimal?)l.Quantity).SumAsync(ct) ?? 0;
+            var received = (await (from l in db.GoodsReceiptLines.AsNoTracking()
+                                   join pl in db.PurchaseOrderLines.AsNoTracking() on l.PurchaseOrderLineId equals pl.Id
+                                   where l.GoodsReceiptId == grnId && pl.ItemId == item.Id
+                                   select new { l.Quantity, pl.UnitFactor }).ToListAsync(ct))
+                .Sum(x => InventoryRules.StockQuantity(x.Quantity, x.UnitFactor));
             if (received == 0) throw new BusinessRuleException("inspection.receipt_item", $"{item.Code} is not on that goods receipt.");
-            var already = await db.InspectionLots.Where(l => l.GoodsReceiptId == grnId && l.ItemId == item.Id).SumAsync(l => (decimal?)l.Quantity, ct) ?? 0;
+            var already = await db.InspectionLots.Where(l => l.GoodsReceiptId == grnId && l.ItemId == item.Id && l.Status != InspectionStatus.Cancelled).SumAsync(l => (decimal?)l.Quantity, ct) ?? 0;
             if (already + input.Quantity > received)
                 throw new BusinessRuleException("inspection.receipt_quantity", $"Only {received - already} of {item.Code} on that receipt is left to inspect.");
             branchId = grn.BranchId;
+            warehouseId = item.Type == ItemType.Stock ? grn.WarehouseId : null;
         }
         else if (input.ProductionOrderId is { } poId)
         {
@@ -162,6 +171,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
             if (po.Status is Domain.Manufacturing.ProductionOrderStatus.Draft or Domain.Manufacturing.ProductionOrderStatus.Cancelled)
                 throw new BusinessRuleException("inspection.production_order", $"A {po.Status} production order cannot be inspected.");
             branchId = po.BranchId;
+            if (input.Origin == InspectionOrigin.Final && po.Status == Domain.Manufacturing.ProductionOrderStatus.Completed) warehouseId = po.TargetWarehouseId;
         }
         else
         {
@@ -178,7 +188,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var lot = new InspectionLot
         {
             CompanyId = actor.CompanyId, BranchId = branchId, Origin = input.Origin, GoodsReceiptId = input.GoodsReceiptId, ProductionOrderId = input.ProductionOrderId,
-            ItemId = item.Id, Quantity = input.Quantity, SampleSize = input.SampleSize, InspectionDate = input.InspectionDate, Status = InspectionStatus.Open,
+            ItemId = item.Id, WarehouseId = warehouseId, Quantity = input.Quantity, SampleSize = input.SampleSize, InspectionDate = input.InspectionDate, Status = InspectionStatus.Open,
             Notes = PurchasingSupport.Clean(input.Notes, 1000), IdempotencyKey = key,
         };
         var n = 0;
@@ -242,12 +252,109 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var note = PurchasingSupport.Clean(input.Note, 500);
         if (lot.Characteristics.Any(c => c.Result == CharacteristicResult.Fail) && input.AcceptedQuantity > 0 && note is null)
             throw new BusinessRuleException("inspection.deviation_note", "A check failed: explain why any quantity is accepted (deviation or concession).");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await support.LockAsync("inspection_lots", lot.Id, ct);
+        await db.Entry(lot).ReloadAsync(ct);
+        if (lot.Status != InspectionStatus.Open) throw new BusinessRuleException("inspection.decided", "This lot already has a usage decision.");
         lot.AcceptedQuantity = input.AcceptedQuantity; lot.RejectedQuantity = input.RejectedQuantity; lot.DecisionNote = note;
         lot.Status = input.RejectedQuantity == 0 ? InspectionStatus.Accepted : input.AcceptedQuantity == 0 ? InspectionStatus.Rejected : InspectionStatus.PartiallyAccepted;
         lot.DecidedBy = actor.UserId; lot.DecidedAt = DateTimeOffset.UtcNow;
-        audit.Add(actor.CompanyId, "inspection_lot.decided", nameof(InspectionLot), lot.Id, new { lot.Number, lot.Status, lot.AcceptedQuantity, lot.RejectedQuantity });
+        if (lot.WarehouseId is { } wh)
+        {
+            // Accepted quantity leaves quality stock first; rejected quantity is blocked, from quality stock and then from free stock
+            // (a lot raised after the goods were already free). What has been used meanwhile cannot be blocked; the lot records what was.
+            await stock.LockAsync(actor.CompanyId, actor.UserId, [(lot.ItemId, wh)], ct);
+            var b = stock.LockedBalance(lot.ItemId, wh);
+            var held = Math.Min(lot.HeldQuantity, b.QualityQuantity);
+            var release = Math.Min(input.AcceptedQuantity, held);
+            stock.ChangeUse(lot.ItemId, wh, release, StockUse.Quality, StockUse.Unrestricted);
+            var blockFromHeld = Math.Min(input.RejectedQuantity, held - release);
+            stock.ChangeUse(lot.ItemId, wh, blockFromHeld, StockUse.Quality, StockUse.Blocked);
+            stock.ChangeUse(lot.ItemId, wh, held - release - blockFromHeld, StockUse.Quality, StockUse.Unrestricted);
+            var blockFree = Math.Min(input.RejectedQuantity - blockFromHeld, b.UnrestrictedQuantity);
+            stock.ChangeUse(lot.ItemId, wh, blockFree, StockUse.Unrestricted, StockUse.Blocked);
+            lot.BlockedQuantity = blockFromHeld + blockFree;
+            lot.HeldQuantity = 0;
+        }
+        audit.Add(actor.CompanyId, "inspection_lot.decided", nameof(InspectionLot), lot.Id,
+            new { lot.Number, lot.Status, lot.AcceptedQuantity, lot.RejectedQuantity, lot.BlockedQuantity });
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return (await LotViewsAsync([lot], ct))[0];
+    }
+
+    /// <summary>Quality releases rejected goods from blocked stock (used as is, or reworked). Needs a reason; recorded on the lot and the audit log.</summary>
+    public async Task<InspectionLotView> ReleaseBlockedAsync(Actor actor, Guid id, ReleaseBlockedInput input, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.QualityManage);
+        var note = PurchasingSupport.Clean(input.Note, 500) ?? throw new BusinessRuleException("inspection.release_note", "Give the reason for releasing blocked stock.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var lot = await LoadLotAsync(actor, id, track: true, ct);
+        await support.LockAsync("inspection_lots", lot.Id, ct);
+        await db.Entry(lot).ReloadAsync(ct);
+        if (lot.WarehouseId is not { } wh || lot.BlockedQuantity == 0) throw new BusinessRuleException("inspection.not_blocked", "This lot put no stock in blocked stock.");
+        var left = lot.BlockedQuantity - lot.ReleasedFromBlocked;
+        if (input.Quantity <= 0 || input.Quantity > left || decimal.Round(input.Quantity, 3) != input.Quantity)
+            throw new BusinessRuleException("inspection.release_quantity", $"Release between 0 and {left:0.###}.");
+        await stock.LockAsync(actor.CompanyId, actor.UserId, [(lot.ItemId, wh)], ct);
+        stock.ChangeUse(lot.ItemId, wh, input.Quantity, StockUse.Blocked, StockUse.Unrestricted);
+        lot.ReleasedFromBlocked += input.Quantity;
+        lot.UpdatedAt = DateTimeOffset.UtcNow; lot.UpdatedBy = actor.UserId;
+        audit.Add(actor.CompanyId, "inspection_lot.blocked_released", nameof(InspectionLot), lot.Id, new { lot.Number, input.Quantity, Note = note });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await LotViewsAsync([lot], ct))[0];
+    }
+
+    /// <summary>
+    /// Opens a lot for stock that a posting just received into quality stock (inspection-required items). Called inside the posting's
+    /// transaction; the posting has already checked the user's rights. Characteristics come from the item's plan (none is allowed: the
+    /// decision is still a person's).
+    /// </summary>
+    public async Task CreateAutomaticLotAsync(Actor actor, Guid branchId, InspectionOrigin origin, Guid? goodsReceiptId, Guid? productionOrderId, Guid itemId,
+        Guid warehouseId, decimal quantity, DateOnly date, string? notes, CancellationToken ct)
+    {
+        var chars = await db.InspectionPlanCharacteristics.AsNoTracking().Where(c => c.ItemId == itemId && c.CompanyId == actor.CompanyId).OrderBy(c => c.Sequence).ToListAsync(ct);
+        var lot = new InspectionLot
+        {
+            CompanyId = actor.CompanyId, BranchId = branchId, Origin = origin, GoodsReceiptId = goodsReceiptId, ProductionOrderId = productionOrderId, ItemId = itemId,
+            WarehouseId = warehouseId, HeldQuantity = quantity, Automatic = true, Quantity = quantity, SampleSize = Math.Min(1, quantity), InspectionDate = date,
+            Status = InspectionStatus.Open, Notes = notes,
+        };
+        var n = 0;
+        foreach (var c in chars)
+            lot.Characteristics.Add(new InspectionCharacteristic { LotId = lot.Id, LineNo = ++n, Name = c.Name, Kind = c.Kind, LowerLimit = c.LowerLimit,
+                UpperLimit = c.UpperLimit, Unit = c.Unit, Result = CharacteristicResult.Pending });
+        lot.Number = await support.NumberAsync(actor.CompanyId, branchId, date, LotDocType, "QL", ct);
+        db.InspectionLots.Add(lot);
+        audit.Add(actor.CompanyId, "inspection_lot.created", nameof(InspectionLot), lot.Id, new { lot.Number, ItemId = itemId, lot.Quantity, Automatic = true });
+    }
+
+    /// <summary>
+    /// Before a receipt or production completion is cancelled: cancels its open automatic lots (their stock is reversed out of quality
+    /// stock by the caller). Lots are never deleted. A lot with a usage decision, results or an NCR stops the cancellation.
+    /// </summary>
+    public async Task CancelAutomaticLotsAsync(Guid companyId, Guid? goodsReceiptId, Guid? productionOrderId, string reason, CancellationToken ct)
+    {
+        var lots = await db.InspectionLots.Include(l => l.Characteristics)
+            .Where(l => l.CompanyId == companyId && l.Automatic && l.Status != InspectionStatus.Cancelled
+                        && ((goodsReceiptId != null && l.GoodsReceiptId == goodsReceiptId) || (productionOrderId != null && l.ProductionOrderId == productionOrderId)))
+            .ToListAsync(ct);
+        foreach (var l in lots)
+        {
+            if (l.Status != InspectionStatus.Open)
+                throw new BusinessRuleException("inspection.decided_lot", $"Inspection lot {l.Number} already has a usage decision; this document can no longer be cancelled.");
+            if (l.Characteristics.Any(c => c.Result != CharacteristicResult.Pending))
+                throw new BusinessRuleException("inspection.results_recorded", $"Inspection lot {l.Number} has results recorded; this document can no longer be cancelled.");
+            if (await db.NonConformances.AnyAsync(n => n.InspectionLotId == l.Id, ct))
+                throw new BusinessRuleException("inspection.lot_has_ncr", $"Inspection lot {l.Number} has a non-conformance report; this document can no longer be cancelled.");
+            l.Status = InspectionStatus.Cancelled;
+            l.HeldQuantity = 0;
+            l.DecisionNote = PurchasingSupport.Clean($"Cancelled with its source document: {reason}", 500);
+            l.DecidedAt = DateTimeOffset.UtcNow;
+            l.UpdatedAt = DateTimeOffset.UtcNow;
+            audit.Add(companyId, "inspection_lot.cancelled", nameof(InspectionLot), l.Id, new { l.Number, Reason = reason });
+        }
     }
 
     private async Task<InspectionLot> LoadLotAsync(Actor actor, Guid id, bool track, CancellationToken ct)
@@ -266,6 +373,8 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var grns = await db.GoodsReceipts.AsNoTracking().Where(g => grnIds.Contains(g.Id)).ToDictionaryAsync(g => g.Id, g => g.Number, ct);
         var poIds = list.Where(l => l.ProductionOrderId != null).Select(l => l.ProductionOrderId!.Value).ToList();
         var pos = await db.ProductionOrders.AsNoTracking().Where(o => poIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, ct);
+        var whIds = list.Where(l => l.WarehouseId != null).Select(l => l.WarehouseId!.Value).Distinct().ToList();
+        var whs = await db.Warehouses.AsNoTracking().Where(w => whIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Code, ct);
         var lotIds = list.Select(l => l.Id).ToList();
         var ncrs = (await db.NonConformances.AsNoTracking().Where(n => n.InspectionLotId != null && lotIds.Contains(n.InspectionLotId!.Value))
             .Select(n => new { n.Id, Lot = n.InspectionLotId!.Value }).ToListAsync(ct)).ToLookup(x => x.Lot, x => x.Id);
@@ -274,7 +383,8 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
             l.InspectionDate, l.Status, l.AcceptedQuantity, l.RejectedQuantity, l.DecisionNote, l.DecidedAt, l.Notes,
             l.Characteristics.Count(c => c.Result == CharacteristicResult.Fail), l.Characteristics.Count(c => c.Result == CharacteristicResult.Pending),
             l.Characteristics.OrderBy(c => c.LineNo).Select(c => new CharacteristicView(c.Id, c.LineNo, c.Name, c.Kind, c.LowerLimit, c.UpperLimit, c.Unit, c.MeasuredValue,
-                c.Passed, c.Result, c.Remarks)).ToList(), ncrs[l.Id].ToList())).ToList();
+                c.Passed, c.Result, c.Remarks)).ToList(), ncrs[l.Id].ToList(),
+            l.WarehouseId, l.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null, l.Automatic, l.HeldQuantity, l.BlockedQuantity, l.ReleasedFromBlocked)).ToList();
     }
 
     // ---------------------------------------------------------------- non-conformance and CAPA
@@ -497,7 +607,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var ncrs = db.NonConformances.AsNoTracking().Where(n => n.CompanyId == actor.CompanyId);
         if (actor.BranchScope is { } scope) { lots = lots.Where(l => scope.Contains(l.BranchId)); ncrs = ncrs.Where(n => scope.Contains(n.BranchId)); }
         var openLots = await lots.CountAsync(l => l.Status == InspectionStatus.Open, ct);
-        var decided = await lots.Where(l => l.Status != InspectionStatus.Open && l.InspectionDate >= start && l.InspectionDate <= end)
+        var decided = await lots.Where(l => l.Status != InspectionStatus.Open && l.Status != InspectionStatus.Cancelled && l.InspectionDate >= start && l.InspectionDate <= end)
             .Select(l => new { l.AcceptedQuantity, l.RejectedQuantity, l.GoodsReceiptId }).ToListAsync(ct);
         var acc = decided.Sum(d => d.AcceptedQuantity); var rej = decided.Sum(d => d.RejectedQuantity);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -507,7 +617,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var supplierLots = await (from l in lots
                                   join g in db.GoodsReceipts.AsNoTracking() on l.GoodsReceiptId equals g.Id
                                   join s in db.Suppliers.AsNoTracking() on g.SupplierId equals s.Id
-                                  where l.Status != InspectionStatus.Open && l.InspectionDate >= start && l.InspectionDate <= end
+                                  where l.Status != InspectionStatus.Open && l.Status != InspectionStatus.Cancelled && l.InspectionDate >= start && l.InspectionDate <= end
                                   select new { s.Id, s.Name, l.AcceptedQuantity, l.RejectedQuantity }).ToListAsync(ct);
         var supplierNcrs = await ncrs.Where(n => n.SupplierId != null && n.ReportedDate >= start && n.ReportedDate <= end)
             .GroupBy(n => n.SupplierId!.Value).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);

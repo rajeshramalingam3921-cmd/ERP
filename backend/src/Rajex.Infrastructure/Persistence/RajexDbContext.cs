@@ -48,6 +48,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<SupplierBankAccount> SupplierBankAccounts => Set<SupplierBankAccount>();
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
     public DbSet<PurchaseRequisitionLine> PurchaseRequisitionLines => Set<PurchaseRequisitionLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
@@ -58,6 +59,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+    public DbSet<SupplierAdvanceAdjustment> SupplierAdvanceAdjustments => Set<SupplierAdvanceAdjustment>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Salesperson> Salespersons => Set<Salesperson>();
     public DbSet<SalesQuotation> SalesQuotations => Set<SalesQuotation>();
@@ -383,6 +385,24 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
 
     private static void ConfigurePurchasing(ModelBuilder m)
     {
+        m.Entity<SupplierBankAccount>(e =>
+        {
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.RequestedAt });
+            // At most one pending request and one active account per supplier.
+            e.HasIndex(x => new { x.SupplierId, x.Status }).IsUnique().HasFilter("status IN ('Pending', 'Active')");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.AccountName).HasMaxLength(200);
+            e.Property(x => x.AccountNumber).HasMaxLength(34);
+            e.Property(x => x.Ifsc).HasMaxLength(11);
+            e.Property(x => x.BankName).HasMaxLength(200);
+            e.Property(x => x.BranchName).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("ck_supplier_bank_accounts",
+                "ifsc ~ '^[A-Z]{4}0[A-Z0-9]{6}$' AND account_number ~ '^[0-9A-Z]{6,34}$' AND (status = 'Pending' OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)) AND (decided_by IS NULL OR decided_by <> requested_by)"));
+        });
         m.Entity<Supplier>(e =>
         {
             e.Property(x => x.GstTreatment).HasConversion<string>().HasMaxLength(20);
@@ -543,6 +563,23 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasIndex(x => x.SupplierInvoiceId);
             e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("ck_payment_allocations_amount", "amount > 0"));
+        });
+        m.Entity<SupplierAdvanceAdjustment>(e =>
+        {
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierPayment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierInvoice>().WithMany().HasForeignKey(x => x.SupplierInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.PaymentId);
+            e.HasIndex(x => x.SupplierInvoiceId);
+            e.HasIndex(x => new { x.CompanyId, x.SupplierId, x.AdjustmentDate });
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.ReversalReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.ToTable(t => t.HasCheckConstraint("ck_supplier_advance_adjustments",
+                "amount > 0 AND (status = 'Active' OR (reversed_at IS NOT NULL AND length(btrim(coalesce(reversal_reason, ''))) > 0))"));
         });
     }
 
@@ -1363,7 +1400,14 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Quantity).HasPrecision(18, 3);
-            e.ToTable(t => t.HasCheckConstraint("ck_stock_balances", "quantity >= 0 AND value >= 0 AND (quantity <> 0 OR value = 0)"));
+            e.Property(x => x.QualityQuantity).HasPrecision(18, 3);
+            e.Property(x => x.BlockedQuantity).HasPrecision(18, 3);
+            e.Ignore(x => x.UnrestrictedQuantity);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_stock_balances", "quantity >= 0 AND value >= 0 AND (quantity <> 0 OR value = 0)");
+                t.HasCheckConstraint("ck_stock_balances_stock_types", "quality_quantity >= 0 AND blocked_quantity >= 0 AND quality_quantity + blocked_quantity <= quantity");
+            });
         });
         m.Entity<StockBatch>(e =>
         {
@@ -1401,6 +1445,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
         m.Entity<StockMovement>(e =>
         {
             e.Property(x => x.Sequence).UseIdentityAlwaysColumn();
+            e.Property(x => x.Use).HasConversion<string>().HasMaxLength(20).HasDefaultValue(StockUse.Unrestricted);
             e.HasIndex(x => x.Sequence).IsUnique();
             e.HasIndex(x => new { x.CompanyId, x.ItemId, x.WarehouseId, x.MovementDate, x.Sequence });
             e.HasIndex(x => new { x.CompanyId, x.MovementDate });
@@ -1432,6 +1477,9 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.OffsetAccountId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Journal>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Rajex.Domain.Maintenance.MaintenanceWorkOrder>().WithMany().HasForeignKey(x => x.MaintenanceWorkOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.MaintenanceWorkOrderId).HasFilter("maintenance_work_order_id IS NOT NULL");
+            e.ToTable(t => t.HasCheckConstraint("ck_stock_adjustments_work_order", "maintenance_work_order_id IS NULL OR kind IN ('Issue', 'Receipt')"));
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Number).HasMaxLength(60);
