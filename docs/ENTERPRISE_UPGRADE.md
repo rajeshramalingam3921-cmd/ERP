@@ -574,8 +574,7 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 The menu follows the user's 17-module design: **01 Executive Dashboard** to **17 Administration**, each with numbered sections
 (for example 2.1 General Ledger to 2.11 Period Close). Every page that existed before is still in the menu, under the section it
 belongs to; a page shown in a second place (for example the module overviews under 01, or production orders as 4.4 Material issue)
-is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (1.9 My Tasks, 1.10 My Approvals,
-1.12 KPI Dashboards, 3.8 Service Procurement, 5.2 Sales Enquiry, 5.8 Customer Returns register, 6.6 Capacity Planning,
+is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (1.12 KPI Dashboards, 3.8 Service Procurement, 5.2 Sales Enquiry, 5.8 Customer Returns register, 6.6 Capacity Planning,
 6.7 Production Scheduling, 7.3 Operation start/stop clock, 8.9 Complaints, 9.2 Maintenance Requests, 9.6 Spare Parts register,
 9.9 Maintenance Reports) are shown as **Planned**, never as links. A **Report centre** (16.1) lists every report by module.
 
@@ -592,6 +591,23 @@ New read-only overview dashboards, each for a chosen month with the month before
 Nothing on these pages is estimated or simulated: a figure that cannot be worked out (a ratio over zero, CRM switched off) is shown
 as "—", and empty books show zeros and empty states. Tests: `OverviewTests` (figures agree with the balance sheet, P&L, aging and
 sales register; permissions; module switch; invalid month) and `e2e/module-overviews.spec.ts`.
+
+### My Tasks (1.9) and My Approvals (1.10) (built 2026-12-20)
+
+- **My Approvals** (`/approvals` page) is the web view of the approval inbox the mobile app already uses (`GET approvals`,
+  `POST approvals/{kind}/{id}/approve|reject`). It lists only documents the user may decide, in their branches, oldest first; each is
+  reviewed with its lines and approved (optional note) or rejected (reason required). Decisions go through each document's own
+  service, so the approval limits and maker-checker rules are unchanged. Documents that are decided on their own page (budgets,
+  depreciation runs, debit notes, contra vouchers, refunds, year-end closings) are listed with a count and a link.
+- **My Tasks** (`/my-tasks`, API `my-tasks`): to-dos for company members — title, notes, assignee (self or another active member),
+  due date, priority and an optional link to a page of the application (a relative path; external addresses are refused). A task is
+  seen only by the person who raised it and the assignee; only the raiser edits or cancels it (cancel needs a reason); the assignee
+  or raiser marks it done (repeats are harmless) or reopens it. Every change is audited. Service tickets assigned to the user are
+  listed too, when they hold sales.view and CRM is switched on. No e-mail or bell notification is sent for tasks yet.
+- **Migration** `MyTasks`: one new table `user_tasks` with indexes. Rollback: `Down` drops that table only (tasks only; nothing else
+  is touched).
+- **Tests**: `MyTaskTests` (privacy, raiser/assignee rules, lifecycle, link and assignee validation, tickets with CRM on/off);
+  E2E `my-approvals.spec.ts` (second user approves one journal and rejects another with a reason) and `my-tasks.spec.ts`.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
