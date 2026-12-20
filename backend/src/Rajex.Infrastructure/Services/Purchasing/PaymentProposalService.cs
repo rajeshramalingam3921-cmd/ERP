@@ -294,7 +294,7 @@ public class PaymentProposalService(RajexDbContext db, PurchasingSupport support
         (await (from l in db.PaymentProposalLines join p in db.PaymentProposals on l.ProposalId equals p.Id
                 where ids.Contains(l.SupplierInvoiceId) && Live.Contains(p.Status) && p.Id != except
                 select new { l.SupplierInvoiceId, p.Number }).ToListAsync(ct))
-        .GroupBy(x => x.SupplierInvoiceId).ToDictionary(g => g.Key, g => g.First().Number);
+        .GroupBy(x => x.SupplierInvoiceId).ToDictionary(g => g.Key, g => (string?)g.First().Number);
 
     private async Task<PaymentProposal> LockAsync(Actor actor, Guid id, CancellationToken ct)
     {
