@@ -112,14 +112,14 @@ test("EHS incidents, permits, inspections and environmental monitoring", async (
 
   // Safety inspection against a checklist: a failed line raises an action.
   await page.goto(`/c/${companyId}/ehs/inspections`);
-  await page.getByRole("button", { name: "Checklists" }).click();
+  await page.getByRole("tab", { name: "Checklists" }).click();
   await page.getByRole("button", { name: "New checklist" }).click();
   await page.getByLabel("Checklist code").fill("FIRE");
   await page.getByLabel("Checklist name").fill("Monthly fire safety");
   await page.getByLabel("Checklist items").fill("Extinguishers charged\nExits clear");
   await page.getByRole("button", { name: "Save checklist" }).click();
   await expect(page.getByTestId("checklists")).toContainText("Monthly fire safety");
-  await page.getByRole("button", { name: "Inspections" }).click();
+  await page.getByRole("tab", { name: "Inspections" }).click();
   await page.getByLabel("Checklist").selectOption({ label: "FIRE · Monthly fire safety" });
   await page.getByLabel("Area").fill("Stores");
   await page.getByRole("button", { name: "Start inspection" }).click();
