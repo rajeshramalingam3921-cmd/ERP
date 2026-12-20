@@ -49,6 +49,10 @@
 
 ---
 
+> **Update 2026-12-20:** the menu now follows the user's 17-module numbered design (see `ENTERPRISE_UPGRADE.md`,
+> "Numbered module menu and module overviews"). The tree in section 3 below is the earlier grouping, kept as the audit baseline;
+> every page in it is still present in the new menu.
+
 ## 1. Executive summary
 
 **Size of the product**

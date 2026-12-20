@@ -124,6 +124,12 @@ public static class DependencyInjection
         services.AddScoped<Services.Ehs.EhsInspectionService>();
         services.AddScoped<Services.Ehs.EhsEnvironmentService>();
         services.AddScoped<Services.Ehs.EhsReportService>();
+        services.AddScoped<Services.Workflow.MyTaskService>();
+        services.AddScoped<Services.Overview.FinanceOverviewService>();
+        services.AddScoped<Services.Overview.ProcurementOverviewService>();
+        services.AddScoped<Services.Overview.InventoryOverviewService>();
+        services.AddScoped<Services.Overview.SalesOverviewService>();
+        services.AddScoped<Services.Overview.ProductionOverviewService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Quality.QualityService>();
         services.AddScoped<Services.Maintenance.MaintenanceService>();
