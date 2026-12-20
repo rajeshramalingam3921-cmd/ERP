@@ -17,6 +17,6 @@ public record JournalView(Guid Id, string? Number, Guid BranchId, string BranchC
     Guid? ReversalOfId, Guid? ReversedById, string? RejectionReason,
     Guid? CreatedBy, string? CreatedByName, DateTimeOffset CreatedAt, Guid? SubmittedBy, DateTimeOffset? SubmittedAt,
     Guid? ApprovedBy, string? ApprovedByName, DateTimeOffset? ApprovedAt, Guid? PostedBy, string? PostedByName, DateTimeOffset? PostedAt,
-    IReadOnlyList<JournalLineView> Lines);
+    IReadOnlyList<JournalLineView> Lines, DateOnly? AutoReverseOn = null);
 public record JournalSummary(Guid Id, string? Number, Guid BranchId, DateOnly JournalDate, JournalType Type, JournalStatus Status, string Narration,
     string? Reference, decimal TotalDebit, Guid? CreatedBy, DateTimeOffset CreatedAt);

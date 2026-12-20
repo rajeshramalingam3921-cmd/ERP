@@ -69,6 +69,7 @@ export default function JournalDetail() {
       {pending && isMaker && <Alert kind="info">Awaiting approval by another user. You cannot approve a journal you created or submitted.</Alert>}
       {j.rejectionReason && draft && <Alert kind="warning">Returned by approver: {j.rejectionReason}</Alert>}
       {j.reversedById && <Alert kind="info">This journal was reversed by <Link href={`${c.path}/journals/${j.reversedById}`}>the reversing entry</Link>. Both remain in the ledger.</Alert>}
+      {j.autoReverseOn && !j.reversedById && <Alert kind="info">Accrual: set to reverse on {date(j.autoReverseOn)}{j.status === "Posted" && <> — see <Link href={`${c.path}/accruals`}>Accruals</Link></>}.</Alert>}
       {j.reversalOfId && <Alert kind="info">This entry reverses <Link href={`${c.path}/journals/${j.reversalOfId}`}>{j.reference ?? "the original journal"}</Link>.</Alert>}
 
       <div className="grid grid-3">

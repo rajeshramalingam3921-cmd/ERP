@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.AddScoped<MasterDataService>();
         services.AddScoped<JournalService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<SalesMarginService>();
+        services.AddScoped<FinancialRatiosService>();
         services.AddScoped<MisService>();
         services.AddScoped<BudgetService>();
         services.AddScoped<YearEndService>();
@@ -47,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Sales.DunningService>();
         services.AddScoped<Services.Purchasing.PurchaseOrderAmendmentService>();
         services.AddScoped<PurchaseReportService>();
+        services.AddScoped<Services.Purchasing.VendorReconciliationService>();
         services.AddScoped<SupplierDebitNoteService>();
         services.AddScoped<SupplierQuotationService>();
         services.AddScoped<Services.Banking.ContraVoucherService>();
@@ -79,11 +82,13 @@ public static class DependencyInjection
         services.AddScoped<Services.Hr.AttendanceService>();
         services.AddScoped<Services.Hr.SalaryService>();
         services.AddScoped<Services.Hr.PayrollService>();
+        services.AddScoped<Services.Hr.StatutoryReturnService>();
         services.AddScoped<Services.Hr.ProvisionService>();
         services.AddScoped<Services.Hr.SettlementService>();
         services.AddScoped<Services.Hr.PayrollDistributionService>();
         services.AddScoped<Documents.SettlementPdfService>();
         services.AddScoped<Services.Assets.AssetService>();
+        services.AddScoped<Services.Assets.AssetVerificationService>();
         services.AddScoped<Services.Assets.DepreciationService>();
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
         services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();
@@ -106,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<CycleCountService>();
         services.AddScoped<Services.Sales.SalesContractService>();
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
+        services.AddScoped<Services.Manufacturing.StandardCostService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Quality.QualityService>();
         services.AddScoped<Services.Maintenance.MaintenanceService>();

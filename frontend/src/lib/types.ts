@@ -32,7 +32,7 @@ export type JournalLine = { id: string; lineNo: number; accountId: string; accou
 export type Journal = {
   id: string; number: string | null; branchId: string; branchCode: string; journalDate: string; type: JournalType; status: JournalStatus;
   narration: string; reference: string | null; sourceType: string; sourceId: string | null; totalDebit: number; totalCredit: number;
-  reversalOfId: string | null; reversedById: string | null; rejectionReason: string | null;
+  reversalOfId: string | null; reversedById: string | null; rejectionReason: string | null; autoReverseOn: string | null;
   createdBy: string | null; createdByName: string | null; createdAt: string; submittedBy: string | null; submittedAt: string | null;
   approvedBy: string | null; approvedByName: string | null; approvedAt: string | null; postedBy: string | null; postedByName: string | null; postedAt: string | null;
   lines: JournalLine[];
@@ -505,3 +505,60 @@ export interface DeliveryPacking {
   packages: DeliveryPackage[]; totalGrossWeightKg: number; readyToDispatch: boolean; blocker: string | null;
   lines: { deliveryLineId: string; lineNo: number; description: string; uom: string; quantity: number; isStock: boolean; pickedQuantity: number | null; packedQuantity: number }[];
 }
+
+export interface MarginRow {
+  key: string; code: string; name: string; quantity: number; revenue: number; cost: number; margin: number; marginPercent: number | null;
+  uncostedRevenue: number; lines: number;
+}
+export interface MarginReport {
+  from: string; to: string; branchId: string | null; groupBy: "Item" | "Customer" | "Invoice"; rows: MarginRow[]; revenue: number; cost: number; margin: number;
+  marginPercent: number | null; uncostedRevenue: number; creditNoteRevenue: number; returnedCost: number;
+}
+export interface FinancialRatio {
+  key: string; group: "Liquidity" | "Leverage" | "Profitability" | "Efficiency"; name: string; value: number | null; unit: "x" | "%" | "days";
+  formula: string; numerator: number; denominator: number; note: string | null;
+}
+export interface FinancialRatios {
+  from: string; to: string; branchId: string | null; ratios: FinancialRatio[];
+  basis: { currentAssets: number; cashAndBank: number; inventory: number; receivables: number; currentLiabilities: number; payables: number; debt: number;
+    equity: number; totalAssets: number; revenue: number; costOfGoodsSold: number; netProfit: number; creditPurchases: number; periodDays: number };
+}
+
+export interface AutoReversalRow { journalId: string; number: string | null; branchId: string; journalDate: string; autoReverseOn: string; narration: string; amount: number; due: boolean }
+export interface AutoReversalRun {
+  asOf: string;
+  reversed: { journalId: string; number: string | null; reversalId: string; reversalNumber: string | null; reversalDate: string }[];
+  failed: { journalId: string; number: string | null; autoReverseOn: string; code: string; message: string }[];
+}
+
+export type AssetVerificationStatus = "Open" | "Completed" | "Cancelled";
+export type AssetVerificationResult = "Pending" | "Found" | "NotFound";
+export type AssetCondition = "Good" | "Damaged" | "Idle" | "Obsolete";
+export interface AssetVerificationLine {
+  id: string; lineNo: number; assetId: string; assetCode: string; assetName: string; serialNumber: string | null; expectedLocation: string | null;
+  expectedCustodianName: string | null; netBookValue: number; result: AssetVerificationResult; condition: AssetCondition | null; foundLocation: string | null;
+  remarks: string | null; checkedAt: string | null; locationMismatch: boolean;
+}
+export interface AssetVerification {
+  id: string; number: string; branchId: string; branchName: string; verificationDate: string; location: string | null; notes: string | null;
+  status: AssetVerificationStatus; createdAt: string; completedAt: string | null; cancelledAt: string | null; cancelReason: string | null;
+  summary: { total: number; pending: number; found: number; notFound: number; notGood: number; locationMismatch: number; notFoundNetBookValue: number };
+  lines: AssetVerificationLine[];
+}
+export interface AssetVerificationRow {
+  id: string; number: string; branchId: string; branchName: string; verificationDate: string; location: string | null; status: AssetVerificationStatus;
+  total: number; pending: number; notFound: number;
+}
+
+export type StatementMatch = "Matched" | "AmountDifference" | "OnlyInStatement";
+export interface VendorStatementLine {
+  id: string; lineNo: number; date: string; reference: string | null; description: string | null; debit: number; credit: number; match: StatementMatch;
+  journalLineId: string | null; journalNumber: string | null; ledgerDate: string | null; ledgerAmount: number | null; difference: number; manualMatch: boolean;
+}
+export interface VendorLedgerEntry { journalLineId: string; journalId: string; journalNumber: string | null; date: string; narration: string; documentNumber: string | null; debit: number; credit: number }
+export interface VendorReconciliation {
+  id: string; number: string; supplierId: string; supplierCode: string; supplierName: string; fromDate: string; toDate: string;
+  status: "Open" | "Completed" | "Cancelled"; notes: string | null; statementBalance: number; ledgerOpening: number; ledgerClosing: number; difference: number;
+  onlyInStatement: number; onlyInLedger: number; amountDifferences: number; unexplained: number; lines: VendorStatementLine[]; unmatchedLedger: VendorLedgerEntry[];
+}
+export interface VendorReconciliationRow { id: string; number: string; supplierId: string; supplierName: string; fromDate: string; toDate: string; status: string; statementBalance: number }

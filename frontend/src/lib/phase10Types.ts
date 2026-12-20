@@ -76,3 +76,22 @@ export type WarehouseBin = {
 
 export type WorkflowStep = { id: string; stepOrder: number; roleId: string; roleName: string; label: string };
 export type ApprovalWorkflow = { id: string; documentType: string; name: string; minAmount: number; maxAmount: number | null; isActive: boolean; steps: WorkflowStep[] };
+
+// P2.13 standard costing
+export type StandardCostStatus = "Draft" | "Released" | "Cancelled";
+export interface StandardCostLine {
+  lineNo: number; kind: "Material" | "Operation" | "Overhead"; componentItemId: string | null; componentCode: string | null; workCentreId: string | null;
+  description: string; quantity: number; unitCost: number; amount: number; costSource: "Standard" | "RollUp" | "MovingAverage" | "LastReceipt" | "Rate" | "None";
+}
+export interface StandardCost {
+  id: string; itemId: string; itemCode: string; itemName: string; bomId: string | null; bomCode: string | null; effectiveFrom: string; status: StandardCostStatus;
+  source: "RollUp" | "Manual"; lotSize: number; materialCost: number; conversionCost: number; overheadCost: number; totalCost: number; notes: string | null;
+  createdBy: string | null; createdAt: string; releasedBy: string | null; releasedAt: string | null; hasMissingCosts: boolean; lines: StandardCostLine[];
+}
+export interface StandardCostVarianceRow {
+  itemId: string; itemCode: string; itemName: string; kind: "Purchase" | "Production"; quantity: number; actualValue: number; standardValue: number; variance: number;
+  variancePercent: number | null;
+}
+export interface StandardCostVarianceReport {
+  from: string; to: string; rows: StandardCostVarianceRow[]; purchasePriceVariance: number; productionVariance: number; itemsWithoutStandard: number;
+}

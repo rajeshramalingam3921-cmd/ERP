@@ -366,3 +366,30 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
              .Append(["", null, "Difference", "", "", "", "", r.Difference, ""]));
     }
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/vendor-reconciliations")]
+public class VendorReconciliationsController(VendorReconciliationService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<VendorReconciliationRow>> List(Guid companyId, [FromQuery] Guid? supplierId, CancellationToken ct) => svc.ListAsync(Actor, supplierId, ct);
+
+    [HttpGet("{id:guid}")] public Task<VendorReconciliationView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<VendorReconciliationView>> Create(Guid companyId, VendorReconciliationInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(idempotencyKey), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}")]
+    public Task<VendorReconciliationView> Update(Guid companyId, Guid id, VendorReconciliationInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
+
+    [HttpPut("{id:guid}/lines/{lineId:guid}/match")]
+    public Task<VendorReconciliationView> Match(Guid companyId, Guid id, Guid lineId, VendorMatchInput b, CancellationToken ct) => svc.MatchAsync(Actor, id, lineId, b, ct);
+
+    [HttpPost("{id:guid}/complete")] public Task<VendorReconciliationView> Complete(Guid companyId, Guid id, CancellationToken ct) => svc.CompleteAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/cancel")] public Task<VendorReconciliationView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
+}

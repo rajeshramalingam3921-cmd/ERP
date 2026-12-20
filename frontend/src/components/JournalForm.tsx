@@ -22,6 +22,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
   const [type, setType] = useState<"Manual" | "Opening">(existing?.type === "Opening" ? "Opening" : "Manual");
   const [narration, setNarration] = useState(existing?.narration ?? "");
   const [reference, setReference] = useState(existing?.reference ?? "");
+  const [autoReverseOn, setAutoReverseOn] = useState(existing?.autoReverseOn ?? "");
   const [rows, setRows] = useState<Row[]>(existing
     ? existing.lines.map((l) => ({ key: ++rowKey, accountId: l.accountId, debit: l.debit ? String(l.debit) : "", credit: l.credit ? String(l.credit) : "", description: l.description ?? "", costCentreId: l.costCentreId ?? "", partyId: l.partyId ?? "", internalOrderId: l.internalOrderId ?? "" }))
     : [blank(), blank()]);
@@ -51,6 +52,8 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
   const validate = (): string | null => {
     if (!branchId) return "Choose a branch.";
     if (!narration.trim()) return "Narration is required.";
+    if (autoReverseOn && type !== "Manual") return "Only a journal voucher can reverse automatically.";
+    if (autoReverseOn && autoReverseOn <= journalDate) return "The auto-reversal date must be after the journal date.";
     if (invalidAmount) return "Amounts must be positive numbers with at most 2 decimal places.";
     if (used.length < 2) return "Enter at least two lines.";
     for (const [i, r] of rows.entries()) {
@@ -70,7 +73,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
     if (v) { setError(v); return; }
     void run(async () => {
       const body = {
-        branchId, journalDate, type, narration, reference: reference || null,
+        branchId, journalDate, type, narration, reference: reference || null, autoReverseOn: type === "Manual" && autoReverseOn ? autoReverseOn : null,
         lines: rows.map((r, i) => ({ r, p: parsed[i] })).filter(({ r, p }) => r.accountId || p.dr || p.cr)
           .map(({ r, p }) => ({ accountId: r.accountId, debit: p.dr ?? 0, credit: p.cr ?? 0, description: r.description || null, costCentreId: r.costCentreId || null,
             internalOrderId: r.internalOrderId && isPnl(r.accountId) ? r.internalOrderId : null,
@@ -109,6 +112,10 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
             </select>
           </Field>
           <Field label="Reference" hint="Optional: bill no., cheque no., etc."><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} /></Field>
+          {type === "Manual" && (
+            <Field label="Auto-reverse on" hint="Accruals: the reversal is posted on this date when an accountant runs due reversals (Accruals page).">
+              <input type="date" value={autoReverseOn} onChange={(e) => setAutoReverseOn(e.target.value)} />
+            </Field>)}
           <Field label="Narration" wide><textarea value={narration} onChange={(e) => setNarration(e.target.value)} maxLength={1000} placeholder="What is this entry for?" /></Field>
         </div>
       </div></div>

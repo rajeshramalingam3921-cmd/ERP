@@ -235,3 +235,27 @@ public class SalaryPayment : Entity, ICompanyOwned
     public string? CancelReason { get; set; }
     public uint Version { get; set; }
 }
+
+/// <summary>
+/// Which of the company's own pay components feed the monthly provident-fund (ECR) and ESI return files. No statutory rate or ceiling is built
+/// in: the company maps its components and enters the wage ceiling that applies to it. One row per company.
+/// </summary>
+public class StatutoryReturnSettings : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    /// <summary>Earning components that make up PF wages (for example basic and dearness allowance).</summary>
+    public List<Guid> EpfWageComponentIds { get; set; } = [];
+    /// <summary>The employee's PF deduction.</summary>
+    public Guid? EpfEmployeeComponentId { get; set; }
+    /// <summary>Employer contribution to the pension scheme.</summary>
+    public Guid? EpsComponentId { get; set; }
+    /// <summary>Employer contribution to the provident fund (the EPF − EPS difference).</summary>
+    public Guid? EpfEmployerComponentId { get; set; }
+    /// <summary>Wage ceiling for pension and EDLI wages, as notified; null = no ceiling applied.</summary>
+    public decimal? PensionWageCeiling { get; set; }
+    /// <summary>Earning components that make up ESI wages; empty = the payslip's gross.</summary>
+    public List<Guid> EsiWageComponentIds { get; set; } = [];
+    public Guid? EsiEmployeeComponentId { get; set; }
+    public Guid? EsiEmployerComponentId { get; set; }
+    public uint Version { get; set; }
+}

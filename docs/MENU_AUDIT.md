@@ -20,6 +20,13 @@
 > - P2.4: purchase order amendments (quantities, rates, new lines, date, terms) with maker-checker approval, version numbers, history and database enforcement.
 > - P2.5: pick lists (bin-wise, picked in full) and packages for delivery challans, with dispatch blocked until picked and fully packed; Pick lists queue under Sales & Distribution.
 > - P2.6: backflush at production completion (components issued for good + scrap) and multi-level MRP with low-level codes, released-order component demand and loop checks on BOMs.
+> - P2.7: sales margin report by item, customer or invoice (dispatch cost pro rata, credit notes and returns netted, uncosted revenue separate).
+> - P2.8: financial ratios (liquidity, leverage, profitability, efficiency) from the ledger; n/a where a denominator is zero.
+> - P2.9: accruals — journal vouchers with an auto-reversal date; due reversals posted from Finance → Accruals by a person with reversal rights.
+> - P2.10: asset physical verification — count sheets per branch/location, found/not-found with condition, frozen on completion; no posting.
+> - P2.11: PF ECR / ESI return files from approved payroll via company-mapped components; missing UAN/IP listed as exceptions.
+> - P2.12: supplier statement reconciliation — bill-number and amount matching, explained difference, manual matching, frozen on completion.
+> - P2.13: standard costing — BOM/routing roll-up with cost basis per line, manual standards, release by a second person, purchase price and production variance report.
 
 ### How to read the status labels
 
@@ -484,7 +491,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 
 | Baseline menu | Existing path / label | Status | Evidence | Missing / required work | Priority |
 |---|---|---|---|---|---|
-| Product costing: standard / actual | Production order costing | PARTIAL | Production orders post actual material cost | Standard cost, labour/overhead absorption, cost roll-up, variance | P2 |
+| Product costing: standard / actual | Production order costing | IMPLEMENTED (P2.13) | Production orders post actual cost; standard cost roll-up (BOM + routing + overhead), release by a second person, variance report | Labour/overhead absorption postings at standard (standards are benchmarks only) | P2 |
 | Budget setup, revision, approval, BvA | FI/CO → Budgets | EXISTING & VERIFIED | T budget tests; E2E budgets.spec | — | — |
 | Tax codes, GST, I/O review, TDS, reconciliation | TAX menus, GST returns & 2B | EXISTING & VERIFIED | T `TaxReportTests`, `TdsTests`; E2E tax.spec | GST returns & 2B page has no E2E | — |
 | P&L, balance sheet, cash flow, trial balance | RPT menus | EXISTING & VERIFIED | E2E accounting, year-end | — | — |
@@ -704,7 +711,7 @@ These are not counted as defects.
 16. Production / maintenance material reservation.
 17. Genealogy report.
 18. Yield / WIP reports.
-19. Standard cost roll-up and variance.
+19. Standard cost roll-up and variance. — done (P2.13)
 20. Accruals with auto-reversal.
 21. Financial ratios.
 22. Asset physical verification.

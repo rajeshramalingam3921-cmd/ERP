@@ -33,6 +33,11 @@ public class Journal : Entity, IBranchDocument
     public Guid? PostedBy { get; set; }
     public DateTimeOffset? PostedAt { get; set; }
     public string? RejectionReason { get; set; }
+    /// <summary>
+    /// Accrual: the date this manual journal is to be reversed. Set on the draft; once posted it is fixed (database guard). The reversal is posted
+    /// by an accountant's "run due reversals" action, never silently in the background.
+    /// </summary>
+    public DateOnly? AutoReverseOn { get; set; }
     /// <summary>Optimistic concurrency token (PostgreSQL xmin).</summary>
     public uint Version { get; set; }
     public List<JournalLine> Lines { get; set; } = [];

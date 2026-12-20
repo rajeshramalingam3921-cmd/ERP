@@ -205,3 +205,31 @@ public class PayrollController(PayrollService svc, Rajex.Infrastructure.Document
              .Append(["", "", "", "Reimbursements", r.Reimbursements]).Append(["", "", "", "Net pay", r.Net]).Append(["", "", "", "Employer contributions", r.EmployerContributions]));
     }
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}")]
+public class StatutoryReturnsController(StatutoryReturnService svc) : PurchasingControllerBase
+{
+    [HttpGet("statutory-return-settings")]
+    public Task<StatutoryReturnSettingsView> Settings(Guid companyId, CancellationToken ct) => svc.SettingsAsync(Actor, ct);
+    [HttpPut("statutory-return-settings")]
+    public Task<StatutoryReturnSettingsView> SaveSettings(Guid companyId, StatutoryReturnSettingsInput b, CancellationToken ct) => svc.SaveSettingsAsync(Actor, b, ct);
+
+    /// <summary>PF ECR preview (JSON) or, with format=txt, the upload file.</summary>
+    [HttpGet("payroll-runs/{id:guid}/pf-ecr")]
+    public async Task<IActionResult> Ecr(Guid companyId, Guid id, [FromQuery] string? format, CancellationToken ct)
+    {
+        if (!string.Equals(format, "txt", StringComparison.OrdinalIgnoreCase)) return Ok(await svc.EcrAsync(Actor, id, ct));
+        var (bytes, name) = await svc.EcrFileAsync(Actor, id, ct);
+        return File(bytes, "text/plain; charset=utf-8", name);
+    }
+
+    /// <summary>ESI contribution preview (JSON) or, with format=csv, the upload file.</summary>
+    [HttpGet("payroll-runs/{id:guid}/esi-return")]
+    public async Task<IActionResult> Esi(Guid companyId, Guid id, [FromQuery] string? format, CancellationToken ct)
+    {
+        if (!string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase)) return Ok(await svc.EsiAsync(Actor, id, ct));
+        var (bytes, name) = await svc.EsiFileAsync(Actor, id, ct);
+        return File(bytes, "text/csv; charset=utf-8", name);
+    }
+}

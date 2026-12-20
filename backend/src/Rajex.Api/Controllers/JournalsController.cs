@@ -61,8 +61,19 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
     [HttpPost("{id:guid}/reverse")]
     public async Task<JournalView> Reverse(Guid companyId, Guid id, ReverseBody b, CancellationToken ct) => await ViewAsync(await journals.ReverseAsync(Actor, id, b.ReversalDate, b.Reason, ct), ct);
 
+    /// <summary>Accruals: posted journals marked to reverse, with those due on or before <paramref name="asOf"/> (default today) flagged.</summary>
+    [HttpGet("auto-reversals")]
+    public Task<IReadOnlyList<AutoReversalRow>> AutoReversals(Guid companyId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
+        journals.PendingAutoReversalsAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+
+    /// <summary>Posts the reversal of every accrual due on or before the given date (default today), each dated on its own reversal date.</summary>
+    [HttpPost("auto-reversals/run")]
+    public Task<AutoReversalRun> RunAutoReversals(Guid companyId, AutoReversalRunBody b, CancellationToken ct) =>
+        journals.RunAutoReversalsAsync(Actor, b.AsOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+
     private static JournalInput Map(JournalBody b) => new(b.BranchId, b.JournalDate, b.Narration, b.Reference, b.Type,
-        b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId, l.InternalOrderId)).ToList());
+        b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId, l.InternalOrderId)).ToList(),
+        b.AutoReverseOn);
 
     private async Task<JournalView> ViewAsync(Journal j, CancellationToken ct)
     {
@@ -81,6 +92,6 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
             j.SubmittedBy, j.SubmittedAt, j.ApprovedBy, N(j.ApprovedBy), j.ApprovedAt, j.PostedBy, N(j.PostedBy), j.PostedAt,
             j.Lines.OrderBy(l => l.LineNo).Select(l => new JournalLineView(l.Id, l.LineNo, l.AccountId, accounts[l.AccountId].Code, accounts[l.AccountId].Name,
                 l.CostCentreId, l.Debit, l.Credit, l.Description, l.PartyType, l.PartyId,
-                l.PartyId is { } pid ? parties.GetValueOrDefault(pid) : null, l.InternalOrderId)).ToList());
+                l.PartyId is { } pid ? parties.GetValueOrDefault(pid) : null, l.InternalOrderId)).ToList(), j.AutoReverseOn);
     }
 }

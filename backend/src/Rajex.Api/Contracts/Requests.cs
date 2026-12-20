@@ -52,7 +52,7 @@ public record FinancialYearBody(DateOnly StartDate, DateOnly EndDate);
 public record JournalLineBody(Guid AccountId, [Range(0, 9_999_999_999_999.99)] decimal Debit, [Range(0, 9_999_999_999_999.99)] decimal Credit,
     [MaxLength(500)] string? Description, Guid? CostCentreId, Rajex.Domain.Purchasing.PartyType? PartyType = null, Guid? PartyId = null, Guid? InternalOrderId = null);
 public record JournalBody(Guid BranchId, DateOnly JournalDate, [Required, MaxLength(1000)] string Narration, [MaxLength(200)] string? Reference,
-    JournalType Type, [Required, MinLength(2), MaxLength(500)] List<JournalLineBody> Lines);
+    JournalType Type, [Required, MinLength(2), MaxLength(500)] List<JournalLineBody> Lines, DateOnly? AutoReverseOn = null);
 public record ReasonBody([Required, MaxLength(500)] string Reason);
 public record ReverseBody(DateOnly ReversalDate, [Required, MaxLength(500)] string Reason);
 
@@ -62,3 +62,5 @@ public record AddUserBody([Required, EmailAddress, MaxLength(254)] string Email,
 public record SetRolesBody([Required, MinLength(1)] List<RoleGrantBody> Roles);
 public record RoleBody([Required, MaxLength(100)] string Name, [MaxLength(500)] string? Description, [Range(0, 9_999_999_999_999.99)] decimal? ApprovalLimit,
     [Required] List<string> Permissions);
+
+public record AutoReversalRunBody(DateOnly? AsOf);

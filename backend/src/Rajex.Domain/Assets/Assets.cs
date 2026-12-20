@@ -177,3 +177,48 @@ public class AssetBookEntry
     public Guid SourceId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+public enum AssetVerificationStatus { Open, Completed, Cancelled }
+public enum AssetVerificationResult { Pending, Found, NotFound }
+public enum AssetCondition { Good, Damaged, Idle, Obsolete }
+
+/// <summary>
+/// Physical verification of fixed assets: a count sheet of the capitalised assets of a branch (optionally one location), snapshotting where
+/// each asset should be, who holds it and its book value. Results are recorded line by line; completing it freezes the sheet. Nothing is
+/// posted: discrepancies are followed up through the normal asset transactions (transfer, impairment, disposal), each with its own approval.
+/// </summary>
+public class AssetVerification : Entity, IBranchDocument
+{
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Number { get; set; } = "";
+    public DateOnly VerificationDate { get; set; }
+    /// <summary>Only assets recorded at this location (null = the whole branch).</summary>
+    public string? Location { get; set; }
+    public string? Notes { get; set; }
+    public AssetVerificationStatus Status { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public Guid? CompletedBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public Guid? CancelledBy { get; set; }
+    public string? CancelReason { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public List<AssetVerificationLine> Lines { get; set; } = [];
+}
+
+public class AssetVerificationLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid VerificationId { get; set; }
+    public int LineNo { get; set; }
+    public Guid AssetId { get; set; }
+    public string? ExpectedLocation { get; set; }
+    public Guid? ExpectedCustodianId { get; set; }
+    public decimal NetBookValue { get; set; }
+    public AssetVerificationResult Result { get; set; }
+    public AssetCondition? Condition { get; set; }
+    public string? FoundLocation { get; set; }
+    public string? Remarks { get; set; }
+    public Guid? CheckedBy { get; set; }
+    public DateTimeOffset? CheckedAt { get; set; }
+}
