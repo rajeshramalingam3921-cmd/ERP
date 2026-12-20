@@ -117,6 +117,13 @@ public static class DependencyInjection
         services.AddScoped<GlClearingService>();
         services.AddScoped<Services.Inventory.MaterialReservationService>();
         services.AddScoped<Services.Purchasing.RfqService>();
+        services.AddScoped<Services.Ehs.EhsSupport>();
+        services.AddScoped<Services.Ehs.EhsActionService>();
+        services.AddScoped<Services.Ehs.EhsIncidentService>();
+        services.AddScoped<Services.Ehs.EhsPermitService>();
+        services.AddScoped<Services.Ehs.EhsInspectionService>();
+        services.AddScoped<Services.Ehs.EhsEnvironmentService>();
+        services.AddScoped<Services.Ehs.EhsReportService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Quality.QualityService>();
         services.AddScoped<Services.Maintenance.MaintenanceService>();

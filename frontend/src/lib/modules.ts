@@ -167,6 +167,20 @@ export const MODULES: ErpModule[] = [
       { href: "maintenance-orders", label: "Maintenance work orders", icon: "≡", perm: "maintenance.view", keywords: "breakdown notification repair corrective" },
     ],
     planned: [{ label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
+  { code: "EHS", name: "Environment, Health & Safety", icon: "⛑", summary: "Incidents, permits to work, safety inspections and environmental monitoring.",
+    items: [
+      { href: "ehs", label: "EHS overview", icon: "◧", perm: "ehs.view", keywords: "ltifr lost time injury frequency safety kpi" },
+      { href: "ehs/incidents", label: "Incidents", icon: "⚠", perm: "ehs.view", keywords: "accident injury near miss spill fire investigation root cause" },
+      { href: "ehs/actions", label: "EHS actions", icon: "✓", perm: "ehs.view", keywords: "corrective action capa overdue" },
+      { href: "ehs/permits", label: "Permits to work", icon: "⚿", perm: "ehs.view", keywords: "ptw hot work confined space height electrical isolation" },
+      { href: "ehs/inspections", label: "Safety inspections", icon: "☑", perm: "ehs.view", keywords: "checklist audit walk-through fire safety" },
+      { href: "ehs/environment", label: "Environmental monitoring", icon: "♲", perm: "ehs.view", keywords: "emission effluent etp stack noise waste energy readings exceedance pollution" },
+    ],
+    planned: [
+      { label: "PPE issue register" },
+      { label: "Safety training records" },
+      { label: "Sensor-based environmental readings", note: "only from connected meters, never simulated" },
+    ] },
   { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.",
     items: [
       { href: "supply-chain", label: "Demand planning", icon: "⇶", perm: "inventory.view", keywords: "forecast safety stock reorder point" },
@@ -267,7 +281,7 @@ export function allowed(perm: Perm | undefined, has: (p: string) => boolean): bo
 }
 
 /** Catalogue modules that a company can switch off, mapped to the switch code the API enforces. Others are always on. */
-export const SWITCH_OF: Record<string, string> = { PP: "PP", MES: "PP", QM: "QM", PM: "PM", PLM: "PLM", SCM: "SCM", PS: "PS", TM: "TM", CRM: "CRM" };
+export const SWITCH_OF: Record<string, string> = { PP: "PP", MES: "PP", QM: "QM", PM: "PM", PLM: "PLM", SCM: "SCM", PS: "PS", TM: "TM", CRM: "CRM", EHS: "EHS" };
 
 /** Parses the company's comma-separated list of switched-off modules. */
 export const disabledSet = (stored: string | null | undefined) => new Set((stored ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean));

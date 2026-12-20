@@ -662,7 +662,7 @@ These are not counted as defects.
 | CRM | Leads, service tickets, service contracts | OPTIONAL — built, E2E enterprise-p5 |
 | Project management | Projects & costing | OPTIONAL — built, E2E |
 | PLM | Engineering changes, BOM versions | OPTIONAL — built, E2E |
-| EHS | Absent | OPTIONAL — needs approval |
+| EHS | Incidents, actions, permits to work, safety inspections, environmental monitoring (manual readings) | OPTIONAL — approved and built (2026-12-20), E2E `ehs.spec.ts` |
 | Document management | Attachments on documents only | OPTIONAL — needs approval |
 | Logistics / transport | Shipments, carriers | OPTIONAL — built, E2E |
 
@@ -759,7 +759,7 @@ These are not counted as defects.
 | P1-d | Maintenance spare issue: issue stock against the WO (stock movement + journal to maintenance expense / cost centre); `PartsCost` becomes the computed value. | PM, IM, FI |
 | P1-e | Production order hold / resume / reschedule with reason and audit. Held orders block confirmations and issues. | PP, MES |
 | P2 | In order of business value: deploy health wait, cash book, payment proposal, dunning, PO amendment, pick / pack, backflush, multi-level MRP, reports (margin, rejection, genealogy, ratios), accruals, asset verification, PF/ESI files, standard costing. | various |
-| P3 | Optional and enhancement items. Optional modules (EHS, document management) only after approval. | — |
+| P3 | Optional and enhancement items. Optional modules (EHS, document management) only after approval. EHS approved and built 2026-12-20; document management still awaits approval. | — |
 
 ## 9. Acceptance test plan (Report G)
 
