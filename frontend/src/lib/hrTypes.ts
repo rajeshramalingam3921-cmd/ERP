@@ -213,3 +213,20 @@ export type PayslipEmailStatus = {
   runId: string; runStatus: PayrollRunStatus; channelConfigured: boolean; channelName: string; notQueued: number; noAddress: number; queued: number; sent: number; failed: number;
   rows: { employeeId: string; employeeCode: string; employeeName: string; state: PayslipEmailState; address: string | null; queuedAt: string | null; sentAt: string | null; attempts: number; lastError: string | null }[];
 };
+
+export type StatutoryReturnSettings = {
+  epfWageComponentIds: string[]; epfEmployeeComponentId: string | null; epsComponentId: string | null; epfEmployerComponentId: string | null;
+  pensionWageCeiling: number | null; esiWageComponentIds: string[]; esiEmployeeComponentId: string | null; esiEmployerComponentId: string | null;
+  pfConfigured: boolean; esiConfigured: boolean;
+};
+export type ReturnException = { employeeCode: string; employeeName: string; code: string; message: string };
+export type EcrRow = {
+  employeeId: string; employeeCode: string; uan: string; name: string; grossWages: number; epfWages: number; epsWages: number; edliWages: number;
+  epfContribution: number; epsContribution: number; epfEpsDifference: number; ncpDays: number; refundOfAdvances: number;
+};
+export type EcrReturn = { month: string; rows: EcrRow[]; exceptions: ReturnException[]; totalEpfWages: number; totalEpfContribution: number;
+  totalEpsContribution: number; totalEpfEpsDifference: number; fileName: string };
+export type EsiRow = { employeeId: string; employeeCode: string; ipNumber: string; name: string; days: number; wages: number; reasonCode: string | null;
+  lastWorkingDay: string | null; employeeContribution: number; employerContribution: number };
+export type EsiReturn = { month: string; rows: EsiRow[]; exceptions: ReturnException[]; totalWages: number; totalEmployeeContribution: number;
+  totalEmployerContribution: number; fileName: string };

@@ -6065,6 +6065,102 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Hr.StatutoryReturnSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("EpfEmployeeComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("epf_employee_component_id");
+
+                    b.Property<Guid?>("EpfEmployerComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("epf_employer_component_id");
+
+                    b.Property<List<Guid>>("EpfWageComponentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("epf_wage_component_ids");
+
+                    b.Property<Guid?>("EpsComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eps_component_id");
+
+                    b.Property<Guid?>("EsiEmployeeComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("esi_employee_component_id");
+
+                    b.Property<Guid?>("EsiEmployerComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("esi_employer_component_id");
+
+                    b.Property<List<Guid>>("EsiWageComponentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("esi_wage_component_ids");
+
+                    b.Property<decimal?>("PensionWageCeiling")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("pension_wage_ceiling");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_statutory_return_settings");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_statutory_return_settings_company_id");
+
+                    b.HasIndex("EpfEmployeeComponentId")
+                        .HasDatabaseName("ix_statutory_return_settings_epf_employee_component_id");
+
+                    b.HasIndex("EpfEmployerComponentId")
+                        .HasDatabaseName("ix_statutory_return_settings_epf_employer_component_id");
+
+                    b.HasIndex("EpsComponentId")
+                        .HasDatabaseName("ix_statutory_return_settings_eps_component_id");
+
+                    b.HasIndex("EsiEmployeeComponentId")
+                        .HasDatabaseName("ix_statutory_return_settings_esi_employee_component_id");
+
+                    b.HasIndex("EsiEmployerComponentId")
+                        .HasDatabaseName("ix_statutory_return_settings_esi_employer_component_id");
+
+                    b.ToTable("statutory_return_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_statutory_return_settings", "pension_wage_ceiling IS NULL OR pension_wage_ceiling > 0");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Hr.Timesheet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -20006,6 +20102,46 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shift_assignments_shifts_shift_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Hr.StatutoryReturnSettings", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_statutory_return_settings_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("EpfEmployeeComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_statutory_return_settings_pay_components_epf_employee_compo");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("EpfEmployerComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_statutory_return_settings_pay_components_epf_employer_compo");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("EpsComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_statutory_return_settings_pay_components_eps_component_id");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("EsiEmployeeComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_statutory_return_settings_pay_components_esi_employee_compo");
+
+                    b.HasOne("Rajex.Domain.Hr.PayComponent", null)
+                        .WithMany()
+                        .HasForeignKey("EsiEmployerComponentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_statutory_return_settings_pay_components_esi_employer_compo");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Hr.Timesheet", b =>

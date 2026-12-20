@@ -136,6 +136,7 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<EmployeeAdvance> EmployeeAdvances => Set<EmployeeAdvance>();
     public DbSet<Reimbursement> Reimbursements => Set<Reimbursement>();
     public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<StatutoryReturnSettings> StatutoryReturnSettings => Set<StatutoryReturnSettings>();
     public DbSet<Payslip> Payslips => Set<Payslip>();
     public DbSet<PayslipLine> PayslipLines => Set<PayslipLine>();
     public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
@@ -1192,6 +1193,17 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.DecisionNote).HasMaxLength(500);
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_reimbursements", "amount > 0 AND (payroll_run_id IS NULL OR status = 'Approved')"));
+        });
+        m.Entity<StatutoryReturnSettings>(e =>
+        {
+            e.HasIndex(x => x.CompanyId).IsUnique();
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            foreach (var fk in new[] { nameof(Rajex.Domain.Hr.StatutoryReturnSettings.EpfEmployeeComponentId), nameof(Rajex.Domain.Hr.StatutoryReturnSettings.EpsComponentId),
+                         nameof(Rajex.Domain.Hr.StatutoryReturnSettings.EpfEmployerComponentId), nameof(Rajex.Domain.Hr.StatutoryReturnSettings.EsiEmployeeComponentId),
+                         nameof(Rajex.Domain.Hr.StatutoryReturnSettings.EsiEmployerComponentId) })
+                e.HasOne<PayComponent>().WithMany().HasForeignKey(fk).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_statutory_return_settings", "pension_wage_ceiling IS NULL OR pension_wage_ceiling > 0"));
         });
         m.Entity<PayrollRun>(e =>
         {

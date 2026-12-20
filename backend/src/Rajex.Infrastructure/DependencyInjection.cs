@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Hr.AttendanceService>();
         services.AddScoped<Services.Hr.SalaryService>();
         services.AddScoped<Services.Hr.PayrollService>();
+        services.AddScoped<Services.Hr.StatutoryReturnService>();
         services.AddScoped<Services.Hr.ProvisionService>();
         services.AddScoped<Services.Hr.SettlementService>();
         services.AddScoped<Services.Hr.PayrollDistributionService>();

@@ -172,6 +172,7 @@ export const MODULES: ErpModule[] = [
       { href: "employees", label: "Employees", icon: "☻", perm: "hr.view", keywords: "staff departments designations" },
       { href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" },
       { href: "payroll", label: "Payroll", icon: "₹", perm: "payroll.view", keywords: "salary payslip" },
+      { href: "statutory-returns", label: "PF / ESI returns", icon: "⇪", perm: "payroll.view", keywords: "pf ecr epfo esi esic challan statutory return uan" },
       { href: "provisions", label: "Provisions", icon: "Σ", perm: "payroll.view", keywords: "gratuity bonus leave encashment" },
       { href: "final-settlements", label: "Full & final", icon: "⇥", perm: "payroll.view" },
       { href: "shifts", label: "Shifts & roster", icon: "◷", perm: "hr.view", keywords: "shift roster rota night" },

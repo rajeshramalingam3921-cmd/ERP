@@ -24,6 +24,7 @@
 > - P2.8: financial ratios (liquidity, leverage, profitability, efficiency) from the ledger; n/a where a denominator is zero.
 > - P2.9: accruals — journal vouchers with an auto-reversal date; due reversals posted from Finance → Accruals by a person with reversal rights.
 > - P2.10: asset physical verification — count sheets per branch/location, found/not-found with condition, frozen on completion; no posting.
+> - P2.11: PF ECR / ESI return files from approved payroll via company-mapped components; missing UAN/IP listed as exceptions.
 
 ### How to read the status labels
 

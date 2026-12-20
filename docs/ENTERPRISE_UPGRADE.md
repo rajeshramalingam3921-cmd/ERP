@@ -480,6 +480,18 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `20261220071427_P2AssetVerification`: two new tables, indexes, check constraints and guard triggers. Rollback: `Down` drops the triggers, functions and both tables (verification history is lost; assets and the ledger are untouched). Verified up → down → up on a scratch database.
 - **Tests**: `AssetVerificationTests` (location filter, draft asset excluded, snapshot book value, idempotent create, one open sheet per branch, condition required, completion blocked while assets are unchecked, summary, permissions, frozen after completion, nothing posted, cancel with reason); E2E `asset-verification.spec.ts`.
 
+### P2.11 PF ECR and ESI return files (Implemented)
+- **Mapping, not rates**: `GET/PUT statutory-return-settings` (view `payroll.view`, save `payroll.manage`, audited) maps the company's own pay components — PF wage earnings, employee PF deduction, pension (EPS) and employer PF contributions, a pension/EDLI wage ceiling entered by the company (blank = none), ESI wage earnings (none = gross), employee and employer ESI. Component kinds are checked. No statutory rate or ceiling is built in.
+- `GET payroll-runs/{id}/pf-ecr` (preview) and `?format=txt` (file); `GET payroll-runs/{id}/esi-return` and `?format=csv`. Only from an **approved** run; figures come from the run's frozen payslip lines.
+- ECR: one line per member with an employee PF deduction this month, fields `UAN, name, gross, EPF wages, EPS wages, EDLI wages, EPF contribution, EPS contribution, EPF−EPS difference, NCP days (loss-of-pay days), refund of advances (0)` joined by `#~#`, whole rupees. EPS wages are zero when there is no pension contribution.
+- ESI: employees with an ESI deduction or employer contribution; columns IP number, name, days (payable days), total monthly wages, reason code (blank), last working day (if the employee exited in the month).
+- Employees with a missing or malformed UAN (12 digits) or IP number (10 digits) are **listed as exceptions and left out**, never sent blank; zero-day ESI rows are flagged to add a reason code on the portal. Names are stripped of separator characters.
+- Files carry statutory IDs, so they need `hr.personal` as well as `payroll.view`; branch scope applies; each download is audited (`payroll.pf_ecr_exported`, `payroll.esi_return_exported`). Nothing is uploaded to EPFO/ESIC from the system — the user uploads the file.
+- **Known limits**: the ECR layout follows the published ECR text format; check it against the portal's current specification before first use. Arrears, international workers and the ESI reason-code list are not handled.
+- **UI**: HR → **PF / ESI returns** (mapping, month, previews with exceptions, downloads).
+- **Migration** `20261220072526_P2StatutoryReturns`: `statutory_return_settings` (one row per company). Rollback: `Down` drops the table (mapping only). Verified up → down → up on a scratch database.
+- **Tests**: `StatutoryReturnTests` (kind validation, draft run refused, permissions incl. hr.personal, pension ceiling, missing UAN/IP exceptions, eligibility limit respected via payslips, exact ECR line, ESI CSV, audit); E2E `statutory-returns.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).
