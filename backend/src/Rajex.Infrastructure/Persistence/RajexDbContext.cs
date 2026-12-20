@@ -150,6 +150,8 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
     public DbSet<AssetTransaction> AssetTransactions => Set<AssetTransaction>();
     public DbSet<DepreciationRun> DepreciationRuns => Set<DepreciationRun>();
+    public DbSet<AssetVerification> AssetVerifications => Set<AssetVerification>();
+    public DbSet<AssetVerificationLine> AssetVerificationLines => Set<AssetVerificationLine>();
     public DbSet<DepreciationLine> DepreciationLines => Set<DepreciationLine>();
     public DbSet<AssetBookEntry> AssetBookEntries => Set<AssetBookEntry>();
 
@@ -1324,6 +1326,39 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_asset_transactions",
                 "amount >= 0 AND opening_accumulated >= 0 AND opening_months_depreciated >= 0 AND ((status = 'Posted') = (decided_at IS NOT NULL) OR status IN ('Rejected', 'Cancelled'))"));
+        });
+        m.Entity<AssetVerification>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // One open count sheet per branch at a time, so two sheets never compete for the same assets.
+            e.HasIndex(x => x.BranchId).IsUnique().HasFilter("status = 'Open'").HasDatabaseName("ux_asset_verifications_open");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Location).HasMaxLength(200);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.VerificationId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_asset_verifications",
+                "(status <> 'Completed' OR (completed_at IS NOT NULL AND completed_by IS NOT NULL)) AND (status <> 'Cancelled' OR cancelled_at IS NOT NULL)"));
+        });
+        m.Entity<AssetVerificationLine>(e =>
+        {
+            e.HasIndex(x => new { x.VerificationId, x.LineNo }).IsUnique();
+            e.HasIndex(x => new { x.VerificationId, x.AssetId }).IsUnique();
+            e.HasIndex(x => x.AssetId);
+            e.HasOne<FixedAsset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.ExpectedLocation).HasMaxLength(200);
+            e.Property(x => x.FoundLocation).HasMaxLength(200);
+            e.Property(x => x.Remarks).HasMaxLength(500);
+            e.Property(x => x.NetBookValue).HasPrecision(18, 2);
+            e.Property(x => x.Result).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Condition).HasConversion<string>().HasMaxLength(20);
+            e.ToTable(t => t.HasCheckConstraint("ck_asset_verification_lines",
+                "(result = 'Pending') = (checked_at IS NULL) AND (result = 'Found') = (condition IS NOT NULL)"));
         });
         m.Entity<DepreciationRun>(e =>
         {

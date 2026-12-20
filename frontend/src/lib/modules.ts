@@ -43,6 +43,7 @@ export const MODULES: ErpModule[] = [
       { href: "contra-vouchers", label: "Contra vouchers", icon: "⇆", perm: ["payments.create", "payments.approve", "bank.view"], keywords: "cash bank transfer" },
       { href: "currencies", label: "Multi-currency & Forex", icon: "¤", perm: "company.view", keywords: "fx exchange rate" },
       { href: "assets", label: "Assets", icon: "⌂", perm: "assets.view", keywords: "fixed asset register fa" },
+      { href: "asset-verifications", label: "Asset verification", icon: "✓", perm: "assets.view", keywords: "physical verification count tagging audit missing assets" },
       { href: "depreciation", label: "Depreciation", icon: "↘", perm: "assets.view" },
       { href: "reports/assets", label: "Asset reports", icon: "☰", perm: "assets.view" },
     ],

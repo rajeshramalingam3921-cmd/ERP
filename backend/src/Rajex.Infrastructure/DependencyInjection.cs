@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Hr.PayrollDistributionService>();
         services.AddScoped<Documents.SettlementPdfService>();
         services.AddScoped<Services.Assets.AssetService>();
+        services.AddScoped<Services.Assets.AssetVerificationService>();
         services.AddScoped<Services.Assets.DepreciationService>();
         // Default: no provider. A real adapter (registered GSP or direct API) replaces this registration; nothing is simulated.
         services.TryAddSingleton<Services.Tax.IGstPortalProvider, Services.Tax.UnconfiguredGstPortalProvider>();

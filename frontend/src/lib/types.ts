@@ -530,3 +530,22 @@ export interface AutoReversalRun {
   reversed: { journalId: string; number: string | null; reversalId: string; reversalNumber: string | null; reversalDate: string }[];
   failed: { journalId: string; number: string | null; autoReverseOn: string; code: string; message: string }[];
 }
+
+export type AssetVerificationStatus = "Open" | "Completed" | "Cancelled";
+export type AssetVerificationResult = "Pending" | "Found" | "NotFound";
+export type AssetCondition = "Good" | "Damaged" | "Idle" | "Obsolete";
+export interface AssetVerificationLine {
+  id: string; lineNo: number; assetId: string; assetCode: string; assetName: string; serialNumber: string | null; expectedLocation: string | null;
+  expectedCustodianName: string | null; netBookValue: number; result: AssetVerificationResult; condition: AssetCondition | null; foundLocation: string | null;
+  remarks: string | null; checkedAt: string | null; locationMismatch: boolean;
+}
+export interface AssetVerification {
+  id: string; number: string; branchId: string; branchName: string; verificationDate: string; location: string | null; notes: string | null;
+  status: AssetVerificationStatus; createdAt: string; completedAt: string | null; cancelledAt: string | null; cancelReason: string | null;
+  summary: { total: number; pending: number; found: number; notFound: number; notGood: number; locationMismatch: number; notFoundNetBookValue: number };
+  lines: AssetVerificationLine[];
+}
+export interface AssetVerificationRow {
+  id: string; number: string; branchId: string; branchName: string; verificationDate: string; location: string | null; status: AssetVerificationStatus;
+  total: number; pending: number; notFound: number;
+}

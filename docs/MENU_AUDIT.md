@@ -23,6 +23,7 @@
 > - P2.7: sales margin report by item, customer or invoice (dispatch cost pro rata, credit notes and returns netted, uncosted revenue separate).
 > - P2.8: financial ratios (liquidity, leverage, profitability, efficiency) from the ledger; n/a where a denominator is zero.
 > - P2.9: accruals — journal vouchers with an auto-reversal date; due reversals posted from Finance → Accruals by a person with reversal rights.
+> - P2.10: asset physical verification — count sheets per branch/location, found/not-found with condition, frozen on completion; no posting.
 
 ### How to read the status labels
 

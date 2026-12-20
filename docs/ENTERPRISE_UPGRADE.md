@@ -470,6 +470,16 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `20261220070520_P2Accruals`: nullable `journals.auto_reverse_on`, partial index on pending accruals, check constraint and guard trigger. Rollback: `Down` drops the trigger, function, constraint, index and column (accrual dates are lost; posted journals and reversals are untouched). Verified up → down → up on a scratch database.
 - **Tests**: `AccrualTests` (date and type validation, due vs scheduled, closed period fails only that accrual, reversal dated on the accrual date, reopen and re-run, idempotent re-run, liability back to zero, permissions, future `asOf`); E2E `accruals.spec.ts`.
 
+### P2.10 Asset physical verification (Implemented)
+- `asset-verifications` (view: `assets.view`; create, record, complete, cancel: `assets.manage`; branch scope applied). Creating a count sheet snapshots the branch's **capitalised** assets — optionally only those at one location (case-insensitive) — with expected location, custodian and net book value. Draft and disposed assets are not listed. Idempotency-Key supported; one open sheet per branch (`ux_asset_verifications_open`, plus a branch row lock); up to 5,000 assets per sheet.
+- `PUT {id}/results` records Found (condition Good / Damaged / Idle / Obsolete required; found location defaults to the expected one), Not found, or back to "to check", with remarks; who and when are stored. `POST {id}/complete` requires every asset checked; `POST {id}/cancel` requires a reason.
+- Summary: not found (with book value), not in good condition, found at a different location.
+- **No ledger posting.** A missing, damaged or moved asset is followed up with a transfer, impairment or disposal on the asset itself, which keeps its own maker–checker approval. The sheet links to each asset.
+- A completed or cancelled sheet is frozen and sheets are never deleted; lines cannot be deleted or re-pointed (guards `rajex_guard_asset_verification`, `rajex_guard_asset_verification_line`). Creation, completion and cancellation are audited.
+- **UI**: Finance → **Asset verification** (start a sheet, list) and the sheet page (record results, summary, complete, cancel).
+- **Migration** `20261220071427_P2AssetVerification`: two new tables, indexes, check constraints and guard triggers. Rollback: `Down` drops the triggers, functions and both tables (verification history is lost; assets and the ledger are untouched). Verified up → down → up on a scratch database.
+- **Tests**: `AssetVerificationTests` (location filter, draft asset excluded, snapshot book value, idempotent create, one open sheet per branch, condition required, completion blocked while assets are unchecked, summary, permissions, frozen after completion, nothing posted, cancel with reason); E2E `asset-verification.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

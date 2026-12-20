@@ -122,3 +122,30 @@ public class DepreciationController(DepreciationService svc) : PurchasingControl
              .Append(["", "TOTAL", "", null, null, null, null, null, r.Depreciation, null, ""]));
     }
 }
+
+[ApiController, Authorize, CompanyAccess]
+[Route("api/v1/companies/{companyId:guid}/asset-verifications")]
+public class AssetVerificationsController(AssetVerificationService svc) : PurchasingControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<AssetVerificationListRow>> List(Guid companyId, [FromQuery] AssetVerificationStatus? status, CancellationToken ct) =>
+        svc.ListAsync(Actor, status, ct);
+
+    [HttpGet("{id:guid}")] public Task<AssetVerificationView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
+
+    [HttpPost]
+    public async Task<ActionResult<AssetVerificationView>> Create(Guid companyId, AssetVerificationInput b,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
+    {
+        var (v, replayed) = await svc.CreateAsync(Actor, b, Key(idempotencyKey), ct);
+        return Created(nameof(Get), companyId, v.Id, v, replayed);
+    }
+
+    [HttpPut("{id:guid}/results")]
+    public Task<AssetVerificationView> Record(Guid companyId, Guid id, AssetVerificationResultsBody b, CancellationToken ct) => svc.RecordAsync(Actor, id, b, ct);
+
+    [HttpPost("{id:guid}/complete")] public Task<AssetVerificationView> Complete(Guid companyId, Guid id, CancellationToken ct) => svc.CompleteAsync(Actor, id, ct);
+
+    [HttpPost("{id:guid}/cancel")]
+    public Task<AssetVerificationView> Cancel(Guid companyId, Guid id, AssetVerificationCancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);
+}
