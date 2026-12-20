@@ -21,13 +21,15 @@ test("numbered module menu, report centre and module overviews show real (empty)
   await page.getByRole("button", { name: "Create company" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
-  // Modules are numbered 01–17 with numbered sections; sections that are not built are marked Planned and are not links.
+  // Modules are numbered 01–18 with numbered sections; sections that are not built are marked Planned and are not links.
   const nav = sidebar(page);
   await expect(nav.getByRole("button", { name: /Executive Dashboard/ })).toBeVisible();
   await expect(nav.getByRole("button", { name: /Administration/ })).toBeVisible();
+  await expect(nav.getByRole("button", { name: /Document Management/ })).toBeVisible();
   await expect(nav.getByText("General Ledger (GL)")).toBeVisible();
-  await expect(nav.locator(".nav-sub-title", { hasText: "Capacity Planning" })).toContainText("Planned");
-  await expect(nav.getByRole("link", { name: "Capacity Planning" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Capacity & scheduling" })).toBeVisible();
+  await expect(nav.locator(".nav-sub-title", { hasText: "Maintenance Requests" })).toContainText("Planned");
+  await expect(nav.getByRole("link", { name: "Maintenance Requests" })).toHaveCount(0);
 
   // Finance overview: KPI cards from the ledger, zero for empty books, and the period-close checklist.
   await nav.getByRole("link", { name: "Finance overview" }).click();
