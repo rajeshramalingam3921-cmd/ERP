@@ -89,6 +89,7 @@ export const MODULES: ErpModule[] = [
       { href: "deliveries", label: "Deliveries", icon: "⇱", perm: "sales.view", keywords: "delivery challan dispatch" },
       { href: "sales-invoices", label: "Sales invoices", icon: "▢", perm: "sales.view", keywords: "tax invoice billing" },
       { href: "customer-receipts", label: "Receipts", icon: "⇲", perm: "sales.view", keywords: "customer payment collection" },
+      { href: "collections", label: "Collections and dunning", icon: "☎", perm: "sales.view", keywords: "dunning reminder overdue follow up promise to pay" },
       { href: "customer-notes", label: "Credit & debit notes", icon: "±", perm: "sales.view", keywords: "sales return" },
       { href: "customer-refunds", label: "Refunds", icon: "↩", perm: "sales.view" },
       { href: "pos", label: "Retail POS", icon: "▤", perm: ["sales.invoice", "receipts.create"], keywords: "counter billing barcode" },

@@ -16,6 +16,7 @@
 > - G6: production orders can be put on hold (with a reason), resumed and rescheduled (with a reason, audited). A held order cannot issue materials, record shop-floor confirmations or complete, enforced by the API.
 > - P2.1: cash and bank book report (day-wise receipts, payments, running balance, particulars, negative-cash warning, export).
 > - P2.2: payment proposal (due list → proposal → one approval → execution into one posted payment per supplier, exactly once).
+> - P2.3: dunning (escalating reminders with a printable letter, interval and promise-to-pay holds) and a collection follow-up log.
 
 ### How to read the status labels
 

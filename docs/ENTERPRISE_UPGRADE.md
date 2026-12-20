@@ -400,6 +400,18 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Migration** `P2PaymentProposals`: verified up → down → up on a scratch database, no pending model changes. Down drops both tables and triggers (proposal history is lost; the payments it created remain).
 - **Tests**: `PaymentProposalTests` (due list and order, permission, auto-fill, idempotency, one live proposal per bill, over-payment, edit only in draft, maker-checker, execute once per supplier, retry safety, outstanding after payment, DB guard, stale proposal pays nothing, cancel with reason frees the bills, reject back to draft); E2E `payment-proposal.spec.ts`.
 
+### P2.3 Dunning and collection follow-up (Implemented)
+- **Candidates**: `GET dunning/candidates?asOf&branchId&minDaysOverdue=1&intervalDays=7` (`sales.view`): customers with posted invoices overdue by at least the minimum days, with total overdue, oldest days, the last issued reminder and the next level. A customer is held back (with the reason shown) when reminded within the interval, when a promise to pay is not yet due, or when inactive.
+- **Levels**: 1 friendly reminder → 2 second reminder → 3 final notice, escalating from the last issued (not cancelled) reminder once the interval has passed; back to level 1 after 90 quiet days.
+- **Run**: `POST dunning/runs` (`sales.create`, `Idempotency-Key`) issues one reminder per chosen eligible customer listing the overdue invoices as of that date (a snapshot); others are returned as skipped with the reason. A retry with the same key returns the same reminders; the database allows only one issued reminder per customer per day.
+- **Reminder**: `GET dunning/notices`, `GET dunning/notices/{id}` (with the outstanding now beside the amount then); printable letter whose wording follows the level. **Nothing is emailed automatically**; the user prints or sends it. `POST dunning/notices/{id}/cancel` (`sales.approve`, reason) — a cancelled reminder does not count for escalation.
+- **Follow-up log**: `GET dunning/customers/{id}` (overdue invoices, reminders, notes) and `POST dunning/customers/{id}/notes` (`sales.create`): call, email, visit, promise to pay (date and amount required), dispute, other; optionally tied to one invoice; not in the future. A promise whose date has passed while the customer is still overdue is shown as broken.
+- **Database**: `dunning_notices`, `dunning_notice_lines`, `collection_notes` with checks (`ck_dunning_notices`, `ck_dunning_notice_lines`, `ck_collection_notes`) and guard triggers: reminders cannot be deleted or altered (only cancelled, once), lines and follow-up notes are append-only (`ledger_integrity`).
+- **UI**: Sales → **Collections and dunning**: overdue customers with select / issue, recent reminders; reminder letter page (print, cancel); customer collection page (overdue invoices, add follow-up, log, reminders).
+- **Not yet**: emailing reminders to customers, interest or fee on the reminder, credit block driven by dunning level.
+- **Migration** `P2Dunning`: verified up → down → up on a scratch database, no pending model changes. Down drops the three tables and their triggers (reminder history and notes are lost).
+- **Tests**: `DunningTests` (candidates and order, rules, permission, run, idempotent retry, one per day, interval hold, escalation, promise validation and hold, broken promise, cancel needs approver and reason, cancelled level ignored, DB guards); E2E `dunning.spec.ts`.
+
 ### G1–G2 verification (run on 2026-12-20, local)
 - Backend: 397 tests. All passed after the system-health test stopped pinning the newest migration's name; it now checks the id format.
 - Playwright: 48 passed, 1 skipped (SMTP).

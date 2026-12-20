@@ -76,6 +76,9 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<ReceiptAllocation> ReceiptAllocations => Set<ReceiptAllocation>();
     public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
     public DbSet<CustomerNoteLine> CustomerNoteLines => Set<CustomerNoteLine>();
+    public DbSet<DunningNotice> DunningNotices => Set<DunningNotice>();
+    public DbSet<DunningNoticeLine> DunningNoticeLines => Set<DunningNoticeLine>();
+    public DbSet<CollectionNote> CollectionNotes => Set<CollectionNote>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
     public DbSet<Item> Items => Set<Item>();
@@ -608,6 +611,41 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
 
     private static void ConfigureSales(ModelBuilder m)
     {
+        m.Entity<DunningNotice>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // One issued notice per customer per day: a double click or retry cannot send two.
+            e.HasIndex(x => new { x.CustomerId, x.NoticeDate }).IsUnique().HasFilter("status = 'Issued'");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(140);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.NoticeId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_dunning_notices",
+                "level BETWEEN 1 AND 3 AND total_overdue > 0 AND (status = 'Issued' OR (cancelled_at IS NOT NULL AND length(btrim(coalesce(cancel_reason, ''))) > 0))"));
+        });
+        m.Entity<DunningNoticeLine>(e =>
+        {
+            e.HasIndex(x => x.SalesInvoiceId);
+            e.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.InvoiceNumber).HasMaxLength(60);
+            e.ToTable(t => t.HasCheckConstraint("ck_dunning_notice_lines", "outstanding > 0 AND days_overdue > 0"));
+        });
+        m.Entity<CollectionNote>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.CustomerId, x.NoteDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(1000);
+            e.ToTable(t => t.HasCheckConstraint("ck_collection_notes",
+                "length(btrim(note)) > 0 AND (kind <> 'Promise' OR (promise_date IS NOT NULL AND promise_amount > 0)) AND (promise_amount IS NULL OR promise_amount > 0)"));
+        });
         m.Entity<Salesperson>(e =>
         {
             e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();

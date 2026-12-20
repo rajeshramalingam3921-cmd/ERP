@@ -460,3 +460,24 @@ export interface PaymentProposal {
   suppliers: { supplierId: string; supplierName: string; bills: number; amount: number }[];
   lines: ProposalLine[];
 }
+
+export interface DunningCandidate {
+  customerId: string; customerCode: string; customerName: string; email: string | null; phone: string | null; invoices: number; overdue: number;
+  oldestDaysOverdue: number; lastLevel: number | null; lastNoticeDate: string | null; nextLevel: number; blocked: string | null; promiseDate: string | null;
+}
+export interface DunningNotice {
+  id: string; number: string; branchId: string; customerId: string; customerName: string; customerAddress: string | null; customerEmail: string | null;
+  noticeDate: string; level: number; totalOverdue: number; outstandingNow: number; status: "Issued" | "Cancelled"; createdAt: string; createdBy: string | null;
+  cancelledAt: string | null; cancelReason: string | null;
+  lines: { salesInvoiceId: string; invoiceNumber: string; invoiceDate: string; dueDate: string; daysOverdue: number; outstanding: number; outstandingNow: number }[];
+}
+export interface CollectionNote {
+  id: string; noteDate: string; kind: "Call" | "Email" | "Visit" | "Promise" | "Dispute" | "Other"; note: string; salesInvoiceId: string | null;
+  invoiceNumber: string | null; promiseDate: string | null; promiseAmount: number | null; promiseBroken: boolean; createdBy: string | null; createdAt: string;
+}
+export interface CustomerCollection {
+  customerId: string; code: string; name: string; email: string | null; phone: string | null; asOf: string; overdue: number;
+  overdueInvoices: { salesInvoiceId: string; number: string | null; invoiceDate: string; dueDate: string; daysOverdue: number; outstanding: number }[];
+  notices: DunningNotice[]; notes: CollectionNote[];
+}
+export const DUNNING_LEVEL_LABEL: Record<number, string> = { 1: "Friendly reminder", 2: "Second reminder", 3: "Final notice" };
