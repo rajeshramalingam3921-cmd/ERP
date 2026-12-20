@@ -24,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<JournalService>();
         services.AddScoped<ReportService>();
         services.AddScoped<SalesMarginService>();
+        services.AddScoped<Services.Manufacturing.ManufacturingReportService>();
+        services.AddScoped<Services.Maintenance.MaintenanceCostService>();
         services.AddScoped<FinancialRatiosService>();
         services.AddScoped<MisService>();
         services.AddScoped<BudgetService>();
@@ -112,6 +114,9 @@ public static class DependencyInjection
         services.AddScoped<Services.Sales.SalesContractService>();
         services.AddScoped<Services.Manufacturing.ManufacturingService>();
         services.AddScoped<Services.Manufacturing.StandardCostService>();
+        services.AddScoped<GlClearingService>();
+        services.AddScoped<Services.Inventory.MaterialReservationService>();
+        services.AddScoped<Services.Purchasing.RfqService>();
         services.AddScoped<Services.Manufacturing.ShopFloorService>();
         services.AddScoped<Services.Quality.QualityService>();
         services.AddScoped<Services.Maintenance.MaintenanceService>();

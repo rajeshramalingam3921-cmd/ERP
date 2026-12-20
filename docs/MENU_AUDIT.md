@@ -27,6 +27,11 @@
 > - P2.11: PF ECR / ESI return files from approved payroll via company-mapped components; missing UAN/IP listed as exceptions.
 > - P2.12: supplier statement reconciliation — bill-number and amount matching, explained difference, manual matching, frozen on completion.
 > - P2.13: standard costing — BOM/routing roll-up with cost basis per line, manual standards, release by a second person, purchase price and production variance report.
+> - P2.14: account (open-item) reconciliation — clear entries that net to zero on suspense / clearing / advance ledgers, open items with ageing, suggestions, undo.
+> - P2.15: requests for quotation — RFQ to several suppliers with printable copies, technical and price scoring, award with reason raising a draft order.
+> - P2.16: material reservation — released production orders and maintenance work orders hold branch stock (hard-reservation setting); issues, backflush and dispatch respect it.
+> - P2.17: batch genealogy (backward / forward through production from the stock ledger), production yield & WIP with ledger comparison, rejection rate by supplier / item / inspection type.
+> - P2.18: maintenance cost to the ledger — outside parts / services and labour of completed work orders booked through a draft journal approved in the normal workflow (spares already post through stock issues).
 
 ### How to read the status labels
 
@@ -294,7 +299,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Equipment | `equipment` |  | `maintenance.view` | `…/equipment/page.tsx` | Screen + API, E2E-covered | 2 |
 | Maintenance plans | `maintenance-plans` |  | `maintenance.view` | `…/maintenance-plans/page.tsx` | Screen + API, E2E-covered | 1 |
 | Maintenance work orders | `maintenance-orders` | detail | `maintenance.view` | `…/maintenance-orders/page.tsx` | Screen + API, E2E-covered | 1 |
-| Spare-parts reservation against work orders | — |  | — | `modules.ts` | MISSING (listed as planned, no link) | 0 |
+| Spare-parts reservation against work orders | `maintenance-orders` | detail panel | `maintenance.manage` | `components/MaterialReservations.tsx` | IMPLEMENTED (P2.16), E2E-covered | 2 |
 | Counter-based (running hours) maintenance | — |  | — | `modules.ts` | MISSING (listed as planned, no link) | 0 |
 
 #### SCM Supply Chain
@@ -431,7 +436,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Chart of accounts | FI/CO → Chart of accounts | EXISTING & VERIFIED | FE `accounts`; DB `Accounts`; E2E accounting.spec | — | — |
 | Journals: approval, posting, reversal | FI/CO → Journals | EXISTING & VERIFIED | `JournalService`; DB guard triggers (`ledger_integrity`); T `JournalWorkflowTests`; E2E accounting.spec | — | — |
 | GL, trial balance | RPT → General ledger, Trial balance | EXISTING & VERIFIED | `ReportsController`; E2E accounting, p9-accounting | — | — |
-| Account reconciliation | — | PARTIAL | Only bank, GRNI and GST reconciliation exist | Generic open-item reconciliation of GL accounts | P2 |
+| Account reconciliation | Finance → Account reconciliation | IMPLEMENTED (P2.14) | Bank, GRNI and GST reconciliation, plus open-item clearing of balance-sheet ledgers | — | P2 |
 | Financial period management | Administration → Company setup (periods) | EXISTING & VERIFIED | Close/reopen endpoints (`CompaniesController.cs:110,113`); T `EnterpriseP3Tests`, `YearEndTests` | — | — |
 
 **Accounts payable**
@@ -507,7 +512,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Material master | Inventory → Items & warehouses | EXISTING & VERIFIED | E2E inventory | — | — |
 | Supplier management and evaluation | Suppliers; Supplier evaluation | EXISTING & VERIFIED | Scorecard; T `EnterpriseP3Tests` | — | — |
 | Purchase requisitions | MM → Requisitions | EXISTING & VERIFIED | E2E purchasing | — | — |
-| RFQ | Supplier quotations (+ compare) | PARTIAL | Quotation entry and comparison exist | No RFQ document sent to several suppliers; no technical/commercial evaluation scoring | P2 |
+| RFQ | Purchasing → Requests for quotation; Supplier quotations (+ compare) | IMPLEMENTED (P2.15) | RFQ document per supplier, technical and commercial weighted evaluation, award to quotation → draft PO | E-mailing RFQs from the system | P2 |
 | PO creation, approval, closure | MM → Purchase orders | EXISTING & VERIFIED | Auto-close in `PurchaseOrderService.cs:175`; E2E purchasing | — | — |
 | **PO amendment** | — | **MISSING** | An approved PO cannot be revised with history | Amendment with version number, re-approval and a diff | P2 |
 | Contracts and rate agreements | MM → Purchase contracts | EXISTING & VERIFIED | E2E enterprise-p3 | — | — |
@@ -526,7 +531,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Stock overview and valuation | Stock valuation | EXISTING & VERIFIED | E2E p9-inventory | — | — |
 | Goods receipt and issue | GRN, deliveries, adjustments | EXISTING & VERIFIED | E2E inventory | — | — |
 | Transfers (warehouse / bin / branch) | Stock transfers, Goods in transit | EXISTING & VERIFIED | E2E inventory, p9-inventory | — | — |
-| Material reservation | Sales-order reservations | PARTIAL | `StockReservationService` (sales orders) | No reservation for production or maintenance | P2 |
+| Material reservation | Sales orders; production order and work order "Reserved stock" panels | IMPLEMENTED (P2.16) | `StockReservationService`, `MaterialReservationService`, issue/dispatch guards | Reservation per warehouse or batch (branch level only) | P2 |
 | Production issue and return | Production order detail | EXISTING & VERIFIED | `ManufacturingService`; T `Phase10TallySapTests` | — | — |
 | Batch / serial tracking | Batch expiry, Serial numbers | EXISTING & VERIFIED | `Item.TrackBatch`; E2E p9-inventory | Planned: cycle count of batch/serial items | P3 |
 | **Quality hold and quarantine** | — | **MISSING** | No blocked or quality stock status; `QualityService` has 0 stock calls | Quality-hold stock type, released or rejected by the usage decision | **P1** |
@@ -574,8 +579,8 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | **Backflush** | — | MISSING | — | Auto-consumption on confirmation | P2 |
 | Labour / machine time, downtime | Confirmation setup/run/downtime minutes, downtime reasons | EXISTING & VERIFIED | E2E enterprise-p4 | — | — |
 | Finished goods receipt, scrap | Production order completion | EXISTING & VERIFIED | `ManufacturingService` scrap | Rework order not separate | P3 |
-| Traceability / genealogy | Batch and serial on movements | PARTIAL | Batch on movements | No genealogy (component batch → FG batch) report | P2 |
-| Shift / WIP / yield reports | — | PARTIAL | Shop-floor KPIs | No yield or WIP valuation report | P2 |
+| Traceability / genealogy | Batch and serial on movements; Production Planning → Batch genealogy | IMPLEMENTED (P2.17) | `ManufacturingReportService.GenealogyAsync` from stock movements | Serial-number genealogy (batches only) | P2 |
+| Shift / WIP / yield reports | Shop-floor KPIs; Production Planning → Production yield & WIP | IMPLEMENTED (P2.17) | Yield / plan attainment / cost per unit; WIP vs ledger | Shift-wise report; WIP as of a past date | P2 |
 | Machine data integration | — | MISSING (planned) | — | Must not be simulated as real (rule from master prompt) | P3 |
 
 ### Module 08: Quality management
@@ -589,7 +594,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | **Usage decision → stock** | Inspection lot decision | **PARTIAL** | Decision is recorded only | Release / reject must move stock out of quality hold | **P1** |
 | NCR, root cause, CAPA | QM → Non-conformances & CAPA | EXISTING & VERIFIED | `RootCause` fields; T quality tests | No E2E for the NCR page | — |
 | Supplier / customer complaints | Service tickets (customer) | PARTIAL | `service-tickets` | Supplier complaint linked to NCR | P3 |
-| Quality / rejection reports | Quality overview | PARTIAL | Overview KPIs | Rejection rate by supplier/item report | P2 |
+| Quality / rejection reports | Quality overview; Quality → Rejection rate | IMPLEMENTED (P2.17) | Rejection rate by supplier / item / inspection type with NCR counts | PPM and trend charts | P2 |
 | Calibration | QM → Gauges & calibration | EXISTING & VERIFIED | E2E enterprise-p4 | — | — |
 
 ### Module 09: Plant maintenance
@@ -665,12 +670,12 @@ These are not counted as defects.
 
 | Flow | Links | Finding |
 |---|---|---|
-| PR → RFQ → PO → GRN → invoice → AP → payment | PR→PO ✔, quotation→PO ✔, PO→GRN ✔, GRN→invoice (3-way match) ✔, invoice→AP / GL ✔, payment ✔ | **Verified** by E2E `purchasing.spec` and `P9AccountingTests`. RFQ is partial (quotations only). |
+| PR → RFQ → PO → GRN → invoice → AP → payment | PR→PO ✔, quotation→PO ✔, PO→GRN ✔, GRN→invoice (3-way match) ✔, invoice→AP / GL ✔, payment ✔ | **Verified** by E2E `purchasing.spec` and `P9AccountingTests`. RFQ document and evaluation added in P2.15. |
 | SO → planning → production → FG → delivery → invoice → AR | SO→availability/MRP ✔, MRP→production order ✔, production→FG receipt ✔, delivery ✔, invoice ✔, AR ✔ | **Verified** per link (sales.spec, enterprise-p4, Phase10 tests). There is no automatic SO→production order creation; planners act on MRP. That link is partial. |
 | BOM → MRP → production order → consumption → WIP → FG | BOM→MRP ✔, order ✔, consumption ✔, FG ✔ | **Partial**: single-level explosion, no WIP valuation account, no backflush. |
 | Inventory txn → stock ledger → valuation → GL | ✔ ✔ ✔ | **Verified**: the stock valuation reconciliation panel compares stock value with the inventory ledgers (E2E p9-inventory). |
 | Quality inspection → release / reject → inventory status | Inspection ✔, decision ✔, **stock status ✘** | **Missing link**: P1. |
-| Maintenance → spare parts → WO → cost | WO ✔, spares ✘, cost (manual, not GL) | **Missing/partial**: P1 / P2. |
+| Maintenance → spare parts → WO → cost | WO ✔, spares ✔ (G5, posted through stock issues), outside cost and labour ✔ (P2.18, approved journal) | **Implemented**; verified by `MaintenanceSparesTests`, `MaintenanceCostTests` and E2E. |
 | Payroll → approval → GL | ✔ | **Verified** (E2E hr-assets: approve, post, pay; `JournalIds` on the run). |
 | AP / AR sub-ledgers → GL → statements | ✔ | **Verified**: aging reports show the ledger balance and difference. GL immutability is enforced by DB triggers. Retry-safety uses idempotency keys. |
 
@@ -704,22 +709,22 @@ These are not counted as defects.
 9. Dunning / collection follow-up.
 10. Vendor statement / reconciliation.
 11. PO amendment with versions.
-12. RFQ document with evaluation.
+12. RFQ document with evaluation. — done (P2.15)
 13. Pick list / packing.
 14. Backflush.
 15. Multi-level BOM explosion in MRP.
-16. Production / maintenance material reservation.
-17. Genealogy report.
-18. Yield / WIP reports.
+16. Production / maintenance material reservation. — done (P2.16)
+17. Genealogy report. — done (P2.17)
+18. Yield / WIP reports. — done (P2.17)
 19. Standard cost roll-up and variance. — done (P2.13)
 20. Accruals with auto-reversal.
 21. Financial ratios.
 22. Asset physical verification.
 23. Sales margin report.
-24. Rejection-rate report.
-25. Maintenance cost to GL.
+24. Rejection-rate report. — done (P2.17)
+25. Maintenance cost to GL. — done (P2.18)
 26. PF ECR / ESI export.
-27. Generic GL account reconciliation.
+27. Generic GL account reconciliation. — done (P2.14)
 
 **P3: enhancements**
 - Report builder

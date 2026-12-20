@@ -27,15 +27,20 @@ public class StockReservationService(RajexDbContext db)
         return itemIds.Distinct().SelectMany(i => whs.Select(w => (i, w))).ToList();
     }
 
-    private Task<List<Guid>> BranchWarehousesAsync(Guid companyId, Guid branchId, CancellationToken ct) =>
+    public Task<List<Guid>> BranchWarehousesAsync(Guid companyId, Guid branchId, CancellationToken ct) =>
         db.Warehouses.AsNoTracking().Where(w => w.CompanyId == companyId && w.BranchId == branchId).Select(w => w.Id).ToListAsync(ct);
 
-    /// <summary>Quantity reserved for the item by approved orders of the branch other than <paramref name="exceptOrderId"/>.</summary>
-    private Task<decimal> ReservedByOthersAsync(Guid companyId, Guid branchId, Guid itemId, Guid exceptOrderId, CancellationToken ct) =>
-        (from l in db.SalesOrderLines
-         join o in db.SalesOrders on l.SalesOrderId equals o.Id
-         where o.CompanyId == companyId && o.BranchId == branchId && o.Status == SalesOrderStatus.Approved && o.Id != exceptOrderId && l.ItemId == itemId
-         select l.ReservedQuantity).SumAsync(ct);
+    /// <summary>
+    /// Quantity reserved for the item in the branch by approved sales orders other than <paramref name="exceptOrderId"/>, plus the open
+    /// (unissued) reservations of production orders and maintenance work orders.
+    /// </summary>
+    private async Task<decimal> ReservedByOthersAsync(Guid companyId, Guid branchId, Guid itemId, Guid exceptOrderId, CancellationToken ct) =>
+        await (from l in db.SalesOrderLines
+               join o in db.SalesOrders on l.SalesOrderId equals o.Id
+               where o.CompanyId == companyId && o.BranchId == branchId && o.Status == SalesOrderStatus.Approved && o.Id != exceptOrderId && l.ItemId == itemId
+               select l.ReservedQuantity).SumAsync(ct)
+        + await db.MaterialReservations.Where(r => r.CompanyId == companyId && r.BranchId == branchId && r.ItemId == itemId && r.Status == MaterialReservationStatus.Open)
+            .SumAsync(r => r.Quantity - r.IssuedQuantity, ct);
 
     /// <summary>
     /// Reserves free stock for the open quantity of an approved order (no-op when the setting is off). Opens its own stock lock, so call
@@ -77,7 +82,7 @@ public class StockReservationService(RajexDbContext db)
             var others = await ReservedByOthersAsync(so.CompanyId, so.BranchId, itemId, so.Id, ct);
             if (qty > onHand - others)
                 throw new BusinessRuleException("delivery.reserved",
-                    $"{itemCodes[itemId]}: {others:0.###} of the {onHand:0.###} in stock in this branch is reserved for other sales orders; only {Math.Max(0, onHand - others):0.###} can be dispatched on this order.");
+                    $"{itemCodes[itemId]}: {others:0.###} of the {onHand:0.###} in stock in this branch is reserved for other orders; only {Math.Max(0, onHand - others):0.###} can be dispatched on this order.");
         }
         foreach (var l in so.Lines)
             if (stockQtyByOrderLine.TryGetValue(l.Id, out var q)) l.ReservedQuantity = Math.Max(0, l.ReservedQuantity - q);

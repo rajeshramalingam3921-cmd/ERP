@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/compo
 import { CancelModal, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
 import { OrderShopFloor } from "@/components/ShopFloor";
+import { MaterialReservations } from "@/components/MaterialReservations";
 
 export default function ProductionOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -105,6 +106,7 @@ export default function ProductionOrderDetailPage() {
         </div></div>
       </div>
 
+      {o.status !== "Draft" && <MaterialReservations kind="production" sourceId={o.id} active={o.status === "Released" && !o.onHold} />}
       {o.status !== "Draft" && <OrderShopFloor orderId={o.id} bomId={o.bomId} status={o.status} />}
       <div className="no-print"><Attachments entityType="ProductionOrder" entityId={id} /></div>
 

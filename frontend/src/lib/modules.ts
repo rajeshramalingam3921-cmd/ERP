@@ -34,6 +34,8 @@ export const MODULES: ErpModule[] = [
     items: [
       { href: "journals", label: "Journals", icon: "≡", perm: "journal.view", keywords: "jv journal entry gl" },
       { href: "accruals", label: "Accruals", icon: "↺", perm: "journal.view", keywords: "accrual auto reversal reversing journal month end provision" },
+      { href: "maintenance-costs", label: "Maintenance cost to ledger", icon: "⚒", perm: "journal.view", keywords: "maintenance work order cost labour outside service settlement journal" },
+      { href: "account-clearing", label: "Account reconciliation", icon: "⇋", perm: "journal.view", keywords: "open item clearing suspense advance gl account reconciliation match" },
       { href: "accounts", label: "Chart of accounts", icon: "⊞", perm: "accounts.view", keywords: "coa ledger accounts gl" },
       { href: "budgets", label: "Budgets", icon: "◫", perm: "budget.view", keywords: "budget control" },
       { href: "profit-centres", label: "Profit centres", icon: "◎", perm: "accounts.view", keywords: "pca segment profitability responsibility" },
@@ -67,6 +69,7 @@ export const MODULES: ErpModule[] = [
     items: [
       { href: "suppliers", label: "Suppliers", icon: "⌂", perm: "suppliers.view", keywords: "vendor master" },
       { href: "purchase-requisitions", label: "Requisitions", icon: "✎", perm: "purchase.view", keywords: "pr purchase requisition" },
+      { href: "rfqs", label: "Requests for quotation", icon: "✎", perm: "purchase.view", keywords: "rfq request for quotation tender bid evaluation technical commercial award" },
       { href: "supplier-quotations", label: "Supplier quotations", icon: "✉", perm: "purchase.view", keywords: "rfq quotation comparison" },
       { href: "purchase-contracts", label: "Purchase contracts", icon: "⚖", perm: "purchase.view", keywords: "outline agreement framework contract scheduling" },
       { href: "purchase-orders", label: "Purchase orders", icon: "▣", perm: "purchase.view", keywords: "po" },
@@ -138,6 +141,8 @@ export const MODULES: ErpModule[] = [
       { href: "job-work", label: "Job work & ITC-04", icon: "⇄", perm: "inventory.view", keywords: "subcontracting" },
       { href: "work-centres", label: "Work centres", icon: "⚒", perm: "inventory.view", keywords: "machine line routing operation cost rate capacity" },
       { href: "standard-costs", label: "Standard costs", icon: "≡", perm: "inventory.view", keywords: "standard costing cost roll-up rollup bom routing benchmark" },
+      { href: "reports/production-yield", label: "Production yield & WIP", icon: "◔", perm: "reports.view", keywords: "yield scrap plan attainment work in progress wip valuation" },
+      { href: "reports/batch-genealogy", label: "Batch genealogy", icon: "⑂", perm: "reports.view", keywords: "traceability trace lot batch where used recall component supplier customer" },
     ],
     planned: [{ label: "Capacity planning" }, { label: "Production scheduling" }],
   },
@@ -151,6 +156,7 @@ export const MODULES: ErpModule[] = [
       { href: "inspection-plans", label: "Inspection plans", icon: "☰", perm: "quality.view", keywords: "characteristics specification limits" },
       { href: "ncrs", label: "Non-conformances & CAPA", icon: "⚠", perm: "quality.view", keywords: "ncr capa corrective preventive root cause" },
       { href: "gauges", label: "Gauges & calibration", icon: "⊘", perm: "quality.view", keywords: "instrument calibration certificate" },
+      { href: "reports/rejection-rate", label: "Rejection rate", icon: "✕", perm: "reports.view", keywords: "reject rate supplier item ppm quality performance ncr" },
     ],
     planned: [{ label: "Sampling plans (AQL tables)" }] },
   { code: "PM", name: "Plant Maintenance", icon: "⚒", summary: "Equipment, preventive and breakdown maintenance.",
@@ -160,8 +166,7 @@ export const MODULES: ErpModule[] = [
       { href: "maintenance-plans", label: "Maintenance plans", icon: "◷", perm: "maintenance.view", keywords: "preventive pm schedule interval" },
       { href: "maintenance-orders", label: "Maintenance work orders", icon: "≡", perm: "maintenance.view", keywords: "breakdown notification repair corrective" },
     ],
-    planned: [{ label: "Spare-parts reservation against work orders", note: "spares are issued today with a stock issue" },
-      { label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
+    planned: [{ label: "Counter-based (running hours) maintenance", note: "needs machine counters; none are connected" }] },
   { code: "SCM", name: "Supply Chain", icon: "⇶", summary: "Demand and supply planning across procurement, stock and production.",
     items: [
       { href: "supply-chain", label: "Demand planning", icon: "⇶", perm: "inventory.view", keywords: "forecast safety stock reorder point" },

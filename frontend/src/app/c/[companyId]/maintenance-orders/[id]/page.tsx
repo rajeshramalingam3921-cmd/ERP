@@ -9,6 +9,8 @@ import { useAction, useApi } from "@/lib/hooks";
 import { MWO_STATUS, PRIORITY_TONE, type MaintenanceWorkOrder } from "@/lib/enterpriseP4Types";
 import type { Paged, StockAdjustment } from "@/lib/types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { MaterialReservations } from "@/components/MaterialReservations";
+import { CostJournalLink, MaintenanceCostModal } from "@/components/MaintenanceCost";
 
 export default function MaintenanceOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +20,7 @@ export default function MaintenanceOrderPage() {
   const { data: spares } = useApi<Paged<StockAdjustment>>(c.has("inventory.view") ? `${c.base}/stock-adjustments?workOrderId=${id}&pageSize=100` : null);
   const [done, setDone] = useState<{ date: string; downtime: string; hours: string; cost: string; work: string } | null>(null);
   const [cancel, setCancel] = useState<string | null>(null);
+  const [book, setBook] = useState(false);
   const act = useAction();
   const can = c.has("maintenance.manage");
   const start = () => act.run(async () => { await api(`${url}/start`, { method: "POST" }); await reload(); }, "Work started.");
@@ -60,6 +63,10 @@ export default function MaintenanceOrderPage() {
           <p><strong>Work done:</strong> {w.workDone}</p>
           <p>Downtime {w.downtimeMinutes} min · Labour {w.labourHours} h · Parts {money(w.partsCost)}</p>
           <p className="small muted">Parts cost is entered by hand for outside parts and services. Spares taken from stock are costed below from their stock issues.</p>
+          <p aria-label="Ledger booking">{w.costJournalId
+            ? <>Outside cost and labour booked by journal <CostJournalLink id={w.costJournalId} /></>
+            : <span className="muted">Outside cost and labour not yet booked to the ledger.</span>}
+            {c.has("journal.create") && !w.costJournalId && (w.partsCost > 0 || w.labourHours > 0) && <> <Button onClick={() => setBook(true)}>Book cost</Button></>}</p>
         </>}
         {w.cancelReason && <p><strong>Cancelled:</strong> {w.cancelReason}</p>}
       </div>
@@ -77,6 +84,9 @@ export default function MaintenanceOrderPage() {
             ))}</tbody></table></div>}
         </div>
       </div>
+      <MaterialReservations kind="maintenance" sourceId={w.id} active={active} />
+      {book && w.completedDate && <MaintenanceCostModal open onClose={() => setBook(false)} workOrderId={w.id} number={w.number} completedDate={w.completedDate}
+        outsideCost={w.partsCost} labourHours={w.labourHours} onDone={() => { setBook(false); void reload(); }} />}
       <Modal title="Complete work order" open={done !== null} onClose={() => setDone(null)}
         footer={<><Button onClick={() => setDone(null)}>Back</Button><Button variant="primary" busy={act.busy} onClick={() => void complete()}>Complete</Button></>}>
         {done && <div className="stack"><Alert>{act.error}</Alert>

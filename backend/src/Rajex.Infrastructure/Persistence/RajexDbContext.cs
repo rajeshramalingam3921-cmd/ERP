@@ -60,6 +60,11 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
     public DbSet<VendorReconciliation> VendorReconciliations => Set<VendorReconciliation>();
+    public DbSet<GlClearing> GlClearings => Set<GlClearing>();
+    public DbSet<Rfq> Rfqs => Set<Rfq>();
+    public DbSet<MaterialReservation> MaterialReservations => Set<MaterialReservation>();
+    public DbSet<RfqSupplier> RfqSuppliers => Set<RfqSupplier>();
+    public DbSet<GlClearingLine> GlClearingLines => Set<GlClearingLine>();
     public DbSet<StandardCost> StandardCosts => Set<StandardCost>();
     public DbSet<StandardCostLine> StandardCostLines => Set<StandardCostLine>();
     public DbSet<VendorStatementLine> VendorStatementLines => Set<VendorStatementLine>();
@@ -1376,6 +1381,82 @@ public partial class RajexDbContext(DbContextOptions<RajexDbContext> options, IC
             e.Property(x => x.Quantity).HasPrecision(18, 6);
             e.Property(x => x.UnitCost).HasPrecision(18, 4);
             e.Property(x => x.Amount).HasPrecision(18, 4);
+        });
+        m.Entity<MaterialReservation>(e =>
+        {
+            // One reservation row per order and item.
+            e.HasIndex(x => new { x.SourceId, x.ItemId }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.BranchId, x.ItemId }).HasFilter("status = 'Open'").HasDatabaseName("ix_material_reservations_open");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.SourceType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.SourceNumber).HasMaxLength(60);
+            e.Property(x => x.CloseReason).HasMaxLength(500);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.IssuedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.RequestedQuantity).HasPrecision(18, 3);
+            e.Property(x => x.Version).IsRowVersion();
+            e.ToTable(t => t.HasCheckConstraint("ck_material_reservations",
+                "quantity >= 0 AND issued_quantity >= 0 AND requested_quantity >= 0 AND issued_quantity <= quantity AND (status = 'Open' OR closed_at IS NOT NULL)"));
+        });
+        m.Entity<Rfq>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique().HasFilter("number IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            // One live RFQ per requisition, so responses are never split between two evaluations.
+            e.HasIndex(x => x.RequisitionId).IsUnique().HasFilter("status IN ('Draft', 'Issued')").HasDatabaseName("ux_rfqs_live_per_requisition");
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseRequisition>().WithMany().HasForeignKey(x => x.RequisitionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SupplierQuotation>().WithMany().HasForeignKey(x => x.AwardedQuotationId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Terms).HasMaxLength(2000);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.AwardReason).HasMaxLength(500);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasMany(x => x.Suppliers).WithOne().HasForeignKey(l => l.RfqId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_rfqs",
+                "response_due_date >= rfq_date AND technical_weight BETWEEN 0 AND 100 AND minimum_technical_score BETWEEN 0 AND 100"
+                + " AND (status = 'Draft' OR status = 'Cancelled' OR (number IS NOT NULL AND issued_at IS NOT NULL))"
+                + " AND (status <> 'Awarded' OR (awarded_quotation_id IS NOT NULL AND awarded_at IS NOT NULL))"));
+        });
+        m.Entity<RfqSupplier>(e =>
+        {
+            e.HasIndex(x => new { x.RfqId, x.SupplierId }).IsUnique();
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.EvaluationNotes).HasMaxLength(1000);
+            e.ToTable(t => t.HasCheckConstraint("ck_rfq_suppliers", "technical_score IS NULL OR technical_score BETWEEN 0 AND 100"));
+        });
+        m.Entity<GlClearing>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
+            e.HasIndex(x => new { x.CompanyId, x.AccountId, x.ClearingDate });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Number).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.ReversalReason).HasMaxLength(500);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ClearingId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_gl_clearings",
+                "amount > 0 AND (status <> 'Reversed' OR (reversed_at IS NOT NULL AND reversed_by IS NOT NULL AND reversal_reason IS NOT NULL))"));
+        });
+        m.Entity<GlClearingLine>(e =>
+        {
+            // A journal line is cleared at most once at a time.
+            e.HasIndex(x => x.JournalLineId).IsUnique().HasFilter("active").HasDatabaseName("ux_gl_clearing_lines_active");
+            e.HasIndex(x => x.ClearingId);
+            e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.ToTable(t => t.HasCheckConstraint("ck_gl_clearing_lines", "amount <> 0"));
         });
         m.Entity<VendorReconciliation>(e =>
         {

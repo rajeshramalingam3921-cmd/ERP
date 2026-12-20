@@ -28,7 +28,7 @@ public record WorkOrderView(Guid Id, string? Number, Guid BranchId, Guid Equipme
     DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, DateOnly? CompletedDate, decimal DowntimeMinutes, decimal LabourHours, decimal PartsCost,
     string? WorkDone, string? AssignedTo, string? CancelReason, DateTimeOffset CreatedAt, bool Overdue,
     // Cost of spares issued from stock to this order (posted issues less posted returns); PartsCost stays for outside parts and services.
-    decimal SparesCost = 0, int SpareDocuments = 0);
+    decimal SparesCost = 0, int SpareDocuments = 0, Guid? CostJournalId = null);
 public record GenerateResult(DateOnly AsOf, int Created, IReadOnlyList<WorkOrderView> WorkOrders);
 
 public record EquipmentReliability(Guid EquipmentId, string Code, string Name, EquipmentCriticality Criticality, int Breakdowns, decimal DowntimeHours,
@@ -40,7 +40,7 @@ public record MaintenanceReport(DateOnly From, DateOnly To, int OpenWorkOrders, 
 /// Plant maintenance: equipment, preventive plans with due dates, work orders (preventive, breakdown, corrective) and a reliability report.
 /// Work orders record downtime, labour hours and parts cost for reporting; spares leave stock through a stock issue linked to the order, which posts the cost.
 /// </summary>
-public class MaintenanceService(RajexDbContext db, PurchasingSupport support, AuditWriter audit)
+public class MaintenanceService(RajexDbContext db, PurchasingSupport support, AuditWriter audit, Inventory.MaterialReservationService materials)
 {
     public const string DocType = "MAINTENANCE_WO";
     public const string Method =
@@ -269,6 +269,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
         if (nums.Any(n => n < 0 || decimal.Round(n, 2) != n)) throw new BusinessRuleException("work_order.values", "Downtime, hours and cost must be zero or more with at most 2 decimals.");
         if (wo.Type == MaintenanceType.Breakdown && input.DowntimeMinutes == 0) throw new BusinessRuleException("work_order.downtime", "Record how long the equipment was down.");
         wo.Status = MaintenanceStatus.Completed; wo.CompletedDate = input.CompletedDate; wo.CompletedAt = DateTimeOffset.UtcNow; wo.StartedAt ??= wo.CompletedAt;
+        await materials.CloseForSourceAsync(wo.Id, "Work order completed", ct);
         wo.DowntimeMinutes = input.DowntimeMinutes; wo.LabourHours = input.LabourHours; wo.PartsCost = input.PartsCost;
         wo.WorkDone = PurchasingSupport.Clean(input.WorkDone, 2000) ?? throw new BusinessRuleException("work_order.work_done", "Record the work done.");
         wo.UpdatedAt = DateTimeOffset.UtcNow; wo.UpdatedBy = actor.UserId;
@@ -293,6 +294,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
                 && (a.Status == StockAdjustmentStatus.Posted || a.Status == StockAdjustmentStatus.PendingApproval), ct))
             throw new BusinessRuleException("work_order.spares", "Spares are issued to this work order; cancel those stock issues (or return the spares) first.");
         wo.Status = MaintenanceStatus.Cancelled; wo.CancelReason = PurchasingSupport.Clean(reason, 500) ?? throw new BusinessRuleException("work_order.reason_required", "Give a reason.");
+        await materials.CloseForSourceAsync(wo.Id, "Work order cancelled", ct);
         wo.UpdatedAt = DateTimeOffset.UtcNow; wo.UpdatedBy = actor.UserId;
         audit.Add(actor.CompanyId, "work_order.cancelled", nameof(MaintenanceWorkOrder), wo.Id, new { wo.Number, wo.CancelReason });
         await db.SaveChangesAsync(ct);
@@ -319,7 +321,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
             w.PlanId is { } p ? plans.GetValueOrDefault(p) : null, w.Type, w.Priority, w.Description, w.Status, w.PlannedDate, w.BreakdownAt, w.StartedAt, w.CompletedAt,
             w.CompletedDate, w.DowntimeMinutes, w.LabourHours, w.PartsCost, w.WorkDone, w.AssignedTo, w.CancelReason, w.CreatedAt,
             w.Status is MaintenanceStatus.Open or MaintenanceStatus.InProgress && w.PlannedDate < today,
-            spares.GetValueOrDefault(w.Id).Cost, spares.GetValueOrDefault(w.Id).Documents)).ToList();
+            spares.GetValueOrDefault(w.Id).Cost, spares.GetValueOrDefault(w.Id).Documents, w.CostJournalId)).ToList();
     }
 
     /// <summary>Net cost of posted spare issues (less returns) per work order. An adjustment's value is the change in stock value:

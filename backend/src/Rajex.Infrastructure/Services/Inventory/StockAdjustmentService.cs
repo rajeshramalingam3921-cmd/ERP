@@ -27,7 +27,8 @@ public record StockAdjustmentView(Guid Id, string? Number, StockAdjustmentKind K
 /// Posting moves stock and posts the matching journal: opening stock against the opening-balance account, counts against inventory
 /// adjustments, receipts/issues against the chosen ledger. When the company requires it, a second person approves before posting.
 /// </summary>
-public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, StockEngine stock, JournalService journals, AuditWriter audit)
+public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, StockEngine stock, JournalService journals, AuditWriter audit,
+    StockReservationService hardReservations, MaterialReservationService materials)
 {
     public const string DocType = "STOCK_ADJUSTMENT";
     public const string Prefix = "SA";
@@ -193,7 +194,16 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         var w = await db.Warehouses.AsNoTracking().FirstAsync(x => x.Id == a.WarehouseId, ct);
         if (!w.IsActive) throw new BusinessRuleException("warehouse.inactive", $"Warehouse {w.Code} is inactive.");
         var items = await inventory.ItemsAsync(actor.CompanyId, a.Lines.Select(l => (Guid?)l.ItemId), requireActive: false, ct);
-        await stock.LockAsync(actor.CompanyId, actor.UserId, a.Lines.Select(l => (l.ItemId, a.WarehouseId)), ct);
+        // A spare-part issue to a maintenance work order honours hard reservations: it may not take stock held for sales or other orders, and it
+        // consumes the work order's own reservation. That needs every warehouse of the branch locked.
+        var spareIssue = a.Kind == StockAdjustmentKind.Issue && a.MaintenanceWorkOrderId is not null && await hardReservations.EnabledAsync(actor.CompanyId, ct);
+        var keys = a.Lines.Select(l => (l.ItemId, a.WarehouseId)).ToList();
+        if (spareIssue) keys.AddRange(await hardReservations.BranchKeysAsync(actor.CompanyId, a.BranchId, a.Lines.Select(l => l.ItemId), ct));
+        await stock.LockAsync(actor.CompanyId, actor.UserId, keys.Distinct(), ct);
+        if (spareIssue)
+            await materials.CheckIssueAsync(actor.CompanyId, a.BranchId, a.MaintenanceWorkOrderId!.Value,
+                a.Lines.Where(l => !l.FromBlocked).GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)),
+                await hardReservations.BranchWarehousesAsync(actor.CompanyId, a.BranchId, ct), "stock_adjustment.reserved", ct);
         var source = new StockSource(Source, a.Id, a.Number, a.BranchId, a.AdjustmentDate);
         var byAccount = new Dictionary<Guid, decimal>();
         foreach (var l in a.Lines.OrderBy(x => x.LineNo))

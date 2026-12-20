@@ -57,7 +57,7 @@ public record MrpReport(DateOnly AsOf, int ShortageCount, IReadOnlyList<MrpRequi
 /// through StockEngine (FIFO/Weighted Avg/Batches/Serials), and Material Requirements Planning (MRP).
 /// </summary>
 public class ManufacturingService(RajexDbContext db, PurchasingSupport support, StockEngine stock, JournalService journals, AuditWriter audit,
-    Quality.QualityService quality)
+    Quality.QualityService quality, Services.Inventory.MaterialReservationService materials, Services.Inventory.StockReservationService hardReservations)
 {
     public const string DocType = "PRODUCTION_ORDER";
     public const string Prefix = "MO";
@@ -291,12 +291,30 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
     }
 
+    /// <summary>Stock to lock for issuing the components: the source warehouse, or with hard reservations every warehouse of the branch.</summary>
+    private async Task<List<(Guid Item, Guid Warehouse)>> IssueLockKeysAsync(ProductionOrder o, bool hard, CancellationToken ct)
+    {
+        var keys = o.Components.Select(c => (c.ComponentItemId, o.SourceWarehouseId)).ToList();
+        if (hard) keys.AddRange(await hardReservations.BranchKeysAsync(o.CompanyId, o.BranchId, o.Components.Select(c => c.ComponentItemId), ct));
+        return keys.Distinct().ToList();
+    }
+
     /// <summary>Issues the components into WIP (Dr WIP / Cr raw-material inventory) at <paramref name="factor"/> × planned quantity.</summary>
     private async Task IssueCoreAsync(Actor actor, ProductionOrder o, DateOnly issueDate, List<IssueComponentOverride>? overridesIn, decimal factor, CancellationToken ct,
         bool locked = false)
     {
         var overrides = (overridesIn ?? []).ToDictionary(x => x.ComponentId);
-        if (!locked) await stock.LockAsync(actor.CompanyId, actor.UserId, o.Components.Select(c => (c.ComponentItemId, o.SourceWarehouseId)), ct);
+        // Backflush issues what the output actually consumed: the planned quantity scaled by (completed + scrap) / planned output.
+        decimal QtyOf(ProductionOrderComponent c) => factor == 1m ? c.PlannedQuantity : Math.Round(c.PlannedQuantity * factor, 3, MidpointRounding.AwayFromZero);
+        var hard = await hardReservations.EnabledAsync(actor.CompanyId, ct);
+        if (!locked) await stock.LockAsync(actor.CompanyId, actor.UserId, await IssueLockKeysAsync(o, hard, ct), ct);
+        if (hard)
+        {
+            // Hard reservations: the issue may not take stock held for sales orders or other orders; it consumes this order's own reservation.
+            var whs = await hardReservations.BranchWarehousesAsync(actor.CompanyId, o.BranchId, ct);
+            await materials.CheckIssueAsync(actor.CompanyId, o.BranchId, o.Id,
+                o.Components.GroupBy(c => c.ComponentItemId).ToDictionary(g => g.Key, g => g.Sum(QtyOf)), whs, "production.reserved", ct);
+        }
 
         var src = new StockSource(IssueSource, o.Id, o.Number, o.BranchId, issueDate);
         var invCredits = new Dictionary<Guid, decimal>();
@@ -307,8 +325,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             overrides.TryGetValue(c.Id, out var ov);
             var batch = ov?.BatchNo ?? c.BatchNo;
             var serials = ov?.SerialNos ?? c.SerialNos;
-            // Backflush issues what the output actually consumed: the planned quantity scaled by (completed + scrap) / planned output.
-            var qty = factor == 1m ? c.PlannedQuantity : Math.Round(c.PlannedQuantity * factor, 3, MidpointRounding.AwayFromZero);
+            var qty = QtyOf(c);
             if (qty <= 0) continue;
             var moves = await stock.IssueAsync(src, new StockOut(c.ComponentItemId, o.SourceWarehouseId, qty, batch, c.Id, AllowExpired: false, Serials: serials), ct);
             var cost = -moves.Sum(m => m.Value);
@@ -356,7 +373,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                 throw new BusinessRuleException("production.backflush_serial", $"Serial-tracked components ({string.Join(", ", serialItems)}) must be issued with their serial numbers, not backflushed.");
             // Stock is locked once for the components and the finished item.
             await stock.LockAsync(actor.CompanyId, actor.UserId,
-                o.Components.Select(c => (c.ComponentItemId, o.SourceWarehouseId)).Append((o.FinishedItemId, o.TargetWarehouseId)), ct);
+                (await IssueLockKeysAsync(o, await hardReservations.EnabledAsync(actor.CompanyId, ct), ct)).Append((o.FinishedItemId, o.TargetWarehouseId)), ct);
             await IssueCoreAsync(actor, o, input.CompletionDate, null, (input.CompletedQuantity + input.ScrapQuantity) / o.PlannedQuantity, ct, locked: true);
             o.Backflushed = true;
             audit.Add(actor.CompanyId, "production_order.backflushed", nameof(ProductionOrder), o.Id, new { o.Number, o.ActualMaterialCost });
@@ -405,6 +422,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         }
 
         o.Status = ProductionOrderStatus.Completed;
+        await materials.CloseForSourceAsync(o.Id, "Order completed", ct);
         audit.Add(actor.CompanyId, "production_order.completed", nameof(ProductionOrder), o.Id, new { o.Number, o.CompletedQuantity, o.TotalProductionCost });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -477,6 +495,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
             actor.Require(Permissions.InventoryAdjust);
             o.Status = ProductionOrderStatus.Cancelled;
             o.OnHold = false;
+            await materials.CloseForSourceAsync(o.Id, "Order cancelled", ct);
             audit.Add(actor.CompanyId, "production_order.cancelled", nameof(ProductionOrder), o.Id);
         }
         else
@@ -500,6 +519,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                 await journals.ReverseSystemJournalAsync(actor, ij, revDate, $"Production order {o.Number} cancelled: {reason.Trim()}", ct);
             o.Status = ProductionOrderStatus.Cancelled;
             o.OnHold = false;
+            await materials.CloseForSourceAsync(o.Id, "Order cancelled", ct);
             audit.Add(actor.CompanyId, "production_order.cancelled", nameof(ProductionOrder), o.Id, new { o.Number, reason });
         }
         await db.SaveChangesAsync(ct);
