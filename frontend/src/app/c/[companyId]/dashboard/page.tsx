@@ -3,26 +3,31 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, fyRange, money, rupees } from "@/lib/format";
+import { date, dateTime, fyRange, money, qtyFmt, rupees } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { AgingSummary, ExecutiveDashboard, PartyTotal } from "@/lib/types";
-import { Alert, Empty, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { Alert, Badge, Empty, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { TrendChart } from "@/components/TrendChart";
 
 /** Where each kind of pending approval is decided. */
 const APPROVAL_PATH: Record<string, string> = {
   journals: "journals?status=PendingApproval", "purchase-requisitions": "purchase-requisitions", "purchase-orders": "purchase-orders",
-  "supplier-invoices": "supplier-invoices", "supplier-payments": "supplier-payments", "tds-challans": "tds-challans", "sales-orders": "sales-orders",
-  "sales-invoices": "sales-invoices", "customer-notes": "customer-notes", "stock-adjustments": "stock-adjustments", leave: "attendance",
-  advances: "payroll", reimbursements: "payroll", payroll: "payroll", "asset-transactions": "assets", depreciation: "depreciation", budgets: "budgets",
+  "po-amendments": "purchase-orders", "supplier-invoices": "supplier-invoices", "supplier-payments": "supplier-payments",
+  "payment-proposals": "payment-proposals", "supplier-banks": "suppliers", "tds-challans": "tds-challans", "sales-orders": "sales-orders",
+  "sales-invoices": "sales-invoices", "customer-notes": "customer-notes", "stock-adjustments": "stock-adjustments",
+  "standard-costs": "standard-costs", "engineering-changes": "engineering-changes", leave: "attendance",
+  advances: "payroll", reimbursements: "payroll", payroll: "payroll", "asset-transactions": "assets", depreciation: "depreciation",
+  budgets: "budgets", "year-end": "year-end",
   "supplier-debit-notes": "supplier-debit-notes?status=PendingApproval", "contra-vouchers": "contra-vouchers?status=PendingApproval",
   "customer-refunds": "customer-refunds?status=PendingApproval",
 };
 
+const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n.toFixed(1)}%`);
+
 function change(cur: number, prev: number) {
   if (prev === 0) return cur === 0 ? "No change on the previous period" : `Previous period: ${rupees(prev)}`;
-  const pct = ((cur - prev) / Math.abs(prev)) * 100;
-  return `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}% on the previous period (${rupees(prev)})`;
+  const pctDiff = ((cur - prev) / Math.abs(prev)) * 100;
+  return `${pctDiff >= 0 ? "▲" : "▼"} ${Math.abs(pctDiff).toFixed(1)}% on the previous period (${rupees(prev)})`;
 }
 
 function Tile({ label, value, sub, href, tone }: { label: string; value: number; sub?: string; href?: string; tone?: boolean }) {
@@ -71,12 +76,16 @@ export default function DashboardPage() {
   const range = `from=${from}&to=${to}${branchId ? `&branchId=${branchId}` : ""}`;
   const ledger = (id: string) => `${c.path}/reports/ledger?account=${id}&${range}`;
   const f = data?.finance, s = data?.sales, p = data?.purchases, inv = data?.inventory, tax = data?.tax;
+  const mfg = data?.manufacturing, qm = data?.quality, pm = data?.maintenance;
   const pending = data?.approvals.reduce((n, a) => n + a.count, 0) ?? 0;
-  const nothing = data && !f && !s && !p && !inv && !tax && !data.budget && data.approvals.length === 0;
+  const nothing = data && !f && !s && !p && !inv && !tax && !data.budget && !mfg && !qm && !pm && data.approvals.length === 0;
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle={`${c.company.name} · every figure comes from posted transactions; follow a link to see its source`} />
+      <PageHeader
+        title="Dashboard"
+        subtitle={`${c.company.name} · every figure comes from posted transactions; follow a link to see its source${data?.generatedAtUtc ? ` · Updated ${dateTime(data.generatedAtUtc)}` : ""}`}
+      />
       <div className="filters">
         <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
@@ -91,12 +100,14 @@ export default function DashboardPage() {
       {data?.notes.map((n) => <Alert key={n} kind="info">{n}</Alert>)}
       {loading && !data ? <Loading /> : nothing ? <Alert kind="info">Your role does not include any of the reports shown on the dashboard.</Alert> : data && (
         <div className="stack">
-          <div className="grid grid-4">
-            {f && <Tile label="Net profit" value={f.netProfit} tone sub={change(f.netProfit, f.previousNetProfit)} href={`${c.path}/reports/profit-and-loss?${range}`} />}
-            {s && <Tile label="Net sales (before tax)" value={s.netSales} sub={change(s.netSales, s.previousNetSales)} href={`${c.path}/reports/sales-register?from=${from}&to=${to}`} />}
-            {p && <Tile label="Purchases (before tax)" value={p.netPurchases} sub={change(p.netPurchases, p.previousNetPurchases)} href={`${c.path}/supplier-invoices`} />}
-            {f && <Tile label="Cash and bank" value={f.cashAndBankTotal} tone sub={`As at ${date(to)}`} />}
-          </div>
+          {(f || s || p) && (
+            <div className="grid grid-4">
+              {f && <Tile label="Net profit" value={f.netProfit} tone sub={change(f.netProfit, f.previousNetProfit)} href={`${c.path}/reports/profit-and-loss?${range}`} />}
+              {s && <Tile label="Net sales (before tax)" value={s.netSales} sub={change(s.netSales, s.previousNetSales)} href={`${c.path}/reports/sales-register?from=${from}&to=${to}`} />}
+              {p && <Tile label="Purchases (before tax)" value={p.netPurchases} sub={change(p.netPurchases, p.previousNetPurchases)} href={`${c.path}/supplier-invoices`} />}
+              {f && <Tile label="Cash and bank" value={f.cashAndBankTotal} tone sub={`As at ${date(to)}`} />}
+            </div>
+          )}
 
           {data.approvals.length > 0 && (
             <div className="card">
@@ -117,6 +128,90 @@ export default function DashboardPage() {
               {f && <Tile label="Payables" value={f.payables} sub="Trade creditors (ledger)" href={c.has("purchase.view") ? `${c.path}/reports/supplier-aging` : undefined} />}
               {inv && <Tile label="Stock value" value={inv.stockValue} sub={`${inv.itemsInStock} item(s) in stock · ${inv.belowReorder} at or below reorder level`} href={`${c.path}/inventory/stock-summary`} />}
               {tax && <Tile label="Net GST payable" value={tax.netGst} tone sub={`Output ${rupees(tax.outputGst)} − input ${rupees(tax.inputGst)}, before set-off rules`} href={`${c.path}/reports/tax?r=gst-summary`} />}
+            </div>
+          )}
+
+          {(mfg || qm || pm) && (
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+              {mfg && (
+                <div className="card">
+                  <div className="card-head">
+                    <h2>Manufacturing overview</h2>
+                    <div className="row-actions small">
+                      <Link href={`${c.path}/production-orders`}>Orders</Link>
+                      <Link href={`${c.path}/shop-floor`}>Shop floor</Link>
+                      <Link href={`${c.path}/capacity-planning`}>Capacity</Link>
+                    </div>
+                  </div>
+                  <div className="table-wrap"><table><tbody>
+                    <tr><td><Link href={`${c.path}/production-orders`}>Draft / Released / In progress</Link></td>
+                      <td className="num">{mfg.draftOrders} / {mfg.releasedOrders} / {mfg.inProgressOrders}</td></tr>
+                    <tr><td>On hold</td>
+                      <td className="num">{mfg.onHoldOrders > 0 ? <Badge tone="warn">{mfg.onHoldOrders}</Badge> : 0}</td></tr>
+                    <tr><td>Completed in period</td><td className="num">{mfg.completedInPeriod}</td></tr>
+                    <tr><td>Open WIP (material cost)</td><td className="num">{rupees(mfg.openWipCost)}</td></tr>
+                    <tr><td><Link href={`${c.path}/shop-floor`}>Confirmed output (good / scrap)</Link></td>
+                      <td className="num">{qtyFmt(mfg.goodQuantity)} / {qtyFmt(mfg.scrapQuantity)}</td></tr>
+                    <tr><td>Yield</td><td className="num">{pct(mfg.yieldPercent)}</td></tr>
+                    <tr><td>Average OEE</td>
+                      <td className="num">{mfg.averageOeePercent === null ? "—" : <Badge tone={mfg.averageOeePercent >= 85 ? "good" : mfg.averageOeePercent >= 60 ? "warn" : "bad"}>{pct(mfg.averageOeePercent)}</Badge>}</td></tr>
+                    <tr><td>Downtime</td><td className="num">{qtyFmt(mfg.downtimeMinutes)} min</td></tr>
+                  </tbody></table></div>
+                  <div className="card-body small muted">From production orders and recorded shop-floor confirmations.</div>
+                </div>
+              )}
+
+              {qm && (
+                <div className="card">
+                  <div className="card-head">
+                    <h2>Quality overview</h2>
+                    <div className="row-actions small">
+                      <Link href={`${c.path}/quality`}>Overview</Link>
+                      <Link href={`${c.path}/inspection-lots`}>Lots</Link>
+                      <Link href={`${c.path}/ncrs`}>NCRs</Link>
+                      <Link href={`${c.path}/gauges`}>Gauges</Link>
+                    </div>
+                  </div>
+                  <div className="table-wrap"><table><tbody>
+                    <tr><td><Link href={`${c.path}/inspection-lots`}>Open inspection lots</Link></td><td className="num">{qm.openLots}</td></tr>
+                    <tr><td>Lots decided in period</td><td className="num">{qm.lotsDecided}</td></tr>
+                    <tr><td>Acceptance rate</td><td className="num">{pct(qm.acceptancePercent)}</td></tr>
+                    <tr><td><Link href={`${c.path}/ncrs`}>Open non-conformances</Link></td><td className="num">{qm.openNcrs}</td></tr>
+                    <tr><td>Overdue CAPA actions</td>
+                      <td className="num">{qm.overdueCapaActions > 0 ? <Badge tone="bad">{qm.overdueCapaActions}</Badge> : 0}</td></tr>
+                    <tr><td><Link href={`${c.path}/gauges`}>Gauges due for calibration</Link></td>
+                      <td className="num">{qm.gaugesDue > 0 ? <Badge tone="warn">{qm.gaugesDue}</Badge> : 0}</td></tr>
+                    <tr><td>Quality-held stock</td><td className="num">{qtyFmt(qm.qualityHeldStock)}</td></tr>
+                    <tr><td>Blocked stock</td>
+                      <td className={`num ${qm.blockedStock > 0 ? "neg" : ""}`}>{qtyFmt(qm.blockedStock)}</td></tr>
+                  </tbody></table></div>
+                  <div className="card-body small muted">Decided lots in period and live inspection, CAPA and stock holds.</div>
+                </div>
+              )}
+
+              {pm && (
+                <div className="card">
+                  <div className="card-head">
+                    <h2>Plant maintenance overview</h2>
+                    <div className="row-actions small">
+                      <Link href={`${c.path}/maintenance`}>Overview</Link>
+                      <Link href={`${c.path}/maintenance-orders`}>Work orders</Link>
+                      <Link href={`${c.path}/maintenance-plans`}>Plans</Link>
+                    </div>
+                  </div>
+                  <div className="table-wrap"><table><tbody>
+                    <tr><td><Link href={`${c.path}/maintenance-orders`}>Open work orders</Link></td><td className="num">{pm.openWorkOrders}</td></tr>
+                    <tr><td>Overdue work orders</td>
+                      <td className="num">{pm.overdueWorkOrders > 0 ? <Badge tone="bad">{pm.overdueWorkOrders}</Badge> : 0}</td></tr>
+                    <tr><td><Link href={`${c.path}/maintenance-plans`}>PM plans due (no open WO)</Link></td>
+                      <td className="num">{pm.plansDue > 0 ? <Badge tone="warn">{pm.plansDue}</Badge> : 0}</td></tr>
+                    <tr><td>Breakdowns in period</td><td className="num">{pm.breakdownsInPeriod}</td></tr>
+                    <tr><td>Downtime in period</td><td className="num">{qtyFmt(pm.downtimeHoursInPeriod)} h</td></tr>
+                    <tr><td>Preventive share</td><td className="num">{pct(pm.preventiveSharePercent)}</td></tr>
+                  </tbody></table></div>
+                  <div className="card-body small muted">From preventive plans and completed maintenance work orders.</div>
+                </div>
+              )}
             </div>
           )}
 

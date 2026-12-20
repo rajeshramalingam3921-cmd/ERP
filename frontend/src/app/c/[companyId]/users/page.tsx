@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -13,10 +14,15 @@ import { ResetTwoFactorModal, useMemberTwoFactor } from "@/components/security";
 type Grant = { roleId: string; branchId: string };
 
 export default function UsersPage() {
+  const c = useCompany();
   const [tab, setTab] = useState<"users" | "roles">("users");
   return (
     <>
-      <PageHeader title="Users and roles" subtitle="Access is granted per company, optionally limited to a branch. Permissions are enforced by the server." />
+      <PageHeader
+        title="Users and roles"
+        subtitle="Access is granted per company, optionally limited to a branch. Permissions are enforced by the server."
+        actions={(c.has("users.view") || c.has("audit.view")) ? <Link href={`${c.path}/sod-audit`}><Button>Segregation of duties audit</Button></Link> : undefined}
+      />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "users", label: "Users" }, { id: "roles", label: "Roles & permissions" }]} />
       {tab === "users" ? <UsersTab /> : <RolesTab />}
     </>

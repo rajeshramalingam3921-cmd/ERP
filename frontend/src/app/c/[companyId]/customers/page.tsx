@@ -100,6 +100,7 @@ function CustomersTab() {
                 <td>{x.isActive ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
                 <td className="row gap-sm">
                   <Button variant="ghost" onClick={() => setCreditFor(x)}>Credit</Button>
+                  <Link href={`${c.path}/customers/${x.id}`}>360°</Link>
                   {c.has("sales.view") && <Link href={`${c.path}/reports/customer-ledger?customer=${x.id}`}>Ledger</Link>}
                   {canManage && <Button variant="ghost" onClick={() => open(x)}>Edit</Button>}
                 </td>

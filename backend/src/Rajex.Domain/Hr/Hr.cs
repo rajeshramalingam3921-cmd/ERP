@@ -33,6 +33,8 @@ public class Employee : Entity, ICompanyOwned
     public DateOnly? ConfirmationDate { get; set; }
     public string? WorkEmail { get; set; }
     public string? WorkPhone { get; set; }
+    /// <summary>Optional direct link to the ERP user account for Employee Self-Service (ESS).</summary>
+    public Guid? UserId { get; set; }
     public EmployeeStatus Status { get; set; } = EmployeeStatus.Active;
     public DateOnly? ExitDate { get; set; }
     public ExitReason? ExitReason { get; set; }

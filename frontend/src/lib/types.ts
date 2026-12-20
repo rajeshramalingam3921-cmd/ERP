@@ -312,6 +312,18 @@ export type GstPortalLog = { id: string; at: string; operation: "GenerateIrn" | 
 export type AccountBalance = { accountId: string; code: string; name: string; balance: number };
 export type PartyTotal = { id: string; name: string; amount: number };
 export type AgingSummary = { asOf: string; notDue: number; overdue: number; over90: number; openDocuments: number };
+export type ManufacturingOverviewSection = {
+  draftOrders: number; releasedOrders: number; inProgressOrders: number; onHoldOrders: number; completedInPeriod: number;
+  goodQuantity: number; scrapQuantity: number; yieldPercent: number | null; downtimeMinutes: number; averageOeePercent: number | null; openWipCost: number;
+};
+export type QualityOverviewSection = {
+  openLots: number; lotsDecided: number; acceptancePercent: number | null; openNcrs: number; overdueCapaActions: number;
+  gaugesDue: number; qualityHeldStock: number; blockedStock: number;
+};
+export type MaintenanceOverviewSection = {
+  openWorkOrders: number; overdueWorkOrders: number; plansDue: number; breakdownsInPeriod: number;
+  downtimeHoursInPeriod: number; preventiveSharePercent: number | null;
+};
 export type ExecutiveDashboard = {
   from: string; to: string; branchId: string | null; previousFrom: string; previousTo: string;
   finance: {
@@ -328,6 +340,10 @@ export type ExecutiveDashboard = {
   approvals: { kind: string; label: string; count: number }[];
   branches: { branchId: string; code: string; name: string; income: number; expenses: number; netProfit: number; netSales: number | null }[] | null;
   notes: string[];
+  manufacturing?: ManufacturingOverviewSection | null;
+  quality?: QualityOverviewSection | null;
+  maintenance?: MaintenanceOverviewSection | null;
+  generatedAtUtc?: string;
 };
 
 export type BudgetStatus = "Draft" | "PendingApproval" | "Approved" | "Superseded";

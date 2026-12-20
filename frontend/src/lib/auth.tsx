@@ -21,6 +21,19 @@ type AuthState = {
 };
 
 export const SIGNED_OUT_KEY = "rajex.signedOutReason";
+const SESSION_HINT_KEY = "vornlo.hasSession";
+const PUBLIC_PATHS = new Set(["/", "/login", "/forgot-password", "/reset-password"]);
+
+const setSessionHint = (active: boolean) => {
+  try {
+    if (active) localStorage.setItem(SESSION_HINT_KEY, "1");
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch { /* ignore storage restrictions */ }
+};
+
+const hasSessionHint = (): boolean => {
+  try { return localStorage.getItem(SESSION_HINT_KEY) === "1"; } catch { return false; }
+};
 
 const Ctx = createContext<AuthState | null>(null);
 
@@ -32,14 +45,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const reload = useCallback(async () => setMe(await api<Me>("/api/v1/auth/me")), []);
 
   useEffect(() => {
-    setSessionLostHandler(() => { setMe(null); setAccessToken(null); router.replace("/login"); });
+    setSessionLostHandler(() => { setSessionHint(false); setMe(null); setAccessToken(null); router.replace("/login"); });
     (async () => {
-      try { if (await refreshSession()) await reload(); } catch { setMe(null); } finally { setReady(true); }
+      try {
+        const path = typeof window !== "undefined" ? window.location.pathname : "";
+        if (PUBLIC_PATHS.has(path) && !hasSessionHint()) {
+          setMe(null);
+          return;
+        }
+        if (await refreshSession()) {
+          setSessionHint(true);
+          await reload();
+        } else {
+          setSessionHint(false);
+        }
+      } catch { setSessionHint(false); setMe(null); } finally { setReady(true); }
     })();
   }, [reload, router]);
 
   const finishLogin = useCallback(async (accessToken: string) => {
     setAccessToken(accessToken);
+    setSessionHint(true);
     await reload();
   }, [reload]);
 
@@ -52,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try { await api("/api/v1/auth/logout", { method: "POST", body: {} }); } finally {
-      setAccessToken(null); setMe(null); router.replace("/login");
+      setSessionHint(false); setAccessToken(null); setMe(null); router.replace("/login");
     }
   }, [router]);
 
@@ -60,6 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Kept for the sign-in page, which shows why the user was signed out. Not in the URL: a page's own "not signed in"
     // redirect can run first and would drop it.
     if (reason) sessionStorage.setItem(SIGNED_OUT_KEY, reason);
+    setSessionHint(false);
     setAccessToken(null); setMe(null); router.replace("/login");
   }, [router]);
 

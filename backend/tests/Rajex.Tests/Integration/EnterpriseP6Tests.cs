@@ -37,6 +37,24 @@ public class EnterpriseP6Tests(ApiFixture fx)
 
         Ok(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = Array.Empty<string>() }));
         Ok(await co.Admin.GetAsync($"{co.Base}/transport/carriers"));
+
+        // MOD-1: nested report routes and standard-costs follow their owning module switch.
+        Ok(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = new[] { "PP", "QM" } }));
+        foreach (var url in new[]
+        {
+            "standard-costs",
+            "reports/production-yield?from=2026-01-01&to=2026-12-31",
+            $"reports/batch-genealogy?itemId={Guid.NewGuid()}&batchNo=B1",
+            "reports/rejection-rate?from=2026-01-01&to=2026-12-31",
+        })
+        {
+            var r = await co.Admin.GetAsync($"{co.Base}/{url}");
+            Assert.Equal(HttpStatusCode.Forbidden, r.Status);
+            Assert.Equal("module.disabled", r.Code);
+        }
+        // Material reservations stay available when PP is off because PM work orders also use them.
+        Ok(await co.Admin.GetAsync($"{co.Base}/material-reservations"));
+        Ok(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = Array.Empty<string>() }));
     }
 
     [Fact]

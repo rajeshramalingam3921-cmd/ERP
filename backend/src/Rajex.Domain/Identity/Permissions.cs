@@ -68,6 +68,12 @@ public static class Permissions
     public const string BudgetApprove = "budget.approve";
     public const string BankView = "bank.view";
     public const string BankReconcile = "bank.reconcile";
+    public const string EhsView = "ehs.view";
+    public const string EhsManage = "ehs.manage";
+    public const string EhsApprove = "ehs.approve";
+    public const string DocumentsView = "documents.view";
+    public const string DocumentsManage = "documents.manage";
+    public const string DocumentsApprove = "documents.approve";
 
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
@@ -136,6 +142,12 @@ public static class Permissions
         [BudgetApprove] = "Approve or reject submitted budgets",
         [BankView] = "View bank statements and bank reconciliation",
         [BankReconcile] = "Import bank statements and match them with the bank ledgers",
+        [EhsView] = "View safety incidents, hazards, inspections, CAPA and environmental permits",
+        [EhsManage] = "Report and investigate safety incidents, manage risk assessments, inspections, CAPA and environmental permits",
+        [EhsApprove] = "Verify and close safety CAPAs and incidents, and view confidential injury records",
+        [DocumentsView] = "View and download permitted controlled documents and revision history",
+        [DocumentsManage] = "Upload, check out, revise and submit controlled documents and engineering drawings",
+        [DocumentsApprove] = "Approve, publish, archive and manage access on controlled documents",
     };
 
     /// <summary>Template roles created with every company.</summary>
@@ -144,22 +156,23 @@ public static class Permissions
         ["Administrator"] = All.Keys.ToArray(),
         ["Accountant"] = [CompanyView, AccountsView, AccountsManage, JournalView, JournalCreate, JournalPost, ReportsView,
             SuppliersView, SuppliersManage, SuppliersBank, PurchaseView, PurchaseInvoice, PaymentsCreate,
-            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit, BudgetView, BudgetManage, BankView, BankReconcile],
+            CustomersView, CustomersManage, SalesView, SalesInvoice, ReceiptsCreate, InventoryView, TaxView, TdsDeposit, BudgetView, BudgetManage, BankView, BankReconcile, DocumentsView, DocumentsManage],
         ["Approver"] = [CompanyView, AccountsView, JournalView, JournalApprove, JournalReverse, ReportsView,
-            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView, BudgetView, BudgetApprove, BankView],
-        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView, BankView, QualityView, MaintenanceView],
-        ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate, InventoryView],
-        ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer],
-        ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView],
-        ["Dispatcher"] = [CompanyView, CustomersView, SalesView, SalesDeliver, InventoryView],
-        ["HR"] = [CompanyView, HrView, HrManage, HrPersonal, HrAttendance, HrApprove],
-        ["Payroll"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollManage],
-        ["Payroll approver"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollApprove],
-        ["Asset manager"] = [CompanyView, AccountsView, SuppliersView, CustomersView, HrView, AssetsView, AssetsManage],
-        ["Asset approver"] = [CompanyView, AccountsView, AssetsView, AssetsApprove],
-        ["Production"] = [CompanyView, InventoryView, ShopFloorManage, QualityView, MaintenanceView],
-        ["Quality"] = [CompanyView, InventoryView, SuppliersView, PurchaseView, QualityView, QualityManage],
-        ["Maintenance"] = [CompanyView, InventoryView, AssetsView, MaintenanceView, MaintenanceManage],
-        ["Engineering"] = [CompanyView, InventoryView, PlmManage, PlmApprove],
+            SuppliersView, PurchaseView, PurchaseApprove, PaymentsApprove, CustomersView, SalesView, SalesApprove, InventoryView, InventoryApprove, TaxView, BudgetView, BudgetApprove, BankView, DocumentsView, DocumentsApprove],
+        ["Viewer"] = [CompanyView, AccountsView, JournalView, ReportsView, SuppliersView, PurchaseView, CustomersView, SalesView, InventoryView, TaxView, BudgetView, BankView, QualityView, MaintenanceView, EhsView, DocumentsView],
+        ["Purchaser"] = [CompanyView, AccountsView, SuppliersView, SuppliersManage, PurchaseView, PurchaseCreate, InventoryView, DocumentsView, DocumentsManage],
+        ["Storekeeper"] = [CompanyView, SuppliersView, PurchaseView, PurchaseReceive, InventoryView, ItemsManage, InventoryAdjust, InventoryTransfer, DocumentsView],
+        ["Sales"] = [CompanyView, AccountsView, CustomersView, CustomersManage, SalesView, SalesCreate, InventoryView, DocumentsView, DocumentsManage],
+        ["Dispatcher"] = [CompanyView, CustomersView, SalesView, SalesDeliver, InventoryView, DocumentsView],
+        ["HR"] = [CompanyView, HrView, HrManage, HrPersonal, HrAttendance, HrApprove, DocumentsView, DocumentsManage],
+        ["Payroll"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollManage, DocumentsView],
+        ["Payroll approver"] = [CompanyView, AccountsView, HrView, PayrollView, PayrollApprove, DocumentsView],
+        ["Asset manager"] = [CompanyView, AccountsView, SuppliersView, CustomersView, HrView, AssetsView, AssetsManage, DocumentsView],
+        ["Asset approver"] = [CompanyView, AccountsView, AssetsView, AssetsApprove, DocumentsView],
+        ["Production"] = [CompanyView, InventoryView, ShopFloorManage, QualityView, MaintenanceView, EhsView, DocumentsView],
+        ["Quality"] = [CompanyView, InventoryView, SuppliersView, PurchaseView, QualityView, QualityManage, EhsView, DocumentsView, DocumentsManage],
+        ["Maintenance"] = [CompanyView, InventoryView, AssetsView, MaintenanceView, MaintenanceManage, EhsView, DocumentsView],
+        ["Engineering"] = [CompanyView, InventoryView, PlmManage, PlmApprove, DocumentsView, DocumentsManage, DocumentsApprove],
+        ["EHS Officer"] = [CompanyView, InventoryView, MaintenanceView, QualityView, HrView, EhsView, EhsManage, EhsApprove, DocumentsView, DocumentsManage],
     };
 }
