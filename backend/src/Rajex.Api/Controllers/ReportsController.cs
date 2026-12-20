@@ -8,7 +8,7 @@ namespace Rajex.Api.Controllers;
 /// <summary>Financial reports. Add ?format=csv, xlsx or pdf to download the report.</summary>
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/reports")]
-public class ReportsController(ReportService reports, MisService mis, SalesMarginService margins) : ControllerBase
+public class ReportsController(ReportService reports, MisService mis, SalesMarginService margins, FinancialRatiosService ratios) : ControllerBase
 {
     private Actor Actor => HttpContext.GetActor();
 
@@ -74,6 +74,18 @@ public class ReportsController(ReportService reports, MisService mis, SalesMargi
             ["Code", "Name", "Quantity", "Revenue", "Cost", "Margin", "Margin %", "Uncosted revenue"],
             m.Rows.Select(r => new object?[] { r.Code, r.Name, groupBy == MarginGroupBy.Item ? r.Quantity : null, r.Revenue, r.Cost, r.Margin, r.MarginPercent, r.UncostedRevenue })
                 .Append(["", "Total", null, m.Revenue, m.Cost, m.Margin, m.MarginPercent, m.UncostedRevenue]));
+    }
+
+    /// <summary>Liquidity, leverage, profitability and efficiency ratios for a period (balance sheet at its end).</summary>
+    [HttpGet("financial-ratios")]
+    public async Task<IActionResult> FinancialRatios(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, string? format, CancellationToken ct)
+    {
+        var r = await ratios.RatiosAsync(Actor, from, to, branchId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"financial-ratios_{from:yyyyMMdd}_{to:yyyyMMdd}", "Financial ratios",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId),
+            ["Group", "Ratio", "Value", "Unit", "Formula", "Numerator", "Denominator", "Note"],
+            r.Ratios.Select(x => new object?[] { x.Group, x.Name, x.Value, x.Unit, x.Formula, x.Numerator, x.Denominator, x.Note ?? "" }));
     }
 
     [HttpGet("profit-and-loss")]

@@ -452,6 +452,15 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Not yet**: margin by salesperson or item group; landed-cost adjustments made after dispatch are not reflected in the dispatch cost.
 - No schema change. **Tests**: `SalesMarginTests` (pro-rata cost 6/10, return and credit note netting, service line uncosted, groupings, empty period, range, permissions, export); E2E `sales-margin.spec.ts`.
 
+### P2.8 Financial ratios (Implemented)
+- `GET reports/financial-ratios?from&to&branchId&format` (`reports.view`; up to a year; branch scope applied). Built on the balance sheet as at `to` and the profit and loss for the period, so it always agrees with those reports.
+- **Liquidity**: current, quick (current assets less inventory, WIP, goods in transit and stock with job workers), cash. **Leverage**: debt to equity, equity ratio. **Profitability**: gross margin (cost-of-goods-sold ledgers), net margin, return on equity, return on assets (period figures, not annualised). **Efficiency**: debtor days, creditor days (payables ÷ posted supplier bills), inventory days.
+- Current vs non-current follows each account's cash-flow category (same rule as the cash-flow statement): Operating = working capital, Investing assets = non-current, Financing liabilities = borrowings. A long-term loan ledger must be set to Financing to count as debt (the default "Long-term Borrowings" ledger is).
+- A ratio whose denominator is zero is returned as `null` ("n/a"), never 0; debt to equity and ROE are `null` when equity is zero or negative. Each ratio carries its formula, numerator and denominator. CSV/Excel/PDF export.
+- **UI**: Reports → **Financial ratios**.
+- **Known limits**: debtor days compare GST-inclusive receivables with GST-exclusive income (noted on the ratio); averages use closing balances, not average balances.
+- No schema change. **Tests**: `FinancialRatiosTests` (empty ledger all n/a, each ratio against hand-computed values, Financing loan as debt, range, permissions, export); E2E `financial-ratios.spec.ts`.
+
 ### P2.1–P2.6 verification (run on 2026-12-20, local)
 - Backend: 412 integration tests, all passed (new: `CashBookTests`, `PaymentProposalTests`, `DunningTests`, `PoAmendmentTests`, `PickPackTests`, `BackflushMrpTests`).
 - `dotnet build -warnaserror`: clean (a nullability warning in the payment-proposal service failed CI from P2.2 on; fixed).

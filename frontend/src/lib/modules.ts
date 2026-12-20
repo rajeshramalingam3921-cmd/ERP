@@ -214,6 +214,7 @@ export const MODULES: ErpModule[] = [
       { href: "reports/ledger", label: "General ledger", icon: "▤", perm: "reports.view" },
       { href: "reports/cash-book", label: "Cash and bank book", icon: "₹", perm: "reports.view", keywords: "cash book bank book daybook receipts payments" },
       { href: "reports/sales-margin", label: "Sales margin", icon: "%", perm: "reports.view", keywords: "gross margin profit per item customer invoice cogs profitability" },
+      { href: "reports/financial-ratios", label: "Financial ratios", icon: "÷", perm: "reports.view", keywords: "current quick ratio debt equity roe roa debtor creditor inventory days liquidity leverage" },
       { href: "reports/profit-and-loss", label: "Profit & loss", icon: "↗", perm: "reports.view" },
       { href: "reports/balance-sheet", label: "Balance sheet", icon: "▥", perm: "reports.view" },
       { href: "reports/cash-flow", label: "Cash flow", icon: "⇅", perm: "reports.view" },

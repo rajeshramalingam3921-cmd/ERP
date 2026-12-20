@@ -514,3 +514,12 @@ export interface MarginReport {
   from: string; to: string; branchId: string | null; groupBy: "Item" | "Customer" | "Invoice"; rows: MarginRow[]; revenue: number; cost: number; margin: number;
   marginPercent: number | null; uncostedRevenue: number; creditNoteRevenue: number; returnedCost: number;
 }
+export interface FinancialRatio {
+  key: string; group: "Liquidity" | "Leverage" | "Profitability" | "Efficiency"; name: string; value: number | null; unit: "x" | "%" | "days";
+  formula: string; numerator: number; denominator: number; note: string | null;
+}
+export interface FinancialRatios {
+  from: string; to: string; branchId: string | null; ratios: FinancialRatio[];
+  basis: { currentAssets: number; cashAndBank: number; inventory: number; receivables: number; currentLiabilities: number; payables: number; debt: number;
+    equity: number; totalAssets: number; revenue: number; costOfGoodsSold: number; netProfit: number; creditPurchases: number; periodDays: number };
+}
