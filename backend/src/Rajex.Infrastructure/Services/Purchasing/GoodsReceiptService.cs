@@ -50,9 +50,18 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
         return (await ViewsAsync([g], ct))[0];
     }
 
-    public async Task<(GoodsReceiptView View, bool Replayed)> CreateAsync(Actor actor, GoodsReceiptInput input, string? key, CancellationToken ct = default)
+    public Task<(GoodsReceiptView View, bool Replayed)> CreateAsync(Actor actor, GoodsReceiptInput input, string? key, CancellationToken ct = default)
     {
         actor.Require(Permissions.PurchaseReceive);
+        return CreateCoreAsync(actor, input, key, ct);
+    }
+
+    /// <summary>
+    /// Creates a receipt without the purchase.receive check. Only for callers that have already authorised the receipt another way:
+    /// an approved service entry sheet, whose approver needs purchase.approve.
+    /// </summary>
+    internal async Task<(GoodsReceiptView View, bool Replayed)> CreateCoreAsync(Actor actor, GoodsReceiptInput input, string? key, CancellationToken ct)
+    {
         if (key is not null && await db.GoodsReceipts.AsNoTracking().Include(r => r.Lines).FirstOrDefaultAsync(r => r.CompanyId == actor.CompanyId && r.IdempotencyKey == key, ct) is { } existing)
             return ((await ViewsAsync([existing], ct))[0], true);
         if (input.Lines is not { Count: > 0 }) throw new BusinessRuleException("grn.lines", "Add at least one line.");
@@ -121,9 +130,15 @@ public class GoodsReceiptService(RajexDbContext db, PurchasingSupport support, J
     }
 
     /// <summary>Posts the receipt: updates received quantities and accrues Dr purchase ledger / Cr GRNI at the PO rate.</summary>
-    public async Task<GoodsReceiptView> PostAsync(Actor actor, Guid id, CancellationToken ct = default)
+    public Task<GoodsReceiptView> PostAsync(Actor actor, Guid id, CancellationToken ct = default)
     {
         actor.Require(Permissions.PurchaseReceive);
+        return PostCoreAsync(actor, id, ct);
+    }
+
+    /// <summary>Posts a receipt without the purchase.receive check; see <see cref="CreateCoreAsync"/>.</summary>
+    internal async Task<GoodsReceiptView> PostCoreAsync(Actor actor, Guid id, CancellationToken ct)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var g = await LockAsync(actor, id, ct);
         if (g.Status == ReceiptStatus.Posted) return (await ViewsAsync([g], ct))[0];

@@ -574,8 +574,8 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 The menu follows the user's 17-module design: **01 Executive Dashboard** to **17 Administration**, each with numbered sections
 (for example 2.1 General Ledger to 2.11 Period Close). Every page that existed before is still in the menu, under the section it
 belongs to; a page shown in a second place (for example the module overviews under 01, or production orders as 4.4 Material issue)
-is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (as of 2026-12-21: 1.12 KPI Dashboards, 3.8 Service Procurement,
-7.3 Operation start/stop clock) are shown as **Planned**, never as links. 5.2, 8.9 and 9.2 were built afterwards (below); 6.6/6.7 came with the modules 10–18 work. A **Report centre** (16.1) lists every report by module.
+is an *alias* with its own label and never decides the breadcrumb. Sections that are not built are shown as **Planned**, never as links;
+as of 2026-12-21 every numbered section is built. 5.2, 8.9 and 9.2, then 1.12, 3.8 and 7.3 were built afterwards (below); 6.6/6.7 came with the modules 10–18 work. A **Report centre** (16.1) lists every report by module.
 
 New read-only overview dashboards, each for a chosen month with the month before and a six-month trend per KPI:
 
@@ -646,6 +646,38 @@ Read-only, worked out from posted records; nothing here changes stock or the led
   migration up → down → up on a scratch database with no pending model changes; Playwright `phase2-documents` (enquiry lost, enquiry →
   quotation, complaint form, request → approved work order), `enterprise-shell`, `module-overviews`, `registers`, `my-tasks` passed.
 - **Not built**: e-mail or SMS acknowledgement to the complainant or requester; customer portal entry of complaints.
+
+### Service entry sheets (3.8), operation clock (7.3) and KPI dashboards (1.12) (built 2026-12-21)
+- **3.8 Service entry sheets** (`/companies/{id}/service-entry-sheets`): the work a supplier has done on the *service* lines of an
+  approved purchase order (lines with no item, or a service item; stock lines are refused with `service_entry.stock_line`).
+  Draft → Submitted → Approved, or Cancelled with a reason. `purchase.receive` enters and submits; `purchase.approve` approves or returns
+  the sheet to draft with a reason. The person who entered or submitted the sheet cannot approve it (maker-checker, 403).
+  Quantity done may not pass ordered − received − quantity on other submitted sheets (checked under a lock on the order).
+  Approval posts **one goods receipt** through the existing receipt service, so the ledger entry is the same as for any receipt (Dr the
+  line's expense account, Cr GRNI) and the supplier invoice matches it as usual. The receipt is created under a key fixed to the sheet's
+  submission, so a retried or double-clicked approval never posts twice. Numbered `SES`; creates take an `Idempotency-Key`.
+  To let an approver post that receipt without `purchase.receive`, `GoodsReceiptService` now has internal create/post methods without
+  the permission check; the public API still checks `purchase.receive` exactly as before.
+- **7.3 Operation clock** (`/companies/{id}/manufacturing/clocks`, production module): an operator starts setup, run or downtime
+  (downtime needs a reason) on an operation of a released or in-progress order that is not on hold, and stops it. **Start and stop
+  times are the server's clock when the button is pressed; nothing is typed in and no machine is connected** (the page says so).
+  Stopping records one shop-floor confirmation with the elapsed minutes and the quantities entered, through the existing confirmation
+  service and its rules (key `clock:{id}`; the clock row is locked, so a double click returns the same confirmation). A clock can be
+  cancelled with a reason (nothing is confirmed). One running clock per operation, work centre and activity (partial unique index).
+  `shopfloor.manage` runs clocks; `inventory.view` sees the board.
+- **1.12 KPI dashboards** (`/companies/{id}/kpi-board`): each person picks up to 24 KPIs, in their own order, from the module overviews
+  they may open (finance `reports.view`, procurement `purchase.view`, inventory `inventory.view`, sales `sales.view`, production
+  `inventory.view` with the production module on). Figures are not stored: they are computed by the overview services themselves for the
+  chosen month, so a tile always equals the same KPI on its overview. A KPI the person can no longer open is left out, never shown.
+  Without a saved choice the board shows two KPIs from each overview they may open.
+- Migration `ServiceEntryOperationClockKpiBoards` adds four tables (`service_entry_sheets`, `service_entry_lines`,
+  `operation_clocks`, `kpi_boards`); Down drops them. Additive only; no existing table changes.
+- Tests: `Phase2ETests` (service entry maker-checker, stock line refused, pending quantity blocks a second sheet, approval posts one
+  receipt and the ledger, replayed approval; clock start rules, one confirmation per stop, cancel rules, held order, module switch;
+  KPI catalogue by permission, saving rules, production switched off). E2E `phase2e.spec.ts`.
+- Verified locally on 2026-12-21: `Phase2ETests` 3/3; full backend suite 469/469; migration up → down → up on a scratch database with no
+  pending model changes; full Playwright 77 passed, 1 skipped (SMTP), including `phase2e` and the updated `module-overviews`.
+- **Not built**: service entry from a supplier portal; partial approval of a sheet; reading clock times from machines.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

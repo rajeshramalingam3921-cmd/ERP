@@ -52,7 +52,7 @@ export const MODULES: ErpModule[] = [
       sec("1.9", "My Tasks", [{ href: "my-tasks", label: "My tasks", icon: "☑", keywords: "to do todo reminder assigned follow up" }]),
       sec("1.10", "My Approvals", [{ href: "approvals", label: "My approvals", icon: "✔", keywords: "approve reject pending inbox maker checker" }]),
       sec("1.11", "Alerts & Notifications", [{ href: "notifications", label: "Notifications", icon: "◔", keywords: "alerts approvals inbox" }]),
-      sec("1.12", "KPI Dashboards", [], [{ label: "Configurable KPI dashboards" }]),
+      sec("1.12", "KPI Dashboards", [{ href: "kpi-dashboards", label: "My KPI dashboard", icon: "◫", keywords: "kpi board tiles metrics favourite" }]),
     ],
   }),
   mod({
@@ -149,7 +149,7 @@ export const MODULES: ErpModule[] = [
         { href: "goods-receipts", label: "Goods receipts", icon: "⇲", perm: "purchase.view", keywords: "grn" },
         { href: "landed-costs", label: "Landed cost", icon: "⛟", perm: "inventory.view", keywords: "freight duty" },
       ]),
-      sec("3.8", "Service Procurement", [], [{ label: "Service entry sheets for service purchase orders" }]),
+      sec("3.8", "Service Procurement", [{ href: "service-entry-sheets", label: "Service entry sheets", icon: "✎", perm: "purchase.view", keywords: "ses service po amc contract labour work done" }]),
       sec("3.9", "Supplier Returns", [{ href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view", keywords: "purchase return" }]),
       sec("3.10", "Procurement Planning (MRP)", [{ href: "mrp", label: "Purchase planning (MRP)", icon: "∑", perm: "inventory.view", module: "PP", alias: true, keywords: "material requirements planning purchase suggestions" }]),
       sec("3.11", "Procurement Reports", [{ href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" }]),
@@ -234,7 +234,7 @@ export const MODULES: ErpModule[] = [
     sections: [
       sec("7.1", "Shop Floor Dashboard", [{ href: "shop-floor", label: "Shop-floor dashboard", icon: "⛭", perm: "inventory.view", keywords: "oee downtime confirmation operator shift scrap rework" }]),
       sec("7.2", "Production Execution", [{ href: "production-orders", label: "Production execution", icon: "▶", perm: "inventory.view", alias: true, keywords: "release start complete production order" }]),
-      sec("7.3", "Operation Start / Complete", [], [{ label: "Operation start and stop clock", note: "operations are confirmed with quantities and times on the shop-floor page today" }]),
+      sec("7.3", "Operation Start / Complete", [{ href: "operation-clock", label: "Operation clock", icon: "⏱", perm: "inventory.view", module: "PP", keywords: "start stop timer setup run downtime operator" }]),
       sec("7.4", "Material Consumption", [{ href: "production-orders", label: "Material consumption", icon: "⇥", perm: "inventory.view", alias: true, keywords: "issue backflush components" }]),
       sec("7.5", "Labour & Machine Time", [{ href: "shop-floor", label: "Labour & machine time", icon: "◷", perm: "inventory.view", alias: true, keywords: "setup run minutes hours confirmation" }]),
       sec("7.6", "Downtime Recording", [{ href: "shop-floor", label: "Downtime recording", icon: "⏸", perm: "inventory.view", alias: true, keywords: "downtime reason breakdown changeover" }]),
