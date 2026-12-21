@@ -679,6 +679,32 @@ Read-only, worked out from posted records; nothing here changes stock or the led
   pending model changes; full Playwright 77 passed, 1 skipped (SMTP), including `phase2e` and the updated `module-overviews`.
 - **Not built**: service entry from a supplier portal; partial approval of a sheet; reading clock times from machines.
 
+### Modules 10–18 image review and Ph3-A dashboards (built 2026-12-21)
+The user's image of modules 10–18 was compared, submenu by submenu, with the code (not with menu labels). Most entries already exist;
+the ones with no working feature behind them are being built in batches:
+- **Ph3-A (this batch)**: HRMS dashboard, CRM dashboard, project dashboard with a timeline.
+- **Ph3-B (next)**: CRM contacts & accounts and an activities / follow-up list; project resource allocation; PLM engineering change requests
+  and product design records; EHS risk assessment (HIRA) and safety training; dispatch planning; freight and transport cost report.
+- **Ph3-C (after)**: administration items: notification templates, localization settings, master data governance, API & integrations.
+  Scheduled reports need outgoing e-mail (SMTP), which is not configured; that will be reported, not faked.
+
+Ph3-A:
+- **HRMS dashboard** (`GET /overview/hr?month`, `hr.view`): headcount at month end, joiners, exits and attrition (exits ÷ average
+  headcount) with a six-month trend; today's present / on leave / absent / **not marked** (an unmarked employee is never assumed present);
+  employees by department and by employment type; joiners and exits of the month; open requisitions and candidates by stage. Payroll gross
+  (approved runs) appears only with `payroll.view`. Branch-scoped users see their branches' employees.
+- **CRM dashboard** (`GET /crm/overview?month`, `sales.view`, CRM module): new leads, leads won, won value and win rate by month. Leads
+  have no closing date, so won and lost are counted by the month the lead was created; the page says so. Pipeline by stage now, open and
+  probability-weighted pipeline, lead sources, follow-ups due (latest activity's next follow-up on open leads: overdue and next 7 days) and
+  recent activities.
+- **Project dashboard** (`GET /projects/overview`, `reports.view`, projects module): projects by status, at risk (past target end, an
+  overdue task, or an escalated risk/issue; on-hold projects are not counted), overdue tasks, open risks and issues, milestones due in 30
+  days, and a **timeline (Gantt)** of planned, active and on-hold projects with task progress (weighted by planned hours; blank when a
+  project has no tasks), milestones and today's line.
+- The HR and CRM KPIs can also be picked on 1.12 KPI dashboards (sources `hr.` and `crm.`, same permissions).
+- No database change. Tests: `Phase3OverviewTests` (3); `Phase2ETests` updated for the two new KPI sources. E2E `phase3-overviews.spec.ts`.
+- Verified locally on 2026-12-21: full backend suite 472/472; full Playwright 78 passed, 1 skipped (SMTP).
+
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
 - **Permissions**: `ehs.view` (includes injury details, so it is *not* given to the Viewer role), `ehs.manage`, `ehs.approve`. New template roles **EHS officer** (view, manage) and **EHS manager** (view, manage, approve) for new companies; existing companies' Administrator role gets all three in the migration, other roles are assigned by the company.

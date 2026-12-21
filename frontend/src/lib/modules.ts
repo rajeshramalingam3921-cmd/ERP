@@ -281,6 +281,7 @@ export const MODULES: ErpModule[] = [
   mod({
     num: "10", code: "HR", name: "HRMS", icon: "☻", summary: "Employees, recruitment, leave and attendance, shifts, timesheets, performance, payroll, statutory returns, training and ESS.",
     sections: [
+      sec("", "Overview", [{ href: "hr-overview", label: "HRMS dashboard", icon: "◧", perm: "hr.view", keywords: "headcount attrition joiners exits on leave hr reports" }]),
       sec("10.1", "Employee Master", [{ href: "employees", label: "Employees", icon: "☻", perm: "hr.view", keywords: "staff departments designations" }]),
       sec("10.2", "Recruitment & Hiring", [{ href: "recruitment", label: "Recruitment & hiring", icon: "✎", perm: "hr.view", keywords: "job requisition candidate interview offer hire applicant" }]),
       sec("10.3", "Leave & Attendance", [{ href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" }]),
@@ -300,6 +301,7 @@ export const MODULES: ErpModule[] = [
   mod({
     num: "11", code: "CRM", name: "CRM", icon: "★", summary: "Leads, sales pipeline, campaigns, customer 360, service tickets and AMC.",
     sections: [
+      sec("", "Overview", [{ href: "crm/overview", label: "CRM dashboard", icon: "◧", perm: "sales.view", module: "CRM", keywords: "win rate funnel follow up activities crm reports" }]),
       sec("11.1", "Leads & Opportunities", [{ href: "crm", label: "CRM leads", icon: "★", perm: "sales.view", keywords: "opportunity pipeline enquiry" }]),
       sec("11.2", "Sales Pipeline", [{ href: "crm/pipeline", label: "Sales pipeline", icon: "◫", perm: "sales.view", keywords: "pipeline board forecast conversion lost deals" }]),
       sec("11.3", "Campaigns & ROI", [{ href: "crm/campaigns", label: "Campaigns & ROI", icon: "✦", perm: "sales.view", keywords: "campaign marketing audience budget roi" }]),
@@ -313,6 +315,7 @@ export const MODULES: ErpModule[] = [
   mod({
     num: "12", code: "PS", name: "Project Management", icon: "◫", summary: "Projects, WBS, tasks, risks, milestones, timesheets and project costing.",
     sections: [
+      sec("", "Overview", [{ href: "projects/overview", label: "Project dashboard", icon: "◧", perm: "reports.view", module: "PS", keywords: "gantt timeline at risk overdue milestones project reports" }]),
       sec("12.1", "Projects & Costing", [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone tasks risks profitability" }]),
       sec("12.2", "Project Timesheets", [{ href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", alias: true, keywords: "hours resource" }]),
     ],

@@ -139,6 +139,9 @@ public static class DependencyInjection
         services.AddScoped<Services.Manufacturing.OperationClockService>();
         services.AddScoped<Services.Purchasing.ServiceEntrySheetService>();
         services.AddScoped<Services.Overview.KpiDashboardService>();
+        services.AddScoped<Services.Overview.HrOverviewService>();
+        services.AddScoped<Services.Overview.CrmOverviewService>();
+        services.AddScoped<Services.Overview.ProjectOverviewService>();
         services.AddScoped<Services.Manufacturing.CapacityPlanningService>();
         services.AddScoped<SodAuditService>();
         services.AddScoped<Services.Quality.QualityService>();
