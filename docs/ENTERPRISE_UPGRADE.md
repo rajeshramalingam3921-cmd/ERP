@@ -574,9 +574,8 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 The menu follows the user's 17-module design: **01 Executive Dashboard** to **17 Administration**, each with numbered sections
 (for example 2.1 General Ledger to 2.11 Period Close). Every page that existed before is still in the menu, under the section it
 belongs to; a page shown in a second place (for example the module overviews under 01, or production orders as 4.4 Material issue)
-is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (1.12 KPI Dashboards, 3.8 Service Procurement, 5.2 Sales Enquiry, 5.8 Customer Returns register, 6.6 Capacity Planning,
-6.7 Production Scheduling, 7.3 Operation start/stop clock, 8.9 Complaints, 9.2 Maintenance Requests, 9.6 Spare Parts register,
-9.9 Maintenance Reports) are shown as **Planned**, never as links. A **Report centre** (16.1) lists every report by module.
+is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (1.12 KPI Dashboards, 3.8 Service Procurement, 5.2 Sales Enquiry, 6.6 Capacity Planning,
+6.7 Production Scheduling, 7.3 Operation start/stop clock, 8.9 Complaints, 9.2 Maintenance Requests) are shown as **Planned**, never as links. A **Report centre** (16.1) lists every report by module.
 
 New read-only overview dashboards, each for a chosen month with the month before and a six-month trend per KPI:
 
@@ -608,6 +607,21 @@ sales register; permissions; module switch; invalid month) and `e2e/module-overv
   is touched).
 - **Tests**: `MyTaskTests` (privacy, raiser/assignee rules, lifecycle, link and assignee validation, tickets with CRM on/off);
   E2E `my-approvals.spec.ts` (second user approves one journal and rejects another with a reason) and `my-tasks.spec.ts`.
+
+### Registers: customer returns (5.8), spare parts (9.6), maintenance reports (9.9) (built 2026-12-20)
+
+Read-only, worked out from posted records; nothing here changes stock or the ledger.
+- **Customer returns register** (`/sales-returns` page, `GET sales-returns?from&to&customerId`, sales.view): lines of credit notes with
+  reason Sales return in the period — posted ones (goods back in the named warehouse) and drafts or notes awaiting approval (shown as
+  pending); cancelled notes and other credit-note reasons are left out. Totals, by item and by customer.
+- **Spare parts register** (`/spare-parts`, `GET maintenance/registers/spares`, maintenance.view, PM module): items issued to (less
+  returned from) maintenance work orders by posted stock adjustments, the work orders and equipment they went to, quantity still
+  reserved for open work orders, and free stock in the caller's branches against the reorder level (stock shown only with inventory.view).
+- **Maintenance reports** (`/maintenance-history`, `GET maintenance/registers/history?from&to&equipmentId&type`): completed work orders
+  with downtime, labour, outside parts and net spares cost, and the same by month. Ranges up to a year. MTTR/MTBF by equipment stays on
+  the maintenance overview.
+- No schema change. Tests: `RegisterTests` (exact figures against posted notes and spare issues, permissions, module switch, range
+  checks) and `e2e/registers.spec.ts`.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
