@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { lineAmount, money, parseDecimal, sumPaise, todayIso } from "@/lib/format";
@@ -12,6 +12,7 @@ import { GST_RATES, gstPreview } from "./PurchaseOrderForm";
 import { CustomerSelect, incomeAccounts, SalespersonSelect, useCustomers, useSalespersons } from "./sales";
 import { ItemSelect, LineUnitInput, useItems } from "./inventory";
 import type { Item } from "@/lib/types";
+import type { EnquiryQuoteResult, SalesEnquiry } from "@/lib/phase2DocTypes";
 
 type Row = { key: number; itemId: string; sourceLineId: string | null; contractLineId: string | null; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
 let k = 0;
@@ -35,9 +36,12 @@ export function priceLine(qty: number, rate: number, discountPct: number, gst: n
 type Kind = "quotation" | "order" | "contract";
 const plusYear = (d: string) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCFullYear(x.getUTCFullYear() + 1); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
 
-/** Draft form for quotations, sales orders and sales contracts (an order may start from a quotation or release a contract). */
-export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
-  kind: Kind; existing?: Quotation | SalesOrder | SalesContractDoc; quotation?: Quotation; contract?: SalesContract; onSaved: (id: string) => void;
+/**
+ * Draft form for quotations, sales orders and sales contracts (an order may start from a quotation or release a contract; a quotation
+ * may start from a sales enquiry, and is then saved through the enquiry so the two are linked).
+ */
+export function SalesDocForm({ kind, existing, quotation, contract, enquiry, onSaved }: {
+  kind: Kind; existing?: Quotation | SalesOrder | SalesContractDoc; quotation?: Quotation; contract?: SalesContract; enquiry?: SalesEnquiry; onSaved: (id: string) => void;
 }) {
   const c = useCompany();
   const { customers } = useCustomers();
@@ -48,9 +52,9 @@ export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
   const so = kind === "order" ? (existing as SalesOrder | undefined) : undefined;
   const qt = kind === "quotation" ? (existing as Quotation | undefined) : undefined;
   const sc = kind === "contract" ? (existing as SalesContractDoc | undefined) : undefined;
-  const [branchId, setBranchId] = useState(src?.branchId ?? contract?.branchId ?? defaultBranchId(c.branches));
-  const [customerId, setCustomerId] = useState(src?.customerId ?? contract?.customerId ?? "");
-  const [salespersonId, setSalespersonId] = useState(src?.salespersonId ?? contract?.salespersonId ?? "");
+  const [branchId, setBranchId] = useState(src?.branchId ?? contract?.branchId ?? enquiry?.branchId ?? defaultBranchId(c.branches));
+  const [customerId, setCustomerId] = useState(src?.customerId ?? contract?.customerId ?? enquiry?.customerId ?? "");
+  const [salespersonId, setSalespersonId] = useState(src?.salespersonId ?? contract?.salespersonId ?? enquiry?.salespersonId ?? "");
   const [pos, setPos] = useState(src?.placeOfSupply ?? contract?.placeOfSupply ?? "");
   const [docDate, setDocDate] = useState(qt?.quoteDate ?? so?.orderDate ?? sc?.contractDate ?? todayIso());
   const [secondDate, setSecondDate] = useState(qt?.validUntil ?? so?.expectedDeliveryDate ?? "");
@@ -59,7 +63,7 @@ export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
   const [customerRef, setCustomerRef] = useState(sc?.customerReference ?? "");
   const [poNumber, setPoNumber] = useState(so?.customerPoNumber ?? "");
   const [terms, setTerms] = useState(src?.terms ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? (quotation ? `From quotation ${quotation.number}` : contract ? `Release against contract ${contract.number}` : ""));
+  const [notes, setNotes] = useState(existing?.notes ?? (quotation ? `From quotation ${quotation.number}` : contract ? `Release against contract ${contract.number}` : enquiry ? `From enquiry ${enquiry.number}: ${enquiry.subject}` : ""));
   const [rows, setRows] = useState<Row[]>(() => !src && contract
     ? contract.lines.filter((l) => l.remainingQuantity > 0).map(({ line: l, remainingQuantity }) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: null, contractLineId: l.id,
         description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId, quantity: String(remainingQuantity), uom: l.uom, rate: String(l.rate),
@@ -67,6 +71,9 @@ export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
     : src
     ? src.lines.map((l) => ({ key: ++k, itemId: l.itemId ?? "", sourceLineId: existing ? l.sourceLineId : l.id, contractLineId: existing ? l.contractLineId ?? null : null, description: l.description, hsnCode: l.hsnCode ?? "", accountId: l.accountId,
         quantity: String(l.quantity), uom: l.uom, rate: String(l.rate), discount: l.discountPercent ? String(l.discountPercent) : "", gstRate: String(l.gstRate), incl: l.priceIncludesTax }))
+    : enquiry
+    ? enquiry.lines.map((l) => ({ ...blank(defaultIncome), itemId: l.itemId ?? "", description: l.description, quantity: String(l.quantity), uom: l.uom,
+        rate: l.targetRate !== null ? String(l.targetRate) : "" }))
     : [blank(defaultIncome)]);
   const act = useAction();
   const key = useRef(newIdempotencyKey());
@@ -77,6 +84,18 @@ export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
     itemId: it.id, description: r.description.trim() ? r.description : it.name, hsnCode: it.hsnCode ?? r.hsnCode, uom: it.unitCode,
     rate: it.salesRate !== null && !r.rate ? String(it.salesRate) : r.rate, gstRate: String(it.gstRate), accountId: it.incomeAccountId ?? r.accountId,
   } : { itemId: "" });
+  // Enquiry lines carry only the item; once items load, take HSN, GST, income account and (if no target rate) the selling rate from it.
+  const enquiryFilled = useRef(false);
+  useEffect(() => {
+    if (!enquiry || enquiryFilled.current || items.length === 0) return;
+    enquiryFilled.current = true;
+    setRows((rs) => rs.map((r) => {
+      const it = items.find((i) => i.id === r.itemId);
+      return it ? { ...r, hsnCode: it.hsnCode ?? r.hsnCode, gstRate: String(it.gstRate), accountId: it.incomeAccountId ?? r.accountId,
+        rate: r.rate || (it.salesRate !== null ? String(it.salesRate) : "") } : r;
+    }));
+  }, [enquiry, items]);
+  const fromEnquiry = !!enquiry;
   const fromQuotation = kind === "order" && !!(quotation ?? so?.quotationId);
   const fromContract = kind === "order" && (!!contract || rows.some((r) => r.contractLineId));
 
@@ -119,7 +138,9 @@ export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
         ? { ...common, contractDate: docDate, validFrom, validTo, customerReference: customerRef || null }
         : { ...common, quotationId: quotation?.id ?? so?.quotationId ?? null, orderDate: docDate, expectedDeliveryDate: secondDate || null, customerPoNumber: poNumber || null };
       const path = kind === "quotation" ? "quotations" : kind === "contract" ? "sales-contracts" : "sales-orders";
-      const saved = existing
+      const saved = enquiry
+        ? (await api<EnquiryQuoteResult>(`${c.base}/sales-enquiries/${enquiry.id}/quotation`, { method: "POST", body })).quotation
+        : existing
         ? await api<{ id: string }>(`${c.base}/${path}/${existing.id}`, { method: "PUT", body })
         : await api<{ id: string }>(`${c.base}/${path}`, { method: "POST", body, headers: { "Idempotency-Key": key.current } });
       onSaved(saved.id);
@@ -130,8 +151,8 @@ export function SalesDocForm({ kind, existing, quotation, contract, onSaved }: {
     <div className="stack">
       <Alert>{act.error}</Alert>
       <div className="card"><div className="card-body"><div className="form-grid">
-        <CustomerSelect value={customerId} onChange={chooseCustomer} customers={customers} disabled={fromQuotation || fromContract} />
-        <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing || fromQuotation || fromContract} />
+        <CustomerSelect value={customerId} onChange={chooseCustomer} customers={customers} disabled={fromQuotation || fromContract || !!enquiry?.customerId} />
+        <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing || fromQuotation || fromContract || fromEnquiry} />
         <SalespersonSelect value={salespersonId} onChange={setSalespersonId} salespersons={salespersons} />
         <Field label="Place of supply" hint={`State code; defaults to the customer's${customer?.stateCode ? ` (${customer.stateCode})` : ""}.`}>
           <input value={pos} onChange={(e) => setPos(e.target.value.replace(/\D/g, ""))} maxLength={2} inputMode="numeric" placeholder={customer?.stateCode ?? ""} />

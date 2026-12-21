@@ -574,8 +574,8 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 The menu follows the user's 17-module design: **01 Executive Dashboard** to **17 Administration**, each with numbered sections
 (for example 2.1 General Ledger to 2.11 Period Close). Every page that existed before is still in the menu, under the section it
 belongs to; a page shown in a second place (for example the module overviews under 01, or production orders as 4.4 Material issue)
-is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (1.12 KPI Dashboards, 3.8 Service Procurement, 5.2 Sales Enquiry, 6.6 Capacity Planning,
-6.7 Production Scheduling, 7.3 Operation start/stop clock, 8.9 Complaints, 9.2 Maintenance Requests) are shown as **Planned**, never as links. A **Report centre** (16.1) lists every report by module.
+is an *alias* with its own label and never decides the breadcrumb. Sections that are not built (as of 2026-12-21: 1.12 KPI Dashboards, 3.8 Service Procurement,
+7.3 Operation start/stop clock) are shown as **Planned**, never as links. 5.2, 8.9 and 9.2 were built afterwards (below); 6.6/6.7 came with the modules 10–18 work. A **Report centre** (16.1) lists every report by module.
 
 New read-only overview dashboards, each for a chosen month with the month before and a six-month trend per KPI:
 
@@ -622,6 +622,30 @@ Read-only, worked out from posted records; nothing here changes stock or the led
   the maintenance overview.
 - No schema change. Tests: `RegisterTests` (exact figures against posted notes and spare issues, permissions, module switch, range
   checks) and `e2e/registers.spec.ts`.
+
+### Sales enquiries (5.2), complaints (8.9) and maintenance requests (9.2) (built 2026-12-21)
+- **Sales enquiry** `sales-enquiries` (view `sales.view`, change `sales.create`, branch scope): a request for prices from a customer or a
+  prospect recorded by name, with lines (item or description, quantity, unit, optional target rate), source, contact and required-by
+  date. Numbered `ENQ`. Open → **Quoted** (`POST {id}/quotation` with an ordinary quotation body: the draft quotation is created through
+  the quotation service under a key fixed to the enquiry, so a retry or double click returns the same quotation; the enquiry is then
+  linked and takes the quotation's customer) or **Lost** / **Cancelled** with a reason. The page's *Prepare quotation* opens the normal
+  quotation form filled from the enquiry (lines, target rate, or the item's selling rate, HSN, GST and income account).
+- **Complaint** `quality/complaints` (view `quality.view`, change `quality.manage`; part of the optional Quality module): from a customer,
+  or ours against a supplier; item, reference, quantity affected, severity. Numbered `CMP`. Open → Investigating (root cause) →
+  Resolved (resolution and date; needs a root cause) or Cancelled (reason). *Raise NCR* opens a non-conformance for the material in the
+  same transaction and links it (once). `GET quality/complaints/parties` gives active customer and supplier codes and names for the form,
+  since quality staff may not have the customer list. The list shows days open and average days to resolve.
+- **Maintenance request** `maintenance/requests` (part of the optional Plant maintenance module): any member of the company may report a
+  problem with active equipment in their branches (`GET maintenance/requests/equipment`) and sees only their own requests;
+  `maintenance.view` sees all in their branches. `maintenance.manage` approves a request into one work order — breakdown when the
+  machine stopped (time recorded), otherwise corrective — through the work-order service under a key fixed to the request, or rejects it
+  with a reason. The requester may withdraw a waiting request. Numbered `MRQ`.
+- Every change is audited; creates take an `Idempotency-Key`. Migration `SalesEnquiryComplaintsMaintenanceRequests` adds four tables
+  (`sales_enquiries`, `sales_enquiry_lines`, `quality_complaints`, `maintenance_requests`); Down drops them. Additive only.
+- Verified locally on 2026-12-21: `Phase2DocumentTests` 3/3; permission, security, access-control and module-switch tests 22/22;
+  migration up → down → up on a scratch database with no pending model changes; Playwright `phase2-documents` (enquiry lost, enquiry →
+  quotation, complaint form, request → approved work order), `enterprise-shell`, `module-overviews`, `registers`, `my-tasks` passed.
+- **Not built**: e-mail or SMS acknowledgement to the complainant or requester; customer portal entry of complaints.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

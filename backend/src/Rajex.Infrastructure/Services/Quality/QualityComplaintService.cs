@@ -18,6 +18,8 @@ public record QualityComplaintView(Guid Id, string? Number, Guid BranchId, Compl
     decimal? QuantityAffected, ComplaintStatus Status, string? RootCause, Guid? NonConformanceId, string? NcrNumber, NcrStatus? NcrStatus, string? Resolution,
     DateOnly? ResolvedDate, string? CancelReason, int DaysOpen, DateTimeOffset CreatedAt);
 public record QualityComplaintSummary(int Open, int Investigating, int Critical, int ResolvedInRange, decimal? AverageDaysToResolve);
+public record ComplaintPartyChoice(Guid Id, string Code, string Name);
+public record ComplaintPartyChoices(IReadOnlyList<ComplaintPartyChoice> Customers, IReadOnlyList<ComplaintPartyChoice> Suppliers);
 public record QualityComplaintList(QualityComplaintSummary Summary, IReadOnlyList<QualityComplaintView> Rows);
 
 /// <summary>
@@ -54,6 +56,17 @@ public class QualityComplaintService(RajexDbContext db, PurchasingSupport suppor
         if (party is { } p) q = q.Where(x => x.Party == p);
         var rows = await q.OrderByDescending(x => x.ReceivedDate).ThenByDescending(x => x.CreatedAt).Take(MaxRows).ToListAsync(ct);
         return new QualityComplaintList(summary, await ViewsAsync(rows, ct));
+    }
+
+    /// <summary>Active customers and suppliers (code and name only) to choose the complainant; quality staff may not have the customer list.</summary>
+    public async Task<ComplaintPartyChoices> PartiesAsync(Actor actor, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.QualityManage);
+        var customers = await db.Customers.AsNoTracking().Where(c => c.CompanyId == actor.CompanyId && c.IsActive).OrderBy(c => c.Name).Take(2000)
+            .Select(c => new ComplaintPartyChoice(c.Id, c.Code, c.Name)).ToListAsync(ct);
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.CompanyId == actor.CompanyId && s.IsActive).OrderBy(s => s.Name).Take(2000)
+            .Select(s => new ComplaintPartyChoice(s.Id, s.Code, s.Name)).ToListAsync(ct);
+        return new ComplaintPartyChoices(customers, suppliers);
     }
 
     public async Task<QualityComplaintView> GetAsync(Actor actor, Guid id, CancellationToken ct = default)

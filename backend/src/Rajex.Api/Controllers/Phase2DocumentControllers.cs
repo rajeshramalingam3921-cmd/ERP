@@ -51,6 +51,7 @@ public class QualityComplaintsController(QualityComplaintService svc) : Purchasi
     public Task<QualityComplaintList> List(Guid companyId, [FromQuery] ComplaintStatus? status, [FromQuery] ComplaintParty? party,
         [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) => svc.ListAsync(Actor, status, party, from, to, ct);
 
+    [HttpGet("parties")] public Task<ComplaintPartyChoices> Parties(Guid companyId, CancellationToken ct) => svc.PartiesAsync(Actor, ct);
     [HttpGet("{id:guid}")] public Task<QualityComplaintView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
 
     [HttpPost]

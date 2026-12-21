@@ -80,6 +80,7 @@ public class Phase2DocumentTests(ApiFixture fx)
         var qa = (await co.UserAsync("Quality")).Api;
         var c = $"{co.Base}/quality/complaints";
         var customer = await co.CustomerAsync();
+        Assert.Contains(Ok(await qa.GetAsync($"{c}/parties"))["customers"]!.AsArray(), x => Id(x!) == customer);
         var cmp = Created(await qa.PostAsync(c, new
         {
             branchId = co.HeadOffice, party = "Customer", customerId = customer, reference = "INV-12", receivedDate = "2026-06-01",

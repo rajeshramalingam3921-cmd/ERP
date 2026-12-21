@@ -28,8 +28,9 @@ test("numbered module menu, report centre and module overviews show real (empty)
   await expect(nav.getByRole("button", { name: /Document Management/ })).toBeVisible();
   await expect(nav.getByText("General Ledger (GL)")).toBeVisible();
   await expect(nav.getByRole("link", { name: "Capacity & scheduling" })).toBeVisible();
-  await expect(nav.locator(".nav-sub-title", { hasText: "Maintenance Requests" })).toContainText("Planned");
-  await expect(nav.getByRole("link", { name: "Maintenance Requests" })).toHaveCount(0);
+  await expect(nav.locator(".nav-sub-title", { hasText: "Service Procurement" })).toContainText("Planned");
+  await expect(nav.getByRole("link", { name: "Service Procurement" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Maintenance requests", exact: true })).toBeVisible();
 
   // Finance overview: KPI cards from the ledger, zero for empty books, and the period-close checklist.
   await nav.getByRole("link", { name: "Finance overview" }).click();

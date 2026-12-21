@@ -189,7 +189,7 @@ export const MODULES: ErpModule[] = [
     sections: [
       sec("", "Overview", [{ href: "sales", label: "Overview", icon: "◧", perm: "sales.view", keywords: "sales dashboard pipeline funnel" }]),
       sec("5.1", "Customer Master", [{ href: "customers", label: "Customers", icon: "☺", perm: "customers.view", keywords: "customer master credit limit" }]),
-      sec("5.2", "Sales Enquiry", [], [{ label: "Sales enquiry register", note: "leads are kept in CRM today" }]),
+      sec("5.2", "Sales Enquiry", [{ href: "sales-enquiries", label: "Sales enquiries", icon: "?", perm: "sales.view", keywords: "enquiry inquiry request for price prospect lead" }]),
       sec("5.3", "Sales Quotation", [{ href: "quotations", label: "Quotations", icon: "✉", perm: "sales.view", keywords: "estimate" }]),
       sec("5.4", "Pricing & Discounts", [
         { href: "price-lists", label: "Price lists", icon: "₹", perm: ["sales.view", "purchase.view"], keywords: "pricing discount" },
@@ -257,7 +257,7 @@ export const MODULES: ErpModule[] = [
       sec("8.6", "Test Results & Decisions", [{ href: "inspection-lots", label: "Results & usage decisions", icon: "✓", perm: "quality.view", alias: true, keywords: "result accept reject usage decision" }]),
       sec("8.7", "Non-Conformance (NCR)", [{ href: "ncrs", label: "Non-conformances & CAPA", icon: "⚠", perm: "quality.view", keywords: "ncr capa corrective preventive root cause" }]),
       sec("8.8", "Corrective & Preventive (CAPA)", [{ href: "ncrs", label: "CAPA actions", icon: "✓", perm: "quality.view", alias: true, keywords: "capa corrective preventive action" }]),
-      sec("8.9", "Supplier / Customer Complaints", [], [{ label: "Customer complaint register", note: "supplier quality problems are raised as non-conformances today" }]),
+      sec("8.9", "Supplier / Customer Complaints", [{ href: "complaints", label: "Complaints", icon: "☹", perm: "quality.view", module: "QM", keywords: "customer complaint supplier complaint claim defect ncr" }]),
       sec("8.10", "Quality Reports", [{ href: "reports/rejection-rate", label: "Rejection rate", icon: "✕", perm: "reports.view", keywords: "reject rate supplier item ppm quality performance ncr" }]),
     ],
     planned: [{ label: "Sampling plans (AQL tables)" }],
@@ -267,7 +267,7 @@ export const MODULES: ErpModule[] = [
     sections: [
       sec("", "Overview", [{ href: "maintenance", label: "Overview", icon: "◧", perm: "maintenance.view", keywords: "maintenance dashboard mttr mtbf" }]),
       sec("9.1", "Equipment Master", [{ href: "equipment", label: "Equipment", icon: "⚒", perm: "maintenance.view", keywords: "machine asset functional location" }]),
-      sec("9.2", "Maintenance Requests", [], [{ label: "Maintenance request approval", note: "breakdowns are raised directly as work orders today" }]),
+      sec("9.2", "Maintenance Requests", [{ href: "maintenance-requests", label: "Maintenance requests", icon: "✆", module: "PM", keywords: "maintenance request report problem breakdown notification approve" }]),
       sec("9.3", "Breakdown Reports", [{ href: "maintenance-orders", label: "Breakdown work orders", icon: "⚠", perm: "maintenance.view", alias: true, keywords: "breakdown repair" }]),
       sec("9.4", "Preventive Maintenance", [{ href: "maintenance-plans", label: "Maintenance plans", icon: "◷", perm: "maintenance.view", keywords: "preventive pm schedule interval" }]),
       sec("9.5", "Maintenance Work Orders", [{ href: "maintenance-orders", label: "Maintenance work orders", icon: "≡", perm: "maintenance.view", keywords: "breakdown notification repair corrective" }]),

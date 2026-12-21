@@ -549,7 +549,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Baseline menu | Existing path / label | Status | Evidence | Missing / required work | Priority |
 |---|---|---|---|---|---|
 | Customer master | Customers | EXISTING & VERIFIED | E2E sales | — | — |
-| Sales enquiry | CRM leads | PARTIAL | `crm` leads | Enquiry → quotation conversion | P3 |
+| Sales enquiry | Sales enquiries | DONE (2026-12-21) | `sales-enquiries` | — | — |
 | Quotation | SD → Quotations | EXISTING & VERIFIED | E2E sales | — | — |
 | Sales orders: credit check, availability, approval | SD → Sales orders | EXISTING & VERIFIED | `SalesSupport.cs:170` credit limit; Availability page; E2E sales | — | — |
 | Order scheduling | Delivery dates on lines | PARTIAL | — | No delivery scheduling board | P3 |
