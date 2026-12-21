@@ -761,7 +761,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   depends on the server's time-zone database), date format (21 Dec 2026, 21/12/2026, 12/21/2026, 2026-12-21) and number grouping (Indian
   or international). **Display only**: the web app's shared date / time / amount formatters follow it; stored values, tax, posting dates and
   the books are unchanged. Plain calendar dates are never shifted by the time zone. A few pages that format numbers themselves still use Indian
-  grouping. The screens are in **English only**, and the page says so.
+  grouping. The company can also choose a default screen language (see "Screen languages" below).
 - **17.10 Master data quality** (`admin/data-quality`; `company.manage` or `reports.view`): a read-only check of active customers,
   suppliers and items: missing state code, GSTIN length, GSTIN state ≠ state code, PAN inside the GSTIN ≠ PAN, no e-mail or phone,
   duplicate GSTIN / PAN / name (one PAN with a GSTIN per state is not a duplicate), item HSN missing or not 4/6/8 digits, duplicate item
@@ -785,6 +785,35 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   vs creator permission, expiry limits, unknown scope, shown once, wrong / missing / out-of-scope / revoked key refused, another company's
   data not returned, no prices / values / bank fields, use count. E2E `phase3c.spec.ts`.
 - Verified locally on 2026-12-21: full backend suite 481/481; full Playwright 80 passed, 1 skipped (SMTP), 0 failed.
+
+### Screen languages, phase L1 (built 2026-12-21)
+- **Languages (14)**: English, हिन्दी (hi), தமிழ் (ta), తెలుగు (te), ಕನ್ನಡ (kn), മലയാളം (ml), मराठी (mr), ગુજરાતી (gu), বাংলা (bn),
+  العربية (ar, right-to-left), Español (es), Français (fr), Deutsch (de), 简体中文 (zh). Chosen for the Indian states the product sells into
+  plus the most used business languages abroad; more can be added by adding a catalogue.
+- **What is translated now**: the whole menu (all module, section and item names, summaries and planned-item notes), the top bar, sidebar,
+  breadcrumbs, sign-in and two-step pages, the module launcher, command palette, notification bell, status badges, and the shared screen
+  parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
+- **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
+  in **English** until it is translated module by module (listed as planned: "Translation of all page text"). Messages from the server
+  (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
+  language — only words on screen change.
+- **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a
+  native-speaker review before relying on them. Acronyms (GST, TDS, BOM, MRP, PO, GRN, CAPA …) are kept in Latin letters on purpose.
+- **How it works**: the English text is the key; `frontend/src/locales/<code>.json` maps it to the translation and is loaded only when that
+  language is chosen; a missing text falls back to English. `frontend/scripts/i18n-extract.mjs` lists every text the screens ask for in
+  `src/locales/_keys.json`. Choice order: the user's own pick (language picker in the top bar and on the sign-in page, kept in the browser)
+  → the company default (17.9 Localization, "Default language") → English. The page sets `lang` / `dir`, loads a Noto font for the script,
+  and the layout mirrors for Arabic (sidebar on the right, menu drawer from the right on phones).
+- **Backend**: `company_localizations.language` (`varchar(10)`, default `en`); the API accepts only the 14 codes (`localization.language`
+  otherwise). Omitting it on save keeps the current value.
+- **Migration** `20261221171411_CompanyLanguage`: adds the one column with default `en`, so existing companies stay English. Rollback: `Down`
+  drops the column (companies go back to English; nothing else is affected). Verified up → down → up on a scratch database; no pending model
+  changes.
+- **Tests**: `Phase3CTests` (language default, allowed list, unknown code refused, saved, kept when omitted); E2E `i18n.spec.ts` (every
+  catalogue has every text with the same `{placeholders}`; Tamil on the sign-in page and in the shell; Arabic turns the page right-to-left
+  with nothing spilling off the screen; back to the company default).
+- Verified locally on 2026-12-21: full backend suite 481/481; full Playwright 82 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at
+  its existing 8 warnings (none new).
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

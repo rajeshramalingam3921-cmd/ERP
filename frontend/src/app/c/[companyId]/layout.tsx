@@ -8,6 +8,7 @@ import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre, FinancialYear } from "@/lib/types";
 import { disabledSet, locate, visibleModules } from "@/lib/modules";
 import { setDisplaySettings, type DisplaySettings } from "@/lib/format";
+import { LanguageSelect, useI18n } from "@/lib/i18n";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CommandPalette, type CommandEntry } from "@/components/CommandPalette";
@@ -23,6 +24,7 @@ function readClosedGroups(): string[] {
 export default function CompanyLayout({ children }: { children: React.ReactNode }) {
   const { companyId } = useParams<{ companyId: string }>();
   const { me, ready, logout } = useAuth();
+  const { t, setCompanyLanguage } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [ctx, setCtx] = useState<CompanyCtx | null>(null);
@@ -47,12 +49,13 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
         has("accounts.view") ? api<Account[]>(`${base}/accounts`) : Promise.resolve([] as Account[]),
         has("accounts.view") ? api<CostCentre[]>(`${base}/cost-centres`) : Promise.resolve([] as CostCentre[]),
         // Display settings; the built-in Indian defaults are used when they cannot be read.
-        has("company.view") ? api<DisplaySettings>(`${base}/admin/localization`).catch(() => null) : Promise.resolve(null),
+        has("company.view") ? api<DisplaySettings & { language?: string }>(`${base}/admin/localization`).catch(() => null) : Promise.resolve(null),
       ]);
       setDisplaySettings(display);
+      setCompanyLanguage(display?.language ?? null);
       setCtx({ id: companyId, company, membership, branches, accounts, costCentres, has, base, path: `/c/${companyId}`, reloadMasters: load });
     } catch (e) { setError(e instanceof Error ? e.message : "Failed to load company."); }
-  }, [base, companyId, membership]);
+  }, [base, companyId, membership, setCompanyLanguage]);
 
   // The financial year shown in the top bar is the one that contains today. It is context only;
   // every posting is still dated and validated against open periods by the API.
@@ -97,39 +100,39 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   };
 
   if (!ready || !me) return <Loading />;
-  if (!membership) return <main className="content"><Alert>You do not have access to this company. <Link href="/companies">Choose another company</Link>.</Alert></main>;
+  if (!membership) return <main className="content"><Alert>{t("You do not have access to this company.")} <Link href="/companies">{t("Choose another company")}</Link></Alert></main>;
   if (error) return <main className="content"><Alert>{error}</Alert></main>;
-  if (!ctx) return <Loading label="Loading company…" />;
+  if (!ctx) return <Loading label={t("Loading company…")} />;
 
   const current = pathname.replace(`/c/${companyId}/`, "");
   const here = locate(current);
   const q = filter.trim().toLowerCase();
   const navEntries: CommandEntry[] = modules.flatMap((m) => m.sections.flatMap((s) =>
-    s.items.filter((i) => !i.alias).map((i) => ({ id: `nav-${i.href}`, section: m.name, label: i.label, href: i.href, perm: i.perm,
-      keywords: `${m.code} ${s.num} ${s.label} ${i.keywords ?? ""}` }))
+    s.items.filter((i) => !i.alias).map((i) => ({ id: `nav-${i.href}`, section: t(m.name), label: t(i.label), href: i.href, perm: i.perm,
+      keywords: `${m.code} ${s.num} ${s.label} ${t(s.label)} ${i.label} ${i.keywords ?? ""}` }))
   ));
 
   return (
     <CompanyContext.Provider value={ctx}>
       <div className={`shell ${collapsed ? "shell-collapsed" : ""}`}>
-        <a className="skip-link" href="#main">Skip to content</a>
+        <a className="skip-link" href="#main">{t("Skip to content")}</a>
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
-        <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
+        <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label={t("Main navigation")}>
           <div className="brand">
             <span className="brand-mark">V</span><span className="brand-name">Vornlo</span>
             <button className="icon-btn sidebar-collapse hide-sm" onClick={toggleCollapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+              aria-label={t(collapsed ? "Expand sidebar" : "Collapse sidebar")} aria-pressed={collapsed} title={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}>
               {collapsed ? "»" : "«"}
             </button>
           </div>
           <div className="nav-filter">
-            <label className="sr-only" htmlFor="nav-filter">Filter menu</label>
-            <input id="nav-filter" type="search" placeholder="Filter menu…" value={filter} onChange={(e) => setFilter(e.target.value)} autoComplete="off" />
+            <label className="sr-only" htmlFor="nav-filter">{t("Filter menu")}</label>
+            <input id="nav-filter" type="search" placeholder={t("Filter menu…")} value={filter} onChange={(e) => setFilter(e.target.value)} autoComplete="off" />
           </div>
           <nav className="nav">
             {modules.map((m) => {
               const match = (i: { label: string; keywords?: string }, sectionLabel: string) =>
-                `${i.label} ${sectionLabel} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q);
+                `${i.label} ${t(i.label)} ${sectionLabel} ${t(sectionLabel)} ${m.name} ${t(m.name)} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q);
               const sections = m.sections
                 .map((s) => ({ ...s, items: q ? s.items.filter((i) => match(i, s.label)) : s.items }))
                 .filter((s) => s.items.length > 0 || (!q && !collapsed && (s.planned?.length ?? 0) > 0));
@@ -139,7 +142,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               return (
                 <div key={m.code} className="nav-group">
                   <button type="button" className="nav-section" aria-expanded={open} aria-controls={groupId} onClick={() => toggleGroup(m.code)}>
-                    <span className="nav-code" aria-hidden>{m.code}</span><span className="nav-section-name">{m.name}</span>
+                    <span className="nav-code" aria-hidden>{m.code}</span><span className="nav-section-name">{t(m.name)}</span>
                     <span className="nav-caret" aria-hidden>{open ? "▾" : "▸"}</span>
                   </button>
                   {open && (
@@ -148,16 +151,16 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                         <div key={s.num || "overview"} className={s.num && s.items.length !== 1 ? "nav-sub" : undefined}>
                           {s.num && !collapsed && s.items.length !== 1 && (
                             <div className={`nav-sub-title ${s.items.length === 0 ? "nav-sub-planned" : ""}`}>
-                              {s.label}
-                              {s.items.length === 0 && <span className="nav-planned-tag">Planned</span>}
+                              {t(s.label)}
+                              {s.items.length === 0 && <span className="nav-planned-tag">{t("Planned")}</span>}
                             </div>
                           )}
                           {s.items.map((i) => {
                             const active = here?.item === i;
                             return (
                               <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={active ? "active" : ""}
-                                aria-current={active ? "page" : undefined} title={collapsed ? i.label : undefined}>
-                                <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{i.label}</span>
+                                aria-current={active ? "page" : undefined} title={collapsed ? t(i.label) : undefined}>
+                                <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{t(i.label)}</span>
                               </Link>
                             );
                           })}
@@ -168,44 +171,45 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                 </div>
               );
             })}
-            {q && !modules.some((m) => m.sections.some((s) => s.items.some((i) => `${i.label} ${s.label} ${m.name} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q)))) && (
-              <p className="muted small" style={{ padding: "8px 10px" }}>No menu items match “{filter}”.</p>
+            {q && !modules.some((m) => m.sections.some((s) => s.items.some((i) => `${i.label} ${t(i.label)} ${s.label} ${t(s.label)} ${m.name} ${t(m.name)} ${m.code} ${i.keywords ?? ""}`.toLowerCase().includes(q)))) && (
+              <p className="muted small" style={{ padding: "8px 10px" }}>{t("No menu items match “{filter}”.", { filter })}</p>
             )}
           </nav>
         </aside>
         <div className="main">
           <header className="topbar">
-            <button className="icon-btn menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu">☰</button>
+            <button className="icon-btn menu-toggle" onClick={() => setMenuOpen(true)} aria-label={t("Open menu")}>☰</button>
             <div className="company-switch">
-              <label className="sr-only" htmlFor="company-select">Company</label>
+              <label className="sr-only" htmlFor="company-select">{t("Company")}</label>
               <select id="company-select" value={companyId} onChange={(e) => router.push(`/c/${e.target.value}/dashboard`)}>
                 {me.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             {year && (
-              <span className={`context-chip hide-sm ${year.status === "Closed" ? "context-chip-warn" : ""}`} title={`Financial year ${year.startDate} to ${year.endDate}`}>
-                FY {year.code}{year.status === "Closed" ? " · closed" : ""}
+              <span className={`context-chip hide-sm ${year.status === "Closed" ? "context-chip-warn" : ""}`} title={t("Financial year {from} to {to}", { from: year.startDate, to: year.endDate })}>
+                {t("FY")} {year.code}{year.status === "Closed" ? ` · ${t("closed")}` : ""}
               </span>
             )}
             <div className="spacer" />
-            <Link href={`/c/${companyId}/modules`} className="icon-btn hide-sm" aria-label="All modules" title="All modules">▦</Link>
+            <Link href={`/c/${companyId}/modules`} className="icon-btn hide-sm" aria-label={t("All modules")} title={t("All modules")}>▦</Link>
             <CommandPalette navItems={navEntries} />
             <NotificationBell />
-            <label className="sr-only" htmlFor="theme-select">Theme</label>
+            <LanguageSelect className="hide-sm" />
+            <label className="sr-only" htmlFor="theme-select">{t("Theme")}</label>
             <select id="theme-select" className="hide-sm" style={{ width: "auto" }} value={theme} onChange={(e) => changeTheme(e.target.value)}>
-              <option value="system">System theme</option><option value="light">Light</option><option value="dark">Dark</option>
+              <option value="system">{t("System theme")}</option><option value="light">{t("Light")}</option><option value="dark">{t("Dark")}</option>
             </select>
-            <Link className="muted hide-sm" href="/account" title="Account and signed-in devices">{me.user.fullName}</Link>
-            <button className="btn btn-ghost" onClick={() => void logout()}>Sign out</button>
+            <Link className="muted hide-sm topbar-user" href="/account" title={t("Account and signed-in devices")}>{me.user.fullName}</Link>
+            <button className="btn btn-ghost" onClick={() => void logout()}>{t("Sign out")}</button>
           </header>
           {here && here.item.href !== "dashboard" && (
-            <nav className="breadcrumbs" aria-label="Breadcrumb">
+            <nav className="breadcrumbs" aria-label={t("Breadcrumb")}>
               <ol>
                 <li><Link href={`/c/${companyId}/dashboard`}>{ctx.company.name}</Link></li>
-                <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{here.module.name}</Link></li>
-                {here.section.num && here.section.items.length > 1 && <li><span>{here.section.label}</span></li>}
-                <li>{current === here.item.href ? <span aria-current="page">{here.item.label}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{here.item.label}</Link>}</li>
-                {current !== here.item.href && <li><span aria-current="page">{current.endsWith("/new") ? "New" : "Details"}</span></li>}
+                <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{t(here.module.name)}</Link></li>
+                {here.section.num && here.section.items.length > 1 && <li><span>{t(here.section.label)}</span></li>}
+                <li>{current === here.item.href ? <span aria-current="page">{t(here.item.label)}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{t(here.item.label)}</Link>}</li>
+                {current !== here.item.href && <li><span aria-current="page">{t(current.endsWith("/new") ? "New" : "Details")}</span></li>}
               </ol>
             </nav>
           )}
