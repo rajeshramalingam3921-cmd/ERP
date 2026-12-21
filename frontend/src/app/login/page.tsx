@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { SIGNED_OUT_KEY, useAuth, type SignInChallenge } from "@/lib/auth";
 import { submitDemoRequest, type DemoRequestOutcome } from "@/lib/demoRequest";
 import { useAction } from "@/lib/hooks";
+import { LanguageSelect, useT } from "@/lib/i18n";
 import { Alert, Button, Field } from "@/components/ui";
 import { CodeInput, RecoveryCodes, SetupInstructions, type TwoFactorSetup } from "@/components/security";
 import s from "@/components/vornlo/vornlo.module.css";
@@ -16,6 +17,7 @@ type AuthBody = { accessToken: string };
 
 function LoginContent() {
   const { login, finishLogin, me, ready } = useAuth();
+  const t = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
   const isDemoMode = searchParams.get("mode") === "demo";
@@ -173,7 +175,7 @@ function LoginContent() {
               <div className="stack">
                 <div className={s.loginHeading}>
                   <span className={`${s.eyebrow} ${s.eyebrowLight}`}>TWO-FACTOR ENABLED</span>
-                  <h1>Two-factor sign-in is on</h1>
+                  <h1>{t("Two-factor sign-in is on")}</h1>
                 </div>
                 <RecoveryCodes codes={enrolled.codes} />
                 <Button
@@ -189,8 +191,8 @@ function LoginContent() {
               <form onSubmit={enrol} className="stack" noValidate>
                 <div className={s.loginHeading}>
                   <span className={`${s.eyebrow} ${s.eyebrowLight}`}>SECURITY SETUP</span>
-                  <h1>Set up two-factor sign-in</h1>
-                  <p>Your company requires two-factor sign-in. Set it up now to continue.</p>
+                  <h1>{t("Set up two-factor sign-in")}</h1>
+                  <p>{t("Your company requires two-factor sign-in. Set it up now to continue.")}</p>
                 </div>
                 <Alert>{error}</Alert>
                 {setup && <SetupInstructions setup={setup} />}
@@ -204,19 +206,19 @@ function LoginContent() {
               <form onSubmit={verify} className="stack" noValidate>
                 <div className={s.loginHeading}>
                   <span className={`${s.eyebrow} ${s.eyebrowLight}`}>VERIFICATION</span>
-                  <h1>Two-factor sign-in</h1>
-                  <p>{useRecovery ? "Enter one of your recovery codes. Each works once." : "Enter the code from your authenticator app."}</p>
+                  <h1>{t("Two-factor sign-in")}</h1>
+                  <p>{t(useRecovery ? "Enter one of your recovery codes. Each works once." : "Enter the code from your authenticator app.")}</p>
                 </div>
                 <Alert>{error}</Alert>
                 {useRecovery
                   ? <Field label="Recovery code"><input autoComplete="off" autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} /></Field>
-                  : <CodeInput value={code} onChange={setCode} label="Authentication code" autoFocus />}
+                  : <CodeInput value={code} onChange={setCode} label={t("Authentication code")} autoFocus />}
                 <Button variant="primary" type="submit" busy={busy} disabled={useRecovery ? !recovery.trim() : code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>
                   Verify
                 </Button>
                 <div className="row gap-sm" style={{ justifyContent: "space-between" }}>
                   <Button variant="ghost" type="button" onClick={() => { setUseRecovery(!useRecovery); setError(null); }}>
-                    {useRecovery ? "Use the authenticator app" : "Use a recovery code"}
+                    {t(useRecovery ? "Use the authenticator app" : "Use a recovery code")}
                   </Button>
                   <Button variant="ghost" type="button" onClick={() => restart()}>Back</Button>
                 </div>
@@ -269,15 +271,16 @@ function LoginContent() {
             ) : (
               <>
                 <div className={s.loginHeading}>
-                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>SECURE WORKSPACE</span>
-                  <h1>Sign in</h1>
-                  <p>Use the account your administrator created for you.</p>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>{t("SECURE WORKSPACE")}</span>
+                  <h1>{t("Sign in")}</h1>
+                  <p>{t("Use the account your administrator created for you.")}</p>
+                  <LanguageSelect includeDefault={false} />
                 </div>
                 <form onSubmit={submit} className={s.loginForm} noValidate>
-                  {notice && !error && <Alert kind="info">{notice}</Alert>}
+                  {notice && !error && <Alert kind="info">{t(notice)}</Alert>}
                   <Alert>{error}</Alert>
                   <div>
-                    <label htmlFor="email" className={s.loginFieldLabel}>Email</label>
+                    <label htmlFor="email" className={s.loginFieldLabel}>{t("Email")}</label>
                     <input
                       id="email"
                       name="email"
@@ -293,8 +296,8 @@ function LoginContent() {
                   </div>
                   <div>
                     <div className={s.passwordHeader}>
-                      <label htmlFor="password">Password</label>
-                      <Link href="/forgot-password" className={s.forgotLink}>Forgot password?</Link>
+                      <label htmlFor="password">{t("Password")}</label>
+                      <Link href="/forgot-password" className={s.forgotLink}>{t("Forgot password?")}</Link>
                     </div>
                     <div className={s.passwordWrap}>
                       <input
@@ -302,7 +305,7 @@ function LoginContent() {
                         name="password"
                         type={showPassword ? "text" : "password"}
                         className={`${s.loginInput} ${s.passwordInput}`}
-                        placeholder="Enter your password"
+                        placeholder={t("Enter your password")}
                         autoComplete="current-password"
                         required
                         value={password}
@@ -311,10 +314,10 @@ function LoginContent() {
                       <button
                         type="button"
                         className={s.togglePassword}
-                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        aria-label={t(showPassword ? "Hide password" : "Show password")}
                         onClick={() => setShowPassword((v) => !v)}
                       >
-                        {showPassword ? "Hide" : "Show"}
+                        {t(showPassword ? "Hide" : "Show")}
                       </button>
                     </div>
                   </div>
@@ -324,23 +327,23 @@ function LoginContent() {
                     disabled={busy || !email || !password}
                     aria-busy={busy || undefined}
                   >
-                    {busy ? "Signing in…" : "Sign in"} <span aria-hidden="true">→</span>
+                    {t(busy ? "Signing in…" : "Sign in")} <span aria-hidden="true">→</span>
                   </button>
                 </form>
 
-                <div className={s.loginDivider}><span /><small>SECURE ACCESS</small><span /></div>
+                <div className={s.loginDivider}><span /><small>{t("SECURE ACCESS")}</small><span /></div>
                 <p className={s.loginHelp}>
-                  Need access to VORNLO? <Link href="/#request-demo">Request a demo</Link>
+                  {t("Need access to VORNLO?")} <Link href="/#request-demo">{t("Request a demo")}</Link>
                 </p>
                 <p className={s.loginNote}>
-                  <span aria-hidden="true">▣</span> Your sessions use encrypted HTTP-only cookies and optional TOTP two-factor sign-in.
+                  <span aria-hidden="true">▣</span> {t("Your sessions use encrypted HTTP-only cookies and optional TOTP two-factor sign-in.")}
                 </p>
               </>
             )}
           </div>
 
           <footer className={s.loginFooter}>
-            © {year} VORNLO Manufacturing Technologies · <Link href="/">Home</Link>
+            © {year} VORNLO Manufacturing Technologies · <Link href="/">{t("Home")}</Link>
           </footer>
         </section>
       </main>

@@ -31,6 +31,7 @@ internal static class Phase3CModel
             e.Property(x => x.TimeZone).HasMaxLength(64);
             e.Property(x => x.DateFormat).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.NumberGrouping).HasConversion<string>().HasMaxLength(15);
+            e.Property(x => x.Language).HasMaxLength(10).HasDefaultValue("en");
             e.Property(x => x.Version).IsRowVersion();
         });
         m.Entity<ApiKey>(e =>

@@ -84,7 +84,8 @@ public class Phase3CTests(ApiFixture fx)
         Assert.Equal("Asia/Kolkata", S(def, "timeZone"));
         Assert.Equal("Indian", S(def, "numberGrouping"));
         Assert.False(def["customised"]!.GetValue<bool>());
-        Assert.Equal(["English"], def["languages"]!.AsArray().Select(x => x!.GetValue<string>()));
+        Assert.Equal("en", S(def, "language"));
+        Assert.Contains("ta", def["languages"]!.AsArray().Select(x => x!.GetValue<string>()));
 
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsync(url, new { timeZone = "UTC", dateFormat = "IsoDate", numberGrouping = "International" })).Status);
         Assert.Equal("localization.time_zone", (await co.Admin.PutAsync(url, new { timeZone = "Mars/Olympus", dateFormat = "IsoDate", numberGrouping = "Indian" })).Code);
@@ -92,8 +93,14 @@ public class Phase3CTests(ApiFixture fx)
         Assert.Equal("Asia/Dubai", S(saved, "timeZone"));
         Assert.True(saved["customised"]!.GetValue<bool>());
         Assert.Equal("IsoDate", S(Ok(await viewer.GetAsync(url)), "dateFormat"));
-        Ok(await co.Admin.PutAsync(url, new { timeZone = "Asia/Kolkata", dateFormat = "DayMonthYearSlash", numberGrouping = "Indian" }));
-        Assert.Equal("DayMonthYearSlash", S(Ok(await viewer.GetAsync(url)), "dateFormat"));
+        Assert.Equal("localization.language", (await co.Admin.PutAsync(url, new { timeZone = "UTC", dateFormat = "IsoDate", numberGrouping = "Indian", language = "xx" })).Code);
+        Ok(await co.Admin.PutAsync(url, new { timeZone = "Asia/Kolkata", dateFormat = "DayMonthYearSlash", numberGrouping = "Indian", language = "ta" }));
+        var after = Ok(await viewer.GetAsync(url));
+        Assert.Equal("DayMonthYearSlash", S(after, "dateFormat"));
+        Assert.Equal("ta", S(after, "language"));
+        // Leaving the language out keeps the one already chosen.
+        Ok(await co.Admin.PutAsync(url, new { timeZone = "UTC", dateFormat = "IsoDate", numberGrouping = "Indian" }));
+        Assert.Equal("ta", S(Ok(await viewer.GetAsync(url)), "language"));
     }
 
     [PgFact]

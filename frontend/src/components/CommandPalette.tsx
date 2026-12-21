@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n";
 import { useCompany } from "@/lib/company";
 
 export type CommandEntry = {
@@ -43,6 +44,7 @@ function isTypingTarget(el: EventTarget | null): boolean {
 }
 
 export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
+  const t = useT();
   const c = useCompany();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -61,10 +63,10 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
     if (!q) return allowed.slice(0, 18);
     const terms = q.split(/\s+/);
     return allowed.filter((item) => {
-      const hay = `${item.label} ${item.section} ${item.keywords ?? ""} ${item.shortcut ?? ""}`.toLowerCase();
+      const hay = `${item.label} ${t(item.label)} ${item.section} ${t(item.section)} ${item.keywords ?? ""} ${item.shortcut ?? ""}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     }).slice(0, 24);
-  }, [allowed, query]);
+  }, [allowed, query, t]);
 
   useEffect(() => {
     setActive(0);
@@ -123,19 +125,19 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
   return (
     <>
       <button type="button" className="goto-btn hide-sm" onClick={() => { setQuery(""); setOpen(true); }}
-        title="Tally Go To search (Alt+G or Ctrl+K)">
-        <span>Go To…</span>
+        title={t("Go To search (Alt+G or Ctrl+K)")}>
+        <span>{t("Go To…")}</span>
         <kbd>Alt+G</kbd>
       </button>
       <button type="button" className="icon-btn hide-sm" onClick={() => setHelpOpen(true)}
-        aria-label="Keyboard shortcuts" title="Tally keyboard shortcuts (?)">?</button>
+        aria-label={t("Keyboard shortcuts")} title={t("Keyboard shortcuts (?)")}>?</button>
 
       {open && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Go To command palette" onClick={() => setOpen(false)}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("Go To command palette")} onClick={() => setOpen(false)}>
           <div className="cmd-palette" onClick={(e) => e.stopPropagation()}>
             <div className="cmd-head">
               <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type any voucher, report, or master (e.g. Trial Balance, GSTR, BOM, F8)…"
+                placeholder={t("Type any voucher, report, or master (e.g. Trial Balance, GSTR, BOM, F8)…")}
                 onKeyDown={(e) => {
                   if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, Math.max(0, results.length - 1))); }
                   else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
@@ -145,24 +147,24 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
             </div>
             <div className="cmd-list" role="listbox">
               {results.length === 0 ? (
-                <div className="cmd-empty muted">No matching screens or vouchers.</div>
+                <div className="cmd-empty muted">{t("No matching screens or vouchers.")}</div>
               ) : results.map((item, idx) => (
                 <button key={item.id} type="button" role="option" aria-selected={idx === active}
                   className={`cmd-item ${idx === active ? "active" : ""}`}
                   onMouseEnter={() => setActive(idx)} onClick={() => go(item)}>
                   <div>
-                    <div className="cmd-label">{item.label}</div>
-                    <div className="cmd-sec muted small">{item.section}</div>
+                    <div className="cmd-label">{t(item.label)}</div>
+                    <div className="cmd-sec muted small">{t(item.section)}</div>
                   </div>
                   {item.shortcut && <kbd>{item.shortcut}</kbd>}
                 </button>
               ))}
             </div>
             <div className="cmd-foot small muted">
-              <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span>
-              <span><kbd>Enter</kbd> Open</span>
-              <span><kbd>F4</kbd>–<kbd>F9</kbd> Vouchers</span>
-              <span><kbd>?</kbd> All shortcuts</span>
+              <span><kbd>↑</kbd> <kbd>↓</kbd> {t("Navigate")}</span>
+              <span><kbd>Enter</kbd> {t("Open")}</span>
+              <span><kbd>F4</kbd>–<kbd>F9</kbd> {t("Vouchers")}</span>
+              <span><kbd>?</kbd> {t("All shortcuts")}</span>
             </div>
           </div>
         </div>

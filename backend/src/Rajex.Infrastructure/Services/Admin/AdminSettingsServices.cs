@@ -13,13 +13,13 @@ namespace Rajex.Infrastructure.Services.Admin;
 
 // ───────────────────────────── Localization ─────────────────────────────
 
-public record LocalizationInput([Required, MaxLength(64)] string TimeZone, DateDisplayFormat DateFormat, NumberGrouping NumberGrouping);
-public record LocalizationView(string TimeZone, DateDisplayFormat DateFormat, NumberGrouping NumberGrouping, bool Customised,
+public record LocalizationInput([Required, MaxLength(64)] string TimeZone, DateDisplayFormat DateFormat, NumberGrouping NumberGrouping, [MaxLength(10)] string? Language = null);
+public record LocalizationView(string TimeZone, DateDisplayFormat DateFormat, NumberGrouping NumberGrouping, string Language, bool Customised,
     IReadOnlyList<string> TimeZones, IReadOnlyList<string> Languages);
 
 /// <summary>
 /// How dates, times and numbers are shown to the company's users (12). Display only: amounts, tax, posting dates and the books are not
-/// changed by it. English is the only language the screens are written in, and the page says so.
+/// changed by it. The company's default screen language is kept here too; each user may pick another on their own device.
 /// </summary>
 public class LocalizationService(RajexDbContext db, AuditWriter audit)
 {
@@ -29,7 +29,8 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit)
         "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Colombo", "Asia/Dhaka", "Asia/Kathmandu",
         "Europe/London", "Europe/Berlin", "America/New_York", "America/Chicago", "America/Los_Angeles", "Australia/Sydney", "UTC",
     ];
-    public static readonly string[] Languages = ["English"];
+    /// <summary>Screen languages the web app has catalogues for (codes). Must match the web app's list.</summary>
+    public static readonly string[] Languages = ["en", "hi", "ta", "te", "kn", "ml", "mr", "gu", "bn", "ar", "es", "fr", "de", "zh"];
 
     public async Task<LocalizationView> GetAsync(Actor actor, CancellationToken ct = default)
     {
@@ -45,11 +46,14 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit)
                    ?? throw new BusinessRuleException("localization.time_zone", $"Choose one of: {string.Join(", ", TimeZones)}.");
         if (!Enum.IsDefined(input.DateFormat) || !Enum.IsDefined(input.NumberGrouping))
             throw new BusinessRuleException("validation", "Unknown date or number format.");
+        var language = input.Language is null ? null : Languages.FirstOrDefault(l => l == input.Language.Trim())
+            ?? throw new BusinessRuleException("localization.language", $"Choose one of: {string.Join(", ", Languages)}.");
         var row = await db.CompanyLocalizations.FirstOrDefaultAsync(x => x.CompanyId == actor.CompanyId, ct);
         if (row is null) { row = new CompanyLocalization { CompanyId = actor.CompanyId }; db.CompanyLocalizations.Add(row); }
-        var before = new { row.TimeZone, row.DateFormat, row.NumberGrouping };
+        var before = new { row.TimeZone, row.DateFormat, row.NumberGrouping, row.Language };
         row.TimeZone = zone; row.DateFormat = input.DateFormat; row.NumberGrouping = input.NumberGrouping;
-        audit.Add(actor.CompanyId, "localization.saved", nameof(CompanyLocalization), row.Id, new { before, after = new { zone, input.DateFormat, input.NumberGrouping } });
+        if (language is not null) row.Language = language;
+        audit.Add(actor.CompanyId, "localization.saved", nameof(CompanyLocalization), row.Id, new { before, after = new { zone, input.DateFormat, input.NumberGrouping, row.Language } });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException ex) when (PurchasingSupport.IsUniqueViolation(ex))
         {
@@ -64,7 +68,7 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit)
 
     private static LocalizationView View(CompanyLocalization? r) =>
         new(r?.TimeZone ?? "Asia/Kolkata", r?.DateFormat ?? DateDisplayFormat.DayMonthNameYear, r?.NumberGrouping ?? NumberGrouping.Indian,
-            r is not null, TimeZones, Languages);
+            r?.Language ?? "en", r is not null, TimeZones, Languages);
 }
 
 // ───────────────────────────── Master data quality ─────────────────────────────

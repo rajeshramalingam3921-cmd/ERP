@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useT } from "@/lib/i18n";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
@@ -14,6 +15,7 @@ export const NOTIFICATIONS_CHANGED = "rajex:notifications-changed";
 /** Top-bar bell: unread count (polled every minute and on navigation) and the five latest unread notifications. */
 export function NotificationBell() {
   const c = useCompany();
+  const t = useT();
   const pathname = usePathname();
   const [data, setData] = useState<NotificationSummary | null>(null);
   const [open, setOpen] = useState(false);
@@ -44,13 +46,13 @@ export function NotificationBell() {
   return (
     <div className="bell" ref={box}>
       <button className="icon-btn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+        aria-label={unread ? t("Notifications, {count} unread", { count: unread }) : t("Notifications")}>
         <span aria-hidden>🔔</span>{unread > 0 && <span className="bell-count" aria-hidden>{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (
-        <div className="bell-panel" role="dialog" aria-label="Latest notifications">
-          <div className="bell-head"><strong>Notifications</strong><Link href={`${c.path}/notifications`} onClick={() => setOpen(false)}>See all</Link></div>
-          {!data || data.latest.length === 0 ? <p className="muted small" style={{ padding: "8px 12px" }}>Nothing new.</p> : (
+        <div className="bell-panel" role="dialog" aria-label={t("Latest notifications")}>
+          <div className="bell-head"><strong>{t("Notifications")}</strong><Link href={`${c.path}/notifications`} onClick={() => setOpen(false)}>{t("See all")}</Link></div>
+          {!data || data.latest.length === 0 ? <p className="muted small" style={{ padding: "8px 12px" }}>{t("Nothing new.")}</p> : (
             <ul className="bell-list">
               {data.latest.map((n) => (
                 <li key={n.id}>

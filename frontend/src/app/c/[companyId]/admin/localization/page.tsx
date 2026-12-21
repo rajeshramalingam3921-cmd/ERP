@@ -4,9 +4,11 @@ import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, money, setDisplaySettings, type DateDisplayFormat, type DisplaySettings, type NumberGrouping } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
+import { languageOf, useI18n } from "@/lib/i18n";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 
-type Localization = DisplaySettings & { customised: boolean; timeZones: string[]; languages: string[] };
+type Localization = DisplaySettings & { language: string; customised: boolean; timeZones: string[]; languages: string[] };
+type Form = DisplaySettings & { language: string };
 const DATE_LABEL: Record<DateDisplayFormat, string> = {
   DayMonthNameYear: "21 Dec 2026", DayMonthYearSlash: "21/12/2026 (day/month/year)", MonthDayYearSlash: "12/21/2026 (month/day/year)", IsoDate: "2026-12-21 (ISO)",
 };
@@ -17,22 +19,23 @@ export default function LocalizationPage() {
   const url = `${c.base}/admin/localization`;
   const { data, error, loading, setData } = useApi<Localization>(url);
   const act = useAction();
-  const [form, setForm] = useState<DisplaySettings | null>(null);
-  useEffect(() => { if (data) setForm({ timeZone: data.timeZone, dateFormat: data.dateFormat, numberGrouping: data.numberGrouping }); }, [data]);
+  const [form, setForm] = useState<Form | null>(null);
+  const { setCompanyLanguage, t } = useI18n();
+  useEffect(() => { if (data) setForm({ timeZone: data.timeZone, dateFormat: data.dateFormat, numberGrouping: data.numberGrouping, language: data.language }); }, [data]);
   const canManage = c.has("company.manage");
 
   const save = async () => {
     if (!form) return;
     const saved = await act.run(() => api<Localization>(url, { method: "PUT", body: form }), "Saved. Pages now show dates, times and amounts this way.");
-    if (saved) { setData(saved); setDisplaySettings(saved); }
+    if (saved) { setData(saved); setDisplaySettings(saved); setCompanyLanguage(saved.language); }
   };
 
   return (
     <>
       <PageHeader title="Localization" subtitle="How dates, times and amounts are shown to everyone in this company." />
       <Alert kind="info">
-        Display only: amounts, tax, posting dates and the books are stored and calculated the same way whatever is chosen here.
-        The screens are in English; other languages are not available.
+        {t("Display only: amounts, tax, posting dates and the books are stored and calculated the same way whatever is chosen here.")}{" "}
+        {t("The menu, top bar, sign-in page and common buttons are translated; other page text is being translated module by module and shows in English until then. Translations are machine-assisted; have a native speaker review them. Messages from the server are in English.")}
       </Alert>
       <Alert>{error ?? act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
@@ -54,7 +57,11 @@ export default function LocalizationPage() {
                 {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </Field>
-            <Field label="Language"><input value={data.languages.join(", ")} disabled /></Field>
+            <Field label="Default language" hint="Each user can choose their own language from the top bar on their device.">
+              <select value={form.language} disabled={!canManage} onChange={(e) => setForm({ ...form, language: e.target.value })}>
+                {data.languages.map((code) => { const l = languageOf(code); return <option key={code} value={code}>{l.native}{code !== "en" ? ` — ${l.english}` : ""}</option>; })}
+              </select>
+            </Field>
           </div>
           <p className="small muted">Now shown as: {date(new Date().toISOString().slice(0, 10))} · {dateTime(new Date().toISOString())} · ₹{money(1234567.89)}</p>
           {canManage && <Button variant="primary" busy={act.busy} onClick={() => void save()}>Save</Button>}

@@ -33,6 +33,8 @@ public class CompanyLocalization : Entity, ICompanyOwned
     public string TimeZone { get; set; } = "Asia/Kolkata";
     public DateDisplayFormat DateFormat { get; set; }
     public NumberGrouping NumberGrouping { get; set; }
+    /// <summary>Default screen language for the company's users (a code such as "en", "ta"); each user may choose another on their device.</summary>
+    public string Language { get; set; } = "en";
     public uint Version { get; set; }
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { I18nProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   title: "VORNLO | Manufacturing ERP & AI",
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body><AuthProvider>{children}</AuthProvider></body>
+      <body><I18nProvider><AuthProvider>{children}</AuthProvider></I18nProvider></body>
     </html>
   );
 }
