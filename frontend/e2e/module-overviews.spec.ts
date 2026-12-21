@@ -28,7 +28,8 @@ test("numbered module menu, report centre and module overviews show real (empty)
   await expect(nav.getByRole("button", { name: /Document Management/ })).toBeVisible();
   await expect(nav.getByText("General Ledger (GL)")).toBeVisible();
   await expect(nav.getByRole("link", { name: "Capacity & scheduling" })).toBeVisible();
-  await expect(nav.locator(".nav-sub-title", { hasText: "Service Procurement" })).not.toContainText("Planned");
+  await expect(nav.locator(".nav-sub-title", { hasText: "Service Procurement" })).toHaveCount(0);
+  await expect(nav.locator(".nav-planned-tag")).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Service entry sheets", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Maintenance requests", exact: true })).toBeVisible();
 

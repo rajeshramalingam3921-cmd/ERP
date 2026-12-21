@@ -141,7 +141,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                   {open && (
                     <div id={groupId}>
                       {sections.map((s) => (
-                        <div key={s.num || "overview"} className="nav-sub">
+                        <div key={s.num || "overview"} className={s.num && s.items.length !== 1 ? "nav-sub" : undefined}>
                           {s.num && !collapsed && s.items.length !== 1 && (
                             <div className={`nav-sub-title ${s.items.length === 0 ? "nav-sub-planned" : ""}`}>
                               {s.label}
