@@ -67,7 +67,7 @@ export default function ModulesPage() {
                 <p className="muted small" style={{ margin: "0 16px" }}>{m.summary}</p>
                 {m.sections.map((s) => (
                   <div key={s.num || "overview"} className="module-section">
-                    {s.num && <h3 className="module-section-title">{s.label}</h3>}
+                    {s.num && (s.items.length !== 1 || s.planned.length > 0) && <h3 className="module-section-title">{s.label}</h3>}
                     {s.items.length > 0 && (
                       <ul className="module-links">
                         {s.items.map((i) => <li key={i.href}><Link href={`${c.path}/${i.href}`}>{i.label}</Link></li>)}

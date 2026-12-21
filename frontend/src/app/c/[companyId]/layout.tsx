@@ -142,7 +142,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                     <div id={groupId}>
                       {sections.map((s) => (
                         <div key={s.num || "overview"} className="nav-sub">
-                          {s.num && !collapsed && (
+                          {s.num && !collapsed && s.items.length !== 1 && (
                             <div className={`nav-sub-title ${s.items.length === 0 ? "nav-sub-planned" : ""}`}>
                               {s.label}
                               {s.items.length === 0 && <span className="nav-planned-tag">Planned</span>}
@@ -199,7 +199,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               <ol>
                 <li><Link href={`/c/${companyId}/dashboard`}>{ctx.company.name}</Link></li>
                 <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{here.module.name}</Link></li>
-                {here.section.num && <li><span>{here.section.label}</span></li>}
+                {here.section.num && here.section.items.length > 1 && <li><span>{here.section.label}</span></li>}
                 <li>{current === here.item.href ? <span aria-current="page">{here.item.label}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{here.item.label}</Link>}</li>
                 {current !== here.item.href && <li><span aria-current="page">{current.endsWith("/new") ? "New" : "Details"}</span></li>}
               </ol>

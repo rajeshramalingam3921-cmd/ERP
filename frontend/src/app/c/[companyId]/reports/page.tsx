@@ -45,7 +45,7 @@ export default function ReportCentrePage() {
               </div>
               {sections.map(({ s, items }) => (
                 <div key={s.num || "overview"} className="module-section">
-                  {s.num && <h3 className="module-section-title">{s.label}</h3>}
+                  {s.num && items.length !== 1 && <h3 className="module-section-title">{s.label}</h3>}
                   <ul className="module-links">
                     {items.map((i) => <li key={i.href}><Link href={`${c.path}/${i.href}`}>{i.label}</Link></li>)}
                   </ul>
