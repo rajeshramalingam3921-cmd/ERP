@@ -10,6 +10,8 @@ const adminEmail = process.env.E2E_ADMIN_EMAIL!;
 const adminPassword = process.env.E2E_ADMIN_PASSWORD!;
 const smtpPort = process.env.E2E_SMTP_PORT ? Number(process.env.E2E_SMTP_PORT) : null;
 const run = Date.now().toString(36);
+// Company codes must be unique: a counter, not a random number, so two companies in one run never collide.
+let companySeq = 0;
 const userPassword = "Security-Pass-2026";
 
 // ------------------------------------------------------------------ TOTP (RFC 6238), as an authenticator app computes it
@@ -55,7 +57,7 @@ async function token(request: APIRequestContext, email: string, password: string
 /** A company with one member (role given) and, optionally, a second administrator. Created through the API. */
 async function company(request: APIRequestContext, role: string, extraAdminEmail?: string) {
   const admin = await token(request, adminEmail, adminPassword);
-  const code = `SEC${run.toUpperCase()}${Math.floor(Math.random() * 1000)}`;
+  const code = `SEC${run.toUpperCase()}${++companySeq}`;
   const c = await request.post("/api/v1/companies", { ...admin, data: { code, name: `E2E Security ${code}`, stateCode: "33", requireJournalApproval: false, firstFinancialYearStart: "2026-04-01" } });
   expect(c.status()).toBe(201);
   const id = (await c.json()).id as string;
