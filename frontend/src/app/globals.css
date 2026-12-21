@@ -388,3 +388,9 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius
 .gantt-ms { position: absolute; top: 2px; transform: translateX(-50%); font-size: 12px; color: var(--warn); }
 .gantt-ms.done { color: var(--good); }
 @media (max-width: 700px) { .gantt-row { grid-template-columns: 1fr; } .gantt-axis { margin-left: 0; } }
+
+/* ---------- Ph3-B: dispatch board, inline row actions ---------- */
+.dispatch-board { display: grid; gap: 16px; }
+.inline-form { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+td.actions > * { margin: 2px 6px 2px 0; vertical-align: middle; }
+div.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }

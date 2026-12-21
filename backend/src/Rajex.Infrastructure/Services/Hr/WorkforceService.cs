@@ -31,8 +31,9 @@ public record BookableProject(Guid Id, string Code, string Name, IReadOnlyList<B
 public record BookableWbs(Guid Id, string Code, string Name);
 public record DecisionBody([MaxLength(500)] string? Note);
 public record CourseInput([Required, RegularExpression("^[A-Za-z0-9_-]{1,20}$")] string Code, [Required, MaxLength(200)] string Name, int? ValidityMonths,
-    [MaxLength(1000)] string? Notes, bool IsActive = true);
-public record CourseView(Guid Id, string Code, string Name, int? ValidityMonths, bool IsActive, string? Notes, int Trained);
+    [MaxLength(1000)] string? Notes, bool IsActive = true, bool IsSafety = false);
+/// <summary><c>IsSafety</c> marks a course that counts in the EHS safety-training compliance view.</summary>
+public record CourseView(Guid Id, string Code, string Name, int? ValidityMonths, bool IsActive, string? Notes, int Trained, bool IsSafety);
 public record TrainingRecordInput(Guid EmployeeId, Guid CourseId, DateOnly CompletedOn, bool Passed, [MaxLength(100)] string? Trainer,
     [MaxLength(60)] string? CertificateNo, [MaxLength(500)] string? Notes);
 public record TrainingRecordView(Guid Id, Guid EmployeeId, string EmployeeCode, string EmployeeName, Guid CourseId, string CourseCode, string CourseName,
@@ -320,7 +321,7 @@ public class WorkforceService(RajexDbContext db, AuditWriter audit)
         var counts = await db.TrainingRecords.AsNoTracking().Where(r => r.CompanyId == actor.CompanyId && !r.IsVoided && r.Passed)
             .GroupBy(r => r.CourseId).Select(g => new { g.Key, N = g.Select(r => r.EmployeeId).Distinct().Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         return (await db.TrainingCourses.AsNoTracking().Where(c => c.CompanyId == actor.CompanyId).OrderBy(c => c.Code).ToListAsync(ct))
-            .Select(c => new CourseView(c.Id, c.Code, c.Name, c.ValidityMonths, c.IsActive, c.Notes, counts.GetValueOrDefault(c.Id))).ToList();
+            .Select(c => new CourseView(c.Id, c.Code, c.Name, c.ValidityMonths, c.IsActive, c.Notes, counts.GetValueOrDefault(c.Id), c.IsSafety)).ToList();
     }
 
     public async Task<CourseView> SaveCourseAsync(Actor actor, Guid? id, CourseInput input, CancellationToken ct = default)
@@ -339,8 +340,8 @@ public class WorkforceService(RajexDbContext db, AuditWriter audit)
                 throw new BusinessRuleException("course.validity_locked", "The validity cannot change once people are trained; create a new course instead.");
         }
         c.Code = code; c.Name = Clean(input.Name, 200) ?? throw new BusinessRuleException("course.name", "Name is required.");
-        c.ValidityMonths = input.ValidityMonths; c.Notes = Clean(input.Notes, 1000); c.IsActive = input.IsActive;
-        audit.Add(actor.CompanyId, id is null ? "course.created" : "course.updated", nameof(TrainingCourse), c.Id, new { c.Code, c.ValidityMonths });
+        c.ValidityMonths = input.ValidityMonths; c.Notes = Clean(input.Notes, 1000); c.IsActive = input.IsActive; c.IsSafety = input.IsSafety;
+        audit.Add(actor.CompanyId, id is null ? "course.created" : "course.updated", nameof(TrainingCourse), c.Id, new { c.Code, c.ValidityMonths, c.IsSafety });
         await db.SaveChangesAsync(ct);
         return (await CoursesAsync(actor, ct)).First(x => x.Id == c.Id);
     }

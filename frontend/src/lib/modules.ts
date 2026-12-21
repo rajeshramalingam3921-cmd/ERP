@@ -309,6 +309,7 @@ export const MODULES: ErpModule[] = [
         { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view", keywords: "complaint warranty" },
         { href: "service-contracts", label: "Service contracts", icon: "▤", perm: "sales.view", keywords: "amc warranty renewal expiry" },
       ]),
+      sec("11.5", "Accounts & Contacts", [{ href: "crm/accounts", label: "Accounts & contacts", icon: "☏", perm: "customers.view", keywords: "contact person customer activity call meeting visit follow up account" }]),
     ],
     planned: [{ label: "Field technician scheduling" }],
   }),
@@ -318,14 +319,19 @@ export const MODULES: ErpModule[] = [
       sec("", "Overview", [{ href: "projects/overview", label: "Project dashboard", icon: "◧", perm: "reports.view", module: "PS", keywords: "gantt timeline at risk overdue milestones project reports" }]),
       sec("12.1", "Projects & Costing", [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone tasks risks profitability" }]),
       sec("12.2", "Project Timesheets", [{ href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", alias: true, keywords: "hours resource" }]),
+      sec("12.3", "Resource Allocation", [{ href: "projects/resources", label: "Resource allocation", icon: "☷", perm: "reports.view", keywords: "allocate people capacity load utilisation team staffing" }]),
     ],
   }),
   mod({
     num: "13", code: "PLM", name: "Product Lifecycle (PLM)", icon: "⌬", summary: "Product versions, CAD drawings and engineering change control.",
     sections: [
-      sec("13.1", "Engineering Changes", [{ href: "engineering-changes", label: "Engineering changes", icon: "⌬", perm: "inventory.view", keywords: "eco ecr ecn change order revision approval" }]),
+      sec("13.1", "Engineering Changes", [
+        { href: "plm/change-requests", label: "Change requests (ECR)", icon: "⚑", perm: "inventory.view", keywords: "ecr change request problem improvement" },
+        { href: "engineering-changes", label: "Change orders (ECO)", icon: "⌬", perm: "inventory.view", keywords: "eco ecn change order revision approval" },
+      ]),
       sec("13.2", "BOM Versions", [{ href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", module: "PP", alias: true, keywords: "revision history change control" }]),
       sec("13.3", "Drawings & CAD Specs", [{ href: "engineering-drawings", label: "Drawings & CAD specs", icon: "◰", perm: "documents.view", keywords: "cad drawing specification revision blueprint design plm" }]),
+      sec("13.4", "Product Designs", [{ href: "plm/designs", label: "Product designs", icon: "◇", perm: "inventory.view", keywords: "design record revision release specification product lifecycle" }]),
     ],
   }),
   mod({
@@ -337,11 +343,11 @@ export const MODULES: ErpModule[] = [
       sec("14.3", "Permits to Work", [{ href: "ehs/permits", label: "Permits to work", icon: "⚿", perm: "ehs.view", keywords: "ptw hot work confined space height electrical isolation" }]),
       sec("14.4", "Safety Inspections", [{ href: "ehs/inspections", label: "Safety inspections", icon: "☑", perm: "ehs.view", keywords: "checklist audit walk-through fire safety" }]),
       sec("14.5", "Environmental Monitoring", [{ href: "ehs/environment", label: "Environmental monitoring", icon: "♲", perm: "ehs.view", keywords: "emission effluent etp stack noise waste energy readings exceedance pollution" }]),
+      sec("14.6", "Risk Assessment (HIRA)", [{ href: "ehs/risk-assessments", label: "Risk assessment (HIRA)", icon: "◬", perm: "ehs.view", keywords: "hira hazard risk likelihood severity controls jsa" }]),
+      sec("14.7", "Safety Training", [{ href: "ehs/training", label: "Safety training", icon: "✓", perm: "ehs.view", keywords: "safety training compliance expired certificate induction" }]),
     ],
     planned: [
-      { label: "Risk assessment (HIRA)" },
       { label: "PPE issue register" },
-      { label: "Safety training records" },
       { label: "Sensor-based environmental readings", note: "only from connected meters, never simulated" },
     ],
   }),
@@ -353,6 +359,8 @@ export const MODULES: ErpModule[] = [
       sec("15.3", "Route & Trip Sheets", [{ href: "trips", label: "Route & trip sheets", icon: "⇢", perm: "sales.view", keywords: "trip sheet route stops odometer fuel toll dispatch" }]),
       sec("15.4", "Carriers", [{ href: "carriers", label: "Carriers", icon: "⚑", perm: "sales.view", keywords: "transporter courier" }]),
       sec("15.5", "Carrier Performance", [{ href: "transport-report", label: "Carrier performance", icon: "◔", perm: "sales.view", keywords: "freight on time transit" }]),
+      sec("15.6", "Dispatch Planning", [{ href: "dispatch-board", label: "Dispatch planning", icon: "▦", perm: "sales.view", keywords: "dispatch board plan loads awaiting shipment schedule" }]),
+      sec("15.7", "Freight & Transport Cost", [{ href: "freight-cost", label: "Freight & transport cost", icon: "₹", perm: "sales.view", keywords: "freight cost fuel toll per km transport expense" }]),
     ],
   }),
   mod({

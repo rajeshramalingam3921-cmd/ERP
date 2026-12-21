@@ -80,6 +80,8 @@ public class TrainingCourse : Entity, ICompanyOwned
     public int? ValidityMonths { get; set; }
     public bool IsActive { get; set; } = true;
     public string? Notes { get; set; }
+    /// <summary>A safety course (16): it counts in the EHS training-compliance view.</summary>
+    public bool IsSafety { get; set; }
 }
 
 /// <summary>An employee's attendance of a course. Records are not edited; a wrong record is voided with a reason.</summary>
