@@ -127,6 +127,9 @@ public static class DependencyInjection
         services.AddScoped<Services.Workflow.MyTaskService>();
         services.AddScoped<Services.Sales.SalesReturnRegisterService>();
         services.AddScoped<Services.Maintenance.MaintenanceRegisterService>();
+        services.AddScoped<Services.Sales.SalesEnquiryService>();
+        services.AddScoped<Services.Quality.QualityComplaintService>();
+        services.AddScoped<Services.Maintenance.MaintenanceRequestService>();
         services.AddScoped<Services.Overview.FinanceOverviewService>();
         services.AddScoped<Services.Overview.ProcurementOverviewService>();
         services.AddScoped<Services.Overview.InventoryOverviewService>();
