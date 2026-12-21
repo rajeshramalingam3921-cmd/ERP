@@ -679,6 +679,113 @@ Read-only, worked out from posted records; nothing here changes stock or the led
   pending model changes; full Playwright 77 passed, 1 skipped (SMTP), including `phase2e` and the updated `module-overviews`.
 - **Not built**: service entry from a supplier portal; partial approval of a sheet; reading clock times from machines.
 
+### Modules 10–18 image review and Ph3-A dashboards (built 2026-12-21)
+The user's image of modules 10–18 was compared, submenu by submenu, with the code (not with menu labels). Most entries already exist;
+the ones with no working feature behind them are being built in batches:
+- **Ph3-A (this batch)**: HRMS dashboard, CRM dashboard, project dashboard with a timeline.
+- **Ph3-B (built, below)**: CRM contacts & accounts and an activities / follow-up list; project resource allocation; PLM engineering change requests
+  and product design records; EHS risk assessment (HIRA) and safety training; dispatch planning; freight and transport cost report.
+- **Ph3-C (built, below)**: administration items: notification templates, localization settings, master data governance, API & integrations.
+  Scheduled reports need outgoing e-mail (SMTP), which is not configured; that will be reported, not faked.
+
+Ph3-A:
+- **HRMS dashboard** (`GET /overview/hr?month`, `hr.view`): headcount at month end, joiners, exits and attrition (exits ÷ average
+  headcount) with a six-month trend; today's present / on leave / absent / **not marked** (an unmarked employee is never assumed present);
+  employees by department and by employment type; joiners and exits of the month; open requisitions and candidates by stage. Payroll gross
+  (approved runs) appears only with `payroll.view`. Branch-scoped users see their branches' employees.
+- **CRM dashboard** (`GET /crm/overview?month`, `sales.view`, CRM module): new leads, leads won, won value and win rate by month. Leads
+  have no closing date, so won and lost are counted by the month the lead was created; the page says so. Pipeline by stage now, open and
+  probability-weighted pipeline, lead sources, follow-ups due (latest activity's next follow-up on open leads: overdue and next 7 days) and
+  recent activities.
+- **Project dashboard** (`GET /projects/overview`, `reports.view`, projects module): projects by status, at risk (past target end, an
+  overdue task, or an escalated risk/issue; on-hold projects are not counted), overdue tasks, open risks and issues, milestones due in 30
+  days, and a **timeline (Gantt)** of planned, active and on-hold projects with task progress (weighted by planned hours; blank when a
+  project has no tasks), milestones and today's line.
+- The HR and CRM KPIs can also be picked on 1.12 KPI dashboards (sources `hr.` and `crm.`, same permissions).
+- No database change. Tests: `Phase3OverviewTests` (3); `Phase2ETests` updated for the two new KPI sources. E2E `phase3-overviews.spec.ts`.
+- Verified locally on 2026-12-21: full backend suite 472/472; full Playwright 78 passed, 1 skipped (SMTP).
+
+Ph3-B (built 2026-12-21):
+- **13 CRM accounts & contacts** (`crm/accounts`, `crm/contacts`, `crm/activities`; read `sales.view` or `customers.view`, write
+  `customers.manage` or `sales.create`; CRM module switch). A customer is the CRM account. Contacts (one primary per customer, kept
+  inactive rather than deleted; a contact cannot move to another customer). Activities — call, meeting, visit, e-mail, demo, other — are
+  logged after they happen (not in the future), may name a contact of the same customer and may set a follow-up date. A follow-up is closed
+  with its outcome (repeat calls return it unchanged). The accounts list shows contacts, primary contact, last activity and open / overdue
+  follow-ups. Activities are never deleted.
+- **14 Project resource allocation** (`projects/{id}/allocations`, `projects/resource-load`; read `reports.view`, allocate / cancel
+  `company.manage`; projects module). An allocation gives an employee a share (1–100%) of their time on a project between two dates. On no
+  day may one person's active allocations exceed 100% (checked under a row lock on the employee, so two concurrent saves cannot both pass).
+  Not for closed projects, before the joining date or past an exit date. Cancelled with a reason, never deleted. The load view shows each
+  person's peak daily share in a window.
+- **15 Engineering change requests (ECR)** (`engineering-changes/requests`; read `inventory.view`, raise `plm.manage`, decide
+  `plm.approve`; PLM module). Draft → Submitted (numbered `ECR…`) → Accepted / Rejected by an approver **who did not submit it**; Draft or
+  Submitted → Cancelled with a reason. An accepted request is linked to the ECO that carries it out (the ECO must change a BOM of the same
+  product and not be rejected or cancelled).
+- **15 Product designs** (`engineering-changes/designs`): numbered revisions per product with a specification and links to **company-wide**
+  controlled documents only (restricted documents stay in the library and are never described here). One open revision at a time. In design
+  → Under review → Released by a second person (or returned with a reason). Releasing makes the earlier released revision Obsolete. A
+  released design is never edited; the next revision is started instead.
+- **16 Risk assessment (HIRA)** (`ehs/risk-assessments`; `ehs.view` / `ehs.manage` / `ehs.approve`; EHS module). Hazard lines with
+  likelihood × severity (1–5 each): 1–4 low, 5–9 medium, 10–14 high, 15–25 very high. A line rated 15 or more cannot be submitted without
+  additional controls and a **lower** residual rating. Numbered `HIRA…` on submit; approved by someone other than the submitter, or returned
+  with a reason. An approved assessment is changed by **revising** it (lines copied into a new draft); approving the revision makes the old one
+  Superseded. Review-due date with an overdue flag.
+- **16 Safety training** (`ehs/training`, `ehs.view`): courses on the Training page now have a **Safety course** flag (new column
+  `training_courses.is_safety`, default false). Every active employee (in the user's branches) is checked against every active safety course:
+  valid, expiring within 30 days, expired, or not trained (latest passed, un-voided record). Names and codes only.
+- **17 Dispatch planning** (`transport/dispatch-board`, `sales.view`; transport module): dispatched deliveries not yet on a shipment (with
+  days waiting), planned and in-transit shipments (late = past expected delivery), and planned / on-the-road trips. Shipments and trips are
+  still created on their own pages, with their own permission checks.
+- **17 Freight & transport cost** (`transport/freight-cost?from&to`, `sales.view`): freight recorded on shipments plus fuel and toll / other
+  costs recorded on trip sheets (cancelled ones excluded), by month, carrier and vehicle, with cost per km from trips that have both odometer
+  readings. These are recorded amounts, **not** posted accounting entries; the page says so.
+- **Migration** `20261221143511_Phase3CrmProjectsPlmEhs`: seven new tables (`customer_contacts`, `customer_activities`,
+  `project_allocations`, `engineering_change_requests`, `product_designs`, `risk_assessments`, `risk_assessment_lines`) and one additive
+  column (`training_courses.is_safety`). Nothing existing is altered or dropped. Rollback: `Down` drops the seven tables and the column (data
+  in them would be lost, so the pre-deploy backup is the recovery path). Verified up → down → up on a scratch database; no pending model changes.
+- **Tests**: `Phase3BTests` (5): one primary contact, contact cannot change customer, activity contact / future rules, follow-up close and
+  repeat, account counts, CRM switch; allocation 100% rule, exact 100% allowed, closed project, dates, permission, load peak, cancel frees
+  capacity; ECR self-approval refused, link rules, design open-revision rule, self-release refused, return, release obsoletes previous, PLM
+  switch; HIRA scale, controls required, residual must be lower, approval permission, revise and supersede, safety-training counts and gaps;
+  freight totals and cost per km with a cancelled trip excluded, dispatch board, permission. E2E `phase3b.spec.ts`.
+- Verified locally on 2026-12-21: full backend suite 477/477; full Playwright 77 passed, 1 skipped (SMTP), 1 failed in the existing
+  timesheet test (`enterprise-p5.spec.ts`), which passed on two separate re-runs of that file — a timing flake in a page this batch did not change.
+
+Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
+- **17.8 Notification templates** (`admin/notification-templates`; read `company.view`, change `company.manage`): company wording for the
+  four notification kinds (approval request, exception, decision, low stock). Each kind accepts only its own placeholders, e.g.
+  `{document}`, `{amount}`, `{by}`; any other placeholder or `<` markup is refused. The wording is used for the in-app notification and its
+  e-mail (when e-mail is configured); title trimmed to 300 and body to 1000 characters. A template can be switched off, or reset to the
+  built-in wording (the old wording is kept in the audit log). No template = built-in wording, exactly as before.
+- **17.9 Localization** (`admin/localization`; read `company.view`, change `company.manage`): time zone (fixed list of 13, so it never
+  depends on the server's time-zone database), date format (21 Dec 2026, 21/12/2026, 12/21/2026, 2026-12-21) and number grouping (Indian
+  or international). **Display only**: the web app's shared date / time / amount formatters follow it; stored values, tax, posting dates and
+  the books are unchanged. Plain calendar dates are never shifted by the time zone. A few pages that format numbers themselves still use Indian
+  grouping. The screens are in **English only**, and the page says so.
+- **17.10 Master data quality** (`admin/data-quality`; `company.manage` or `reports.view`): a read-only check of active customers,
+  suppliers and items: missing state code, GSTIN length, GSTIN state ≠ state code, PAN inside the GSTIN ≠ PAN, no e-mail or phone,
+  duplicate GSTIN / PAN / name (one PAN with a GSTIN per state is not a duplicate), item HSN missing or not 4/6/8 digits, duplicate item
+  names. It changes nothing; each row says what to fix (first 1000 rows listed).
+- **17.11 API & integrations** (`admin/api-keys`, `admin/integrations`; `company.manage`):
+  - Read-only API keys `vk_<8 hex>_<64 hex>` from 32 random bytes. **Shown once**; only a SHA-256 hash is stored (`api_keys.key_hash`,
+    32 bytes enforced by a check constraint), and the key never goes into the audit log. Expiry is required, at most one year. Revoke at
+    any time; last used and call count are shown.
+  - Scopes `items.read`, `customers.read`, `suppliers.read`, `stock.read`; the creator must hold the matching view permission for each, and
+    must not be limited to some branches (a key sees the whole company).
+  - Integration API `GET /api/v1/integration/{items|customers|suppliers|stock}?page&pageSize` (≤500) with the `X-Api-Key` header, no user
+    login. Missing, wrong, expired, revoked or out-of-scope keys all get the same 401. Rate-limited per client address (policy
+    `integration`, `RateLimits:IntegrationPerMinute`, default 60). Narrow shapes: no prices, stock values, balances, contacts or bank details.
+  - Status: whether an e-mail (SMTP) provider is configured. **Not built**, and listed as such: scheduled e-mail reports (also need SMTP,
+    which is not configured on the server), outgoing webhooks, and write access through keys.
+- **Migration** `Phase3CAdmin`: three new tables (`notification_templates`, `company_localizations`, `api_keys`). Nothing existing is
+  altered. Rollback: `Down` drops the three tables (custom wording, display settings and keys would be lost; every key would stop working).
+  Verified up → down → up on a scratch database; no pending model changes.
+- **Tests**: `Phase3CTests` (4): placeholders and markup refused, permission, custom wording used in a real approval notification, reset,
+  inactive template ignored; localization defaults, permission, unknown time zone refused; data-quality rules and permission; API key scope
+  vs creator permission, expiry limits, unknown scope, shown once, wrong / missing / out-of-scope / revoked key refused, another company's
+  data not returned, no prices / values / bank fields, use count. E2E `phase3c.spec.ts`.
+- Verified locally on 2026-12-21: full backend suite 481/481; full Playwright 80 passed, 1 skipped (SMTP), 0 failed.
+
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
 - **Permissions**: `ehs.view` (includes injury details, so it is *not* given to the Viewer role), `ehs.manage`, `ehs.approve`. New template roles **EHS officer** (view, manage) and **EHS manager** (view, manage, approve) for new companies; existing companies' Administrator role gets all three in the migration, other roles are assigned by the company.
@@ -689,7 +796,7 @@ Read-only, worked out from posted records; nothing here changes stock or the led
 - **Environmental monitoring** (`ehs/parameters`, `ehs/readings`): parameters with category, unit and optional lower / upper limits; readings are **entered by hand** (labelled "Manual entry"; nothing is read from sensors or simulated), checked against the limits in force at entry and keep those limits. Readings are immutable — corrected by cancelling (not while an open action exists); an exceedance can raise one action.
 - **Summary** (`ehs/summary?from&to&branchId&hoursWorked`): incidents by type and severity, injuries, lost-time injuries, lost days, near misses, reportable, open incidents, open and overdue actions, permits approved / active now / expired but not closed, inspections and average score, readings and exceedances (and those without an action). LTIFR (lost-time injuries × 1,000,000 ÷ hours) and severity rate (lost days × 1,000,000 ÷ hours) only when the hours worked are supplied — never estimated.
 - **Database**: nine `ehs_*` tables with check constraints (lost days only for lost-time injuries, closed incidents have a root cause, approved permits have a different approver, readings' exceeded flag matches their limits). Guard triggers: EHS records are never deleted; closed / cancelled incidents, finished actions, closed / rejected / cancelled permits, completed / cancelled inspections and their lines are final; a reading may only be cancelled or linked to an action.
-- **UI**: new module **Environment, Health & Safety** — EHS overview, Incidents (report, investigate, actions, close / cancel), EHS actions, Permits to work, Safety inspections (with checklists), Environmental monitoring. Not built (listed as planned): PPE issue register, safety training records, sensor-based readings.
+- **UI**: new module **Environment, Health & Safety** — EHS overview, Incidents (report, investigate, actions, close / cancel), EHS actions, Permits to work, Safety inspections (with checklists), Environmental monitoring. Not built (listed as planned): PPE issue register, sensor-based readings. (HIRA and safety training were added in Ph3-B.)
 - **Migration** `20261220132622_EhsModule`: tables, indexes, guards and the Administrator grants. Rollback: `Down` removes the grants, triggers, functions and tables (EHS data would be lost, so take the pre-deploy backup first — the deploy workflow does). Verified up → down → up on a scratch database; no pending model changes.
 - **Tests**: `EhsTests` (incident permissions, validation, idempotent report, investigation, action rules, closing rules and database guards; cancel and close-with-note; permit precautions and window, self-approval refused, overlap refused, reject, close, guard; inspection completion rules, actions from failed lines, line guard; reading limits, exceedance action, cancel rule, immutability, limits kept after a change; summary counts and LTIFR / severity rate; module switch); E2E `ehs.spec.ts`.
 

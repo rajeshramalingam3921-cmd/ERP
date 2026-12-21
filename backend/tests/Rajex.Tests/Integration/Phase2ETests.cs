@@ -202,16 +202,22 @@ public class Phase2ETests(ApiFixture fx)
 
         // Sales sees the sales, inventory and production overviews (its role views stock), never finance or procurement.
         var catalogue = Ok(await sales.GetAsync($"{k}/catalogue")).AsArray();
-        Assert.Equal(new[] { "inventory", "sales", "production" }, catalogue.Select(e => S(e!, "source")).Distinct().ToArray());
+        Assert.Equal(new[] { "inventory", "sales", "production", "crm" }, catalogue.Select(e => S(e!, "source")).Distinct().ToArray());
         var board = Ok(await sales.GetAsync(k));
         Assert.True(board["isDefault"]!.GetValue<bool>());
         Assert.DoesNotContain(board["tiles"]!.AsArray(), t => S(t!, "key").StartsWith("finance.") || S(t!, "key").StartsWith("procurement."));
 
-        // HR may open none of the overviews: an empty catalogue and an empty board, not an error.
+        // HR sees only the HR overview's KPIs.
         var hr = (await co.UserAsync("HR")).Api;
-        Assert.Empty(Ok(await hr.GetAsync($"{k}/catalogue")).AsArray());
-        Assert.Empty(Ok(await hr.GetAsync(k))["tiles"]!.AsArray());
+        Assert.All(Ok(await hr.GetAsync($"{k}/catalogue")).AsArray(), e => Assert.Equal("hr", S(e!, "source")));
         Assert.Equal("kpi_board.unknown", (await hr.PutAsync(k, new { keys = new[] { "sales.orders" } })).Code);
+
+        // A role that may open no overview gets an empty catalogue and an empty board, not an error.
+        Ok(await co.Admin.PostAsync($"{co.Base}/roles", new { name = "Bare", permissions = new[] { "company.view" } }));
+        await co.LoadAsync();
+        var bare = (await co.UserAsync("Bare")).Api;
+        Assert.Empty(Ok(await bare.GetAsync($"{k}/catalogue")).AsArray());
+        Assert.Empty(Ok(await bare.GetAsync(k))["tiles"]!.AsArray());
 
         // Saving: unknown or not-allowed keys are refused; the order is kept.
         Assert.Equal("kpi_board.unknown", (await sales.PutAsync(k, new { keys = new[] { "finance.assets" } })).Code);
@@ -225,7 +231,7 @@ public class Phase2ETests(ApiFixture fx)
 
         // The admin's board is separate and covers every overview, production included while it is on.
         var admin = Ok(await co.Admin.GetAsync($"{k}/catalogue")).AsArray().Select(e => S(e!, "source")).Distinct().ToList();
-        Assert.Equal(new[] { "finance", "procurement", "inventory", "sales", "production" }, admin);
+        Assert.Equal(new[] { "finance", "procurement", "inventory", "sales", "production", "hr", "crm" }, admin);
         Assert.True(Ok(await co.Admin.GetAsync(k))["isDefault"]!.GetValue<bool>());
         Ok(await co.Admin.PutAsync(k, new { keys = new[] { "production.planned", "finance.assets" } }));
         Ok(await co.Admin.PutAsync($"{co.Base}/modules", new { disabled = new[] { "PP" } }));

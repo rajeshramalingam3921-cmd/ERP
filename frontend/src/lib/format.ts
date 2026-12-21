@@ -1,5 +1,39 @@
-const inr = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+/** Company display settings (Administration → Localization). Display only: the API stores and posts the same values whatever is chosen. */
+export type DateDisplayFormat = "DayMonthNameYear" | "DayMonthYearSlash" | "MonthDayYearSlash" | "IsoDate";
+export type NumberGrouping = "Indian" | "International";
+export interface DisplaySettings { timeZone: string; dateFormat: DateDisplayFormat; numberGrouping: NumberGrouping }
+export const DEFAULT_DISPLAY: DisplaySettings = { timeZone: "Asia/Kolkata", dateFormat: "DayMonthNameYear", numberGrouping: "Indian" };
+
+let display: DisplaySettings = DEFAULT_DISPLAY;
+let inr = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+let qty = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
+
+function safeZone(tz: string): string {
+  try { new Intl.DateTimeFormat("en-IN", { timeZone: tz }); return tz; } catch { return "UTC"; }
+}
+
+/** Applies the company's display settings to every formatter below. Called by the company layout. */
+export function setDisplaySettings(s: DisplaySettings | null | undefined) {
+  display = s ? { ...s, timeZone: safeZone(s.timeZone) } : DEFAULT_DISPLAY;
+  const locale = display.numberGrouping === "International" ? "en-US" : "en-IN";
+  inr = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+  qty = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+}
+export const displaySettings = () => display;
+
+/** Day, month and year in the chosen order. `zone` is UTC for plain dates (they are calendar days, not instants). */
+function formatDay(d: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d);
+  const p = (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+  switch (display.dateFormat) {
+    case "DayMonthYearSlash": return `${p("day")}/${p("month")}/${p("year")}`;
+    case "MonthDayYearSlash": return `${p("month")}/${p("day")}/${p("year")}`;
+    case "IsoDate": return `${p("year")}-${p("month")}-${p("day")}`;
+    default: return d.toLocaleDateString("en-IN", { timeZone: zone, day: "2-digit", month: "short", year: "numeric" });
+  }
+}
 
 /** Amount with Indian digit grouping, e.g. 12,34,567.89. */
 export const money = (n: number | null | undefined) => (n === null || n === undefined ? "" : inr.format(n));
@@ -9,10 +43,17 @@ export const moneyCompact = (n: number) => `₹${compact.format(n)}`;
 
 export const date = (iso: string | null | undefined) => {
   if (!iso) return "";
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return iso.length === 10 ? formatDay(new Date(`${iso}T00:00:00Z`), "UTC") : formatDay(new Date(iso), display.timeZone);
 };
-export const dateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
+/** A moment in time, shown in the company's time zone. */
+export const dateTime = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-IN", { timeZone: display.timeZone, hour: "2-digit", minute: "2-digit" });
+  return display.dateFormat === "DayMonthNameYear"
+    ? d.toLocaleString("en-IN", { timeZone: display.timeZone, dateStyle: "medium", timeStyle: "short" })
+    : `${formatDay(d, display.timeZone)}, ${time}`;
+};
 
 export const todayIso = () => {
   const d = new Date();
@@ -55,7 +96,7 @@ export const lineAmount = (qty: number, rate: number) => {
   return Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-9) / 100;
 };
 
-export const qtyFmt = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 3 });
+export const qtyFmt = (n: number) => qty.format(n);
 
 /** Parses a user-typed amount. Rejects more than 2 decimals rather than silently rounding. */
 export function parseAmount(s: string): number | null {

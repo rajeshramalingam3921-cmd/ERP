@@ -87,6 +87,26 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
     };
 
     private readonly Dictionary<(Guid User, Guid Company), Actor?> actors = [];
+    private readonly Dictionary<Guid, (string Name, Dictionary<Rajex.Domain.Organization.NotificationTemplateKey, Rajex.Domain.Organization.NotificationTemplate> Templates)> wording = [];
+
+    /// <summary>
+    /// The company's own wording for a notification (Administration → Notification templates), or the built-in wording when it has none.
+    /// </summary>
+    private async Task<(string Title, string? Body)> WordingAsync(Guid company, Rajex.Domain.Organization.NotificationTemplateKey key,
+        Dictionary<string, string?> values, string title, string? body, CancellationToken ct)
+    {
+        if (!wording.TryGetValue(company, out var w))
+        {
+            var name = await db.Companies.AsNoTracking().Where(c => c.Id == company).Select(c => c.Name).FirstOrDefaultAsync(ct) ?? "";
+            var list = await db.NotificationTemplates.AsNoTracking().Where(t => t.CompanyId == company && t.IsActive).ToListAsync(ct);
+            wording[company] = w = (name, list.ToDictionary(t => t.Key));
+        }
+        if (!w.Templates.TryGetValue(key, out var t)) return (title, body);
+        values["company"] = w.Name;
+        var newTitle = Admin.NotificationTemplateService.Render(t.TitleTemplate, values);
+        var newBody = t.BodyTemplate is null ? null : Admin.NotificationTemplateService.Render(t.BodyTemplate, values);
+        return (newTitle.Length == 0 ? title : Trim(newTitle, 300), string.IsNullOrEmpty(newBody) ? null : Trim(newBody, 1000));
+    }
     private readonly Dictionary<Guid, List<Guid>> members = [];
 
     /// <summary>Processes audit entries not seen yet. Returns the number of notifications created.</summary>
@@ -166,12 +186,17 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
             {
                 var key = $"stock.low:{id}";
                 if (have.Contains((u, key))) continue;
+                var (title, body) = await WordingAsync(c, Rajex.Domain.Organization.NotificationTemplateKey.LowStock,
+                    new() { ["item"] = $"{x.Item.Code} {x.Item.Name}", ["available"] = Qty(x.Avail), ["reorderLevel"] = Qty(x.Item.ReorderLevel),
+                        ["reorderQuantity"] = x.Item.ReorderQuantity > 0 ? Qty(x.Item.ReorderQuantity) : null },
+                    $"Low stock: {x.Item.Code} {x.Item.Name}",
+                    $"Available {Qty(x.Avail)} is at or below the reorder level of {Qty(x.Item.ReorderLevel)}." +
+                        (x.Item.ReorderQuantity > 0 ? $" Suggested reorder quantity {Qty(x.Item.ReorderQuantity)}." : ""), ct);
                 var n = new Notification
                 {
                     CompanyId = c, UserId = u, Kind = NotificationKind.Exception, Event = "stock.low", DedupKey = key, CreatedAt = now,
-                    Title = $"Low stock: {x.Item.Code} {x.Item.Name}",
-                    Body = $"Available {Qty(x.Avail)} is at or below the reorder level of {Qty(x.Item.ReorderLevel)}." +
-                           (x.Item.ReorderQuantity > 0 ? $" Suggested reorder quantity {Qty(x.Item.ReorderQuantity)}." : ""),
+                    Title = title,
+                    Body = body,
                     Link = "inventory/availability", EntityType = nameof(Item), EntityId = id,
                 };
                 db.Notifications.Add(n);
@@ -198,11 +223,16 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
             var reachable = doc.BranchId.HasValue ? actor.CanAccessBranch(doc.BranchId.Value) : actor.BranchScope is null;
             if (!reachable) continue;
             if (rule.LimitApplies && doc.Amount is { } amt && !actor.HasUnlimitedApproval && (actor.ApprovalLimit is null || amt > actor.ApprovalLimit)) continue;
+            var (title, body) = await WordingAsync(company,
+                rule.Kind == NotificationKind.Exception ? Rajex.Domain.Organization.NotificationTemplateKey.Exception : Rajex.Domain.Organization.NotificationTemplateKey.ApprovalRequest,
+                new() { ["document"] = doc.Label, ["headline"] = rule.Headline ?? "awaits your approval", ["amount"] = doc.Amount?.ToString("N2", CultureInfo.InvariantCulture), ["detail"] = doc.Detail },
+                $"{doc.Label} {rule.Headline ?? "awaits your approval"}",
+                Join(doc.Amount is { } x ? $"Amount ₹{x.ToString("N2", CultureInfo.InvariantCulture)}" : null, doc.Detail), ct);
             var n = new Notification
             {
                 CompanyId = company, UserId = u, Kind = rule.Kind, Event = a.Action, DedupKey = $"audit:{a.Id}", CreatedAt = now, AuditLogId = a.Id,
-                Title = $"{doc.Label} {rule.Headline ?? "awaits your approval"}",
-                Body = Join(doc.Amount is { } x ? $"Amount ₹{x.ToString("N2", CultureInfo.InvariantCulture)}" : null, doc.Detail),
+                Title = title,
+                Body = body,
                 Link = doc.Link, EntityType = a.EntityType, EntityId = entityId,
             };
             db.Notifications.Add(n);
@@ -218,11 +248,15 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
         if (doc?.Submitter is not { } to || to == a.UserId) return [];     // own action: nothing to tell
         if (await ActorAsync(to, company, ct) is null) return [];          // no longer a member
         var by = a.UserId is { } uid ? await db.Users.AsNoTracking().Where(x => x.Id == uid).Select(x => x.FullName).FirstOrDefaultAsync(ct) : null;
+        var reason = Reason(a.Data);
+        var (title, body) = await WordingAsync(company, Rajex.Domain.Organization.NotificationTemplateKey.Decision,
+            new() { ["document"] = doc.Label, ["action"] = verb, ["by"] = by, ["reason"] = reason },
+            $"{doc.Label} was {verb}" + (by is null ? "" : $" by {by}"), reason is { } r ? $"Reason: {r}" : null, ct);
         var n = new Notification
         {
             CompanyId = company, UserId = to, Kind = NotificationKind.Decision, Event = a.Action, DedupKey = $"audit:{a.Id}", CreatedAt = now, AuditLogId = a.Id,
-            Title = $"{doc.Label} was {verb}" + (by is null ? "" : $" by {by}"),
-            Body = Reason(a.Data) is { } r ? $"Reason: {r}" : null,
+            Title = title,
+            Body = body,
             Link = doc.Link, EntityType = a.EntityType, EntityId = entityId,
         };
         db.Notifications.Add(n);

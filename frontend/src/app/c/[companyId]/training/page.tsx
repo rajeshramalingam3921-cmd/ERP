@@ -8,7 +8,7 @@ import { todayIso } from "@/lib/format";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { TrainingRecords } from "@/components/Workforce";
 
-type Form = { id: string | null; code: string; name: string; validity: string; notes: string; isActive: boolean };
+type Form = { id: string | null; code: string; name: string; validity: string; notes: string; isActive: boolean; isSafety: boolean };
 
 export default function TrainingPage() {
   const c = useCompany();
@@ -19,23 +19,23 @@ export default function TrainingPage() {
   const save = () => act.run(async () => {
     if (!form) return;
     await api(`${c.base}/workforce/courses${form.id ? `/${form.id}` : ""}`, { method: form.id ? "PUT" : "POST",
-      body: { code: form.code, name: form.name, validityMonths: form.validity ? Number(form.validity) : null, notes: form.notes || null, isActive: form.isActive } });
+      body: { code: form.code, name: form.name, validityMonths: form.validity ? Number(form.validity) : null, notes: form.notes || null, isActive: form.isActive, isSafety: form.isSafety } });
     setForm(null); await reload();
   }, "Course saved.");
   return (
     <>
       <PageHeader title="Training" subtitle="Courses and certificate expiry. Record each employee's training on their employee page."
-        actions={can && <Button variant="primary" onClick={() => setForm({ id: null, code: "", name: "", validity: "", notes: "", isActive: true })}>New course</Button>} />
+        actions={can && <Button variant="primary" onClick={() => setForm({ id: null, code: "", name: "", validity: "", notes: "", isActive: true, isSafety: false })}>New course</Button>} />
       <Alert>{error}</Alert><Alert kind="success">{act.notice}</Alert>
       <div className="card">
         <div className="card-head"><h2>Courses</h2></div>
         {loading && !data ? <Loading /> : !data?.length ? <Empty title="No courses yet." /> : <div className="table-wrap"><table>
           <thead><tr><th>Code</th><th>Name</th><th>Valid for</th><th className="num">People trained</th><th /></tr></thead>
           <tbody>{data.map((x) => (
-            <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}{!x.isActive && <> <Badge>Inactive</Badge></>}</td>
+            <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}{x.isSafety && <> <Badge tone="warn">Safety</Badge></>}{!x.isActive && <> <Badge>Inactive</Badge></>}</td>
               <td>{x.validityMonths ? `${x.validityMonths} months` : "No expiry"}</td><td className="num">{x.trained}</td>
               <td>{can && <Button variant="ghost" onClick={() => setForm({ id: x.id, code: x.code, name: x.name, validity: x.validityMonths ? String(x.validityMonths) : "",
-                notes: x.notes ?? "", isActive: x.isActive })}>Edit</Button>}</td></tr>
+                notes: x.notes ?? "", isActive: x.isActive, isSafety: x.isSafety })}>Edit</Button>}</td></tr>
           ))}</tbody>
         </table></div>}
       </div>
@@ -47,6 +47,7 @@ export default function TrainingPage() {
           <Field label="Name" required><input value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="Valid for (months)" hint="Blank: the course does not expire."><input inputMode="numeric" value={form.validity} onChange={(e) => setForm({ ...form, validity: e.target.value })} /></Field>
           <Field label="Notes"><input value={form.notes} maxLength={1000} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+          <label className="check"><input type="checkbox" checked={form.isSafety} onChange={(e) => setForm({ ...form, isSafety: e.target.checked })} /> Safety course (counts in EHS safety-training compliance)</label>
           {form.id && <label className="check"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label>}
         </div>}
       </Modal>

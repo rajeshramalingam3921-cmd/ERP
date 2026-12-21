@@ -11,7 +11,7 @@ export type Timesheet = {
   submittedBy: string | null; submittedAt: string | null; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; entries: TimesheetEntry[];
 };
 export type BookableProject = { id: string; code: string; name: string; wbs: { id: string; code: string; name: string }[] };
-export type Course = { id: string; code: string; name: string; validityMonths: number | null; isActive: boolean; notes: string | null; trained: number };
+export type Course = { id: string; code: string; name: string; validityMonths: number | null; isActive: boolean; notes: string | null; trained: number; isSafety: boolean };
 export type TrainingState = "Valid" | "Expiring" | "Expired" | "Failed" | "Voided";
 export const TRAINING_TONE = { Valid: "good", Expiring: "warn", Expired: "bad", Failed: "bad", Voided: "neutral" } as const;
 export type TrainingRecord = {

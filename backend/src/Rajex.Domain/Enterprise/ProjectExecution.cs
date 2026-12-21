@@ -43,3 +43,22 @@ public class ProjectRiskIssue : Entity, ICompanyOwned
     public DateOnly? DueDate { get; set; }
     public ProjectRiskStatus Status { get; set; } = ProjectRiskStatus.Open;
 }
+
+/// <summary>
+/// An employee booked to a project for a period at a share of their time (14 Resource Allocations). An employee's active allocations may not
+/// add up to more than 100% on any day. Allocations are cancelled with a reason, never deleted.
+/// </summary>
+public class ProjectAllocation : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public string? Role { get; set; }
+    public DateOnly FromDate { get; set; }
+    public DateOnly ToDate { get; set; }
+    public int Percent { get; set; }
+    public string? Notes { get; set; }
+    public bool IsCancelled { get; set; }
+    public string? CancelReason { get; set; }
+    public uint Version { get; set; }
+}

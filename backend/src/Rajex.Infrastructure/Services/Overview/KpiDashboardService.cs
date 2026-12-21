@@ -21,7 +21,8 @@ public record KpiBoardInput([Required, MaxLength(KpiDashboardService.MaxKeys)] L
 /// from an overview the person may no longer open (role changed, module switched off) is left out of the board, never shown.
 /// </summary>
 public class KpiDashboardService(RajexDbContext db, FinanceOverviewService finance, ProcurementOverviewService procurement,
-    InventoryOverviewService inventory, SalesOverviewService sales, ProductionOverviewService production, AuditWriter audit)
+    InventoryOverviewService inventory, SalesOverviewService sales, ProductionOverviewService production, HrOverviewService hr,
+    CrmOverviewService crm, AuditWriter audit)
 {
     public const int MaxKeys = 24;
     private const int DefaultPerSource = 2;
@@ -35,6 +36,8 @@ public class KpiDashboardService(RajexDbContext db, FinanceOverviewService finan
         new("inventory", "Inventory", async (a, m, ct) => { var o = await inventory.GetAsync(a, m, ct); return (o.Period, o.Kpis); }),
         new("sales", "Sales", async (a, m, ct) => { var o = await sales.GetAsync(a, m, ct); return (o.Period, o.Kpis); }),
         new("production", "Production", async (a, m, ct) => { var o = await production.GetAsync(a, m, ct); return (o.Period, o.Kpis); }),
+        new("hr", "HR", async (a, m, ct) => { var o = await hr.GetAsync(a, m, ct); return (o.Period, o.Kpis); }),
+        new("crm", "CRM", async (a, m, ct) => { var o = await crm.GetAsync(a, m, ct); return (o.Period, o.Kpis); }),
     ];
 
     /// <summary>The overviews this person may open: the same permission each overview checks, and the production module switched on.</summary>
@@ -48,6 +51,8 @@ public class KpiDashboardService(RajexDbContext db, FinanceOverviewService finan
             "inventory" => actor.Has(Permissions.InventoryView),
             "sales" => actor.Has(Permissions.SalesView),
             "production" => actor.Has(Permissions.InventoryView) && !disabled.Contains("PP"),
+            "hr" => actor.Has(Permissions.HrView),
+            "crm" => actor.Has(Permissions.SalesView) && !disabled.Contains("CRM"),
             _ => false,
         }).ToList();
     }

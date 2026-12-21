@@ -281,6 +281,7 @@ export const MODULES: ErpModule[] = [
   mod({
     num: "10", code: "HR", name: "HRMS", icon: "☻", summary: "Employees, recruitment, leave and attendance, shifts, timesheets, performance, payroll, statutory returns, training and ESS.",
     sections: [
+      sec("", "Overview", [{ href: "hr-overview", label: "HRMS dashboard", icon: "◧", perm: "hr.view", keywords: "headcount attrition joiners exits on leave hr reports" }]),
       sec("10.1", "Employee Master", [{ href: "employees", label: "Employees", icon: "☻", perm: "hr.view", keywords: "staff departments designations" }]),
       sec("10.2", "Recruitment & Hiring", [{ href: "recruitment", label: "Recruitment & hiring", icon: "✎", perm: "hr.view", keywords: "job requisition candidate interview offer hire applicant" }]),
       sec("10.3", "Leave & Attendance", [{ href: "attendance", label: "Leave & attendance", icon: "◷", perm: "hr.view" }]),
@@ -300,6 +301,7 @@ export const MODULES: ErpModule[] = [
   mod({
     num: "11", code: "CRM", name: "CRM", icon: "★", summary: "Leads, sales pipeline, campaigns, customer 360, service tickets and AMC.",
     sections: [
+      sec("", "Overview", [{ href: "crm/overview", label: "CRM dashboard", icon: "◧", perm: "sales.view", module: "CRM", keywords: "win rate funnel follow up activities crm reports" }]),
       sec("11.1", "Leads & Opportunities", [{ href: "crm", label: "CRM leads", icon: "★", perm: "sales.view", keywords: "opportunity pipeline enquiry" }]),
       sec("11.2", "Sales Pipeline", [{ href: "crm/pipeline", label: "Sales pipeline", icon: "◫", perm: "sales.view", keywords: "pipeline board forecast conversion lost deals" }]),
       sec("11.3", "Campaigns & ROI", [{ href: "crm/campaigns", label: "Campaigns & ROI", icon: "✦", perm: "sales.view", keywords: "campaign marketing audience budget roi" }]),
@@ -307,22 +309,29 @@ export const MODULES: ErpModule[] = [
         { href: "service-tickets", label: "Service & AMC", icon: "⚒", perm: "sales.view", keywords: "complaint warranty" },
         { href: "service-contracts", label: "Service contracts", icon: "▤", perm: "sales.view", keywords: "amc warranty renewal expiry" },
       ]),
+      sec("11.5", "Accounts & Contacts", [{ href: "crm/accounts", label: "Accounts & contacts", icon: "☏", perm: "customers.view", keywords: "contact person customer activity call meeting visit follow up account" }]),
     ],
     planned: [{ label: "Field technician scheduling" }],
   }),
   mod({
     num: "12", code: "PS", name: "Project Management", icon: "◫", summary: "Projects, WBS, tasks, risks, milestones, timesheets and project costing.",
     sections: [
+      sec("", "Overview", [{ href: "projects/overview", label: "Project dashboard", icon: "◧", perm: "reports.view", module: "PS", keywords: "gantt timeline at risk overdue milestones project reports" }]),
       sec("12.1", "Projects & Costing", [{ href: "projects", label: "Projects & costing", icon: "◫", perm: "reports.view", keywords: "wbs work breakdown milestone tasks risks profitability" }]),
       sec("12.2", "Project Timesheets", [{ href: "timesheets", label: "Project timesheets", icon: "≡", perm: "hr.view", alias: true, keywords: "hours resource" }]),
+      sec("12.3", "Resource Allocation", [{ href: "projects/resources", label: "Resource allocation", icon: "☷", perm: "reports.view", keywords: "allocate people capacity load utilisation team staffing" }]),
     ],
   }),
   mod({
     num: "13", code: "PLM", name: "Product Lifecycle (PLM)", icon: "⌬", summary: "Product versions, CAD drawings and engineering change control.",
     sections: [
-      sec("13.1", "Engineering Changes", [{ href: "engineering-changes", label: "Engineering changes", icon: "⌬", perm: "inventory.view", keywords: "eco ecr ecn change order revision approval" }]),
+      sec("13.1", "Engineering Changes", [
+        { href: "plm/change-requests", label: "Change requests (ECR)", icon: "⚑", perm: "inventory.view", keywords: "ecr change request problem improvement" },
+        { href: "engineering-changes", label: "Change orders (ECO)", icon: "⌬", perm: "inventory.view", keywords: "eco ecn change order revision approval" },
+      ]),
       sec("13.2", "BOM Versions", [{ href: "boms", label: "BOM versions", icon: "⊞", perm: "inventory.view", module: "PP", alias: true, keywords: "revision history change control" }]),
       sec("13.3", "Drawings & CAD Specs", [{ href: "engineering-drawings", label: "Drawings & CAD specs", icon: "◰", perm: "documents.view", keywords: "cad drawing specification revision blueprint design plm" }]),
+      sec("13.4", "Product Designs", [{ href: "plm/designs", label: "Product designs", icon: "◇", perm: "inventory.view", keywords: "design record revision release specification product lifecycle" }]),
     ],
   }),
   mod({
@@ -334,11 +343,11 @@ export const MODULES: ErpModule[] = [
       sec("14.3", "Permits to Work", [{ href: "ehs/permits", label: "Permits to work", icon: "⚿", perm: "ehs.view", keywords: "ptw hot work confined space height electrical isolation" }]),
       sec("14.4", "Safety Inspections", [{ href: "ehs/inspections", label: "Safety inspections", icon: "☑", perm: "ehs.view", keywords: "checklist audit walk-through fire safety" }]),
       sec("14.5", "Environmental Monitoring", [{ href: "ehs/environment", label: "Environmental monitoring", icon: "♲", perm: "ehs.view", keywords: "emission effluent etp stack noise waste energy readings exceedance pollution" }]),
+      sec("14.6", "Risk Assessment (HIRA)", [{ href: "ehs/risk-assessments", label: "Risk assessment (HIRA)", icon: "◬", perm: "ehs.view", keywords: "hira hazard risk likelihood severity controls jsa" }]),
+      sec("14.7", "Safety Training", [{ href: "ehs/training", label: "Safety training", icon: "✓", perm: "ehs.view", keywords: "safety training compliance expired certificate induction" }]),
     ],
     planned: [
-      { label: "Risk assessment (HIRA)" },
       { label: "PPE issue register" },
-      { label: "Safety training records" },
       { label: "Sensor-based environmental readings", note: "only from connected meters, never simulated" },
     ],
   }),
@@ -350,6 +359,8 @@ export const MODULES: ErpModule[] = [
       sec("15.3", "Route & Trip Sheets", [{ href: "trips", label: "Route & trip sheets", icon: "⇢", perm: "sales.view", keywords: "trip sheet route stops odometer fuel toll dispatch" }]),
       sec("15.4", "Carriers", [{ href: "carriers", label: "Carriers", icon: "⚑", perm: "sales.view", keywords: "transporter courier" }]),
       sec("15.5", "Carrier Performance", [{ href: "transport-report", label: "Carrier performance", icon: "◔", perm: "sales.view", keywords: "freight on time transit" }]),
+      sec("15.6", "Dispatch Planning", [{ href: "dispatch-board", label: "Dispatch planning", icon: "▦", perm: "sales.view", keywords: "dispatch board plan loads awaiting shipment schedule" }]),
+      sec("15.7", "Freight & Transport Cost", [{ href: "freight-cost", label: "Freight & transport cost", icon: "₹", perm: "sales.view", keywords: "freight cost fuel toll per km transport expense" }]),
     ],
   }),
   mod({
@@ -381,6 +392,15 @@ export const MODULES: ErpModule[] = [
       sec("17.5", "Audit Log", [{ href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" }]),
       sec("17.6", "Module Switches", [{ href: "module-switches", label: "Module switches", icon: "⏻", perm: "company.view", keywords: "enable disable modules" }]),
       sec("17.7", "System Health", [{ href: "system-health", label: "System health", icon: "♥", perm: "company.manage", keywords: "backup status database migrations monitoring" }]),
+      sec("17.8", "Notification Templates", [{ href: "admin/notification-templates", label: "Notification templates", icon: "✉", perm: "company.view", keywords: "notification email wording message template alert" }]),
+      sec("17.9", "Localization", [{ href: "admin/localization", label: "Localization", icon: "◷", perm: "company.view", keywords: "time zone date format number format language region" }]),
+      sec("17.10", "Master Data Quality", [{ href: "admin/data-quality", label: "Master data quality", icon: "✓", perm: ["company.manage", "reports.view"], keywords: "governance duplicate gstin pan hsn cleanup data quality" }]),
+      sec("17.11", "API & Integrations", [{ href: "admin/integrations", label: "API & integrations", icon: "⇌", perm: "company.manage", keywords: "api key integration token smtp webhook connect" }]),
+    ],
+    planned: [
+      { label: "Scheduled e-mail reports", note: "needs an e-mail (SMTP) provider configured on the server" },
+      { label: "Outgoing webhooks" },
+      { label: "Screens in languages other than English" },
     ],
   }),
   mod({

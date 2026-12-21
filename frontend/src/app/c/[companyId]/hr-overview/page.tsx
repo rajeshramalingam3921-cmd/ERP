@@ -1,0 +1,61 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useCompany } from "@/lib/company";
+import { date } from "@/lib/format";
+import { useApi } from "@/lib/hooks";
+import type { HrOverview } from "@/lib/phase3Types";
+import { Alert, Badge, Empty, Loading, PageHeader } from "@/components/ui";
+import { KpiRow, MonthPicker, Panel, ShareBars, thisMonth } from "@/components/Overview";
+
+export default function HrOverviewPage() {
+  const c = useCompany();
+  const [month, setMonth] = useState(thisMonth());
+  const { data, error, loading } = useApi<HrOverview>(`${c.base}/overview/hr?month=${month}`);
+  const p = c.path;
+  const fmt = (n: number) => n.toLocaleString("en-IN");
+  return (
+    <div className="stack">
+      <PageHeader title="HRMS Dashboard" subtitle="Headcount, joiners and exits, today's attendance, departments and hiring, from employee, attendance and leave records." />
+      <MonthPicker month={month} setMonth={setMonth} period={data?.period} />
+      <Alert>{error}</Alert>
+      {loading && !data ? <Loading /> : data && <>
+        <KpiRow kpis={data.kpis} months={data.period.months} links={{ headcount: `${p}/employees`, "payroll-gross": `${p}/payroll` }} />
+        <div className="grid grid-2">
+          <Panel title={`Today (${date(data.today.date)})`} link={`${p}/attendance`} linkLabel="Attendance">
+            <div className="kpi-row" aria-label="Today">
+              <div className="card stat"><div className="stat-label">Present / on duty</div><div className="stat-value">{data.today.present}</div></div>
+              <div className="card stat"><div className="stat-label">On leave</div><div className="stat-value">{data.today.onLeave}</div></div>
+              <div className="card stat"><div className="stat-label">Absent</div><div className="stat-value">{data.today.absent}</div></div>
+              <div className="card stat"><div className="stat-label">Not marked yet</div><div className="stat-value">{data.today.notMarked}</div></div>
+            </div>
+            <p className="card-body small muted">Only marked attendance and approved leave are counted; an unmarked employee is not assumed present.</p>
+          </Panel>
+          <Panel title="Employees by department (month end)" link={`${p}/employees`}>
+            <div className="card-body">{data.departments.length === 0 ? <Empty title="No employees on the rolls." /> : <ShareBars rows={data.departments.map((d) => ({ name: d.name, amount: d.count }))} format={fmt} />}</div>
+          </Panel>
+        </div>
+        <div className="grid grid-2">
+          <Panel title="Joiners and exits in the month" link={`${p}/employees`}>
+            {data.movements.length === 0 ? <Empty title="No joiners or exits in this month." /> : <div className="table-wrap"><table>
+              <thead><tr><th>Employee</th><th>Department</th><th>Date</th><th /></tr></thead>
+              <tbody>{data.movements.map((m) => <tr key={`${m.id}-${m.kind}`}><td><Link href={`${p}/employees/${m.id}`}>{m.code}</Link> {m.name}</td><td>{m.department ?? "—"}</td>
+                <td>{date(m.date)}</td><td><Badge tone={m.kind === "Joined" ? "good" : "warn"}>{m.kind}</Badge></td></tr>)}</tbody>
+            </table></div>}
+          </Panel>
+          <Panel title="Hiring" link={`${p}/recruitment`}>
+            <table><tbody>
+              <tr><td>Open job requisitions</td><td className="num">{data.openRequisitions}</td></tr>
+              {data.candidates.map((s) => <tr key={s.name}><td>Candidates: {s.name}</td><td className="num">{s.count}</td></tr>)}
+            </tbody></table>
+            <div className="card-body">
+              <h3 className="small">Employment type (month end)</h3>
+              {data.employmentTypes.length === 0 ? <p className="muted small">None.</p> : <ShareBars rows={data.employmentTypes.map((d) => ({ name: d.name, amount: d.count }))} format={fmt} />}
+            </div>
+          </Panel>
+        </div>
+        {!data.showsPayroll && <p className="small muted">Payroll figures are shown only to people with payroll access.</p>}
+      </>}
+    </div>
+  );
+}
