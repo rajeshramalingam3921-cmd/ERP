@@ -144,6 +144,11 @@ public static class DependencyInjection
         services.AddScoped<Services.Phase3.ProductLifecycleService>();
         services.AddScoped<Services.Phase3.EhsRiskService>();
         services.AddScoped<Services.Phase3.DispatchPlanningService>();
+        services.AddScoped<Services.Admin.NotificationTemplateService>();
+        services.AddScoped<Services.Admin.LocalizationService>();
+        services.AddScoped<Services.Admin.MasterDataQualityService>();
+        services.AddScoped<Services.Admin.ApiKeyService>();
+        services.AddScoped<Services.Admin.IntegrationReadService>();
         services.AddScoped<Services.Overview.HrOverviewService>();
         services.AddScoped<Services.Overview.CrmOverviewService>();
         services.AddScoped<Services.Overview.ProjectOverviewService>();

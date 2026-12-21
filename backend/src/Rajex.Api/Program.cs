@@ -127,6 +127,9 @@ builder.Services.AddRateLimiter(o =>
     // "Forgot password" per client address; each account also gets at most PasswordReset:MaxPerAccountPerHour e-mails.
     o.AddPolicy("password-reset", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:PasswordResetPerHour", 10), Window = TimeSpan.FromHours(1) }));
+    // Integration API (X-Api-Key) per client address; a stolen or wrong key cannot be tried quickly.
+    o.AddPolicy("integration", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:IntegrationPerMinute", 60), Window = TimeSpan.FromMinutes(1) }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.UserId()?.ToString() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1) }));

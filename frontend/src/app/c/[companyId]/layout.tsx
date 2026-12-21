@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre, FinancialYear } from "@/lib/types";
 import { disabledSet, locate, visibleModules } from "@/lib/modules";
+import { setDisplaySettings, type DisplaySettings } from "@/lib/format";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CommandPalette, type CommandEntry } from "@/components/CommandPalette";
@@ -40,12 +41,15 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     if (!membership) return;
     try {
       const has = (p: string) => membership.permissions.includes(p);
-      const [company, branches, accounts, costCentres] = await Promise.all([
+      const [company, branches, accounts, costCentres, display] = await Promise.all([
         api<Company>(base),
         api<Branch[]>(`${base}/branches`),
         has("accounts.view") ? api<Account[]>(`${base}/accounts`) : Promise.resolve([] as Account[]),
         has("accounts.view") ? api<CostCentre[]>(`${base}/cost-centres`) : Promise.resolve([] as CostCentre[]),
+        // Display settings; the built-in Indian defaults are used when they cannot be read.
+        has("company.view") ? api<DisplaySettings>(`${base}/admin/localization`).catch(() => null) : Promise.resolve(null),
       ]);
+      setDisplaySettings(display);
       setCtx({ id: companyId, company, membership, branches, accounts, costCentres, has, base, path: `/c/${companyId}`, reloadMasters: load });
     } catch (e) { setError(e instanceof Error ? e.message : "Failed to load company."); }
   }, [base, companyId, membership]);

@@ -392,6 +392,15 @@ export const MODULES: ErpModule[] = [
       sec("17.5", "Audit Log", [{ href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" }]),
       sec("17.6", "Module Switches", [{ href: "module-switches", label: "Module switches", icon: "⏻", perm: "company.view", keywords: "enable disable modules" }]),
       sec("17.7", "System Health", [{ href: "system-health", label: "System health", icon: "♥", perm: "company.manage", keywords: "backup status database migrations monitoring" }]),
+      sec("17.8", "Notification Templates", [{ href: "admin/notification-templates", label: "Notification templates", icon: "✉", perm: "company.view", keywords: "notification email wording message template alert" }]),
+      sec("17.9", "Localization", [{ href: "admin/localization", label: "Localization", icon: "◷", perm: "company.view", keywords: "time zone date format number format language region" }]),
+      sec("17.10", "Master Data Quality", [{ href: "admin/data-quality", label: "Master data quality", icon: "✓", perm: ["company.manage", "reports.view"], keywords: "governance duplicate gstin pan hsn cleanup data quality" }]),
+      sec("17.11", "API & Integrations", [{ href: "admin/integrations", label: "API & integrations", icon: "⇌", perm: "company.manage", keywords: "api key integration token smtp webhook connect" }]),
+    ],
+    planned: [
+      { label: "Scheduled e-mail reports", note: "needs an e-mail (SMTP) provider configured on the server" },
+      { label: "Outgoing webhooks" },
+      { label: "Screens in languages other than English" },
     ],
   }),
   mod({

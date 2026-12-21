@@ -685,7 +685,7 @@ the ones with no working feature behind them are being built in batches:
 - **Ph3-A (this batch)**: HRMS dashboard, CRM dashboard, project dashboard with a timeline.
 - **Ph3-B (built, below)**: CRM contacts & accounts and an activities / follow-up list; project resource allocation; PLM engineering change requests
   and product design records; EHS risk assessment (HIRA) and safety training; dispatch planning; freight and transport cost report.
-- **Ph3-C (after)**: administration items: notification templates, localization settings, master data governance, API & integrations.
+- **Ph3-C (built, below)**: administration items: notification templates, localization settings, master data governance, API & integrations.
   Scheduled reports need outgoing e-mail (SMTP), which is not configured; that will be reported, not faked.
 
 Ph3-A:
@@ -750,6 +750,41 @@ Ph3-B (built 2026-12-21):
   freight totals and cost per km with a cancelled trip excluded, dispatch board, permission. E2E `phase3b.spec.ts`.
 - Verified locally on 2026-12-21: full backend suite 477/477; full Playwright 77 passed, 1 skipped (SMTP), 1 failed in the existing
   timesheet test (`enterprise-p5.spec.ts`), which passed on two separate re-runs of that file — a timing flake in a page this batch did not change.
+
+Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
+- **17.8 Notification templates** (`admin/notification-templates`; read `company.view`, change `company.manage`): company wording for the
+  four notification kinds (approval request, exception, decision, low stock). Each kind accepts only its own placeholders, e.g.
+  `{document}`, `{amount}`, `{by}`; any other placeholder or `<` markup is refused. The wording is used for the in-app notification and its
+  e-mail (when e-mail is configured); title trimmed to 300 and body to 1000 characters. A template can be switched off, or reset to the
+  built-in wording (the old wording is kept in the audit log). No template = built-in wording, exactly as before.
+- **17.9 Localization** (`admin/localization`; read `company.view`, change `company.manage`): time zone (fixed list of 13, so it never
+  depends on the server's time-zone database), date format (21 Dec 2026, 21/12/2026, 12/21/2026, 2026-12-21) and number grouping (Indian
+  or international). **Display only**: the web app's shared date / time / amount formatters follow it; stored values, tax, posting dates and
+  the books are unchanged. Plain calendar dates are never shifted by the time zone. A few pages that format numbers themselves still use Indian
+  grouping. The screens are in **English only**, and the page says so.
+- **17.10 Master data quality** (`admin/data-quality`; `company.manage` or `reports.view`): a read-only check of active customers,
+  suppliers and items: missing state code, GSTIN length, GSTIN state ≠ state code, PAN inside the GSTIN ≠ PAN, no e-mail or phone,
+  duplicate GSTIN / PAN / name (one PAN with a GSTIN per state is not a duplicate), item HSN missing or not 4/6/8 digits, duplicate item
+  names. It changes nothing; each row says what to fix (first 1000 rows listed).
+- **17.11 API & integrations** (`admin/api-keys`, `admin/integrations`; `company.manage`):
+  - Read-only API keys `vk_<8 hex>_<64 hex>` from 32 random bytes. **Shown once**; only a SHA-256 hash is stored (`api_keys.key_hash`,
+    32 bytes enforced by a check constraint), and the key never goes into the audit log. Expiry is required, at most one year. Revoke at
+    any time; last used and call count are shown.
+  - Scopes `items.read`, `customers.read`, `suppliers.read`, `stock.read`; the creator must hold the matching view permission for each, and
+    must not be limited to some branches (a key sees the whole company).
+  - Integration API `GET /api/v1/integration/{items|customers|suppliers|stock}?page&pageSize` (≤500) with the `X-Api-Key` header, no user
+    login. Missing, wrong, expired, revoked or out-of-scope keys all get the same 401. Rate-limited per client address (policy
+    `integration`, `RateLimits:IntegrationPerMinute`, default 60). Narrow shapes: no prices, stock values, balances, contacts or bank details.
+  - Status: whether an e-mail (SMTP) provider is configured. **Not built**, and listed as such: scheduled e-mail reports (also need SMTP,
+    which is not configured on the server), outgoing webhooks, and write access through keys.
+- **Migration** `Phase3CAdmin`: three new tables (`notification_templates`, `company_localizations`, `api_keys`). Nothing existing is
+  altered. Rollback: `Down` drops the three tables (custom wording, display settings and keys would be lost; every key would stop working).
+  Verified up → down → up on a scratch database; no pending model changes.
+- **Tests**: `Phase3CTests` (4): placeholders and markup refused, permission, custom wording used in a real approval notification, reset,
+  inactive template ignored; localization defaults, permission, unknown time zone refused; data-quality rules and permission; API key scope
+  vs creator permission, expiry limits, unknown scope, shown once, wrong / missing / out-of-scope / revoked key refused, another company's
+  data not returned, no prices / values / bank fields, use count. E2E `phase3c.spec.ts`.
+- Verified locally on 2026-12-21: full backend suite 481/481; full Playwright 80 passed, 1 skipped (SMTP), 0 failed.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
