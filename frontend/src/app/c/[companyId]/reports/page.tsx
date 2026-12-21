@@ -41,11 +41,11 @@ export default function ReportCentrePage() {
             <section key={m.code} className="card module-card" aria-labelledby={`rc-${m.code.replace(/\W/g, "")}`}>
               <div className="module-head">
                 <span className="module-icon" aria-hidden>{m.icon}</span>
-                <h2 id={`rc-${m.code.replace(/\W/g, "")}`} style={{ margin: 0 }}><span className="module-num">{m.num}</span> {m.name}</h2>
+                <h2 id={`rc-${m.code.replace(/\W/g, "")}`} style={{ margin: 0 }}>{m.name}</h2>
               </div>
               {sections.map(({ s, items }) => (
                 <div key={s.num || "overview"} className="module-section">
-                  {s.num && <h3 className="module-section-title"><span className="module-num">{s.num}</span> {s.label}</h3>}
+                  {s.num && <h3 className="module-section-title">{s.label}</h3>}
                   <ul className="module-links">
                     {items.map((i) => <li key={i.href}><Link href={`${c.path}/${i.href}`}>{i.label}</Link></li>)}
                   </ul>

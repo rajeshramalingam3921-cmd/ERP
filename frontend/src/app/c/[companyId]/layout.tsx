@@ -135,7 +135,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               return (
                 <div key={m.code} className="nav-group">
                   <button type="button" className="nav-section" aria-expanded={open} aria-controls={groupId} onClick={() => toggleGroup(m.code)}>
-                    <span className="nav-code" aria-hidden>{m.num}</span><span className="nav-section-name">{m.name}</span>
+                    <span className="nav-code" aria-hidden>{m.code}</span><span className="nav-section-name">{m.name}</span>
                     <span className="nav-caret" aria-hidden>{open ? "▾" : "▸"}</span>
                   </button>
                   {open && (
@@ -144,7 +144,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                         <div key={s.num || "overview"} className="nav-sub">
                           {s.num && !collapsed && (
                             <div className={`nav-sub-title ${s.items.length === 0 ? "nav-sub-planned" : ""}`}>
-                              <span className="nav-num">{s.num}</span> {s.label}
+                              {s.label}
                               {s.items.length === 0 && <span className="nav-planned-tag">Planned</span>}
                             </div>
                           )}
@@ -152,7 +152,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                             const active = here?.item === i;
                             return (
                               <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={active ? "active" : ""}
-                                aria-current={active ? "page" : undefined} title={collapsed ? `${s.num ? s.num + " " : ""}${i.label}` : undefined}>
+                                aria-current={active ? "page" : undefined} title={collapsed ? i.label : undefined}>
                                 <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{i.label}</span>
                               </Link>
                             );
@@ -199,7 +199,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               <ol>
                 <li><Link href={`/c/${companyId}/dashboard`}>{ctx.company.name}</Link></li>
                 <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{here.module.name}</Link></li>
-                {here.section.num && <li><span>{here.section.num} {here.section.label}</span></li>}
+                {here.section.num && <li><span>{here.section.label}</span></li>}
                 <li>{current === here.item.href ? <span aria-current="page">{here.item.label}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{here.item.label}</Link>}</li>
                 {current !== here.item.href && <li><span aria-current="page">{current.endsWith("/new") ? "New" : "Details"}</span></li>}
               </ol>

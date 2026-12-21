@@ -59,7 +59,7 @@ export default function ModulesPage() {
                 <div className="module-head">
                   <span className="module-icon" aria-hidden>{m.icon}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <h2 id={`${anchor}-title`} style={{ margin: 0 }}><span className="module-num">{m.num}</span> {m.name}</h2>
+                    <h2 id={`${anchor}-title`} style={{ margin: 0 }}>{m.name}</h2>
                     <div className="module-code">{m.code}</div>
                   </div>
                   <Badge tone={tone}>{status}</Badge>
@@ -67,7 +67,7 @@ export default function ModulesPage() {
                 <p className="muted small" style={{ margin: "0 16px" }}>{m.summary}</p>
                 {m.sections.map((s) => (
                   <div key={s.num || "overview"} className="module-section">
-                    {s.num && <h3 className="module-section-title"><span className="module-num">{s.num}</span> {s.label}</h3>}
+                    {s.num && <h3 className="module-section-title">{s.label}</h3>}
                     {s.items.length > 0 && (
                       <ul className="module-links">
                         {s.items.map((i) => <li key={i.href}><Link href={`${c.path}/${i.href}`}>{i.label}</Link></li>)}
