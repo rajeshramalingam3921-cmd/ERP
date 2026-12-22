@@ -145,6 +145,27 @@ jobs:
             echo "==> VPS checkout is already at ${TARGET_SHA}"
           fi
 
+          # The commit each service was last deployed from successfully is kept outside the checkout (mode 700).
+          # Without a record (first run with this script), the checkout's commit before this run is recorded for both
+          # services *before* anything is built, so a failure in this very run is still remembered by the next one.
+          STATE_DIR="${APP_DIR%/}-deploy-state"
+          mkdir -p "${STATE_DIR}"
+          chmod 700 "${STATE_DIR}"
+          for svc in web api; do
+            [ -s "${STATE_DIR}/${svc}.sha" ] || echo "${PREV_SHA}" > "${STATE_DIR}/${svc}.sha"
+          done
+          last_deployed() {
+            local f="${STATE_DIR}/$1.sha" sha
+            sha="$(cat "${f}" 2>/dev/null || true)"
+            if [ -n "${sha}" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then echo "${sha}"; else echo "${PREV_SHA}"; fi
+          }
+          changed_since() {
+            [ "$1" != "${TARGET_SHA}" ] && git diff --name-only "$1" "${TARGET_SHA}" | grep -qE "$2"
+          }
+          mark_deployed() {
+            echo "${TARGET_SHA}" > "${STATE_DIR}/$1.sha"
+          }
+
           BUILD_WEB=false
           BUILD_API=false
 
@@ -160,14 +181,20 @@ jobs:
               BUILD_API=true
               ;;
             auto)
-              if [ -z "${CHANGED}" ]; then
-                # Manual dispatch or re-run when already on latest commit: rebuild web.
+              # Compare each service with the commit it was last deployed from *successfully*, not with the checkout:
+              # when a deploy fails part-way (say the web was rebuilt but the API build ran out of memory), the checkout
+              # is already at the target, and a re-run must still rebuild the service that did not make it.
+              WEB_BASE="$(last_deployed web)"
+              API_BASE="$(last_deployed api)"
+              echo "==> Web last deployed from ${WEB_BASE}; API last deployed from ${API_BASE}"
+              if [ "${WEB_BASE}" = "${TARGET_SHA}" ] && [ "${API_BASE}" = "${TARGET_SHA}" ]; then
+                # Manual dispatch or re-run when everything is already on the latest commit: rebuild web.
                 BUILD_WEB=true
               else
-                if echo "${CHANGED}" | grep -qE '^(frontend/|docker-compose\.yml$)'; then
+                if changed_since "${WEB_BASE}" '^(frontend/|docker-compose\.yml$)'; then
                   BUILD_WEB=true
                 fi
-                if echo "${CHANGED}" | grep -qE '^(backend/|docker-compose\.yml$)'; then
+                if changed_since "${API_BASE}" '^(backend/|docker-compose\.yml$)'; then
                   BUILD_API=true
                 fi
               fi
@@ -203,6 +230,7 @@ jobs:
             docker tag pro-erp-web pro-erp-web:prev-backup 2>/dev/null || true
             docker compose build web
             docker compose up -d --no-deps web
+            mark_deployed web
           else
             echo "==> Skipping web rebuild (no frontend changes)."
           fi
@@ -225,6 +253,7 @@ jobs:
             done
             if [ "${API_HEALTH}" = "none" ]; then
               echo "WARNING: the API container has no health check, so migrations could not be confirmed." >&2
+              mark_deployed api
             elif [ "${API_HEALTH}" != "healthy" ]; then
               echo "ERROR: the API container is '${API_HEALTH}' after the deploy, so migrations may have failed." >&2
               docker compose ps api
@@ -233,6 +262,7 @@ jobs:
               exit 1
             else
               echo "==> API is healthy."
+              mark_deployed api
             fi
           else
             echo "==> Skipping api rebuild (no backend changes)."
