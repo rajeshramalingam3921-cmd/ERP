@@ -14,8 +14,10 @@ import { AccountSelect } from "@/components/purchasing";
 import { ExportButtons } from "@/components/ExportButtons";
 import { ProvisionTable } from "@/components/provisions";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function ProvisionsPage() {
+  const tl = useT();
   const [kind, setKind] = useState<ProvisionKind>("Gratuity");
   const { data: rules, error, setData } = useApi<ProvisionRule[]>(`${useCompany().base}/provision-rules`);
   const rule = rules?.find((r) => r.kind === kind) ?? null;
@@ -23,8 +25,7 @@ export default function ProvisionsPage() {
     <>
       <PageHeader title="Gratuity & leave-encashment provisions"
         subtitle="Liability worked out from your company's own rule, posted as the change since the last run (Dr expense / Cr provision)." />
-      <Alert kind="warning"><strong>Needs professional review.</strong> No statutory rate, divisor, eligibility period or ceiling is built in. The figures follow the rule
-        entered below; have the rule and the amounts reviewed by a qualified professional (actuary, accountant or labour-law adviser) before relying on them.</Alert>
+      <Alert kind="warning"><strong>{tl("Needs professional review.")}</strong>{" "}{tl("No statutory rate, divisor, eligibility period or ceiling is built in. The figures follow the rule entered below; have the rule and the amounts reviewed by a qualified professional (actuary, accountant or labour-law adviser) before relying on them.")}</Alert>
       <Tabs tabs={[{ id: "Gratuity" as ProvisionKind, label: "Gratuity" }, { id: "LeaveEncashment" as ProvisionKind, label: "Leave encashment" }]} value={kind} onChange={setKind} />
       <Alert>{error}</Alert>
       {!rules ? <Loading /> : <>
@@ -42,6 +43,7 @@ type RuleForm = {
 };
 
 function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: ProvisionRule | null; onSaved: (r: ProvisionRule) => void }) {
+  const tl = useT();
   const c = useCompany();
   const canManage = c.has("payroll.manage");
   const { data: components } = useApi<PayComponent[]>(`${c.base}/pay-components`);
@@ -66,7 +68,7 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
     const roundUp = Number(f.roundUpMonths || "0"), maxAmount = f.maxAmount.trim() ? parseAmount(f.maxAmount) : null;
     const maxDays = f.maxDays.trim() ? parseDecimal(f.maxDays, 1) : null;
     if (divisor === null || daysPerYear === null || eligibility === null || (f.maxAmount.trim() && maxAmount === null) || (f.maxDays.trim() && maxDays === null) || !Number.isInteger(roundUp)) {
-      act.setError("Check the numbers: they must be plain decimals."); return;
+      act.setError(tl("Check the numbers: they must be plain decimals.")); return;
     }
     void act.run(async () => {
       const r = await api<ProvisionRule>(`${c.base}/provision-rules/${kind}`, { method: "PUT", body: {
@@ -74,15 +76,15 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
         roundUpMonths: roundUp, maxAmount, leaveTypeId: isGratuity ? null : f.leaveTypeId || null, maxDays: isGratuity ? null : maxDays,
         expenseAccountId: f.expenseAccountId, provisionAccountId: f.provisionAccountId, componentIds: f.componentIds, notes: f.notes.trim() || null,
       } });
-      onSaved(r); setEditing(false); setNotice("Rule saved.");
+      onSaved(r); setEditing(false); setNotice(tl("Rule saved."));
     });
   };
 
   return (
     <div className="card" style={{ marginTop: 16 }}><div className="card-body">
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 style={{ margin: 0 }}>{PROVISION_KIND_LABEL[kind]} rule {rule && !rule.isActive && <Badge tone="warn">Inactive</Badge>}</h2>
-        {rule && canManage && !editing && <Button onClick={() => { setF(init()); setEditing(true); setNotice(null); }}>Edit rule</Button>}
+        <h2 style={{ margin: 0 }}>{tl("{kind} rule", { kind: tl(PROVISION_KIND_LABEL[kind]) })}{" "}{rule && !rule.isActive && <Badge tone="warn">{tl("Inactive")}</Badge>}</h2>
+        {rule && canManage && !editing && <Button onClick={() => { setF(init()); setEditing(true); setNotice(null); }}>{tl("Edit rule")}</Button>}
       </div>
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error}</Alert>
@@ -90,13 +92,13 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
         <p data-testid="rule-summary">{rule.summary}</p>
         {rule.notes && <p className="muted small">{rule.notes}</p>}
       </>}
-      {!editing && !rule && <Empty title="No rule yet.">A user with payroll.manage enters the company&apos;s rule here.</Empty>}
-      {editing && !canManage && !rule && <Empty title="No rule yet.">A user with payroll.manage enters the company&apos;s rule here.</Empty>}
+      {!editing && !rule && <Empty title="No rule yet.">{tl("A user with payroll.manage enters the company's rule here.")}</Empty>}
+      {editing && !canManage && !rule && <Empty title="No rule yet.">{tl("A user with payroll.manage enters the company's rule here.")}</Empty>}
       {editing && canManage && <>
         <p className="muted small">
-          {isGratuity ? "Amount = monthly wage of the chosen components × days per year ÷ divisor × years of service, capped at the maximum."
-            : "Amount = monthly wage of the chosen components ÷ divisor × leave balance in days (capped at the maximum days), capped at the maximum amount."}
-          {" "}Every value is your company&apos;s choice; none is pre-filled.
+          {isGratuity ? tl("Amount = monthly wage of the chosen components × days per year ÷ divisor × years of service, capped at the maximum.")
+            : tl("Amount = monthly wage of the chosen components ÷ divisor × leave balance in days (capped at the maximum days), capped at the maximum amount.")}
+          {" "}{tl("Every value is your company's choice; none is pre-filled.")}
         </p>
         <div className="form-grid">
           {isGratuity && <Field label="Days per year of service"><input inputMode="decimal" value={f.daysPerYear} onChange={(e) => setF({ ...f, daysPerYear: e.target.value })} /></Field>}
@@ -104,23 +106,23 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
           <Field label="Eligibility (years of service)" hint="0 for none."><input inputMode="decimal" value={f.eligibilityYears} onChange={(e) => setF({ ...f, eligibilityYears: e.target.value })} /></Field>
           <Field label="Years of service counted as">
             <select value={f.yearsBasis} onChange={(e) => setF({ ...f, yearsBasis: e.target.value as ServiceYearsBasis })}>
-              {(Object.keys(YEARS_BASIS_LABEL) as ServiceYearsBasis[]).map((b) => <option key={b} value={b}>{YEARS_BASIS_LABEL[b]}</option>)}
+              {(Object.keys(YEARS_BASIS_LABEL) as ServiceYearsBasis[]).map((b) => <option key={b} value={b}>{tl(YEARS_BASIS_LABEL[b])}</option>)}
             </select>
           </Field>
           {f.yearsBasis === "RoundUpFromMonths" && <Field label="Round up from (months)"><input inputMode="numeric" value={f.roundUpMonths} onChange={(e) => setF({ ...f, roundUpMonths: e.target.value })} /></Field>}
           <Field label="Maximum amount (optional)"><input inputMode="decimal" value={f.maxAmount} onChange={(e) => setF({ ...f, maxAmount: e.target.value })} /></Field>
           {!isGratuity && <Field label="Leave type encashed">
             <select value={f.leaveTypeId} onChange={(e) => setF({ ...f, leaveTypeId: e.target.value })}>
-              <option value="">Select leave type…</option>
+              <option value="">{tl("Select leave type…")}</option>
               {(leaveTypes ?? []).filter((t) => t.isPaid).map((t) => <option key={t.id} value={t.id}>{t.code} · {t.name}</option>)}
             </select>
           </Field>}
           {!isGratuity && <Field label="Maximum days (optional)"><input inputMode="decimal" value={f.maxDays} onChange={(e) => setF({ ...f, maxDays: e.target.value })} /></Field>}
-          <AccountSelect label="Expense ledger (Dr)" value={f.expenseAccountId} onChange={(v) => setF({ ...f, expenseAccountId: v })} accounts={ledgers.filter((a) => a.type === "Expense")} />
-          <AccountSelect label="Provision ledger (Cr)" value={f.provisionAccountId} onChange={(v) => setF({ ...f, provisionAccountId: v })} accounts={ledgers.filter((a) => a.type === "Liability")} />
-          <Field label="Status"><label className="row gap-sm"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label></Field>
+          <AccountSelect label={tl("Expense ledger (Dr)")} value={f.expenseAccountId} onChange={(v) => setF({ ...f, expenseAccountId: v })} accounts={ledgers.filter((a) => a.type === "Expense")} />
+          <AccountSelect label={tl("Provision ledger (Cr)")} value={f.provisionAccountId} onChange={(v) => setF({ ...f, provisionAccountId: v })} accounts={ledgers.filter((a) => a.type === "Liability")} />
+          <Field label="Status"><label className="row gap-sm"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />{" "}{tl("Active")}</label></Field>
           <Field label="Before eligibility"><label className="row gap-sm"><input type="checkbox" checked={f.provideBeforeEligibility}
-            onChange={(e) => setF({ ...f, provideBeforeEligibility: e.target.checked })} /> Provide in advance (never paid before eligibility)</label></Field>
+            onChange={(e) => setF({ ...f, provideBeforeEligibility: e.target.checked })} />{" "}{tl("Provide in advance (never paid before eligibility)")}</label></Field>
         </div>
         <Field label="Wage components" hint="Earning components whose full monthly amount makes up the wage.">
           <div className="row gap-sm" style={{ flexWrap: "wrap" }}>
@@ -130,8 +132,8 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
         </Field>
         <Field label="Notes (source of the rule, reviewer)" wide><textarea value={f.notes} maxLength={1000} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         <div className="row gap-sm" style={{ marginTop: 12 }}>
-          <Button variant="primary" busy={act.busy} onClick={save}>Save rule</Button>
-          {rule && <Button onClick={() => setEditing(false)}>Cancel</Button>}
+          <Button variant="primary" busy={act.busy} onClick={save}>{tl("Save rule")}</Button>
+          {rule && <Button onClick={() => setEditing(false)}>{tl("Cancel")}</Button>}
         </div>
       </>}
     </div></div>
@@ -139,25 +141,27 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
 }
 
 function Report({ kind }: { kind: ProvisionKind }) {
+  const tl = useT();
   const c = useCompany();
   const [asOf, setAsOf] = useState(todayIso());
   const path = `${c.base}/reports/provisions${qs({ kind, asOf })}`;
   const { data, error, loading } = useApi<ProvisionReport>(asOf ? path : null);
   return (
     <div className="card" style={{ marginTop: 16 }}>
-      <div className="card-head"><h2>Per-employee liability</h2></div>
+      <div className="card-head"><h2>{tl("Per-employee liability")}</h2></div>
       <div className="filters">
         <Field label="As of"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
         <ExportButtons path={path} name={`${kind === "Gratuity" ? "gratuity" : "leave-encashment"}-provision`} disabled={!asOf} />
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <ProvisionTable lines={data.lines} required={data.required} previous={data.previous} change={data.change} />}
-      {data && <p className="muted small" style={{ padding: "0 16px" }}>{data.ruleSummary}. “Held” is the provision ledger balance for the employee; “Change” is what a run would post.</p>}
+      {data && <p className="muted small" style={{ padding: "0 16px" }}>{tl("{ruleSummary}. “Held” is the provision ledger balance for the employee; “Change” is what a run would post.", { ruleSummary: data.ruleSummary })}</p>}
     </div>
   );
 }
 
 function Runs({ kind }: { kind: ProvisionKind }) {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const { data, error } = useApi<ProvisionRunListItem[]>(`${c.base}/provision-runs${qs({ kind })}`);
@@ -171,15 +175,15 @@ function Runs({ kind }: { kind: ProvisionKind }) {
   });
   return (
     <div className="card" style={{ marginTop: 16 }}>
-      <div className="card-head"><h2>Provision runs</h2></div>
+      <div className="card-head"><h2>{tl("Provision runs")}</h2></div>
       {c.has("payroll.manage") && <div className="filters">
         <Field label="Run as of"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
-        <Button variant="primary" busy={act.busy} disabled={!asOf} onClick={create}>Prepare provision run</Button>
+        <Button variant="primary" busy={act.busy} disabled={!asOf} onClick={create}>{tl("Prepare provision run")}</Button>
       </div>}
       <Alert>{error ?? act.error}</Alert>
-      {!data ? <Loading /> : data.length === 0 ? <Empty title="No runs yet.">Prepare a run monthly or whenever needed; it posts only the change in the liability.</Empty> : (
+      {!data ? <Loading /> : data.length === 0 ? <Empty title="No runs yet.">{tl("Prepare a run monthly or whenever needed; it posts only the change in the liability.")}</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>As of</th><th>Status</th><th className="num">Employees</th><th className="num">Required</th><th className="num">Change posted</th></tr></thead>
+          <thead><tr><th>{tl("As of")}</th><th>{tl("Status")}</th><th className="num">{tl("Employees")}</th><th className="num">{tl("Required")}</th><th className="num">{tl("Change posted")}</th></tr></thead>
           <tbody>{data.map((r) => (
             <tr key={r.id}><td><Link href={`${c.path}/provisions/${r.id}`}>{date(r.asOf)}</Link></td><td><StatusBadge status={r.status} /></td>
               <td className="num">{r.employees}</td><td className="num">{money(r.required)}</td><td className="num">{money(r.change)}</td></tr>

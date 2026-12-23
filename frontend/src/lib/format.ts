@@ -126,3 +126,6 @@ export const JOURNAL_SOURCE_LABEL: Record<string, string> = {
   ProvisionRun: "Provision run", FinalSettlement: "Final settlement", FinalSettlementPayment: "Final settlement payment",
 };
 export const ADJUSTMENT_KIND_LABEL: Record<string, string> = { Opening: "Opening stock", Receipt: "Stock receipt", Issue: "Stock issue", Count: "Physical count" };
+
+/** "InProgress" → "In progress": the readable form of a name the API sends, for lists that have no label map of their own. */
+export const words = (s: string) => s.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);

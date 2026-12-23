@@ -9,10 +9,12 @@ import type { Item, Paged } from "@/lib/types";
 import type { Bom } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { RoutingModal } from "@/components/ShopFloor";
+import { useT } from "@/lib/i18n";
 
 type LineDraft = { componentItemId: string; quantity: string; scrapPercent: string; notes: string };
 
 export default function BomsPage() {
+  const tl = useT();
   const c = useCompany();
   const [routingFor, setRoutingFor] = useState<Bom | null>(null);
   const { data: boms, loading, error, reload } = useApi<Bom[]>(`${c.base}/manufacturing/boms`);
@@ -54,70 +56,70 @@ export default function BomsPage() {
       })),
     };
     const path = editing === "new" ? `${c.base}/manufacturing/boms` : `${c.base}/manufacturing/boms/${(editing as Bom).id}`;
-    const res = await act.run(() => api<Bom>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "BOM saved.");
+    const res = await act.run(() => api<Bom>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), tl("BOM saved."));
     if (res) { setEditing(null); reload(); }
   };
 
   return (
     <div className="stack">
       {routingFor && <RoutingModal bomId={routingFor.id} bomCode={routingFor.code} onClose={() => setRoutingFor(null)} />}
-      <PageHeader title="Bills of materials (BOM)" subtitle="SAP PP-style product recipes mapping finished goods to raw materials and scrap %"
-        actions={canManage && <Button variant="primary" onClick={openNew}>New BOM</Button>} />
+      <PageHeader title="Bills of materials (BOM)" subtitle="Product recipes mapping finished goods to raw materials and scrap %"
+        actions={canManage && <Button variant="primary" onClick={openNew}>{tl("New BOM")}</Button>} />
       {error && <Alert>{error}</Alert>}
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert tone="good">{act.notice}</Alert>}
 
       {loading ? <Loading /> : (
         <div className="card"><div className="table-wrap"><table className="table">
-          <thead><tr><th>BOM Code</th><th>Name</th><th>Finished item</th><th className="num">Output qty</th><th className="num">Std overhead</th><th>Components</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{tl("BOM Code")}</th><th>{tl("Name")}</th><th>{tl("Finished item")}</th><th className="num">{tl("Output qty")}</th><th className="num">{tl("Std overhead")}</th><th>{tl("Components")}</th><th>{tl("Status")}</th><th /></tr></thead>
           <tbody>
-            {(boms ?? []).length === 0 ? <tr><td colSpan={8} className="muted">No BOMs created yet.</td></tr> : (boms ?? []).map((b) => (
+            {(boms ?? []).length === 0 ? <tr><td colSpan={8} className="muted">{tl("No BOMs created yet.")}</td></tr> : (boms ?? []).map((b) => (
               <tr key={b.id}>
-                <td className="mono">{b.code} <span className="small muted">rev {b.revision}</span>{b.changeControlled && <> <Badge tone="info">Change control</Badge></>}</td>
+                <td className="mono">{b.code} <span className="small muted">{tl("rev {revision}", { revision: b.revision })}</span>{b.changeControlled && <> <Badge tone="info">{tl("Change control")}</Badge></>}</td>
                 <td>{b.name}</td>
                 <td><strong>{b.finishedCode}</strong> · {b.finishedName}</td>
                 <td className="num">{qtyFmt(b.outputQuantity)} {b.uom}</td>
                 <td className="num">{money(b.standardOverhead)}</td>
                 <td className="small">{b.lines.map((l) => `${l.componentCode} × ${qtyFmt(l.grossQuantity)} ${l.uom}`).join(", ")}</td>
-                <td><Badge tone={b.isActive ? "good" : "neutral"}>{b.isActive ? "Active" : "Inactive"}</Badge></td>
-                <td className="num"><Button variant="ghost" onClick={() => setRoutingFor(b)}>Routing</Button><Link className="btn btn-ghost" href={`${c.path}/boms/${b.id}/versions`}>Versions</Link>{canManage && !b.changeControlled && <Button variant="ghost" onClick={() => openEdit(b)}>Edit</Button>}</td>
+                <td><Badge tone={b.isActive ? "good" : "neutral"}>{b.isActive ? tl("Active") : tl("Inactive")}</Badge></td>
+                <td className="num"><Button variant="ghost" onClick={() => setRoutingFor(b)}>{tl("Routing")}</Button><Link className="btn btn-ghost" href={`${c.path}/boms/${b.id}/versions`}>{tl("Versions")}</Link>{canManage && !b.changeControlled && <Button variant="ghost" onClick={() => openEdit(b)}>{tl("Edit")}</Button>}</td>
               </tr>
             ))}
           </tbody>
         </table></div></div>
       )}
 
-      <Modal title={editing === "new" ? "New Bill of Materials" : "Edit Bill of Materials"} open={editing !== null} onClose={() => setEditing(null)}
-        footer={<><Button onClick={() => setEditing(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save BOM</Button></>}>
+      <Modal title={editing === "new" ? tl("New Bill of Materials") : tl("Edit Bill of Materials")} open={editing !== null} onClose={() => setEditing(null)}
+        footer={<><Button onClick={() => setEditing(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save BOM")}</Button></>}>
         <div className="stack">
           <div className="grid grid-2">
-            <Field label="BOM Code" required><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="BOM-001" /></Field>
-            <Field label="Name" required><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Motor Assembly Standard" /></Field>
+            <Field label="BOM Code" required><input value={code} onChange={(e) => setCode(e.target.value)} placeholder={tl("BOM-001")} /></Field>
+            <Field label="Name" required><input value={name} onChange={(e) => setName(e.target.value)} placeholder={tl("Motor Assembly Standard")} /></Field>
             <Field label="Finished stock item" required>
               <select value={finishedItemId} onChange={(e) => setFinishedItemId(e.target.value)}>
-                <option value="">Select finished item…</option>
+                <option value="">{tl("Select finished item…")}</option>
                 {stockItems.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
               </select>
             </Field>
             <Field label="Output quantity"><input type="number" step="0.001" value={outputQuantity} onChange={(e) => setOutputQuantity(e.target.value)} /></Field>
             <Field label="Standard overhead (₹)"><input type="number" step="0.01" value={standardOverhead} onChange={(e) => setStandardOverhead(e.target.value)} /></Field>
             <div style={{ alignSelf: "flex-end", paddingBottom: 8 }}>
-              <label className="row gap-sm"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> Active</label>
+              <label className="row gap-sm"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />{" "}{tl("Active")}</label>
             </div>
           </div>
           <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
           <div>
-            <div className="row" style={{ marginBottom: 8 }}><h3>Raw-material components</h3><div className="spacer" />
-              <Button variant="secondary" onClick={() => setLines([...lines, { componentItemId: "", quantity: "1", scrapPercent: "0", notes: "" }])}>+ Add component</Button>
+            <div className="row" style={{ marginBottom: 8 }}><h3>{tl("Raw-material components")}</h3><div className="spacer" />
+              <Button variant="secondary" onClick={() => setLines([...lines, { componentItemId: "", quantity: "1", scrapPercent: "0", notes: "" }])}>{tl("+ Add component")}</Button>
             </div>
             <div className="table-wrap"><table className="table">
-              <thead><tr><th>Component</th><th className="num">Qty</th><th className="num">Scrap %</th><th /></tr></thead>
+              <thead><tr><th>{tl("Component")}</th><th className="num">{tl("Qty")}</th><th className="num">{tl("Scrap %")}</th><th /></tr></thead>
               <tbody>
                 {lines.map((l, idx) => (
                   <tr key={idx}>
                     <td>
                       <select value={l.componentItemId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, componentItemId: e.target.value } : x))}>
-                        <option value="">Select component…</option>
+                        <option value="">{tl("Select component…")}</option>
                         {stockItems.filter((i) => i.id !== finishedItemId).map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
                       </select>
                     </td>

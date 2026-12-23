@@ -68,6 +68,16 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   }
   await page.goto(`${companyPath}/purchase-orders`);
   await expect(page.locator("option[value=PendingApproval]")).toHaveText("ஒப்புதலுக்காகக் காத்திருக்கிறது");
+  // Production, Quality, HR and CRM pages (L3) as well.
+  for (const [path, heading] of [["production-orders", "உற்பத்தி ஆணைகள்"], ["inspection-lots", "ஆய்வுத் தொகுதிகள்"], ["employees", "பணியாளர்கள்"], ["complaints", "புகார்கள்"]]) {
+    await page.goto(`${companyPath}/${path}`);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  }
+  await page.goto(`${companyPath}/crm`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/வாய்ப்பு/);
+  await page.goto(`${companyPath}/employees`);
+  await expect(page.locator("option[value=Exited]")).toHaveText(/[\u0B80-\u0BFF]/);
+  if (shots) await page.screenshot({ path: `${shots}/i18n-tamil-employees.png` });
   // Statements, invoices and other papers for a customer or supplier print in English; the screen itself stays in Tamil.
   await page.goto(`${companyPath}/reports/customer-ledger`);
   await expect(page.getByRole("heading", { name: "வாடிக்கையாளர் பேரேடு" })).toBeVisible();

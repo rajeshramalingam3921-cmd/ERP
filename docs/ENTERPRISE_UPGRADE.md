@@ -794,8 +794,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   breadcrumbs, sign-in and two-step pages, the module launcher, command palette, notification bell, status badges, and the shared screen
   parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
 - **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
-  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance, Purchase, Inventory and
-  Sales are done, see phase L2 below). Messages from the server
+  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance, Purchase, Inventory,
+  Sales, Production, Quality, HR and CRM are done, see phases L2 and L3 below). Messages from the server
   (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
   language — only words on screen change.
 - **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a

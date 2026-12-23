@@ -7,6 +7,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Employee } from "@/lib/hrTypes";
 import type { Paged } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type CycleStatus = "Draft" | "Active" | "Closed";
 type ReviewStatus = "GoalSetting" | "SelfReview" | "ManagerReview" | "Completed";
@@ -86,6 +87,7 @@ const reviewLabel: Record<ReviewStatus, string> = {
 };
 
 export default function PerformancePage() {
+  const tl = useT();
   const c = useCompany();
   const canManage = c.has("hr.manage");
   const canReview = canManage || c.has("hr.approve");
@@ -181,7 +183,7 @@ export default function PerformancePage() {
 
   const submitCreateCycle = () => {
     if (!cycleForm.name.trim()) {
-      act.setError("Cycle name is required.");
+      act.setError(tl("Cycle name is required."));
       return;
     }
     void act.run(async () => {
@@ -197,7 +199,7 @@ export default function PerformancePage() {
       });
       setCreatingCycle(false);
       await reloadAll();
-    }, "Performance cycle created.");
+    }, tl("Performance cycle created."));
   };
 
   const cycleAction = (id: string, action: "activate" | "close", message: string) => {
@@ -224,7 +226,7 @@ export default function PerformancePage() {
 
   const submitCreateReview = () => {
     if (!reviewForm.cycleId || !reviewForm.employeeId) {
-      act.setError("Select both a performance cycle and an employee.");
+      act.setError(tl("Select both a performance cycle and an employee."));
       return;
     }
     const goals = goalDrafts
@@ -247,14 +249,14 @@ export default function PerformancePage() {
       });
       setCreatingReview(false);
       await reloadAll();
-    }, "Performance review created.");
+    }, tl("Performance review created."));
   };
 
   const openSelfReviewStage = (id: string) => {
     void act.run(async () => {
       await api(`${c.base}/performance/reviews/${id}/open-self-review`, { method: "POST", body: {} });
       await reloadAll();
-    }, "Review opened for employee self-assessment.");
+    }, tl("Review opened for employee self-assessment."));
   };
 
   const openSelfModal = (rev: PerformanceReviewView) => {
@@ -283,7 +285,7 @@ export default function PerformancePage() {
       });
       setSelfTarget(null);
       await reloadAll();
-    }, "Self-assessment recorded; review moved to manager evaluation.");
+    }, tl("Self-assessment recorded; review moved to manager evaluation."));
   };
 
   const openMgrModal = (rev: PerformanceReviewView) => {
@@ -316,22 +318,22 @@ export default function PerformancePage() {
       });
       setMgrTarget(null);
       await reloadAll();
-    }, "Manager review completed.");
+    }, tl("Manager review completed."));
   };
 
   return (
     <div className="stack">
       <PageHeader
         title="Performance & KPIs"
-        subtitle={`${c.company.name} · Appraisal cycles, weighted KPI goals, self-assessments, and manager reviews.`}
+        subtitle={tl("{name} · Appraisal cycles, weighted KPI goals, self-assessments, and manager reviews.", { name: c.company.name })}
         actions={
           canManage && (
             <>
               <Button onClick={openCreateReview} disabled={openCycles.length === 0}>
-                Assign review &amp; KPIs
+                {tl("Assign review & KPIs")}
               </Button>
               <Button variant="primary" onClick={openCreateCycle}>
-                New appraisal cycle
+                {tl("New appraisal cycle")}
               </Button>
             </>
           )
@@ -343,26 +345,26 @@ export default function PerformancePage() {
 
       <div className="grid grid-4">
         <div className="card stat">
-          <div className="stat-label">Active Cycles</div>
+          <div className="stat-label">{tl("Active Cycles")}</div>
           <div className="stat-value">{activeCyclesCount}</div>
-          <div className="stat-sub">{cycles.length} total cycle(s)</div>
+          <div className="stat-sub">{tl("{count} total cycle(s)", { count: cycles.length })}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Assigned Reviews</div>
+          <div className="stat-label">{tl("Assigned Reviews")}</div>
           <div className="stat-value">{reviews.length}</div>
-          <div className="stat-sub">Matching current filter</div>
+          <div className="stat-sub">{tl("Matching current filter")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Completed Reviews</div>
+          <div className="stat-label">{tl("Completed Reviews")}</div>
           <div className="stat-value">{completedReviews.length}</div>
           <div className="stat-sub">
-            {reviews.length > 0 ? `${Math.round((completedReviews.length / reviews.length) * 100)}% completion` : "No reviews yet"}
+            {reviews.length > 0 ? tl("{percent}% completion", { percent: Math.round((completedReviews.length / reviews.length) * 100) }) : tl("No reviews yet")}
           </div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Average Final Rating</div>
+          <div className="stat-label">{tl("Average Final Rating")}</div>
           <div className="stat-value">{avgRating ? `${avgRating} / 5` : "—"}</div>
-          <div className="stat-sub">Weighted KPI score</div>
+          <div className="stat-sub">{tl("Weighted KPI score")}</div>
         </div>
       </div>
 
@@ -370,8 +372,8 @@ export default function PerformancePage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "cycles", label: `Appraisal cycles (${cycles.length})` },
-          { id: "reviews", label: `Employee reviews (${reviews.length})` },
+          { id: "cycles", label: tl("Appraisal cycles ({length})", { length: cycles.length }) },
+          { id: "reviews", label: tl("Employee reviews ({length})", { length: reviews.length }) },
         ]}
       />
 
@@ -381,20 +383,20 @@ export default function PerformancePage() {
             <Loading />
           ) : cycles.length === 0 ? (
             <Empty title="No performance cycles yet.">
-              {canManage ? "Create an appraisal cycle to start tracking KPI reviews." : "No cycles have been set up."}
+              {canManage ? tl("Create an appraisal cycle to start tracking KPI reviews.") : tl("No cycles have been set up.")}
             </Empty>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Code</th>
-                    <th>Cycle Name</th>
-                    <th>Period</th>
-                    <th>Status</th>
-                    <th className="num">Completed / Total</th>
-                    <th className="num">Avg Rating</th>
-                    <th>Actions</th>
+                    <th>{tl("Code")}</th>
+                    <th>{tl("Cycle Name")}</th>
+                    <th>{tl("Period")}</th>
+                    <th>{tl("Status")}</th>
+                    <th className="num">{tl("Completed / Total")}</th>
+                    <th className="num">{tl("Avg Rating")}</th>
+                    <th>{tl("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -414,16 +416,16 @@ export default function PerformancePage() {
                       <td>
                         <div className="row gap-sm wrap">
                           <Button variant="ghost" onClick={() => { setFilterCycleId(cyc.id); setTab("reviews"); }}>
-                            Reviews
+                            {tl("Reviews")}
                           </Button>
                           {canManage && cyc.status === "Draft" && (
-                            <Button variant="primary" busy={act.busy} onClick={() => cycleAction(cyc.id, "activate", `Cycle ${cyc.code} activated.`)}>
-                              Activate
+                            <Button variant="primary" busy={act.busy} onClick={() => cycleAction(cyc.id, "activate", tl("Cycle {code} activated.", { code: cyc.code }))}>
+                              {tl("Activate")}
                             </Button>
                           )}
                           {canManage && cyc.status !== "Closed" && (
-                            <Button variant="secondary" busy={act.busy} onClick={() => cycleAction(cyc.id, "close", `Cycle ${cyc.code} closed.`)}>
-                              Close
+                            <Button variant="secondary" busy={act.busy} onClick={() => cycleAction(cyc.id, "close", tl("Cycle {code} closed.", { code: cyc.code }))}>
+                              {tl("Close")}
                             </Button>
                           )}
                         </div>
@@ -442,7 +444,7 @@ export default function PerformancePage() {
           <div className="filters">
             <Field label="Cycle">
               <select value={filterCycleId} onChange={(e) => setFilterCycleId(e.target.value)}>
-                <option value="">All cycles</option>
+                <option value="">{tl("All cycles")}</option>
                 {cycles.map((cyc) => (
                   <option key={cyc.id} value={cyc.id}>{cyc.code} · {cyc.name}</option>
                 ))}
@@ -450,7 +452,7 @@ export default function PerformancePage() {
             </Field>
             <Field label="Status">
               <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-                <option value="">All statuses</option>
+                <option value="">{tl("All statuses")}</option>
                 {REVIEW_STATUSES.map((s) => (
                   <option key={s} value={s}>{reviewLabel[s]}</option>
                 ))}
@@ -463,21 +465,21 @@ export default function PerformancePage() {
               <Loading />
             ) : reviews.length === 0 ? (
               <Empty title="No performance reviews found.">
-                {canManage ? "Assign a review with KPI goals to an active employee." : "No reviews match the selected filters."}
+                {canManage ? tl("Assign a review with KPI goals to an active employee.") : tl("No reviews match the selected filters.")}
               </Empty>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Employee</th>
-                      <th>Cycle</th>
-                      <th>Reviewer</th>
-                      <th className="num">Goals</th>
-                      <th>Status</th>
-                      <th className="num">Self</th>
-                      <th className="num">Final</th>
-                      <th>Actions</th>
+                      <th>{tl("Employee")}</th>
+                      <th>{tl("Cycle")}</th>
+                      <th>{tl("Reviewer")}</th>
+                      <th className="num">{tl("Goals")}</th>
+                      <th>{tl("Status")}</th>
+                      <th className="num">{tl("Self")}</th>
+                      <th className="num">{tl("Final")}</th>
+                      <th>{tl("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -500,18 +502,18 @@ export default function PerformancePage() {
                         </td>
                         <td>
                           <div className="row gap-sm wrap">
-                            <Button variant="ghost" onClick={() => setDetailTarget(rev)}>View</Button>
+                            <Button variant="ghost" onClick={() => setDetailTarget(rev)}>{tl("View")}</Button>
                             {canManage && rev.cycleStatus !== "Closed" && rev.status === "GoalSetting" && (
                               <Button onClick={() => openSelfReviewStage(rev.id)} busy={act.busy}>
-                                Open self-review
+                                {tl("Open self-review")}
                               </Button>
                             )}
                             {canManage && rev.cycleStatus !== "Closed" && (rev.status === "GoalSetting" || rev.status === "SelfReview") && (
-                              <Button onClick={() => openSelfModal(rev)}>Self-assessment</Button>
+                              <Button onClick={() => openSelfModal(rev)}>{tl("Self-assessment")}</Button>
                             )}
                             {canReview && rev.cycleStatus !== "Closed" && rev.status === "ManagerReview" && (
                               <Button variant="primary" onClick={() => openMgrModal(rev)}>
-                                Manager review
+                                {tl("Manager review")}
                               </Button>
                             )}
                           </div>
@@ -533,18 +535,18 @@ export default function PerformancePage() {
         onClose={() => setCreatingCycle(false)}
         footer={
           <>
-            <Button onClick={() => setCreatingCycle(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitCreateCycle}>Create cycle</Button>
+            <Button onClick={() => setCreatingCycle(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitCreateCycle}>{tl("Create cycle")}</Button>
           </>
         }
       >
         <Alert>{act.error}</Alert>
         <div className="form-grid">
           <Field label="Cycle code" hint="Leave blank to auto-generate">
-            <input value={cycleForm.code} maxLength={40} placeholder="e.g. FY26-27" onChange={(e) => setCycleForm({ ...cycleForm, code: e.target.value })} />
+            <input value={cycleForm.code} maxLength={40} placeholder={tl("e.g. FY26-27")} onChange={(e) => setCycleForm({ ...cycleForm, code: e.target.value })} />
           </Field>
           <Field label="Cycle name" required wide>
-            <input value={cycleForm.name} maxLength={140} placeholder="e.g. FY 2026-27 Annual Review" onChange={(e) => setCycleForm({ ...cycleForm, name: e.target.value })} />
+            <input value={cycleForm.name} maxLength={140} placeholder={tl("e.g. FY 2026-27 Annual Review")} onChange={(e) => setCycleForm({ ...cycleForm, name: e.target.value })} />
           </Field>
           <Field label="Period start" required>
             <input type="date" value={cycleForm.periodStart} onChange={(e) => setCycleForm({ ...cycleForm, periodStart: e.target.value })} />
@@ -566,8 +568,8 @@ export default function PerformancePage() {
         size="lg"
         footer={
           <>
-            <Button onClick={() => setCreatingReview(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitCreateReview}>Create review</Button>
+            <Button onClick={() => setCreatingReview(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitCreateReview}>{tl("Create review")}</Button>
           </>
         }
       >
@@ -575,7 +577,7 @@ export default function PerformancePage() {
         <div className="form-grid">
           <Field label="Performance cycle" required>
             <select value={reviewForm.cycleId} onChange={(e) => setReviewForm({ ...reviewForm, cycleId: e.target.value })}>
-              <option value="">Select cycle…</option>
+              <option value="">{tl("Select cycle…")}</option>
               {openCycles.map((cyc) => (
                 <option key={cyc.id} value={cyc.id}>{cyc.code} · {cyc.name}</option>
               ))}
@@ -583,7 +585,7 @@ export default function PerformancePage() {
           </Field>
           <Field label="Employee" required>
             <select value={reviewForm.employeeId} onChange={(e) => setReviewForm({ ...reviewForm, employeeId: e.target.value })}>
-              <option value="">Select employee…</option>
+              <option value="">{tl("Select employee…")}</option>
               {employees.map((e) => (
                 <option key={e.id} value={e.id}>{e.code} · {e.name}</option>
               ))}
@@ -591,7 +593,7 @@ export default function PerformancePage() {
           </Field>
           <Field label="Reviewer (optional)" hint="Defaults to reporting manager">
             <select value={reviewForm.reviewerEmployeeId} onChange={(e) => setReviewForm({ ...reviewForm, reviewerEmployeeId: e.target.value })}>
-              <option value="">Default (employee&apos;s manager)</option>
+              <option value="">{tl("Default (employee's manager)")}</option>
               {employees.filter((e) => e.id !== reviewForm.employeeId).map((e) => (
                 <option key={e.id} value={e.id}>{e.code} · {e.name}</option>
               ))}
@@ -603,27 +605,27 @@ export default function PerformancePage() {
               checked={reviewForm.openSelfReview}
               onChange={(e) => setReviewForm({ ...reviewForm, openSelfReview: e.target.checked })}
             />
-            <span>Open immediately for self-assessment</span>
+            <span>{tl("Open immediately for self-assessment")}</span>
           </label>
         </div>
 
         <div className="stack" style={{ marginTop: 16 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <strong>KPI Goals (Total weight: {totalDraftWeight}%)</strong>
+            <strong>{tl("KPI Goals (Total weight: {totalDraftWeight}%)", { totalDraftWeight })}</strong>
             <Button
               variant="ghost"
               onClick={() => setGoalDrafts([...goalDrafts, { title: "", metric: "", weightPercent: "20" }])}
             >
-              + Add KPI goal
+              {tl("+ Add KPI goal")}
             </Button>
           </div>
           {goalDrafts.map((g, idx) => (
             <div key={idx} className="form-grid" style={{ alignItems: "end" }}>
-              <Field label={`Goal ${idx + 1} title`} required>
+              <Field label={tl("Goal {n} title", { n: idx + 1 })} required>
                 <input
                   value={g.title}
                   maxLength={200}
-                  placeholder="e.g. On-time delivery"
+                  placeholder={tl("e.g. On-time delivery")}
                   onChange={(e) => setGoalDrafts(goalDrafts.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
                 />
               </Field>
@@ -631,7 +633,7 @@ export default function PerformancePage() {
                 <input
                   value={g.metric}
                   maxLength={200}
-                  placeholder="e.g. >= 95% SLA"
+                  placeholder={tl("e.g. >= 95% SLA")}
                   onChange={(e) => setGoalDrafts(goalDrafts.map((x, i) => (i === idx ? { ...x, metric: e.target.value } : x)))}
                 />
               </Field>
@@ -659,14 +661,14 @@ export default function PerformancePage() {
 
       {/* Self-Assessment Modal */}
       <Modal
-        title={selfTarget ? `Self-assessment · ${selfTarget.employeeName}` : "Self-assessment"}
+        title={selfTarget ? tl("Self-assessment · {employeeName}", { employeeName: selfTarget.employeeName }) : tl("Self-assessment")}
         open={selfTarget !== null}
         onClose={() => setSelfTarget(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setSelfTarget(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitSelfAssessment}>Submit self-assessment</Button>
+            <Button onClick={() => setSelfTarget(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitSelfAssessment}>{tl("Submit self-assessment")}</Button>
           </>
         }
       >
@@ -678,10 +680,10 @@ export default function PerformancePage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>KPI Goal</th>
-                      <th>Metric</th>
-                      <th className="num">Weight</th>
-                      <th className="num">Self score (1–5)</th>
+                      <th>{tl("KPI Goal")}</th>
+                      <th>{tl("Metric")}</th>
+                      <th className="num">{tl("Weight")}</th>
+                      <th className="num">{tl("Self score (1–5)")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -721,14 +723,14 @@ export default function PerformancePage() {
 
       {/* Manager Review Modal */}
       <Modal
-        title={mgrTarget ? `Manager review · ${mgrTarget.employeeName}` : "Manager review"}
+        title={mgrTarget ? tl("Manager review · {employeeName}", { employeeName: mgrTarget.employeeName }) : tl("Manager review")}
         open={mgrTarget !== null}
         onClose={() => setMgrTarget(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setMgrTarget(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitManagerReview}>Complete appraisal</Button>
+            <Button onClick={() => setMgrTarget(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitManagerReview}>{tl("Complete appraisal")}</Button>
           </>
         }
       >
@@ -737,7 +739,7 @@ export default function PerformancePage() {
           <div className="stack">
             {mgrTarget.selfComments && (
               <div className="card card-body">
-                <div className="small muted">Employee self-assessment ({mgrTarget.selfRating?.toFixed(2) ?? "—"}/5)</div>
+                <div className="small muted">{tl("Employee self-assessment ({selfRating}/5)", { selfRating: mgrTarget.selfRating?.toFixed(2) ?? "—" })}</div>
                 <div className="small" style={{ marginTop: 4 }}>{mgrTarget.selfComments}</div>
               </div>
             )}
@@ -746,10 +748,10 @@ export default function PerformancePage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>KPI Goal</th>
-                      <th className="num">Weight</th>
-                      <th className="num">Self</th>
-                      <th className="num">Manager score (1–5)</th>
+                      <th>{tl("KPI Goal")}</th>
+                      <th className="num">{tl("Weight")}</th>
+                      <th className="num">{tl("Self")}</th>
+                      <th className="num">{tl("Manager score (1–5)")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -798,29 +800,29 @@ export default function PerformancePage() {
 
       {/* Review Detail Modal */}
       <Modal
-        title={detailTarget ? `${detailTarget.employeeName} · ${detailTarget.cycleName}` : "Performance review"}
+        title={detailTarget ? `${detailTarget.employeeName} · ${detailTarget.cycleName}` : tl("Performance review")}
         open={detailTarget !== null}
         onClose={() => setDetailTarget(null)}
         size="lg"
-        footer={<Button onClick={() => setDetailTarget(null)}>Close</Button>}
+        footer={<Button onClick={() => setDetailTarget(null)}>{tl("Close")}</Button>}
       >
         {detailTarget && (
           <div className="stack">
             <div className="grid grid-4">
               <div className="card stat">
-                <div className="stat-label">Status</div>
+                <div className="stat-label">{tl("Status")}</div>
                 <div style={{ marginTop: 6 }}><Badge tone={reviewTone(detailTarget.status)}>{reviewLabel[detailTarget.status]}</Badge></div>
               </div>
               <div className="card stat">
-                <div className="stat-label">Self Rating</div>
+                <div className="stat-label">{tl("Self Rating")}</div>
                 <div className="stat-value">{detailTarget.selfRating !== null ? detailTarget.selfRating.toFixed(2) : "—"}</div>
               </div>
               <div className="card stat">
-                <div className="stat-label">Manager Rating</div>
+                <div className="stat-label">{tl("Manager Rating")}</div>
                 <div className="stat-value">{detailTarget.managerRating !== null ? detailTarget.managerRating.toFixed(2) : "—"}</div>
               </div>
               <div className="card stat">
-                <div className="stat-label">Final Rating</div>
+                <div className="stat-label">{tl("Final Rating")}</div>
                 <div className="stat-value">{detailTarget.finalRating !== null ? detailTarget.finalRating.toFixed(2) : "—"}</div>
               </div>
             </div>
@@ -830,11 +832,11 @@ export default function PerformancePage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>KPI Goal</th>
-                      <th>Metric</th>
-                      <th className="num">Weight</th>
-                      <th className="num">Self</th>
-                      <th className="num">Manager</th>
+                      <th>{tl("KPI Goal")}</th>
+                      <th>{tl("Metric")}</th>
+                      <th className="num">{tl("Weight")}</th>
+                      <th className="num">{tl("Self")}</th>
+                      <th className="num">{tl("Manager")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -854,21 +856,21 @@ export default function PerformancePage() {
 
             {detailTarget.selfComments && (
               <div className="card card-body">
-                <strong>Self-assessment</strong>
+                <strong>{tl("Self-assessment")}</strong>
                 {detailTarget.selfSubmittedAt && <span className="muted small"> · {dateTime(detailTarget.selfSubmittedAt)}</span>}
                 <p className="small" style={{ marginBottom: 0 }}>{detailTarget.selfComments}</p>
               </div>
             )}
             {detailTarget.managerComments && (
               <div className="card card-body">
-                <strong>Manager evaluation</strong>
+                <strong>{tl("Manager evaluation")}</strong>
                 {detailTarget.completedAt && <span className="muted small"> · {dateTime(detailTarget.completedAt)}</span>}
                 <p className="small" style={{ marginBottom: 0 }}>{detailTarget.managerComments}</p>
               </div>
             )}
             {detailTarget.developmentPlan && (
               <div className="card card-body">
-                <strong>Development plan</strong>
+                <strong>{tl("Development plan")}</strong>
                 <p className="small" style={{ marginBottom: 0 }}>{detailTarget.developmentPlan}</p>
               </div>
             )}

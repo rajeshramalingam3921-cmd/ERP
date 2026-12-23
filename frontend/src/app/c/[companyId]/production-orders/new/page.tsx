@@ -8,8 +8,10 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Warehouse } from "@/lib/types";
 import type { Bom, ProductionOrder } from "@/lib/phase10Types";
 import { Alert, Button, Field, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function NewProductionOrderPage() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const { data: boms } = useApi<Bom[]>(`${c.base}/manufacturing/boms?activeOnly=true`);
@@ -57,19 +59,19 @@ export default function NewProductionOrderPage() {
             </Field>
             <Field label="Bill of Materials (BOM)" required>
               <select value={bomId} onChange={(e) => setBomId(e.target.value)} required>
-                <option value="">Select BOM…</option>
-                {(boms ?? []).map((b) => <option key={b.id} value={b.id}>{b.code} · {b.finishedName} (output {b.outputQuantity} {b.uom})</option>)}
+                <option value="">{tl("Select BOM…")}</option>
+                {(boms ?? []).map((b) => <option key={b.id} value={b.id}>{b.code}{" "}· {tl("{finishedName} (output {outputQuantity} {uom})", { finishedName: b.finishedName, outputQuantity: b.outputQuantity, uom: b.uom })}</option>)}
               </select>
             </Field>
             <Field label="Raw material warehouse (Source)" required>
               <select value={sourceWarehouseId} onChange={(e) => setSourceWarehouseId(e.target.value)} required>
-                <option value="">Select warehouse…</option>
+                <option value="">{tl("Select warehouse…")}</option>
                 {(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
               </select>
             </Field>
             <Field label="Finished goods warehouse (Target)" required>
               <select value={targetWarehouseId} onChange={(e) => setTargetWarehouseId(e.target.value)} required>
-                <option value="">Select warehouse…</option>
+                <option value="">{tl("Select warehouse…")}</option>
                 {(warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
               </select>
             </Field>
@@ -79,14 +81,14 @@ export default function NewProductionOrderPage() {
             <Field label="Manufacturing overhead (₹)"><input type="number" step="0.01" value={overheadCost} onChange={(e) => setOverheadCost(e.target.value)} /></Field>
             <Field label="Overhead recovery ledger (required if overhead > 0)">
               <select value={overheadAccountId} onChange={(e) => setOverheadAccountId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">{tl("None")}</option>
                 {expenseLedgers.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
               </select>
             </Field>
             <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
           </div>
           <div className="row gap-sm">
-            <Button type="submit" variant="primary" busy={act.busy}>Create draft order</Button>
+            <Button type="submit" variant="primary" busy={act.busy}>{tl("Create draft order")}</Button>
           </div>
         </div>
       </form>

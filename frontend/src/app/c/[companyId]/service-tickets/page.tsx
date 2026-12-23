@@ -2,15 +2,17 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, todayIso } from "@/lib/format";
+import { date, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { qs } from "@/lib/api";
-import type { ServiceContract } from "@/lib/enterpriseP5Types";
+import { CONTRACT_KIND, type ServiceContract } from "@/lib/enterpriseP5Types";
 import type { Customer, Item, Paged } from "@/lib/types";
 import type { ServiceTicket, TicketPriority, TicketStatus } from "@/lib/phase11Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function ServiceTicketsPage() {
+  const tl = useT();
   const c = useCompany();
   const [statusFilter, setStatusFilter] = useState("");
   const { data: tickets, loading, error, reload } = useApi<ServiceTicket[]>(`${c.base}/crm/tickets${statusFilter ? `?status=${statusFilter}` : ""}`);
@@ -54,29 +56,29 @@ export default function ServiceTicketsPage() {
       subject, description: description || null, priority, status, openedOn, dueOn: dueOn || null, resolutionNotes: resolutionNotes || null,
     };
     const path = editing === "new" ? `${c.base}/crm/tickets` : `${c.base}/crm/tickets/${(editing as ServiceTicket).id}`;
-    const res = await act.run(() => api<ServiceTicket>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "Service ticket saved.");
+    const res = await act.run(() => api<ServiceTicket>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), tl("Service ticket saved."));
     if (res) { setEditing(null); reload(); }
   };
 
   return (
     <div className="stack">
-      <PageHeader title="Service & AMC tickets" subtitle="SAP after-sales customer support, warranty claims and AMC maintenance tracking"
-        actions={c.has("sales.create") && <Button variant="primary" onClick={openNew}>New ticket</Button>} />
+      <PageHeader title="Service & AMC tickets" subtitle="After-sales customer support, warranty claims and AMC maintenance tracking"
+        actions={c.has("sales.create") && <Button variant="primary" onClick={openNew}>{tl("New ticket")}</Button>} />
       {error && <Alert>{error}</Alert>}
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert kind="success">{act.notice}</Alert>}
 
       <div className="row gap-sm">
         {["", "Open", "InProgress", "Resolved", "Closed"].map((s) => (
-          <Button key={s || "all"} variant={statusFilter === s ? "primary" : "secondary"} onClick={() => setStatusFilter(s)}>{s || "All"}</Button>
+          <Button key={s || "all"} variant={statusFilter === s ? "primary" : "secondary"} onClick={() => setStatusFilter(s)}>{s || tl("All")}</Button>
         ))}
       </div>
 
       {loading ? <Loading /> : (
         <div className="card"><div className="table-wrap"><table className="table">
-          <thead><tr><th>Ticket #</th><th>Opened</th><th>Customer</th><th>Subject</th><th>Item / Serial</th><th>AMC / Contract</th><th>Priority</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{tl("Ticket #")}</th><th>{tl("Opened")}</th><th>{tl("Customer")}</th><th>{tl("Subject")}</th><th>{tl("Item / Serial")}</th><th>{tl("AMC / Contract")}</th><th>{tl("Priority")}</th><th>{tl("Status")}</th><th /></tr></thead>
           <tbody>
-            {(tickets ?? []).length === 0 ? <tr><td colSpan={9} className="muted">No service tickets found.</td></tr> : (tickets ?? []).map((t) => (
+            {(tickets ?? []).length === 0 ? <tr><td colSpan={9} className="muted">{tl("No service tickets found.")}</td></tr> : (tickets ?? []).map((t) => (
               <tr key={t.id}>
                 <td className="mono">{t.number}</td>
                 <td>{date(t.openedOn)}</td>
@@ -85,41 +87,41 @@ export default function ServiceTicketsPage() {
                 <td className="small mono">{[t.itemCode, t.serialNumber].filter(Boolean).join(" / ") || "—"}</td>
                 <td className="small">{t.contractRef ?? "—"}</td>
                 <td><Badge tone={t.priority === "Urgent" || t.priority === "High" ? "bad" : t.priority === "Medium" ? "warn" : "neutral"}>{t.priority}</Badge></td>
-                <td><Badge tone={t.status === "Resolved" || t.status === "Closed" ? "good" : "info"}>{t.status}</Badge></td>
-                <td className="num">{c.has("sales.create") && <Button variant="ghost" onClick={() => openEdit(t)}>Edit</Button>}</td>
+                <td><Badge tone={t.status === "Resolved" || t.status === "Closed" ? "good" : "info"}>{tl(words(t.status))}</Badge></td>
+                <td className="num">{c.has("sales.create") && <Button variant="ghost" onClick={() => openEdit(t)}>{tl("Edit")}</Button>}</td>
               </tr>
             ))}
           </tbody>
         </table></div></div>
       )}
 
-      <Modal title={editing === "new" ? "New service ticket" : "Update service ticket"} open={editing !== null} onClose={() => setEditing(null)}
-        footer={<><Button onClick={() => setEditing(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save</Button></>}>
+      <Modal title={editing === "new" ? tl("New service ticket") : tl("Update service ticket")} open={editing !== null} onClose={() => setEditing(null)}
+        footer={<><Button onClick={() => setEditing(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save")}</Button></>}>
         <div className="grid grid-2">
           <Field label="Customer" required>
             <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="">Select customer…</option>
+              <option value="">{tl("Select customer…")}</option>
               {customers.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
             </select>
           </Field>
           <Field label="Item (optional)">
             <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
-              <option value="">None</option>
+              <option value="">{tl("None")}</option>
               {items.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
             </select>
           </Field>
           <Field label="Serial number"><input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></Field>
-          <Field label="Under contract" hint={contractId ? "Uses one of the contract's visits" : covering.length ? `${covering.length} active contract(s) cover this` : "No active contract covers this"}>
-            <select aria-label="Under contract" value={contractId} onChange={(e) => setContractId(e.target.value)}>
-              <option value="">None (chargeable)</option>
-              {contractId && !covering.some((x) => x.id === contractId) && <option value={contractId}>{contractRef || "Current contract"}</option>}
-              {covering.map((x) => <option key={x.id} value={x.id}>{x.number} · {x.kind} to {date(x.endDate)}{x.visitsLeft !== null ? ` · ${x.visitsLeft} visits left` : ""}</option>)}
+          <Field label="Under contract" hint={contractId ? tl("Uses one of the contract's visits") : covering.length ? tl("{length} active contract(s) cover this", { length: covering.length }) : tl("No active contract covers this")}>
+            <select aria-label={tl("Under contract")} value={contractId} onChange={(e) => setContractId(e.target.value)}>
+              <option value="">{tl("None (chargeable)")}</option>
+              {contractId && !covering.some((x) => x.id === contractId) && <option value={contractId}>{contractRef || tl("Current contract")}</option>}
+              {covering.map((x) => <option key={x.id} value={x.id}>{x.number}{" "}· {tl("{kind} to {endDate}", { kind: tl(CONTRACT_KIND[x.kind]), endDate: date(x.endDate) })}{x.visitsLeft !== null ? tl(" · {visitsLeft} visits left", { visitsLeft: x.visitsLeft }) : ""}</option>)}
             </select>
           </Field>
-          {!contractId && <Field label="Other contract ref"><input value={contractRef} onChange={(e) => setContractRef(e.target.value)} placeholder="Supplier warranty no." /></Field>}
+          {!contractId && <Field label="Other contract ref"><input value={contractRef} onChange={(e) => setContractRef(e.target.value)} placeholder={tl("Supplier warranty no.")} /></Field>}
           <Field label="Subject" required wide><input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>
-          <Field label="Priority"><select value={priority} onChange={(e) => setPriority(e.target.value as TicketPriority)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></Field>
-          <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value as TicketStatus)}><option>Open</option><option>InProgress</option><option>Resolved</option><option>Closed</option></select></Field>
+          <Field label="Priority"><select value={priority} onChange={(e) => setPriority(e.target.value as TicketPriority)}><option value="Low">{tl("Low")}</option><option value="Medium">{tl("Medium")}</option><option value="High">{tl("High")}</option><option value="Urgent">{tl("Urgent")}</option></select></Field>
+          <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value as TicketStatus)}><option value="Open">{tl("Open")}</option><option value="InProgress">{tl("In progress")}</option><option value="Resolved">{tl("Resolved")}</option><option value="Closed">{tl("Closed")}</option></select></Field>
           <Field label="Opened on"><input type="date" value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} /></Field>
           <Field label="Due on"><input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></Field>
           <Field label="Description" wide><textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
