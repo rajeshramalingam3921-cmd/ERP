@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";
@@ -14,22 +14,22 @@ import { useT } from "@/lib/i18n";
 type Parsed = { date: string; reference: string | null; description: string | null; debit: number; credit: number };
 
 /** Parses pasted statement rows: date, reference, description, debit, credit — comma or tab separated; dates as YYYY-MM-DD or DD/MM/YYYY. */
-function parseStatement(text: string): { lines: Parsed[]; error: string | null } {
+function parseStatement(text: string, tl: ReturnType<typeof useT>): { lines: Parsed[]; error: string | null } {
   const lines: Parsed[] = [];
   const rows = text.split(/\r?\n/).map((r) => r.trim()).filter(Boolean);
   for (const [i, row] of rows.entries()) {
     const cells = row.split(row.includes("\t") ? "\t" : ",").map((c) => c.trim());
     if (i === 0 && /date/i.test(cells[0] ?? "")) continue;   // header row
-    if (cells.length < 5) return { lines, error: `Row ${i + 1}: expected date, reference, description, debit, credit.` };
+    if (cells.length < 5) return { lines, error: tl("Row {n}: expected date, reference, description, debit, credit.", { n: i + 1 }) };
     const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(cells[0]);
     const d = m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : cells[0];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { lines, error: `Row ${i + 1}: date "${cells[0]}" is not understood.` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { lines, error: tl("Row {n}: date “{text}” is not understood.", { n: i + 1, text: cells[0] }) };
     const debit = cells[3] ? parseAmount(cells[3].replace(/,/g, "")) : 0;
     const credit = cells[4] ? parseAmount(cells[4].replace(/,/g, "")) : 0;
-    if (debit === null || credit === null || (debit > 0) === (credit > 0)) return { lines, error: `Row ${i + 1}: enter either a debit or a credit amount.` };
+    if (debit === null || credit === null || (debit > 0) === (credit > 0)) return { lines, error: tl("Row {n}: enter either a debit or a credit amount.", { n: i + 1 }) };
     lines.push({ date: d, reference: cells[1] || null, description: cells[2] || null, debit, credit });
   }
-  return { lines, error: rows.length === 0 ? "Paste the statement rows." : null };
+  return { lines, error: rows.length === 0 ? tl("Paste the statement rows.") : null };
 }
 
 export default function VendorReconciliationsPage() {
@@ -48,10 +48,10 @@ export default function VendorReconciliationsPage() {
   const canEdit = c.has("purchase.invoice");
 
   const create = () => void act.run(async () => {
-    if (!supplierId) throw new Error("Choose the supplier.");
+    if (!supplierId) throw new Error(tl("Choose the supplier."));
     const bal = parseAmount(balance.replace(/^-/, ""));
-    if (bal === null || balance.trim() === "") throw new Error("Enter the closing balance shown on the supplier's statement.");
-    const { lines, error: e } = parseStatement(text);
+    if (bal === null || balance.trim() === "") throw new Error(tl("Enter the closing balance shown on the supplier's statement."));
+    const { lines, error: e } = parseStatement(text, tl);
     if (e) throw new Error(e);
     const r = await api<VendorReconciliation>(`${c.base}/vendor-reconciliations`, {
       method: "POST", headers: { "Idempotency-Key": key.current },

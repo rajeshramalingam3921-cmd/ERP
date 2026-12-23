@@ -794,8 +794,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   breadcrumbs, sign-in and two-step pages, the module launcher, command palette, notification bell, status badges, and the shared screen
   parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
 - **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
-  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance is done, see phase L2
-  below). Messages from the server
+  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance, Purchase, Inventory and
+  Sales are done, see phase L2 below). Messages from the server
   (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
   language — only words on screen change.
 - **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a
@@ -837,6 +837,38 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   Finance pages without a document number were opened in Tamil and listed for leftover English: only company data, account sub-type codes and one month label remained.
 - Verified locally on 2026-12-23: full backend suite 481/481; full Playwright 83 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at its
   existing 8 warnings (none new). No API, database or permission change.
+
+### Screen languages, phase L2: Purchase, Inventory and Sales pages (built 2026-12-23)
+- **What is translated now**: the Purchase, Inventory and Sales pages' own text in the 13 languages, as done for Finance: headings, help
+  sentences, form fields, drop-downs, dialogs, chart legends, status and type names. Also the texts phase L2 Finance had left out: the
+  validation and "done" messages built in the page, account sub-types, the source of a journal, and the e-invoice readiness messages of the
+  API. 3,718 texts per language in total. Sentences with a number, date or link inside are one text with `{placeholders}`, so each language
+  has its own word order.
+- **What stays in English**: error messages from the server, server texts that contain counts, exported files (CSV, Excel, PDF), and the
+  company's own data (account, item, party and branch names, narrations). The other modules' page text (production, quality, HR, CRM,
+  projects …) is still English.
+- **Papers for a customer or supplier print in English** (`usePrintInEnglish` in `src/lib/i18n.tsx`): tax invoice, credit / debit note,
+  quotation, sales order, delivery challan and packing list, receipt voucher, payment reminder, statement of account, purchase order, RFQ and
+  payment voucher. The screen stays in the reader's language and only the print-out changes, because the reader's screen language says nothing about the other party's
+  and the catalogues are not reviewed for formal documents. The menu path is no longer printed. Before this, such a page printed in the reader's screen language. Reports and
+  vouchers for the company's own use print as shown.
+- **Quality**: machine-assisted, as in L1; Finance, GST, TDS and trade wording needs a native speaker's check before anyone relies on it.
+- **Tests**: E2E `i18n.spec.ts` also opens a Purchase, an Inventory and a Sales page in Tamil, checks that a translated status filter keeps its
+  English value, and that a statement of account turns to English for printing and back.
+- Verified locally on 2026-12-23: full backend suite 481/481; full Playwright 84 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at its
+  existing 8 warnings. The pages of the four areas were opened in Tamil for 16 test companies (848 page views, no page error) and the
+  English left on them was read through: company data, posted narrations, month names and server texts with values. Real PDF print-outs of
+  an invoice, quotation, challan, statement, reminder and purchase order made from a Tamil screen contained no Tamil; a journal voucher did,
+  as intended. No API, database or permission change.
+- **Two quick clicks showed the wrong page (fixed)**: found while looking into a browser test that failed now and then. When a second link was
+  clicked before the first page had arrived, the address changed to the second page but the first page stayed on screen (45 of 71 tries; the
+  next click recovered). Cause: the Next.js 15.5 router applies the late answer of a prefetched link to whatever page is current; the 15.5.31
+  release has the same code. All pages now use `src/components/Link.tsx` (next/link without prefetching; ESLint refuses the plain one), after
+  which 72 of 72 tries were right. It also saves one request per visible menu item on every page. E2E `quick-clicks.spec.ts` fails with the
+  old link and passes with the new one.
+- **Deploy script**: `.github/workflows/deploy-vps.yml` decided "was the web changed?" with `git diff … | grep -q`, which fails under
+  `pipefail` when the list of changed files is long, so the web rebuild was skipped although the deploy was reported as successful. It now
+  uses the exit code of `git diff --quiet`.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

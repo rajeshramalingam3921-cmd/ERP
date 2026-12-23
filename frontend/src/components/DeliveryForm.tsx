@@ -7,11 +7,13 @@ import { useAction } from "@/lib/hooks";
 import type { Delivery, SalesOrder } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { defaultWarehouseId, parseSerials, SerialPick, useItems, useWarehouses, WarehouseSelect } from "./inventory";
+import { useT } from "@/lib/i18n";
 
 const round3 = (n: number) => Number(n.toFixed(3));
 
 /** Delivery challan draft for an approved sales order; quantities default to what is still undelivered. */
 export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { order: SalesOrder; existing?: Delivery; shippingDefault?: string | null; onSaved: (id: string) => void }) {
+  const tl = useT();
   const c = useCompany();
   const [deliveryDate, setDate] = useState(existing?.deliveryDate ?? todayIso());
   const [shipping, setShipping] = useState(existing?.shippingAddress ?? shippingDefault ?? "");
@@ -44,20 +46,20 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
 
   const save = () => {
     for (const { l, q } of parsed) {
-      if (q === null) return act.setError(`Line ${l.lineNo}: quantity must be a number with at most 3 decimals.`);
-      if (q > remaining(l.id)) return act.setError(`Line ${l.lineNo}: only ${qtyFmt(remaining(l.id))} ${l.uom} remain to be delivered.`);
+      if (q === null) return act.setError(tl("Line {n}: quantity must be a number with at most 3 decimals.", { n: l.lineNo }));
+      if (q > remaining(l.id)) return act.setError(tl("Line {n}: only {quantity} {uom} remain to be delivered.", { n: l.lineNo, quantity: qtyFmt(remaining(l.id)), uom: l.uom }));
     }
     for (const { l, q } of parsed) {
       const it = itemOf(l.itemId);
-      if (it && !it.allowsFraction && (l.unitFactor ?? 1) === 1 && q && q !== Math.trunc(q)) return act.setError(`Line ${l.lineNo}: ${it.unitCode} takes whole numbers only.`);
+      if (it && !it.allowsFraction && (l.unitFactor ?? 1) === 1 && q && q !== Math.trunc(q)) return act.setError(tl("Line {n}: {unitCode} takes whole numbers only.", { n: l.lineNo, unitCode: it.unitCode }));
       const units = (q ?? 0) * (l.unitFactor ?? 1);
       if (it?.trackSerial && q && parseSerials(serials[l.id] ?? "").length !== units)
-        return act.setError(`Line ${l.lineNo}: ${it.code} is serial-tracked; pick exactly one in-stock serial per unit (${qtyFmt(units)} needed).`);
+        return act.setError(tl("Line {n}: {code} is serial-tracked; pick exactly one in-stock serial per unit ({units} needed).", { n: l.lineNo, code: it.code, units: qtyFmt(units) }));
     }
-    if (hasStock && !wh) return act.setError("Choose the warehouse the goods are issued from.");
+    if (hasStock && !wh) return act.setError(tl("Choose the warehouse the goods are issued from."));
     const lines = parsed.filter((x) => (x.q ?? 0) > 0).map((x) => ({ salesOrderLineId: x.l.id, quantity: x.q, batchNo: itemOf(x.l.itemId)?.trackBatch ? batches[x.l.id]?.trim() || null : null,
       serialNos: itemOf(x.l.itemId)?.trackSerial ? parseSerials(serials[x.l.id] ?? "") : null }));
-    if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
+    if (lines.length === 0) return act.setError(tl("Enter a quantity on at least one line."));
     void act.run(async () => {
       const body = { salesOrderId: order.id, deliveryDate, shippingAddress: shipping || null, transporter: transporter || null, vehicleNumber: vehicle || null,
         trackingNumber: tracking || null, notes: notes || null, lines, warehouseId: hasStock ? wh : null };
@@ -72,7 +74,7 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
     <div className="stack">
       <Alert>{act.error}</Alert>
       <div className="card"><div className="card-body"><div className="form-grid">
-        {hasStock && <WarehouseSelect value={wh} onChange={setWarehouseId} warehouses={warehouses} branchId={order.branchId} label="Issue from warehouse" />}
+        {hasStock && <WarehouseSelect value={wh} onChange={setWarehouseId} warehouses={warehouses} branchId={order.branchId} label={tl("Issue from warehouse")} />}
         <Field label="Delivery date"><input type="date" value={deliveryDate} min={order.orderDate} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Transporter"><input value={transporter} onChange={(e) => setTransporter(e.target.value)} maxLength={100} /></Field>
         <Field label="Vehicle number"><input value={vehicle} onChange={(e) => setVehicle(e.target.value.toUpperCase())} maxLength={20} /></Field>
@@ -81,20 +83,20 @@ export function DeliveryForm({ order, existing, shippingDefault, onSaved }: { or
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div></div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th>#</th><th>Description</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Remaining</th><th className="num" style={{ width: 140 }}>Deliver now</th>{batched && <th>Batch</th>}{serialised && <th>Serial numbers</th>}</tr></thead>
+        <thead><tr><th>#</th><th>{tl("Description")}</th><th className="num">{tl("Ordered")}</th><th className="num">{tl("Delivered")}</th><th className="num">{tl("Remaining")}</th><th className="num" style={{ width: 140 }}>{tl("Deliver now")}</th>{batched && <th>{tl("Batch")}</th>}{serialised && <th>{tl("Serial numbers")}</th>}</tr></thead>
         <tbody>{parsed.map(({ l, q }) => (
           <tr key={l.id}><td className="muted">{l.lineNo}</td><td>{l.description}</td><td className="num">{qtyFmt(l.quantity)} {l.uom}</td>
             <td className="num">{qtyFmt(l.deliveredQuantity ?? 0)}</td><td className="num">{qtyFmt(remaining(l.id))}</td>
-            <td className="amount"><input aria-label={`Deliver line ${l.lineNo}`} inputMode="decimal" value={qty[l.id] ?? ""} aria-invalid={q === null || (q ?? 0) > remaining(l.id)}
+            <td className="amount"><input aria-label={tl("Deliver line {n}", { n: l.lineNo })} inputMode="decimal" value={qty[l.id] ?? ""} aria-invalid={q === null || (q ?? 0) > remaining(l.id)}
               onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} disabled={remaining(l.id) <= 0} /></td>
-            {batched && <td style={{ width: 140 }}>{itemOf(l.itemId)?.trackBatch && <input aria-label={`Batch line ${l.lineNo}`} value={batches[l.id] ?? ""} placeholder="FEFO (auto)" maxLength={40}
+            {batched && <td style={{ width: 140 }}>{itemOf(l.itemId)?.trackBatch && <input aria-label={tl("Batch line {n}", { n: l.lineNo })} value={batches[l.id] ?? ""} placeholder={tl("FEFO (auto)")} maxLength={40}
               onChange={(e) => setBatches({ ...batches, [l.id]: e.target.value })} />}</td>}
-            {serialised && <td>{itemOf(l.itemId)?.trackSerial && <SerialPick itemId={l.itemId} warehouseId={wh} ariaLabel={`Serials line ${l.lineNo}`} value={serials[l.id] ?? ""}
+            {serialised && <td>{itemOf(l.itemId)?.trackSerial && <SerialPick itemId={l.itemId} warehouseId={wh} ariaLabel={tl("Serials line {n}", { n: l.lineNo })} value={serials[l.id] ?? ""}
               onChange={(v) => setSerials({ ...serials, [l.id]: v })} needed={(q ?? 0) * (l.unitFactor ?? 1)} />}</td>}</tr>
         ))}</tbody>
       </table></div></div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft challan"}</Button>
-        <span className="muted small">Quantities are reserved against the order{hasStock ? ", and stock is issued at cost," : ""} when the challan is dispatched.{batched && " Leave the batch blank to pick the earliest-expiring stock first."}</span></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft challan")}</Button>
+        <span className="muted small">{hasStock ? tl("Quantities are reserved against the order, and stock is issued at cost, when the challan is dispatched.") : tl("Quantities are reserved against the order when the challan is dispatched.")}{batched && tl(" Leave the batch blank to pick the earliest-expiring stock first.")}</span></div>
     </div>
   );
 }

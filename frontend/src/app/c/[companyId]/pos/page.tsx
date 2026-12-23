@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { money, qtyFmt, todayIso } from "@/lib/format";
@@ -8,10 +8,12 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Customer, Paged, Warehouse } from "@/lib/types";
 import type { PosCheckoutResult, PosItemLookup } from "@/lib/phase11Types";
 import { Alert, Badge, Button, Field, PageHeader } from "@/components/ui";
+import { rich, useT } from "@/lib/i18n";
 
 type CartLine = { item: PosItemLookup; quantity: number; rate: number; discountPercent: number };
 
 export default function PosPage() {
+  const tl = useT();
   const c = useCompany();
   const { data: warehouses } = useApi<Warehouse[]>(`${c.base}/warehouses`);
   const { data: custPage } = useApi<Paged<Customer>>(`${c.base}/customers?pageSize=200`);
@@ -85,7 +87,7 @@ export default function PosPage() {
         amountTendered: tenderedNum,
         lines: cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity, rate: l.rate, discountPercent: l.discountPercent })),
       },
-    }), "POS bill posted & paid.");
+    }), tl("POS bill posted & paid."));
     if (res) {
       setLastSale(res);
       setCart([]);
@@ -101,8 +103,10 @@ export default function PosPage() {
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && lastSale && (
         <Alert kind="success">
-          Bill <strong><Link href={`${c.path}/sales-invoices/${lastSale.invoiceId}`}>{lastSale.invoiceNumber}</Link></strong> settled via {lastSale.receiptNumber} · Total <strong>{money(lastSale.totalAmount)}</strong> · Change due: <strong>{money(lastSale.changeDue)}</strong> &nbsp;
-          <Button variant="secondary" onClick={() => void download(`${c.base}/pos/receipt/${lastSale.invoiceId}/pdf`, `pos_${lastSale.invoiceNumber.replace(/\//g, "-")}.pdf`)}>Print 80mm Receipt PDF</Button>
+          {rich(tl("Bill {bill} settled via {receipt} · Total {total} · Change due: {change}", { receipt: lastSale.receiptNumber }), {
+            bill: <strong><Link href={`${c.path}/sales-invoices/${lastSale.invoiceId}`}>{lastSale.invoiceNumber}</Link></strong>,
+            total: <strong>{money(lastSale.totalAmount)}</strong>, change: <strong>{money(lastSale.changeDue)}</strong> })} &nbsp;
+          <Button variant="secondary" onClick={() => void download(`${c.base}/pos/receipt/${lastSale.invoiceId}/pdf`, `pos_${lastSale.invoiceNumber.replace(/\//g, "-")}.pdf`)}>{tl("Print 80mm Receipt PDF")}</Button>
         </Alert>
       )}
 
@@ -119,7 +123,7 @@ export default function PosPage() {
         </Field>
         <Field label="Customer (blank = Walk-in B2C)">
           <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">Walk-in Customer (B2C)</option>
+            <option value="">{tl("Walk-in Customer (B2C)")}</option>
             {customers.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
           </select>
         </Field>
@@ -135,19 +139,19 @@ export default function PosPage() {
           <div className="card"><div className="card-body stack">
             <Field label="Scan barcode or search SKU / item name (press Enter to add)">
               <input ref={scanRef} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onScanKeyDown}
-                placeholder="Scan barcode, SKU, or item name…" autoFocus />
+                placeholder={tl("Scan barcode, SKU, or item name…")} autoFocus />
             </Field>
             <div className="table-wrap" style={{ maxHeight: 240, overflowY: "auto" }}><table className="table">
-              <thead><tr><th>Code</th><th>Item</th><th className="num">Stock</th><th className="num">Rate</th><th className="num">GST%</th><th /></tr></thead>
+              <thead><tr><th>{tl("Code")}</th><th>{tl("Item")}</th><th className="num">{tl("Stock")}</th><th className="num">{tl("Rate")}</th><th className="num">{tl("GST%")}</th><th /></tr></thead>
               <tbody>
                 {catalog.map((it) => (
                   <tr key={it.id}>
                     <td className="mono">{it.code}</td>
                     <td>{it.name} {it.barcode && <span className="small muted">({it.barcode})</span>}</td>
-                    <td className="num">{it.type === "Stock" ? qtyFmt(it.onHand) : <Badge tone="neutral">Service</Badge>}</td>
+                    <td className="num">{it.type === "Stock" ? qtyFmt(it.onHand) : <Badge tone="neutral">{tl("Service")}</Badge>}</td>
                     <td className="num">{money(it.rate)}</td>
                     <td className="num">{it.gstRate}%</td>
-                    <td className="num"><Button variant="secondary" onClick={() => addToCart(it)}>+ Add</Button></td>
+                    <td className="num"><Button variant="secondary" onClick={() => addToCart(it)}>{tl("+ Add")}</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -155,11 +159,11 @@ export default function PosPage() {
           </div></div>
 
           <div className="card">
-            <div className="card-head"><h2>Cart ({cart.length} items)</h2>{cart.length > 0 && <Button variant="ghost" onClick={() => setCart([])}>Clear cart</Button>}</div>
+            <div className="card-head"><h2>{tl("Cart ({count} items)", { count: cart.length })}</h2>{cart.length > 0 && <Button variant="ghost" onClick={() => setCart([])}>{tl("Clear cart")}</Button>}</div>
             <div className="table-wrap"><table className="table">
-              <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Rate (₹)</th><th className="num">Disc %</th><th className="num">GST %</th><th className="num">Line total</th><th /></tr></thead>
+              <thead><tr><th>{tl("Item")}</th><th className="num">{tl("Qty")}</th><th className="num">{tl("Rate (₹)")}</th><th className="num">{tl("Disc %")}</th><th className="num">{tl("GST %")}</th><th className="num">{tl("Line total")}</th><th /></tr></thead>
               <tbody>
-                {cart.length === 0 ? <tr><td colSpan={7} className="muted">Scan or click an item above to start billing.</td></tr> : cart.map((l, idx) => {
+                {cart.length === 0 ? <tr><td colSpan={7} className="muted">{tl("Scan or click an item above to start billing.")}</td></tr> : cart.map((l, idx) => {
                   const net = l.quantity * l.rate * (1 - l.discountPercent / 100);
                   const tot = net * (1 + l.item.gstRate / 100);
                   return (
@@ -180,29 +184,29 @@ export default function PosPage() {
         </div>
 
         <div className="card"><div className="card-body stack">
-          <h2>Checkout summary</h2>
+          <h2>{tl("Checkout summary")}</h2>
           <dl className="meta-list">
-            <dt>Taxable value</dt><dd className="num">{money(totals.taxable)}</dd>
-            <dt>Estimated GST</dt><dd className="num">{money(totals.tax)}</dd>
-            <dt><strong>Grand total</strong></dt><dd className="num"><strong>{money(totals.total)}</strong></dd>
+            <dt>{tl("Taxable value")}</dt><dd className="num">{money(totals.taxable)}</dd>
+            <dt>{tl("Estimated GST")}</dt><dd className="num">{money(totals.tax)}</dd>
+            <dt><strong>{tl("Grand total")}</strong></dt><dd className="num"><strong>{money(totals.total)}</strong></dd>
           </dl>
           <div className="row gap-sm">
             {(["Cash", "Upi", "BankTransfer"] as const).map((m) => (
-              <Button key={m} variant={paymentMode === m ? "primary" : "secondary"} onClick={() => setPaymentMode(m)}>{m === "BankTransfer" ? "Card / Bank" : m}</Button>
+              <Button key={m} variant={paymentMode === m ? "primary" : "secondary"} onClick={() => setPaymentMode(m)}>{m === "BankTransfer" ? tl("Card / Bank") : m}</Button>
             ))}
           </div>
           {paymentMode !== "Cash" && (
-            <Field label="UPI / Card / UTR reference"><input value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} placeholder="UTR / Auth code" /></Field>
+            <Field label="UPI / Card / UTR reference"><input value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} placeholder={tl("UTR / Auth code")} /></Field>
           )}
           <Field label="Amount tendered (₹)">
             <input type="number" step="0.01" value={tendered} onChange={(e) => setTendered(e.target.value)} placeholder={String(totals.total)} />
           </Field>
           <div className="stat" style={{ padding: 12, background: "var(--surface-2)", borderRadius: 8 }}>
-            <div className="stat-label">Change due</div>
+            <div className="stat-label">{tl("Change due")}</div>
             <div className="stat-value">{money(changeDue)}</div>
           </div>
           <Button variant="primary" busy={act.busy} disabled={cart.length === 0 || totals.total <= 0} onClick={() => void checkout()}>
-            Complete Sale &amp; Settle ({money(totals.total)})
+            {tl("Complete Sale & Settle ({amount})", { amount: money(totals.total) })}
           </Button>
         </div></div>
       </div>

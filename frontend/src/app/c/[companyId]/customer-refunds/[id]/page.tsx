@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -39,15 +39,15 @@ export default function CustomerRefundDetail() {
   const paidFrom = c.accounts.find((a) => a.id === r.paidFromAccountId);
   return (
     <>
-      <PageHeader title={r.number ?? tl("Refund")} subtitle={<><StatusBadge status={r.status} />{" "}{tl(" Refund to")}{" "}{r.customerName} · {money(r.amount)}</>}
+      <PageHeader title={r.number ?? tl("Refund")} subtitle={<><StatusBadge status={r.status} />{" "}{tl("Refund to {customer} · {amount}", { customer: r.customerName, amount: money(r.amount) })}</>}
         actions={<>
           {r.status === "Draft" && canCreate && <>
             <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? "Refund posted." : "Submitted for approval."))}>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? tl("Refund posted.") : tl("Submitted for approval.")))}>
               {c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Post refund")}</Button>
           </>}
           {r.status === "PendingApproval" && c.has("payments.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Approved; refund posted.")}>{tl("Approve & post")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Approved; refund posted."))}>{tl("Approve & post")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {((["Draft", "PendingApproval"].includes(r.status) && canCreate) || (posted && c.has("payments.approve"))) && <Button variant="ghost" onClick={() => setDialog("cancel")}>{tl("Cancel refund")}</Button>}
@@ -71,9 +71,9 @@ export default function CustomerRefundDetail() {
         <p><JournalLink id={r.journalId} /> &nbsp; <Link href={`${c.path}/reports/customer-ledger?customer=${r.customerId}`}>{tl("Customer ledger")}</Link></p>
       </div></div>
       <div className="no-print"><Attachments entityType="CustomerRefund" entityId={id} /></div>
-      <ReasonModal title={tl("Reject refund")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+      <ReasonModal title={tl("Reject refund")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => tl("Returned to the maker as a draft."))} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={r.refundDate} what="refund"
-        onConfirm={(body) => void call("cancel", body, () => "Refund cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, () => tl("Refund cancelled."))} />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { useApi } from "@/lib/hooks";
 import { useReportParams } from "@/lib/useReportParams";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 type ScoreRow = {
   supplierId: string; code: string; name: string; orders: number; orderedValue: number; receipts: number; receiptsWithDueDate: number;
@@ -19,6 +20,7 @@ const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}%`);
 const tone = (g: string) => (g === "A" ? "good" : g === "B" ? "info" : g === "C" ? "warn" : g === "D" ? "bad" : "neutral");
 
 function Report() {
+  const tl = useT();
   const c = useCompany();
   const p = useReportParams();
   const path = `${c.base}/reports/purchasing/supplier-scorecard${qs({ from: p.from, to: p.to })}`;
@@ -30,20 +32,20 @@ function Report() {
         <Field label="From"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
         <ExportButtons path={path} name="supplier-scorecard" />
-        <Button onClick={() => window.print()}>Print / PDF</Button>
+        <Button onClick={() => window.print()}>{tl("Print / PDF")}</Button>
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && (
         <div className="card">
           {data.rows.length === 0 ? <Empty title="No supplier activity in this period." /> : <div className="table-wrap"><table>
-            <thead><tr><th>Supplier</th><th className="num">Orders</th><th className="num">Ordered value</th><th className="num">Receipts</th>
-              <th className="num">On time</th><th className="num">Avg lead (days)</th><th className="num">Received value</th><th className="num">Returns</th>
-              <th className="num">Price/shortage notes</th><th className="num">Score</th><th>Grade</th></tr></thead>
+            <thead><tr><th>{tl("Supplier")}</th><th className="num">{tl("Orders")}</th><th className="num">{tl("Ordered value")}</th><th className="num">{tl("Receipts")}</th>
+              <th className="num">{tl("On time")}</th><th className="num">{tl("Avg lead (days)")}</th><th className="num">{tl("Received value")}</th><th className="num">{tl("Returns")}</th>
+              <th className="num">{tl("Price/shortage notes")}</th><th className="num">{tl("Score")}</th><th>{tl("Grade")}</th></tr></thead>
             <tbody>{data.rows.map((r) => (
               <tr key={r.supplierId}>
                 <td><span className="mono">{r.code}</span> {r.name}</td>
                 <td className="num">{r.orders}</td><td className="num">{money(r.orderedValue)}</td><td className="num">{r.receipts}</td>
-                <td className="num" title={`${r.onTimeReceipts} of ${r.receiptsWithDueDate} receipts with an expected date`}>{pct(r.onTimePercent)}</td>
+                <td className="num" title={tl("{onTimeReceipts} of {receiptsWithDueDate} receipts with an expected date", { onTimeReceipts: r.onTimeReceipts, receiptsWithDueDate: r.receiptsWithDueDate })}>{pct(r.onTimePercent)}</td>
                 <td className="num">{r.averageLeadDays ?? "—"}</td><td className="num">{money(r.receivedValue)}</td>
                 <td className="num">{r.returnedValue ? `${money(r.returnedValue)} (${pct(r.returnPercent)})` : "—"}</td>
                 <td className="num">{r.issueNotes || "—"}</td>
@@ -52,7 +54,7 @@ function Report() {
               </tr>
             ))}</tbody>
           </table></div>}
-          <p className="muted small" style={{ margin: 0, padding: "10px 16px" }}>How the score is worked out: {data.method}</p>
+          <p className="muted small" style={{ margin: 0, padding: "10px 16px" }}>{tl("How the score is worked out:")}{" "}{tl(data.method)}</p>
         </div>
       )}
     </>

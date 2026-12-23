@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import vornloHeroFactory from "@/assets/vornlo-hero-factory.jpg";
 import vornloLogo from "@/assets/vornlo-logo.png";

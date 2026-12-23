@@ -27,7 +27,7 @@ export default function BankAccountPage() {
   return (
     <>
       <PageHeader title={`${acc.code} · ${acc.name}`}
-        subtitle={`Balance per books ${money(acc.bookBalance)} · per last statement ${acc.statementBalance === null ? "—" : money(acc.statementBalance)} · ${acc.unmatchedStatementLines} statement and ${acc.unmatchedBookLines} ledger lines unmatched`} />
+        subtitle={tl("Balance per books {book} · per last statement {statement} · {statementLines} statement and {bookLines} ledger lines unmatched", { book: money(acc.bookBalance), statement: acc.statementBalance === null ? "—" : money(acc.statementBalance), statementLines: acc.unmatchedStatementLines, bookLines: acc.unmatchedBookLines })} />
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "match", label: "Match" }, { id: "statements", label: "Statements" }, { id: "reconciliation", label: "Reconciliation statement" }]} />
       {tab === "match" && (
         <div className="stack">

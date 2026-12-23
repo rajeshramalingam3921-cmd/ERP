@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { qs } from "@/lib/api";
@@ -29,16 +29,17 @@ const SECTION_LABEL: Record<string, string> = {
 const DOC_PATH: Record<string, string> = { Invoice: "sales-invoices", CreditNote: "customer-notes", DebitNote: "customer-notes" };
 const DOC_LABEL: Record<string, string> = { Invoice: "Invoice", CreditNote: "Credit note", DebitNote: "Debit note", Cancellation: "Cancellation", Bill: "Bill", Challan: "Challan", Receipt: "Receipt" };
 
-function Reconciled({ ok, what }: { ok: boolean; what: string }) {
+function Reconciled({ ok, gst }: { ok: boolean; gst?: boolean }) {
   const tl = useT();
-  return ok ? <Badge tone="good">{tl("Agrees with")}{" "}{tl(what)}</Badge> : <Badge tone="warn">{tl("Differs from")}{" "}{tl(what)}</Badge>;
+  return ok ? <Badge tone="good">{gst ? tl("Agrees with the GST ledgers") : tl("Agrees with the ledger")}</Badge>
+    : <Badge tone="warn">{gst ? tl("Differs from the GST ledgers") : tl("Differs from the ledger")}</Badge>;
 }
 
 function TotalsTable({ rows, total, label = "Section" }: { rows: TaxTotals[]; total: TaxTotals; label?: string }) {
   const tl = useT();
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th>{label}</th><th className="num">{tl("Documents")}</th><th className="num">{tl("Taxable")}</th><th className="num">{tl("CGST")}</th><th className="num">{tl("SGST")}</th><th className="num">{tl("IGST")}</th><th className="num">{tl("Total tax")}</th></tr></thead>
+      <thead><tr><th>{tl(label)}</th><th className="num">{tl("Documents")}</th><th className="num">{tl("Taxable")}</th><th className="num">{tl("CGST")}</th><th className="num">{tl("SGST")}</th><th className="num">{tl("IGST")}</th><th className="num">{tl("Total tax")}</th></tr></thead>
       <tbody>{rows.map((t) => (
         <tr key={t.key}><td>{tl(SECTION_LABEL[t.key] ?? t.key)}</td><td className="num">{t.documents}</td><td className="num">{money(t.taxableAmount)}</td><td className="num">{money(t.cgst)}</td>
           <td className="num">{money(t.sgst)}</td><td className="num">{money(t.igst)}</td><td className="num">{money(t.tax)}</td></tr>
@@ -182,7 +183,7 @@ function Summary({ url }: { url: string }) {
   const { data, view } = useReport<GstSummary>(url);
   if (view || !data) return view;
   return <>
-    <div className="row gap-sm"><Reconciled ok={data.isReconciled} what="the GST ledgers" /></div>
+    <div className="row gap-sm"><Reconciled ok={data.isReconciled} gst /></div>
     <div className="grid grid-2">
       <ComponentTable title={tl("Output tax (sales)")} rows={data.output} />
       <ComponentTable title={tl("Input tax (purchases)")} rows={data.input} />
@@ -207,8 +208,8 @@ function Tds({ url }: { url: string }) {
       <dl className="meta-list">
         <dt>{tl("Deducted in period")}</dt><dd>{money(data.totalDeducted)}</dd>
         <dt>{tl("Deposited in period")}</dt><dd>{money(data.totalDeposited)}</dd>
-        <dt>{tl("Outstanding at")}{" "}{date(data.to)}</dt><dd><strong>{money(data.outstandingAsOfTo)}</strong></dd>
-        <dt>{tl("TDS payable ledger")}</dt><dd>{money(data.ledgerBalance)} <Reconciled ok={data.isReconciled} what="the ledger" /></dd>
+        <dt>{tl("Outstanding at {date}", { date: date(data.to) })}</dt><dd><strong>{money(data.outstandingAsOfTo)}</strong></dd>
+        <dt>{tl("TDS payable ledger")}</dt><dd>{money(data.ledgerBalance)} <Reconciled ok={data.isReconciled} /></dd>
       </dl>
     </div></div>
     {data.sections.length > 0 && <div className="card"><div className="card-head"><h2>{tl("By section")}</h2></div><div className="table-wrap"><table>
@@ -246,8 +247,8 @@ function TdsReceivable({ url }: { url: string }) {
     <div className="card"><div className="card-body">
       <dl className="meta-list">
         <dt>{tl("Deducted by customers in period")}</dt><dd>{money(data.total)}</dd>
-        <dt>{tl("Outstanding at")}{" "}{date(data.to)}</dt><dd><strong>{money(data.outstandingAsOfTo)}</strong></dd>
-        <dt>{tl("TDS receivable ledger")}</dt><dd>{money(data.ledgerBalance)} <Reconciled ok={data.isReconciled} what="the ledger" /></dd>
+        <dt>{tl("Outstanding at {date}", { date: date(data.to) })}</dt><dd><strong>{money(data.outstandingAsOfTo)}</strong></dd>
+        <dt>{tl("TDS receivable ledger")}</dt><dd>{money(data.ledgerBalance)} <Reconciled ok={data.isReconciled} /></dd>
       </dl>
       <p className="muted small">{tl("Match these against the tax credit statement before claiming them; this report does not read government records.")}</p>
     </div></div>

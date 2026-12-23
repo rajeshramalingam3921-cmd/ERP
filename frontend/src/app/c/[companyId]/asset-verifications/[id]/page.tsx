@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -38,7 +38,7 @@ export default function AssetVerificationPage() {
 
   const save = () => void act.run(async () => {
     const missing = changed.find((l) => edits[l.id].result === "Found" && !edits[l.id].condition);
-    if (missing) throw new Error(`${missing.assetCode}: choose the condition.`);
+    if (missing) throw new Error(tl("{assetCode}: choose the condition.", { assetCode: missing.assetCode }));
     const r = await api<AssetVerification>(`${c.base}/asset-verifications/${v.id}/results`, {
       method: "PUT", body: { lines: changed.map((l) => {
         const e = edits[l.id];
@@ -46,8 +46,8 @@ export default function AssetVerificationPage() {
       }) },
     });
     setData(r);
-  }, "Results saved.");
-  const complete = () => void act.run(async () => setData(await api<AssetVerification>(`${c.base}/asset-verifications/${v.id}/complete`, { method: "POST" })), "Verification completed.");
+  }, tl("Results saved."));
+  const complete = () => void act.run(async () => setData(await api<AssetVerification>(`${c.base}/asset-verifications/${v.id}/complete`, { method: "POST" })), tl("Verification completed."));
   const cancel = () => void act.run(async () => {
     setData(await api<AssetVerification>(`${c.base}/asset-verifications/${v.id}/cancel`, { method: "POST", body: { reason } }));
     setCancelOpen(false);
@@ -56,7 +56,7 @@ export default function AssetVerificationPage() {
   const s = v.summary;
   return (
     <>
-      <PageHeader title={`Asset verification ${v.number}`} subtitle={<>{v.branchName} · {v.location ?? tl("whole branch")} · {date(v.verificationDate)} · <StatusBadge status={v.status} /></>}
+      <PageHeader title={tl("Asset verification {number}", { number: v.number })} subtitle={<>{v.branchName} · {v.location ?? tl("whole branch")} · {date(v.verificationDate)} · <StatusBadge status={v.status} /></>}
         actions={open && <>
           <Button variant="primary" busy={act.busy} disabled={changed.length === 0} onClick={save}>{tl("Save results")}{changed.length ? ` (${changed.length})` : ""}</Button>
           <Button busy={act.busy} disabled={s.pending > 0 || changed.length > 0} onClick={complete}>{tl("Complete")}</Button>
@@ -64,7 +64,7 @@ export default function AssetVerificationPage() {
         </>} />
       <Alert kind="success">{act.notice}</Alert>
       <Alert>{act.error}</Alert>
-      {v.status === "Completed" && <Alert kind="info">{tl("Completed")}{" "}{v.completedAt && dateTime(v.completedAt)}{tl(". Follow up discrepancies on each asset (transfer, impairment or disposal) — nothing was posted by this sheet.")}</Alert>}
+      {v.status === "Completed" && <Alert kind="info">{tl("Completed {date}. Follow up discrepancies on each asset (transfer, impairment or disposal) — nothing was posted by this sheet.", { date: v.completedAt ? dateTime(v.completedAt) : "" })}</Alert>}
       {v.status === "Cancelled" && <Alert kind="warning">{tl("Cancelled:")}{" "}{v.cancelReason}</Alert>}
       <div className="grid grid-4" data-testid="verification-summary">
         <div className="stat card"><div className="stat-label">{tl("Assets")}</div><div className="stat-value">{s.total}</div>{s.pending > 0 && <div className="stat-sub">{s.pending}{" "}{tl("to check")}</div>}</div>
@@ -83,14 +83,14 @@ export default function AssetVerificationPage() {
               <td>{l.expectedLocation ?? "—"}{l.expectedCustodianName && <div className="muted small">{l.expectedCustodianName}</div>}</td>
               <td className="num">{money(l.netBookValue)}</td>
               {open ? <>
-                <td><select aria-label={`${l.assetCode} result`} value={e.result} onChange={(ev) => set(l.id, { result: ev.target.value as AssetVerificationResult })}>
+                <td><select aria-label={tl("{assetCode} result", { assetCode: l.assetCode })} value={e.result} onChange={(ev) => set(l.id, { result: ev.target.value as AssetVerificationResult })}>
                   <option value="Pending">{tl("To check")}</option><option value="Found">{tl("Found")}</option><option value="NotFound">{tl("Not found")}</option></select></td>
-                <td>{e.result === "Found" && <select aria-label={`${l.assetCode} condition`} value={e.condition} onChange={(ev) => set(l.id, { condition: ev.target.value as AssetCondition })}>
+                <td>{e.result === "Found" && <select aria-label={tl("{assetCode} condition", { assetCode: l.assetCode })} value={e.condition} onChange={(ev) => set(l.id, { condition: ev.target.value as AssetCondition })}>
                   <option value="">{tl("Choose…")}</option><option value="Good">{tl("Good")}</option><option value="Damaged">{tl("Damaged")}</option><option value="Idle">{tl("Idle")}</option><option value="Obsolete">{tl("Obsolete")}</option></select>}</td>
-                <td>{e.result === "Found" && <input aria-label={`${l.assetCode} found at`} value={e.foundLocation} placeholder={l.expectedLocation ?? ""} maxLength={200} onChange={(ev) => set(l.id, { foundLocation: ev.target.value })} />}</td>
-                <td><input aria-label={`${l.assetCode} remarks`} value={e.remarks} maxLength={500} onChange={(ev) => set(l.id, { remarks: ev.target.value })} /></td>
+                <td>{e.result === "Found" && <input aria-label={tl("{assetCode} found at", { assetCode: l.assetCode })} value={e.foundLocation} placeholder={l.expectedLocation ?? ""} maxLength={200} onChange={(ev) => set(l.id, { foundLocation: ev.target.value })} />}</td>
+                <td><input aria-label={tl("{assetCode} remarks", { assetCode: l.assetCode })} value={e.remarks} maxLength={500} onChange={(ev) => set(l.id, { remarks: ev.target.value })} /></td>
               </> : <>
-                <td><StatusBadge status={l.result === "NotFound" ? "Lost" : l.result} /></td><td>{l.condition ?? ""}</td>
+                <td><StatusBadge status={l.result === "NotFound" ? "Lost" : l.result} /></td><td>{l.condition ? tl(l.condition) : ""}</td>
                 <td className={l.locationMismatch ? "text-bad" : ""}>{l.foundLocation ?? ""}</td><td className="small">{l.remarks}</td>
               </>}
             </tr>);

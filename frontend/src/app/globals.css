@@ -293,7 +293,7 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .print-only { display: none; }
 @media print {
   :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #f3f3f3; --text: #000; --text-2: #333; --border: #bbb; }
-  .sidebar, .topbar, .no-print, .pagination, .filters { display: none !important; }
+  .sidebar, .topbar, .breadcrumbs, .no-print, .pagination, .filters { display: none !important; }
   .shell { display: block; }
   .content { padding: 0; max-width: none; }
   .card { box-shadow: none; border: 0; }

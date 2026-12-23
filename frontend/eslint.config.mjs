@@ -12,6 +12,12 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // See src/components/Link.tsx: a prefetching link can leave the wrong page on screen when two links are clicked quickly.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/Link.tsx"],
+    rules: { "no-restricted-imports": ["error", { name: "next/link", message: 'Use Link from "@/components/Link".' }] },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

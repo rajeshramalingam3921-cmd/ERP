@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useCompany } from "@/lib/company";
 import { date, money, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -45,12 +45,12 @@ export default function InterestCalculationPage() {
           <div className="grid grid-3">
             <div className="stat card"><div className="stat-label">{tl("Overdue invoices")}</div><div className="stat-value">{data.rows.length}</div></div>
             <div className="stat card"><div className="stat-label">{tl("Total overdue principal")}</div><div className="stat-value">{money(data.totalOutstanding)}</div></div>
-            <div className="stat card"><div className="stat-label">{tl("Total interest (")}{data.annualRatePercent}% p.a.)</div><div className="stat-value text-bad">{money(data.totalInterest)}</div></div>
+            <div className="stat card"><div className="stat-label">{tl("Total interest ({rate}% p.a.)", { rate: data.annualRatePercent })}</div><div className="stat-value text-bad">{money(data.totalInterest)}</div></div>
           </div>
           <div className="card"><div className="table-wrap"><table className="table">
             <thead><tr><th>{tl("Invoice #")}</th><th>{tl("Customer")}</th><th>{tl("Invoice date")}</th><th>{tl("Due date")}</th><th className="num">{tl("Outstanding")}</th><th className="num">{tl("Overdue days")}</th><th className="num">{tl("Interest (₹)")}</th></tr></thead>
             <tbody>
-              {data.rows.length === 0 ? <tr><td colSpan={7} className="muted">{tl("No overdue invoices as of")}{" "}{date(data.asOf)}.</td></tr> : data.rows.map((r) => (
+              {data.rows.length === 0 ? <tr><td colSpan={7} className="muted">{tl("No overdue invoices as of {date}.", { date: date(data.asOf) })}</td></tr> : data.rows.map((r) => (
                 <tr key={r.invoiceId}>
                   <td className="mono"><Link href={`${c.path}/sales-invoices/${r.invoiceId}`}>{r.invoiceNumber}</Link></td>
                   <td>{r.customerName}</td>

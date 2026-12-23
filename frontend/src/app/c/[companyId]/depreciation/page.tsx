@@ -27,7 +27,7 @@ export default function DepreciationPage() {
   const after = async (r: DepreciationRun | null, msg: string) => { if (r) { setRun(r); setSelected(r.id); } else setSelected(null); setNotice(msg); await reload(); };
   const prepare = () => void act.run(async () => {
     const r = await api<DepreciationRun>(`${c.base}/depreciation-runs`, { method: "POST", body: { month }, headers: { "Idempotency-Key": `${key}-${month}` } });
-    setKey(newIdempotencyKey()); await after(r, `Depreciation prepared for ${monthLabel(month)}.`);
+    setKey(newIdempotencyKey()); await after(r, tl("Depreciation prepared for {month}.", { month: monthLabel(month) }));
   });
   const action = (path: string, msg: string, body?: unknown) => void act.run(async () => {
     await after(await api<DepreciationRun>(`${c.base}/depreciation-runs/${run!.id}/${path}`, { method: "POST", body: body ?? {} }), msg);
@@ -52,9 +52,9 @@ export default function DepreciationPage() {
               {run.status === "Draft" && canManage && <>
                 <Button busy={act.busy} onClick={() => action("recalculate", "Recalculated.")}>{tl("Recalculate")}</Button>
                 <Button variant="ghost" busy={act.busy} onClick={() => void act.run(async () => {
-                  await api(`${c.base}/depreciation-runs/${run.id}`, { method: "DELETE" }); await after(null, "Draft discarded.");
+                  await api(`${c.base}/depreciation-runs/${run.id}`, { method: "DELETE" }); await after(null, tl("Draft discarded."));
                 })}>{tl("Discard")}</Button></>}
-              {run.status === "Draft" && canApprove && run.createdBy !== me?.user.id && <Button variant="primary" busy={act.busy} onClick={() => action("post", "Depreciation posted.")}>{tl("Post")}</Button>}
+              {run.status === "Draft" && canApprove && run.createdBy !== me?.user.id && <Button variant="primary" busy={act.busy} onClick={() => action("post", tl("Depreciation posted."))}>{tl("Post")}</Button>}
               {run.status === "Posted" && canApprove && run.id === latestPosted && <Button variant="danger" onClick={() => setReversing(true)}>{tl("Reverse")}</Button>}
             </div>}
           </div>
@@ -69,8 +69,8 @@ export default function DepreciationPage() {
                 <tfoot><tr><td colSpan={5}>{tl("Total")}</td><td className="num"><strong>{money(run.total)}</strong></td></tr></tfoot>
               </table></div>
             )}
-            <div className="card-body small muted">{tl("Prepared")}{" "}{dateTime(run.createdAt)}{run.postedAt && ` · posted ${dateTime(run.postedAt)}`}
-              {run.journalIds.length > 0 && <> · {run.journalIds.map((j, i) => <span key={j}>{i > 0 && ", "}<JournalLink id={j}>{`journal ${i + 1}`}</JournalLink></span>)}</>}</div>
+            <div className="card-body small muted">{tl("Prepared")}{" "}{dateTime(run.createdAt)}{run.postedAt && tl(" · posted {postedAt}", { postedAt: dateTime(run.postedAt) })}
+              {run.journalIds.length > 0 && <> · {run.journalIds.map((j, i) => <span key={j}>{i > 0 && ", "}<JournalLink id={j}>{tl("journal {n}", { n: i + 1 })}</JournalLink></span>)}</>}</div>
           </>}
         </div>
         <div className="card">
@@ -88,7 +88,7 @@ export default function DepreciationPage() {
       </div>
       <ReasonModal title={tl("Reverse depreciation run")} action="Reverse" open={reversing} onClose={() => setReversing(false)} busy={act.busy}
         note={tl("The journals are reversed and the assets return to their earlier values. Only the latest run can be reversed, and not after its assets have been transferred, impaired or sold.")}
-        onConfirm={(reason) => action("reverse", "Run reversed.", { reason })} />
+        onConfirm={(reason) => action("reverse", tl("Run reversed."), { reason })} />
     </>
   );
 }

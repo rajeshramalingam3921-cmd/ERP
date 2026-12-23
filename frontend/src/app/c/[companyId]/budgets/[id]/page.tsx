@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
@@ -66,7 +66,7 @@ export default function BudgetPage() {
   const after = (v: BudgetView, msg: string) => { setData(v); setNotice(msg); };
   const doSave = async () => {
     const lines = rows.flatMap((r) => r.values.map((v, i) => ({ accountId: r.accountId, month: months[i], amount: parseAmount(v) ?? 0 })).filter((l) => l.amount > 0));
-    after(await api<BudgetView>(`${c.base}/budgets/${id}`, { method: "PUT", body: { name, notes: notes || null, lines } }), "Budget saved.");
+    after(await api<BudgetView>(`${c.base}/budgets/${id}`, { method: "PUT", body: { name, notes: notes || null, lines } }), tl("Budget saved."));
   };
   const save = () => act.run(doSave);
   const action = (path: string, msg: string, body?: unknown) => void act.run(async () => {
@@ -85,8 +85,8 @@ export default function BudgetPage() {
       <PageHeader title={`${s.name} · ${s.financialYear}`} subtitle={<>{s.branchName ?? tl("Whole company")}{" "}{tl("· revision")}{" "}{s.revision} · <StatusBadge status={s.status} /></>}
         actions={<div className="row gap-sm">
           {editable && <Button busy={act.busy} disabled={!dirty || invalid} onClick={() => void save()}>{tl("Save")}</Button>}
-          {editable && <Button variant="primary" busy={act.busy} disabled={invalid || rows.length === 0} onClick={() => action("submit", "Submitted for approval.")}>{tl("Submit for approval")}</Button>}
-          {canDecide && <Button variant="primary" busy={act.busy} onClick={() => action("approve", "Budget approved.")}>{tl("Approve")}</Button>}
+          {editable && <Button variant="primary" busy={act.busy} disabled={invalid || rows.length === 0} onClick={() => action("submit", tl("Submitted for approval."))}>{tl("Submit for approval")}</Button>}
+          {canDecide && <Button variant="primary" busy={act.busy} onClick={() => action("approve", tl("Budget approved."))}>{tl("Approve")}</Button>}
           {canDecide && <Button onClick={() => setReturning(true)}>{tl("Return")}</Button>}
           {s.status === "Approved" && c.has("budget.manage") && <Button busy={act.busy} onClick={() => action("revise", "")}>{tl("Revise")}</Button>}
           {editable && <Button variant="ghost" busy={act.busy} onClick={() => void act.run(async () => {
@@ -118,7 +118,7 @@ export default function BudgetPage() {
                 const r = rows[ri]; const a = acc(r.accountId);
                 return (
                   <tr key={r.accountId}>
-                    <td>{a?.code} · {a?.name}<div className="muted small">{a?.type}</div></td>
+                    <td>{a?.code} · {a?.name}<div className="muted small">{a && tl(a.type)}</div></td>
                     {r.values.map((v, mi) => (
                       <td key={mi} className="num">{editable
                         ? <input aria-label={`${a?.code} ${shortMonth(months[mi])}`} value={v} inputMode="decimal" style={{ width: 92, textAlign: "right" }}
@@ -127,7 +127,7 @@ export default function BudgetPage() {
                     ))}
                     <td className="num"><strong>{money(rowTotal(r))}</strong></td>
                     {editable && <td><div className="row gap-sm">
-                      <input aria-label={`${a?.code} yearly amount`} value={annual[r.accountId] ?? ""} inputMode="decimal" style={{ width: 110 }}
+                      <input aria-label={tl("{code} yearly amount", { code: a?.code })} value={annual[r.accountId] ?? ""} inputMode="decimal" style={{ width: 110 }}
                         onChange={(e) => setAnnual({ ...annual, [r.accountId]: e.target.value })} />
                       <Button variant="ghost" onClick={() => {
                         const t = parseAmount(annual[r.accountId] ?? "");
@@ -154,18 +154,18 @@ export default function BudgetPage() {
             <Field label="Add ledger">
               <select value={add} onChange={(e) => setAdd(e.target.value)}>
                 <option value="">{tl("Choose an income or expense ledger…")}</option>
-                {ledgers.filter((a) => !rows.some((r) => r.accountId === a.id)).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name} ({a.type})</option>)}
+                {ledgers.filter((a) => !rows.some((r) => r.accountId === a.id)).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name} ({tl(a.type)})</option>)}
               </select>
             </Field>
             <Button disabled={!add} onClick={() => change(() => { setRows([...rows, { accountId: add, values: months.map(() => "") }]); setAdd(""); })}>{tl("Add")}</Button>
           </div>
         )}
-        <div className="card-body small muted">{tl("Created")}{" "}{dateTime(s.createdAt)}{s.approvedAt && ` · approved ${dateTime(s.approvedAt)}`}
+        <div className="card-body small muted">{tl("Created")}{" "}{dateTime(s.createdAt)}{s.approvedAt && tl(" · approved {approvedAt}", { approvedAt: dateTime(s.approvedAt) })}
           {s.status === "Approved" && <> · <Link href={`${c.path}/reports/budget-vs-actual?fy=${s.financialYearId}${s.branchId ? `&branchId=${s.branchId}` : ""}`}>{tl("Budget vs actual")}</Link></>}</div>
       </div>
       <ReasonModal title={tl("Return budget")} action="Return" open={returning} onClose={() => setReturning(false)} busy={act.busy}
         note={tl("The budget goes back to its preparer as a draft with your reason.")}
-        onConfirm={(reason) => { setReturning(false); action("reject", "Budget returned to the preparer.", { reason }); }} />
+        onConfirm={(reason) => { setReturning(false); action("reject", tl("Budget returned to the preparer."), { reason }); }} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
@@ -10,10 +10,11 @@ import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui
 import { CancelModal, docAction, JournalLink } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
 import { PdfButton } from "@/components/ExportButtons";
-import { useT } from "@/lib/i18n";
+import { usePrintInEnglish, useT } from "@/lib/i18n";
 
 export default function ReceiptDetail() {
   const tl = useT();
+  usePrintInEnglish();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const { data: r, error, loading, setData } = useApi<CustomerReceipt>(`${c.base}/customer-receipts/${id}`);
@@ -32,7 +33,7 @@ export default function ReceiptDetail() {
       <PageHeader title={r.number ?? tl("Receipt")} subtitle={<><StatusBadge status={r.status} /> &nbsp;{r.customerName} · {date(r.receiptDate)}</>}
         actions={<>
           <PdfButton path={`${c.base}/customer-receipts/${r.id}/pdf`} name={`receipt_${(r.number ?? "draft").replace(/\//g, "-")}.pdf`} />
-          {r.status === "Draft" && c.has("receipts.create") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, "Receipt posted.")}>{tl("Post receipt")}</Button>}
+          {r.status === "Draft" && c.has("receipts.create") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, tl("Receipt posted."))}>{tl("Post receipt")}</Button>}
           {((r.status === "Draft" && c.has("receipts.create")) || (posted && c.has("sales.approve"))) && <Button variant="ghost" onClick={() => setCancelling(true)}>{tl("Cancel receipt")}</Button>}
           <Button variant="ghost" onClick={() => window.print()}>{tl("Print")}</Button>
         </>} />
@@ -67,7 +68,7 @@ export default function ReceiptDetail() {
         </div></div>
       </div>
       <CancelModal open={cancelling} onClose={() => setCancelling(false)} busy={act.busy} posted={posted} minDate={r.receiptDate} what="receipt"
-        onConfirm={(body) => void call("cancel", body, "Receipt cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, tl("Receipt cancelled."))} />
       <div className="no-print"><Attachments entityType="CustomerReceipt" entityId={id} /></div>
     </>
   );

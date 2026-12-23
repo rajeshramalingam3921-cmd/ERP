@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
@@ -8,7 +8,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import { DUNNING_LEVEL_LABEL, type DunningNotice } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { docAction, ReasonModal } from "@/components/purchasing";
-import { useT } from "@/lib/i18n";
+import { usePrintInEnglish, useT } from "@/lib/i18n";
 
 const OPENING: Record<number, string> = {
   1: "This is a friendly reminder that the invoices below are past their due date. If you have already paid, please ignore this letter and share the payment details with us.",
@@ -18,6 +18,7 @@ const OPENING: Record<number, string> = {
 
 export default function NoticePage() {
   const tl = useT();
+  usePrintInEnglish();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const { data: n, error, loading, setData } = useApi<DunningNotice>(`${c.base}/dunning/notices/${id}`);
@@ -27,21 +28,21 @@ export default function NoticePage() {
   if (error || !n) return <Alert>{error ?? tl("Reminder not found.")}</Alert>;
   return (
     <>
-      <PageHeader title={`${n.number} · ${DUNNING_LEVEL_LABEL[n.level]}`} subtitle={<><StatusBadge status={n.status} /> &nbsp;{n.customerName} · {date(n.noticeDate)}</>}
+      <PageHeader title={`${n.number} · ${tl(DUNNING_LEVEL_LABEL[n.level])}`} subtitle={<><StatusBadge status={n.status} /> &nbsp;{n.customerName} · {date(n.noticeDate)}</>}
         actions={<>
           <Button variant="ghost" onClick={() => window.print()}>{tl("Print")}</Button>
           {n.status === "Issued" && c.has("sales.approve") && <Button variant="ghost" onClick={() => setCancel(true)}>{tl("Cancel reminder")}</Button>}
         </>} />
       <Alert>{act.error}</Alert>
       {n.status === "Cancelled" && <Alert kind="info">{tl("Cancelled:")}{" "}{n.cancelReason}</Alert>}
-      {n.outstandingNow < n.totalOverdue && <Alert kind="info">{tl("Since this reminder,")}{" "}{money(n.totalOverdue - n.outstandingNow)}{" "}{tl("has been settled;")}{" "}{money(n.outstandingNow)}{" "}{tl("is still outstanding on these invoices.")}</Alert>}
+      {n.outstandingNow < n.totalOverdue && <Alert kind="info">{tl("Since this reminder, {settled} has been settled; {left} is still outstanding on these invoices.", { settled: money(n.totalOverdue - n.outstandingNow), left: money(n.outstandingNow) })}</Alert>}
       <div className="card"><div className="card-body letter" data-testid="dunning-letter">
         <p><strong>{c.company.legalName ?? c.company.name}</strong></p>
         <p>{date(n.noticeDate)}{" "}{tl("· Ref.")}{" "}{n.number}</p>
         <p>{tl("To,")}<br /><strong>{n.customerName}</strong>{n.customerAddress && <><br />{n.customerAddress}</>}</p>
-        <p><strong>{tl("Subject:")}{" "}{DUNNING_LEVEL_LABEL[n.level]}{" "}{tl("– overdue invoices of")}{" "}{money(n.totalOverdue)}</strong></p>
+        <p><strong>{tl("Subject: {level} – overdue invoices of {amount}", { level: tl(DUNNING_LEVEL_LABEL[n.level]), amount: money(n.totalOverdue) })}</strong></p>
         <p>{tl("Dear Sir / Madam,")}</p>
-        <p>{OPENING[n.level]}</p>
+        <p>{tl(OPENING[n.level])}</p>
         <div className="table-wrap"><table>
           <thead><tr><th>{tl("Invoice")}</th><th>{tl("Invoice date")}</th><th>{tl("Due date")}</th><th className="num">{tl("Days overdue")}</th><th className="num">{tl("Amount due")}</th></tr></thead>
           <tbody>{n.lines.map((l) => (

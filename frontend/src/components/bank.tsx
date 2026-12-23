@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useMemo, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
@@ -32,7 +32,7 @@ export function StatementImport({ accountId, onImported }: { accountId: string; 
 
   const header = sample ? sample.sample[m.skipRows] ?? [] : [];
   const width = sample ? Math.max(0, ...sample.sample.map((r) => r.length)) : 0;
-  const cols = Array.from({ length: width }, (_, i) => ({ i, label: m.hasHeader && header[i] ? `${i + 1}: ${header[i]}` : `Column ${i + 1}` }));
+  const cols = Array.from({ length: width }, (_, i) => ({ i, label: m.hasHeader && header[i] ? `${i + 1}: ${header[i]}` : tl("Column {n}", { n: i + 1 }) }));
   const mapping = (): StatementMapping => split ? { ...m, amountColumn: null } : { ...m, withdrawalColumn: null, depositColumn: null };
   const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(/,/g, "")));
   const body = () => ({ bankAccountId: accountId, fileName, csv, mapping: mapping(), openingBalance: num(opening), closingBalance: num(closing) });
@@ -45,7 +45,7 @@ export function StatementImport({ accountId, onImported }: { accountId: string; 
   const doPreview = () => void act.run(async () => setPreview(await api<StatementPreview>(`${c.base}/bank/statements/preview`, { method: "POST", body: body() })));
   const doImport = () => void act.run(async () => {
     const s = await api<StatementSummary>(`${c.base}/bank/statements`, { method: "POST", body: body() });
-    setNotice(`Imported ${s.lines} lines, ${date(s.fromDate)} to ${date(s.toDate)}.`); setCsv(""); setSample(null); setPreview(null); onImported();
+    setNotice(tl("Imported {lines} lines, {fromDate} to {toDate}.", { lines: s.lines, fromDate: date(s.fromDate), toDate: date(s.toDate) })); setCsv(""); setSample(null); setPreview(null); onImported();
   });
   const col = (label: string, value: number | null, set: (v: number | null) => void, optional = true) => (
     <Field label={label}>
@@ -68,7 +68,7 @@ export function StatementImport({ accountId, onImported }: { accountId: string; 
             <div className="table-wrap"><table className="small">
               <tbody>{sample.sample.slice(0, 8).map((r, i) => <tr key={i}><td className="muted">{i + 1}</td>{r.map((x, j) => <td key={j}>{x}</td>)}</tr>)}</tbody>
             </table></div>
-            <p className="small muted">{sample.totalRows}{" "}{tl("rows in the file.")}{sample.previousTo && ` The previous statement ends on ${date(sample.previousTo)} with ${rupees(sample.previousClosing!)}.`}</p>
+            <p className="small muted">{tl("{count} rows in the file.", { count: sample.totalRows })}{sample.previousTo && tl(" The previous statement ends on {previousTo} with {previousClosing}.", { previousTo: date(sample.previousTo), previousClosing: rupees(sample.previousClosing!) })}</p>
             <div className="form-grid">
               <Field label="Rows to skip before the header"><input type="number" min={0} max={50} value={m.skipRows} onChange={(e) => { setM({ ...m, skipRows: Number(e.target.value) || 0 }); setPreview(null); }} /></Field>
               <label className="check"><input type="checkbox" checked={m.hasHeader} onChange={(e) => { setM({ ...m, hasHeader: e.target.checked }); setPreview(null); }} />{" "}{tl("First row is a header")}</label>
@@ -101,9 +101,9 @@ export function StatementImport({ accountId, onImported }: { accountId: string; 
           <>
             {preview.errors.length > 0 && <Alert>{preview.errors.slice(0, 12).map((e) => <div key={e}>{e}</div>)}</Alert>}
             <p className="small">
-              {preview.lineCount}{" "}{tl("transactions")}{preview.from && `, ${tl("{from} to {to}", { from: date(preview.from), to: date(preview.to!) })}`}{" "}{tl("· deposits")}{" "}{rupees(preview.deposits)}{" "}{tl("· withdrawals")}{" "}{rupees(preview.withdrawals)}
-              {preview.openingBalance !== null && ` · opening ${rupees(preview.openingBalance)} · closing ${rupees(preview.closingBalance!)}`}
-              {preview.skippedRows > 0 && ` · ${preview.skippedRows} rows without a date or amount skipped`}{preview.reversed && tl(" · newest-first file put in date order")}
+              {tl("{count} transactions", { count: preview.lineCount })}{preview.from && `, ${tl("{from} to {to}", { from: date(preview.from), to: date(preview.to!) })}`}{" "}{tl("· deposits {deposits} · withdrawals {withdrawals}", { deposits: rupees(preview.deposits), withdrawals: rupees(preview.withdrawals) })}
+              {preview.openingBalance !== null && tl(" · opening {openingBalance} · closing {closingBalance}", { openingBalance: rupees(preview.openingBalance), closingBalance: rupees(preview.closingBalance!) })}
+              {preview.skippedRows > 0 && tl(" · {skippedRows} rows without a date or amount skipped", { skippedRows: preview.skippedRows })}{preview.reversed && tl(" · newest-first file put in date order")}
             </p>
             <div className="table-wrap"><table>
               <thead><tr><th>{tl("Date")}</th><th>{tl("Description")}</th><th>{tl("Reference")}</th><th className="num">{tl("Amount")}</th><th className="num">{tl("Balance")}</th></tr></thead>
@@ -184,9 +184,9 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
           })}>{tl("Suggest matches")}</Button>
           <Button variant="primary" busy={act.busy} disabled={!balanced} onClick={() => void act.run(async () => {
             await api(`${c.base}/bank/matches`, { method: "POST", body: { bankAccountId: accountId, statementLineIds: [...sel.s], journalLineIds: [...sel.b] } });
-            done("Lines matched.");
+            done(tl("Lines matched."));
           })}>{tl("Match selected")}</Button>
-          <span className="small muted">{tl("Selected: statement")}{" "}{rupees(sTotal)}{" "}{tl("· ledger")}{" "}{rupees(bTotal)}{count > 0 && !balanced && tl(" · totals must be equal")}</span>
+          <span className="small muted">{tl("Selected: statement {statement} · ledger {ledger}", { statement: rupees(sTotal), ledger: rupees(bTotal) })}{count > 0 && !balanced && tl(" · totals must be equal")}</span>
         </div>
       )}
       {suggestions && (
@@ -194,7 +194,7 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
           <div className="card-head"><h2>{tl("Suggested matches (")}{suggestions.length})</h2>
             {suggestions.length > 0 && <Button variant="primary" busy={act.busy} onClick={() => void act.run(async () => {
               const r = await api<{ matched: number }>(`${c.base}/bank/matches/accept`, { method: "POST", body: { bankAccountId: accountId, pairs: suggestions.map((s) => ({ statementLineId: s.statementLineId, journalLineId: s.journalLineId })) } });
-              done(`${r.matched} suggested matches accepted.`);
+              done(tl("{matched} suggested matches accepted.", { matched: r.matched }));
             })}>{tl("Accept all")}</Button>}</div>
           {suggestions.length === 0 ? <Empty title="No lines of the same amount within a week of each other." /> : (
             <div className="table-wrap"><table>
@@ -219,7 +219,7 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
               <thead><tr>{canMatch && <th />}<th>{tl("Date")}</th><th>{tl("Description")}</th><th className="num">{tl("Amount")}</th></tr></thead>
               <tbody>{d.statementLines.map((l) => (
                 <tr key={l.id}>
-                  {canMatch && <td><input type="checkbox" aria-label={`Statement ${l.description} ${l.amount}`} checked={sel.s.has(l.id)} onChange={() => toggle("s", l.id)} /></td>}
+                  {canMatch && <td><input type="checkbox" aria-label={tl("Statement {description} {amount}", { description: l.description, amount: l.amount })} checked={sel.s.has(l.id)} onChange={() => toggle("s", l.id)} /></td>}
                   <td>{date(l.date)}</td><td>{stmtLabel(l)}</td>{amountCell(l.amount)}
                 </tr>
               ))}</tbody>
@@ -233,7 +233,7 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
               <thead><tr>{canMatch && <th />}<th>{tl("Date")}</th><th>{tl("Entry")}</th><th className="num">{tl("Amount")}</th></tr></thead>
               <tbody>{d.bookLines.map((l) => (
                 <tr key={l.journalLineId}>
-                  {canMatch && <td><input type="checkbox" aria-label={`Ledger ${l.number} ${l.amount}`} checked={sel.b.has(l.journalLineId)} onChange={() => toggle("b", l.journalLineId)} /></td>}
+                  {canMatch && <td><input type="checkbox" aria-label={tl("Ledger {number} {amount}", { number: l.number, amount: l.amount })} checked={sel.b.has(l.journalLineId)} onChange={() => toggle("b", l.journalLineId)} /></td>}
                   <td>{date(l.date)}</td><td>{bookLabel(l)} <span className="muted small">{l.branchCode}</span></td>{amountCell(l.amount)}
                 </tr>
               ))}</tbody>
@@ -253,7 +253,7 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
                 {amountCell(m.amount)}
                 <td className="small">{dateTime(m.createdAt)}<div className="muted">{m.createdByName}{m.suggested && tl(" · suggested")}</div></td>
                 <td>{canMatch && <Button variant="ghost" busy={act.busy} onClick={() => void act.run(async () => {
-                  await api(`${c.base}/bank/matches/${m.id}`, { method: "DELETE" }); done("Match removed.");
+                  await api(`${c.base}/bank/matches/${m.id}`, { method: "DELETE" }); done(tl("Match removed."));
                 })}>{tl("Unmatch")}</Button>}</td>
               </tr>
             ))}</tbody>
@@ -293,10 +293,10 @@ export function ReconciliationReport({ accountId, tick }: { accountId: string; t
         <>
           {data.difference === null ? <Alert kind="warning">{tl("No statement covers this date yet; import the bank statement to reconcile.")}</Alert>
             : data.difference === 0 ? <Alert kind="success">{tl("Reconciled: the ledger and the bank statement agree once the items below are taken into account.")}</Alert>
-            : <Alert>{tl("Unexplained difference of")}{" "}{rupees(data.difference)}{tl(". Match the remaining lines or record the missing entries.")}</Alert>}
-          {data.statementsTo && data.asOf > data.statementsTo && <Alert kind="info">{tl("Statements are imported up to")}{" "}{date(data.statementsTo)}.</Alert>}
+            : <Alert>{tl("Unexplained difference of {amount}. Match the remaining lines or record the missing entries.", { amount: rupees(data.difference) })}</Alert>}
+          {data.statementsTo && data.asOf > data.statementsTo && <Alert kind="info">{tl("Statements are imported up to {date}.", { date: date(data.statementsTo) })}</Alert>}
           <div className="card"><div className="table-wrap"><table>
-            <thead><tr><th>{tl("Date")}</th><th>{data.code} · {data.name}{" "}{tl("· as of")}{" "}{date(data.asOf)}</th><th className="num">{tl("Amount")}</th></tr></thead>
+            <thead><tr><th>{tl("Date")}</th><th>{tl("{account} · as of {date}", { account: `${data.code} · ${data.name}`, date: date(data.asOf) })}</th><th className="num">{tl("Amount")}</th></tr></thead>
             <tbody>
               <tr><td /><td><strong>{tl("Balance per books")}</strong></td><td className="num"><strong>{money(data.bookBalance)}</strong></td></tr>
               {section("payments not yet presented to the bank", data.paymentsNotPresented, "add")}

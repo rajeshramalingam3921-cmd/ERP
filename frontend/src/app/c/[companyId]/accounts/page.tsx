@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { useAction } from "@/lib/hooks";
-import { ACCOUNT_SUBTYPES, ACCOUNT_TYPES, type Account, type AccountType } from "@/lib/types";
+import { ACCOUNT_SUBTYPE_LABEL, ACCOUNT_TYPES, type Account, type AccountType } from "@/lib/types";
 import { Alert, Badge, Button, Field, Modal, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
@@ -68,7 +68,7 @@ export default function AccountsPage() {
                 {!a.isActive && <> <Badge tone="bad">{tl("Inactive")}</Badge></>}
               </td>
               <td>{tl(a.type)}</td>
-              <td className="muted">{a.isGroup ? tl("Group") : a.subtype === "None" ? "" : a.subtype}</td>
+              <td className="muted">{a.isGroup ? tl("Group") : a.subtype === "None" ? "" : tl(ACCOUNT_SUBTYPE_LABEL[a.subtype] ?? a.subtype)}</td>
               <td className="num no-print">
                 {canEdit && <>
                   {a.isGroup && <Button variant="ghost" onClick={() => open(undefined, a)}>{tl("+ Child")}</Button>}
@@ -96,7 +96,7 @@ export default function AccountsPage() {
               </select>
             </Field>
             <Field label="Function" hint="Used by reports such as cash and receivables">
-              <select value={edit.form.subtype} onChange={(e) => set({ subtype: e.target.value })}>{ACCOUNT_SUBTYPES.map((s) => <option key={s}>{s}</option>)}</select>
+              <select value={edit.form.subtype} onChange={(e) => set({ subtype: e.target.value })}>{Object.entries(ACCOUNT_SUBTYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}</select>
             </Field>
             {edit.form.type !== "Income" && edit.form.type !== "Expense" && !edit.form.isGroup && edit.form.subtype !== "Cash" && edit.form.subtype !== "Bank" && (
               <Field label="Cash flow section" hint="Default: equity is financing, fixed-asset ledgers investing, others operating">

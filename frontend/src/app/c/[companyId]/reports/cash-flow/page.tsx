@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Suspense } from "react";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
@@ -18,7 +18,7 @@ function CashFlow() {
   const query = qs({ from: p.from, to: p.to, branchId: p.branchId });
   const { data, error, loading } = useApi<CashFlowStatement>(`${c.base}/reports/cash-flow${query}`);
   const ledger = (id: string) => `${c.path}/reports/ledger?account=${id}&from=${p.from}&to=${p.to}${p.branchId ? `&branchId=${p.branchId}` : ""}`;
-  const section = (title: string, lines: CashFlowLine[], total: number, lead?: React.ReactNode) => (
+  const section = (title: string, net: string, lines: CashFlowLine[], total: number, lead?: React.ReactNode) => (
     <>
       <tr className="group-row"><td colSpan={2}><strong>{title}</strong></td></tr>
       {lead}
@@ -28,7 +28,7 @@ function CashFlow() {
           <td className={`num ${l.amount < 0 ? "neg" : ""}`}>{money(l.amount)}</td>
         </tr>
       ))}
-      <tr><td><strong>{tl("Net cash from")}{" "}{title.toLowerCase()}</strong></td><td className="num"><strong>{money(total)}</strong></td></tr>
+      <tr><td><strong>{net}</strong></td><td className="num"><strong>{money(total)}</strong></td></tr>
     </>
   );
   return (
@@ -39,7 +39,7 @@ function CashFlow() {
       {loading && !data ? <Loading /> : data && (
         <div className="stack">
           {data.reconciles
-            ? <Alert kind="success">{tl("Reconciled: both methods equal the change in cash and bank ledgers (")}{rupees(data.closingCash - data.openingCash)}).</Alert>
+            ? <Alert kind="success">{tl("Reconciled: both methods equal the change in cash and bank ledgers ({amount}).", { amount: rupees(data.closingCash - data.openingCash) })}</Alert>
             : <Alert>{tl("Does not reconcile to the cash and bank ledgers. Check the ledger entries for this period.")}</Alert>}
           <div className="grid grid-4">
             {[[tl("Operating"), data.operatingTotal], [tl("Investing"), data.investingTotal], [tl("Financing"), data.financingTotal], [tl("Net change"), data.netChange]].map(([l, v]) => (
@@ -53,11 +53,11 @@ function CashFlow() {
               <div className="table-wrap"><table>
                 <thead><tr><th>{tl("Item")}</th><th className="num">{tl("Amount")}</th></tr></thead>
                 <tbody>
-                  {section(tl("Operating activities"), data.operating, data.operatingTotal,
+                  {section(tl("Operating activities"), tl("Net cash from operating activities"), data.operating, data.operatingTotal,
                     <tr><td><Link href={`${c.path}/reports/profit-and-loss?from=${p.from}&to=${p.to}${p.branchId ? `&branchId=${p.branchId}` : ""}`}>{tl("Net profit for the period")}</Link></td>
                       <td className={`num ${data.netProfit < 0 ? "neg" : ""}`}>{money(data.netProfit)}</td></tr>)}
-                  {section(tl("Investing activities"), data.investing, data.investingTotal)}
-                  {section(tl("Financing activities"), data.financing, data.financingTotal)}
+                  {section(tl("Investing activities"), tl("Net cash from investing activities"), data.investing, data.investingTotal)}
+                  {section(tl("Financing activities"), tl("Net cash from financing activities"), data.financing, data.financingTotal)}
                 </tbody>
                 <tfoot>
                   <tr><td>{tl("Net change in cash and bank")}</td><td className="num">{money(data.netChange)}</td></tr>

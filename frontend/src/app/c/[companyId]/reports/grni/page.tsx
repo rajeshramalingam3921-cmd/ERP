@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useCompany } from "@/lib/company";
 import { date, money, qtyFmt, rupees } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -19,8 +19,8 @@ export default function GrniPage() {
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>
         {data.difference === 0
-          ? <Alert kind="success">{tl("Open receipts (")}{rupees(data.totalUninvoiced)}{tl(") agree with the GRNI clearing ledger.")}</Alert>
-          : <Alert kind="warning">{tl("GRNI ledger balance")}{" "}{rupees(data.ledgerBalance)}{" "}{tl("differs from open receipts")}{" "}{rupees(data.totalUninvoiced)}{" "}{tl("by")}{" "}{rupees(data.difference)}{" "}{tl("(manual entries on the clearing account?).")}</Alert>}
+          ? <Alert kind="success">{tl("Open receipts ({amount}) agree with the GRNI clearing ledger.", { amount: rupees(data.totalUninvoiced) })}</Alert>
+          : <Alert kind="warning">{tl("GRNI ledger balance {ledger} differs from open receipts {receipts} by {difference} (manual entries on the clearing account?).", { ledger: rupees(data.ledgerBalance), receipts: rupees(data.totalUninvoiced), difference: rupees(data.difference) })}</Alert>}
         <div className="card">
           {data.rows.length === 0 ? <Empty title="Everything received has been invoiced." /> : <div className="table-wrap"><table>
             <thead><tr><th>{tl("Received")}</th><th>{tl("GRN")}</th><th>{tl("Supplier")}</th><th>{tl("PO")}</th><th>{tl("Item")}</th><th className="num">{tl("Qty")}</th><th className="num">{tl("Amount")}</th><th className="num">{tl("Age (days)")}</th></tr></thead>

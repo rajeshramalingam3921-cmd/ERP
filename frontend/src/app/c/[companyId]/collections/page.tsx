@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
@@ -41,7 +41,7 @@ export default function Collections() {
       </div>
       <Alert>{error ?? act.error}</Alert>
       {result && <Alert kind={result.issued.length ? "success" : "info"}>
-        {result.issued.length}{" "}{tl("reminder(s) issued")}{result.issued.length > 0 && <>: {result.issued.map((n, i) => <span key={n.id}>{i > 0 && ", "}<Link href={`${c.path}/collections/notices/${n.id}`}>{n.number}</Link></span>)}</>}.
+        {tl("{count} reminder(s) issued", { count: result.issued.length })}{result.issued.length > 0 && <>: {result.issued.map((n, i) => <span key={n.id}>{i > 0 && ", "}<Link href={`${c.path}/collections/notices/${n.id}`}>{n.number}</Link></span>)}</>}.
         {result.skipped.length > 0 && <>{" "}{tl("Skipped:")}{" "}{result.skipped.join("; ")}.</>}
       </Alert>}
       <div className="card">
@@ -56,11 +56,11 @@ export default function Collections() {
             <thead><tr><th></th><th>{tl("Customer")}</th><th className="num">{tl("Invoices")}</th><th className="num">{tl("Oldest (days)")}</th><th className="num">{tl("Overdue")}</th><th>{tl("Last reminder")}</th><th>{tl("Next")}</th><th>{tl("Status")}</th></tr></thead>
             <tbody>{data.map((d) => (
               <tr key={d.customerId}>
-                <td>{c.has("sales.create") && <input type="checkbox" aria-label={`Remind ${d.customerName}`} disabled={!!d.blocked} checked={pick.has(d.customerId)}
+                <td>{c.has("sales.create") && <input type="checkbox" aria-label={tl("Remind {customerName}", { customerName: d.customerName })} disabled={!!d.blocked} checked={pick.has(d.customerId)}
                   onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(d.customerId); else n.delete(d.customerId); return n; })} />}</td>
                 <td><Link href={`${c.path}/collections/customers/${d.customerId}`}>{d.customerName}</Link><div className="muted small">{d.customerCode}{d.phone ? ` · ${d.phone}` : ""}</div></td>
                 <td className="num">{d.invoices}</td><td className="num">{d.oldestDaysOverdue}</td><td className="num">{money(d.overdue)}</td>
-                <td>{d.lastNoticeDate ? `${date(d.lastNoticeDate)} · level ${d.lastLevel}` : "—"}</td>
+                <td>{d.lastNoticeDate ? tl("{lastNoticeDate} · level {lastLevel}", { lastNoticeDate: date(d.lastNoticeDate), lastLevel: d.lastLevel }) : "—"}</td>
                 <td><Badge tone={d.nextLevel >= 3 ? "bad" : d.nextLevel === 2 ? "warn" : "info"}>{tl(DUNNING_LEVEL_LABEL[d.nextLevel])}</Badge></td>
                 <td className="small">{d.blocked ? <span className="muted">{d.blocked}</span> : tl("Ready")}</td>
               </tr>

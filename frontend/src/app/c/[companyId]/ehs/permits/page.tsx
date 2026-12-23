@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { qs } from "@/lib/api";
@@ -8,8 +8,10 @@ import { date, money } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { GoodsReceipt, Paged } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader, Pagination, StatusBadge } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function GoodsReceiptList() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const [status, setStatus] = useState("");
@@ -19,15 +21,15 @@ export default function GoodsReceiptList() {
   return (
     <>
       <PageHeader title="Goods receipts" subtitle="Receipts accrue the purchase at PO rate into Goods Received Not Invoiced."
-        actions={c.has("purchase.receive") && <Button variant="primary" onClick={() => router.push(`${c.path}/goods-receipts/new`)}>Receive goods</Button>} />
+        actions={c.has("purchase.receive") && <Button variant="primary" onClick={() => router.push(`${c.path}/goods-receipts/new`)}>{tl("Receive goods")}</Button>} />
       <div className="filters">
-        <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option>Draft</option><option>Posted</option><option>Cancelled</option></select></Field>
+        <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{tl("All")}</option><option value="Draft">{tl("Draft")}</option><option value="Posted">{tl("Posted")}</option><option value="Cancelled">{tl("Cancelled")}</option></select></Field>
       </div>
       <Alert>{error}</Alert>
       <div className="card">
         {loading && !data ? <Loading /> : !data || data.items.length === 0 ? <Empty title="No goods receipts found." /> : <>
           <div className="table-wrap"><table>
-            <thead><tr><th>Date</th><th>Number</th><th>Supplier</th><th>PO</th><th>Delivery note</th><th>Status</th><th className="num">Value</th></tr></thead>
+            <thead><tr><th>{tl("Date")}</th><th>{tl("Number")}</th><th>{tl("Supplier")}</th><th>{tl("PO")}</th><th>{tl("Delivery note")}</th><th>{tl("Status")}</th><th className="num">{tl("Value")}</th></tr></thead>
             <tbody>{data.items.map((g) => (
               <tr key={g.id} className="clickable" onClick={() => router.push(`${c.path}/goods-receipts/${g.id}`)}>
                 <td>{date(g.receiptDate)}</td>

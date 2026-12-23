@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, money, todayIso } from "@/lib/format";
@@ -36,7 +36,7 @@ export default function GstCompliancePage() {
     const res = await act.run(() => api<Gstr2bReconcileReport>(`${c.base}/reports/tax/gstr2b-reconcile`, {
       method: "POST",
       body: { from, to, csvContent: csv2b, tolerance: Number(tol) || 1 },
-    }), "GSTR-2B reconciliation completed.");
+    }), tl("GSTR-2B reconciliation completed."));
     if (res) setRecon(res);
   };
 

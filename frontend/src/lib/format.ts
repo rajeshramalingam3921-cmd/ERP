@@ -116,4 +116,13 @@ export const SOURCE_LABEL: Record<string, string> = {
   GoodsReceipt: "Goods receipt", Delivery: "Delivery", CustomerNote: "Sales return", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer",
   SupplierDebitNote: "Purchase return", LandedCost: "Landed cost",
 };
+/** What a journal was posted by: the API's sourceType values. */
+export const JOURNAL_SOURCE_LABEL: Record<string, string> = {
+  ManualJournal: "Manual journal", YearEndClosing: "Year-end closing", ContraVoucher: "Contra voucher", TdsChallan: "TDS challan", AssetTransaction: "Asset transaction",
+  DepreciationRun: "Depreciation run", GoodsReceipt: "Goods receipt", SupplierInvoice: "Supplier invoice", SupplierDebitNote: "Supplier debit note", SupplierPayment: "Supplier payment",
+  LandedCost: "Landed cost", Delivery: "Delivery", SalesInvoice: "Sales invoice", PosCogs: "POS cost of goods sold", CustomerNote: "Customer credit / debit note", CustomerReceipt: "Customer receipt",
+  CustomerRefund: "Customer refund", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer", ProductionIssue: "Production issue", ProductionReceipt: "Production receipt",
+  JobWorkDispatch: "Job work dispatch", JobWorkReceipt: "Job work receipt", PayrollRun: "Payroll run", SalaryPayment: "Salary payment", EmployeeAdvance: "Employee advance",
+  ProvisionRun: "Provision run", FinalSettlement: "Final settlement", FinalSettlementPayment: "Final settlement payment",
+};
 export const ADJUSTMENT_KIND_LABEL: Record<string, string> = { Opening: "Opening stock", Receipt: "Stock receipt", Issue: "Stock issue", Count: "Physical count" };

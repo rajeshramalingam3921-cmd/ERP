@@ -1,17 +1,17 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, moneyOrBlank, todayIso } from "@/lib/format";
+import { date, dateTime, JOURNAL_SOURCE_LABEL, money, moneyOrBlank, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Journal } from "@/lib/types";
 import { Alert, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { JournalForm } from "@/components/JournalForm";
 import { Attachments } from "@/components/Attachments";
-import { useT } from "@/lib/i18n";
+import { rich, useT } from "@/lib/i18n";
 
 export default function JournalDetail() {
   const tl = useT();
@@ -33,14 +33,14 @@ export default function JournalDetail() {
   const call = (action: string, body?: unknown, message?: string) => act.run(async () => {
     const r = await api<Journal>(`${c.base}/journals/${j.id}/${action}`, { method: "POST", body: body ?? {} });
     setDialog(null); setReason("");
-    if (action === "reverse") { setNotice(`Reversal ${r.number} posted.`); setData(await api<Journal>(`${c.base}/journals/${j.id}`)); }
+    if (action === "reverse") { setNotice(tl("Reversal {number} posted.", { number: r.number })); setData(await api<Journal>(`${c.base}/journals/${j.id}`)); }
     else { setData(r); setNotice(message ?? null); }
   });
 
   if (editing) return (
     <>
       <PageHeader title="Edit draft journal" actions={<Button onClick={() => setEditing(false)}>{tl("Cancel")}</Button>} />
-      <JournalForm existing={j} onSaved={(saved) => { setData(saved); setEditing(false); setNotice("Draft saved."); }} />
+      <JournalForm existing={j} onSaved={(saved) => { setData(saved); setEditing(false); setNotice(tl("Draft saved.")); }} />
     </>
   );
 
@@ -51,13 +51,13 @@ export default function JournalDetail() {
     <>
       <PageHeader
         title={j.number ?? tl("Draft journal")}
-        subtitle={<><StatusBadge status={j.status} /> &nbsp;{j.type} · {date(j.journalDate)}{" "}{tl("· Branch")}{" "}{j.branchCode}</>}
+        subtitle={<><StatusBadge status={j.status} /> &nbsp;{tl(j.type)} · {date(j.journalDate)}{" "}{tl("· Branch")}{" "}{j.branchCode}</>}
         actions={<>
           {draft && c.has("journal.create") && <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>}
-          {draft && needsApproval && c.has("journal.create") && <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, "Submitted for approval.")}>{tl("Submit for approval")}</Button>}
-          {draft && !needsApproval && c.has("journal.post") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, "Journal posted to the ledger.")}>{tl("Post")}</Button>}
+          {draft && needsApproval && c.has("journal.create") && <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, tl("Submitted for approval."))}>{tl("Submit for approval")}</Button>}
+          {draft && !needsApproval && c.has("journal.post") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, tl("Journal posted to the ledger."))}>{tl("Post")}</Button>}
           {pending && c.has("journal.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, "Approved and posted.")}>{tl("Approve & post")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, tl("Approved and posted."))}>{tl("Approve & post")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {(draft || pending) && c.has("journal.create") && <Button variant="ghost" onClick={() => setDialog("cancel")}>{tl("Cancel journal")}</Button>}
@@ -70,9 +70,9 @@ export default function JournalDetail() {
       <Alert>{act.error}</Alert>
       {pending && isMaker && <Alert kind="info">{tl("Awaiting approval by another user. You cannot approve a journal you created or submitted.")}</Alert>}
       {j.rejectionReason && draft && <Alert kind="warning">{tl("Returned by approver:")}{" "}{j.rejectionReason}</Alert>}
-      {j.reversedById && <Alert kind="info">{tl("This journal was reversed by")}{" "}<Link href={`${c.path}/journals/${j.reversedById}`}>{tl("the reversing entry")}</Link>{tl(". Both remain in the ledger.")}</Alert>}
-      {j.autoReverseOn && !j.reversedById && <Alert kind="info">{tl("Accrual: set to reverse on")}{" "}{date(j.autoReverseOn)}{j.status === "Posted" && <>{" "}{tl("— see")}{" "}<Link href={`${c.path}/accruals`}>{tl("Accruals")}</Link></>}.</Alert>}
-      {j.reversalOfId && <Alert kind="info">{tl("This entry reverses")}{" "}<Link href={`${c.path}/journals/${j.reversalOfId}`}>{j.reference ?? tl("the original journal")}</Link>.</Alert>}
+      {j.reversedById && <Alert kind="info">{rich(tl("This journal was reversed by {entry}. Both remain in the ledger."), { entry: <Link href={`${c.path}/journals/${j.reversedById}`}>{tl("the reversing entry")}</Link> })}</Alert>}
+      {j.autoReverseOn && !j.reversedById && <Alert kind="info">{tl("Accrual: set to reverse on {date}.", { date: date(j.autoReverseOn) })}{j.status === "Posted" && <>{" "}<Link href={`${c.path}/accruals`}>{tl("Accruals")}</Link></>}</Alert>}
+      {j.reversalOfId && <Alert kind="info">{rich(tl("This entry reverses {entry}."), { entry: <Link href={`${c.path}/journals/${j.reversalOfId}`}>{j.reference ?? tl("the original journal")}</Link> })}</Alert>}
 
       <div className="grid grid-3">
         <div className="card">
@@ -98,14 +98,14 @@ export default function JournalDetail() {
             {j.submittedAt && <><dt>{tl("Submitted")}</dt><dd className="small">{dateTime(j.submittedAt)}</dd></>}
             {j.approvedAt && <><dt>{tl("Approved")}</dt><dd>{j.approvedByName}<div className="muted small">{dateTime(j.approvedAt)}</div></dd></>}
             {j.postedAt && <><dt>{tl("Posted")}</dt><dd>{j.postedByName}<div className="muted small">{dateTime(j.postedAt)}</div></dd></>}
-            <dt>{tl("Source")}</dt><dd>{j.sourceType}</dd>
+            <dt>{tl("Source")}</dt><dd>{tl(JOURNAL_SOURCE_LABEL[j.sourceType] ?? j.sourceType)}</dd>
           </dl>
           {c.has("audit.view") && <p><Link href={`${c.path}/audit?entityType=Journal&entityId=${j.id}`}>{tl("View audit trail")}</Link></p>}
         </div></div>
       </div>
 
       <Modal title="Reject journal" open={dialog === "reject"} onClose={() => setDialog(null)}
-        footer={<><Button onClick={() => setDialog(null)}>{tl("Back")}</Button><Button variant="danger" busy={act.busy} disabled={!reason.trim()} onClick={() => void call("reject", { reason }, "Returned to the maker as a draft.")}>{tl("Reject")}</Button></>}>
+        footer={<><Button onClick={() => setDialog(null)}>{tl("Back")}</Button><Button variant="danger" busy={act.busy} disabled={!reason.trim()} onClick={() => void call("reject", { reason }, tl("Returned to the maker as a draft."))}>{tl("Reject")}</Button></>}>
         <Field label="Reason (shown to the maker)"><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus /></Field>
       </Modal>
       <Modal title="Reverse journal" open={dialog === "reverse"} onClose={() => setDialog(null)}
@@ -117,7 +117,7 @@ export default function JournalDetail() {
         </div>
       </Modal>
       <Modal title="Cancel journal" open={dialog === "cancel"} onClose={() => setDialog(null)}
-        footer={<><Button onClick={() => setDialog(null)}>{tl("Keep it")}</Button><Button variant="danger" busy={act.busy} onClick={() => void call("cancel", undefined, "Journal cancelled.")}>{tl("Cancel journal")}</Button></>}>
+        footer={<><Button onClick={() => setDialog(null)}>{tl("Keep it")}</Button><Button variant="danger" busy={act.busy} onClick={() => void call("cancel", undefined, tl("Journal cancelled."))}>{tl("Cancel journal")}</Button></>}>
         <p>{tl("This unposted journal will be marked as cancelled. It never affected the ledger and will remain visible for audit.")}</p>
       </Modal>
       <div className="no-print"><Attachments entityType="Journal" entityId={id} /></div>

@@ -45,12 +45,12 @@ export default function AccountClearingPage() {
     setNotes("");
     await refresh();
     return r;
-  }, "Items cleared.");
+  }, tl("Items cleared."));
   const reverse = () => undo && void act.run(async () => {
     await api(`${c.base}/gl-clearings/${undo.id}/reverse`, { method: "POST", body: { reason: undo.reason } });
     setUndo(null);
     await refresh();
-  }, "Clearing undone; its items are open again.");
+  }, tl("Clearing undone; its items are open again."));
 
   return (
     <>
@@ -85,7 +85,7 @@ export default function AccountClearingPage() {
               <h3>{tl("Suggested clearings")}</h3>
               <table data-testid="suggestions"><tbody>{(suggestions.data ?? []).map((s) => (
                 <tr key={s.journalLineIds.join()}>
-                  <td>{s.basis === "Reference" ? `Same reference “${s.label}”` : `Same amount ${s.label}`}</td><td className="num">{money(s.amount)}</td>
+                  <td>{s.basis === "Reference" ? tl("Same reference “{label}”", { label: s.label }) : tl("Same amount {label}", { label: s.label })}</td><td className="num">{money(s.amount)}</td>
                   <td className="num">{s.journalLineIds.length}{" "}{tl("items")}</td>
                   <td className="actions"><Button variant="secondary" busy={act.busy} onClick={() => clear(s.journalLineIds)}>{tl("Clear")}</Button></td>
                 </tr>))}</tbody></table>
@@ -96,7 +96,7 @@ export default function AccountClearingPage() {
             <thead><tr>{canClear && <th></th>}<th>{tl("Date")}</th><th>{tl("Journal")}</th><th>{tl("Narration")}</th><th>{tl("Reference")}</th><th className="num">{tl("Debit")}</th><th className="num">{tl("Credit")}</th><th className="num">{tl("Age")}</th></tr></thead>
             <tbody>{items.length === 0 ? <tr><td colSpan={8} className="muted">{tl("No open items: every entry on this account is cleared.")}</td></tr> : items.map((i) => (
               <tr key={i.journalLineId}>
-                {canClear && <td><input type="checkbox" aria-label={`Select ${i.journalNumber ?? i.date} ${i.debit || i.credit}`} checked={picked.has(i.journalLineId)} onChange={() => toggle(i.journalLineId)} /></td>}
+                {canClear && <td><input type="checkbox" aria-label={tl("Select {journalNumber} {value}", { journalNumber: i.journalNumber ?? i.date, value: i.debit || i.credit })} checked={picked.has(i.journalLineId)} onChange={() => toggle(i.journalLineId)} /></td>}
                 <td>{date(i.date)}</td><td className="mono">{i.journalNumber ?? "—"}</td><td>{i.narration}{i.description ? <div className="muted small">{i.description}</div> : null}</td>
                 <td>{i.reference ?? ""}</td><td className="num">{i.debit ? money(i.debit) : ""}</td><td className="num">{i.credit ? money(i.credit) : ""}</td>
                 <td className="num">{i.ageDays}</td>

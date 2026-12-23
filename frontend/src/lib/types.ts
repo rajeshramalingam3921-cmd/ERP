@@ -17,8 +17,14 @@ export type FinancialYear = { id: string; code: string; startDate: string; endDa
 
 export const ACCOUNT_TYPES = ["Asset", "Liability", "Equity", "Income", "Expense"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
-export const ACCOUNT_SUBTYPES = ["None", "Cash", "Bank", "Receivable", "Payable", "Inventory", "TaxInput", "TaxOutput", "RetainedEarnings", "OpeningBalance",
-  "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "GrniClearing", "PurchasePriceVariance", "CostOfGoodsSold", "InventoryAdjustment", "TdsPayable", "TdsReceivable", "GoodsInTransit", "LandedCostClearing"] as const;
+/** Every AccountSubtype of the API, with the words shown for it. */
+export const ACCOUNT_SUBTYPE_LABEL: Record<string, string> = {
+  None: "None", Cash: "Cash", Bank: "Bank", Receivable: "Receivables", Payable: "Payables", Inventory: "Inventory", TaxInput: "Input tax", TaxOutput: "Output tax",
+  RetainedEarnings: "Retained earnings", OpeningBalance: "Opening balance", InputCgst: "Input CGST", InputSgst: "Input SGST", InputIgst: "Input IGST", OutputCgst: "Output CGST",
+  OutputSgst: "Output SGST", OutputIgst: "Output IGST", GrniClearing: "GRNI clearing", PurchasePriceVariance: "Purchase price variance", CostOfGoodsSold: "Cost of goods sold",
+  InventoryAdjustment: "Inventory adjustment", TdsPayable: "TDS payable", TdsReceivable: "TDS receivable", GoodsInTransit: "Goods in transit", LandedCostClearing: "Landed cost clearing",
+  TcsPayable: "TCS payable", WorkInProgress: "Work in progress", ForexGainLoss: "Forex gain / loss", JobWorkStock: "Stock with job workers",
+};
 export type Account = {
   id: string; code: string; name: string; type: AccountType; subtype: string; parentId: string | null;
   isGroup: boolean; isSystem: boolean; isActive: boolean; description?: string | null;

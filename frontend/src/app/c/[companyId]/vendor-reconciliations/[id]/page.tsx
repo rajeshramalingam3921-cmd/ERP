@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
@@ -27,10 +27,10 @@ export default function VendorReconciliationPage() {
 
   return (
     <>
-      <PageHeader title={`Supplier reconciliation ${r.number}`}
+      <PageHeader title={tl("Supplier reconciliation {number}", { number: r.number })}
         subtitle={<>{r.supplierCode} · {r.supplierName} · {date(r.fromDate)} – {date(r.toDate)} · <StatusBadge status={r.status} /></>}
         actions={open && <>
-          <Button variant="primary" busy={act.busy} onClick={() => void act.run(async () => setData(await api<VendorReconciliation>(`${base}/complete`, { method: "POST" })), "Reconciliation completed.")}>{tl("Complete")}</Button>
+          <Button variant="primary" busy={act.busy} onClick={() => void act.run(async () => setData(await api<VendorReconciliation>(`${base}/complete`, { method: "POST" })), tl("Reconciliation completed."))}>{tl("Complete")}</Button>
           <Button variant="danger" busy={act.busy} onClick={() => void act.run(async () => setData(await api<VendorReconciliation>(`${base}/cancel`, { method: "POST" })))}>{tl("Cancel")}</Button>
         </>} />
       <Alert kind="success">{act.notice}</Alert>
@@ -43,7 +43,7 @@ export default function VendorReconciliationPage() {
           {r.unexplained !== 0 && <div className="stat-sub">{tl("usually an opening-balance difference")}</div>}</div>
       </div>
       <div className="card"><div className="card-body small">
-        {tl("Difference")}{" "}{money(r.difference)}{" "}{tl("= only in their statement")}{" "}{money(r.onlyInStatement)}{" "}{tl("− only in our books")}{" "}{money(r.onlyInLedger)}{" "}{tl("+ amount differences")}{" "}{money(r.amountDifferences)}{" "}{tl("+ unexplained")}{" "}{money(r.unexplained)}{tl(". Nothing is posted from here: correct our books with the normal bill, debit note or journal, then reconcile again.")}
+        {tl("Difference {difference} = only in their statement {statement} − only in our books {books} + amount differences {amounts} + unexplained {unexplained}.", { difference: money(r.difference), statement: money(r.onlyInStatement), books: money(r.onlyInLedger), amounts: money(r.amountDifferences), unexplained: money(r.unexplained) })}{" "}{tl("Nothing is posted from here: correct our books with the normal bill, debit note or journal, then reconcile again.")}
       </div></div>
 
       <div className="card"><div className="card-body"><h3>{tl("Supplier's statement")}</h3></div><div className="table-wrap"><table data-testid="statement-lines">
@@ -55,7 +55,7 @@ export default function VendorReconciliationPage() {
             <td><Badge tone={l.match === "Matched" ? "good" : l.match === "AmountDifference" ? "warn" : "bad"}>{MATCH_LABEL[l.match]}</Badge>{l.manualMatch && <span className="muted small">{" "}{tl("(manual)")}</span>}</td>
             <td>{l.journalLineId ? <>{l.journalNumber} · {l.ledgerDate && date(l.ledgerDate)}{open && <> <Button variant="ghost" onClick={() => match(l.id, null)}>{tl("Unmatch")}</Button></>}</>
               : open && r.unmatchedLedger.some((e) => sideOk(l.debit, e)) ? (
-                <select aria-label={`Match line ${l.lineNo}`} value="" onChange={(e) => e.target.value && match(l.id, e.target.value)}>
+                <select aria-label={tl("Match line {n}", { n: l.lineNo })} value="" onChange={(e) => e.target.value && match(l.id, e.target.value)}>
                   <option value="">{tl("Match to…")}</option>
                   {r.unmatchedLedger.filter((e) => sideOk(l.debit, e)).map((e) => <option key={e.journalLineId} value={e.journalLineId}>{date(e.date)} · {e.documentNumber ?? e.journalNumber} · {money(e.credit || e.debit)}</option>)}
                 </select>) : null}</td>

@@ -64,7 +64,7 @@ export default function CostCentrePnlPage() {
                 <tr key={cc.code}>
                   <td className="mono">{cc.code}</td>
                   <td>
-                    <strong>{cc.name}</strong>
+                    <strong>{cc.code === "UNALLOC" ? tl(cc.name) : cc.name}</strong>
                     <div className="small muted">{cc.lines.map((l) => `${l.accountCode} ${l.accountName}: ${money(l.amount)}`).join(" · ")}</div>
                   </td>
                   <td><Badge tone={cc.isProfitCentre ? "good" : "neutral"}>{cc.isProfitCentre ? tl("Profit centre") : tl("Cost centre")}</Badge></td>

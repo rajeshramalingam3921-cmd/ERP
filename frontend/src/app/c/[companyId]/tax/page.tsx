@@ -45,7 +45,7 @@ function SettingsTab() {
   const set = (p: Record<string, string | boolean>) => { setSaved(false); setF({ ...v, ...p }); };
   const save = () => {
     const b2cl = (v.b2clThreshold as string).trim() === "" ? null : parseAmount(v.b2clThreshold as string);
-    if ((v.b2clThreshold as string).trim() !== "" && b2cl === null) return act.setError("B2C-large threshold must be an amount with at most 2 decimals.");
+    if ((v.b2clThreshold as string).trim() !== "" && b2cl === null) return act.setError(tl("B2C-large threshold must be an amount with at most 2 decimals."));
     void act.run(async () => {
       const r = await api<TaxSettings>(`${c.base}/tax-settings`, { method: "PUT", body: {
         enforceGstRates: v.enforceGstRates, minHsnDigits: Number(v.minHsnDigits), b2clThreshold: b2cl, lutNumber: (v.lutNumber as string).trim() || null,
@@ -93,8 +93,8 @@ function GstRatesTab() {
   const save = () => {
     if (!edit) return;
     const rate = parsePercent(edit.rate);
-    if (rate === null) return act.setError("Rate must be 0–100 with at most 3 decimals.");
-    if (!edit.effectiveFrom) return act.setError("Effective-from date is required.");
+    if (rate === null) return act.setError(tl("Rate must be 0–100 with at most 3 decimals."));
+    if (!edit.effectiveFrom) return act.setError(tl("Effective-from date is required."));
     void act.run(async () => {
       const body = { rate, description: edit.description.trim() || null, effectiveFrom: edit.effectiveFrom, effectiveTo: edit.effectiveTo || null };
       await api(edit.id ? `${c.base}/gst-rates/${edit.id}` : `${c.base}/gst-rates`, { method: edit.id ? "PUT" : "POST", body });
@@ -161,16 +161,16 @@ function TdsTab() {
 
   const save = () => {
     if (!edit) return;
-    if (!edit.code.trim() || !edit.name.trim()) return act.setError("Section code and name are required.");
-    if (!edit.rates.length) return act.setError("Add at least one rate period.");
+    if (!edit.code.trim() || !edit.name.trim()) return act.setError(tl("Section code and name are required."));
+    if (!edit.rates.length) return act.setError(tl("Add at least one rate period."));
     const rates: Omit<TdsRate, "id">[] = [];
     for (const [i, r] of edit.rates.entries()) {
       const ind = parsePercent(r.rateIndividual), oth = parsePercent(r.rateOther), nopan = parsePercent(r.rateNoPan);
-      if (ind === null || oth === null || nopan === null) return act.setError(`Rate period ${i + 1}: rates must be 0–100 with at most 3 decimals.`);
+      if (ind === null || oth === null || nopan === null) return act.setError(tl("Rate period {n}: rates must be 0–100 with at most 3 decimals.", { n: i + 1 }));
       const single = r.singleThreshold.trim() === "" ? null : parseAmount(r.singleThreshold);
       const agg = r.aggregateThreshold.trim() === "" ? null : parseAmount(r.aggregateThreshold);
-      if ((r.singleThreshold.trim() && single === null) || (r.aggregateThreshold.trim() && agg === null)) return act.setError(`Rate period ${i + 1}: thresholds must be amounts with at most 2 decimals.`);
-      if (!r.effectiveFrom) return act.setError(`Rate period ${i + 1}: effective-from date is required.`);
+      if ((r.singleThreshold.trim() && single === null) || (r.aggregateThreshold.trim() && agg === null)) return act.setError(tl("Rate period {n}: thresholds must be amounts with at most 2 decimals.", { n: i + 1 }));
+      if (!r.effectiveFrom) return act.setError(tl("Rate period {n}: effective-from date is required.", { n: i + 1 }));
       rates.push({ effectiveFrom: r.effectiveFrom, effectiveTo: r.effectiveTo || null, rateIndividual: ind, rateOther: oth, rateNoPan: nopan, singleThreshold: single, aggregateThreshold: agg });
     }
     void act.run(async () => {
@@ -225,14 +225,14 @@ function TdsTab() {
             <thead><tr><th>{tl("From")}</th><th>{tl("To")}</th><th className="num">{tl("Individual / HUF %")}</th><th className="num">{tl("Other %")}</th><th className="num">{tl("No PAN %")}</th><th className="num">{tl("Single bill threshold")}</th><th className="num">{tl("Yearly threshold")}</th><th /></tr></thead>
             <tbody>{edit.rates.map((r, i) => (
               <tr key={r.key}>
-                <td><input type="date" aria-label={`Period ${i + 1} from`} value={r.effectiveFrom} onChange={(e) => updRate(r.key, { effectiveFrom: e.target.value })} /></td>
-                <td><input type="date" aria-label={`Period ${i + 1} to`} value={r.effectiveTo} onChange={(e) => updRate(r.key, { effectiveTo: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} individual rate`} inputMode="decimal" value={r.rateIndividual} onChange={(e) => updRate(r.key, { rateIndividual: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} other rate`} inputMode="decimal" value={r.rateOther} onChange={(e) => updRate(r.key, { rateOther: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} no-PAN rate`} inputMode="decimal" value={r.rateNoPan} onChange={(e) => updRate(r.key, { rateNoPan: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} single threshold`} inputMode="decimal" value={r.singleThreshold} placeholder={tl("None")} onChange={(e) => updRate(r.key, { singleThreshold: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} yearly threshold`} inputMode="decimal" value={r.aggregateThreshold} placeholder={tl("None")} onChange={(e) => updRate(r.key, { aggregateThreshold: e.target.value })} /></td>
-                <td><button className="icon-btn" aria-label={`Remove period ${i + 1}`} disabled={edit.rates.length <= 1} onClick={() => setEdit({ ...edit, rates: edit.rates.filter((x) => x.key !== r.key) })}>✕</button></td>
+                <td><input type="date" aria-label={tl("Period {n} from", { n: i + 1 })} value={r.effectiveFrom} onChange={(e) => updRate(r.key, { effectiveFrom: e.target.value })} /></td>
+                <td><input type="date" aria-label={tl("Period {n} to", { n: i + 1 })} value={r.effectiveTo} onChange={(e) => updRate(r.key, { effectiveTo: e.target.value })} /></td>
+                <td className="amount"><input aria-label={tl("Period {n} individual rate", { n: i + 1 })} inputMode="decimal" value={r.rateIndividual} onChange={(e) => updRate(r.key, { rateIndividual: e.target.value })} /></td>
+                <td className="amount"><input aria-label={tl("Period {n} other rate", { n: i + 1 })} inputMode="decimal" value={r.rateOther} onChange={(e) => updRate(r.key, { rateOther: e.target.value })} /></td>
+                <td className="amount"><input aria-label={tl("Period {n} no-PAN rate", { n: i + 1 })} inputMode="decimal" value={r.rateNoPan} onChange={(e) => updRate(r.key, { rateNoPan: e.target.value })} /></td>
+                <td className="amount"><input aria-label={tl("Period {n} single threshold", { n: i + 1 })} inputMode="decimal" value={r.singleThreshold} placeholder={tl("None")} onChange={(e) => updRate(r.key, { singleThreshold: e.target.value })} /></td>
+                <td className="amount"><input aria-label={tl("Period {n} yearly threshold", { n: i + 1 })} inputMode="decimal" value={r.aggregateThreshold} placeholder={tl("None")} onChange={(e) => updRate(r.key, { aggregateThreshold: e.target.value })} /></td>
+                <td><button className="icon-btn" aria-label={tl("Remove period {n}", { n: i + 1 })} disabled={edit.rates.length <= 1} onClick={() => setEdit({ ...edit, rates: edit.rates.filter((x) => x.key !== r.key) })}>✕</button></td>
               </tr>
             ))}</tbody>
           </table></div>

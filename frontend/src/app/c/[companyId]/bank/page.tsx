@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useCompany } from "@/lib/company";
 import { date, money } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -28,7 +28,7 @@ export default function BankPage() {
                   <td><Link href={`${c.path}/bank/${a.id}`}>{a.code} · {a.name}</Link>{!a.isActive && <span className="muted small">{" "}{tl("· inactive")}</span>}</td>
                   <td className="num">{money(a.bookBalance)}</td>
                   <td className="num">{a.statementBalance === null ? "—" : money(a.statementBalance)}</td>
-                  <td>{a.statements === 0 ? <span className="muted">{tl("None imported")}</span> : `${a.statements} · ${date(a.statementsFrom!)} to ${date(a.statementsTo!)}`}</td>
+                  <td>{a.statements === 0 ? <span className="muted">{tl("None imported")}</span> : tl("{statements} · {statementsFrom} to {statementsTo}", { statements: a.statements, statementsFrom: date(a.statementsFrom!), statementsTo: date(a.statementsTo!) })}</td>
                   <td className="num">{a.unmatchedStatementLines}</td>
                   <td className="num">{a.unmatchedBookLines}</td>
                 </tr>

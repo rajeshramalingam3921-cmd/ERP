@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, newIdempotencyKey, qs } from "@/lib/api";
@@ -10,10 +10,12 @@ import type { Paged } from "@/lib/types";
 import { COUNT_STATUS, type CycleCount, type CycleCountDueList, type CycleCountPlan } from "@/lib/enterpriseP3Types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader, Pagination } from "@/components/ui";
 import { defaultWarehouseId, useWarehouses, WarehouseSelect } from "@/components/inventory";
+import { rich, useT } from "@/lib/i18n";
 
 const CLASS_TONE = { A: "bad", B: "warn", C: "neutral" } as const;
 
 export default function CycleCountsPage() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const { warehouses } = useWarehouses();
@@ -39,7 +41,7 @@ export default function CycleCountsPage() {
     if (!plan) return;
     await api<CycleCountPlan>(`${c.base}/cycle-counts/plans/${warehouseId}`, { method: "PUT",
       body: { daysA: Number(plan.daysA), daysB: Number(plan.daysB), daysC: Number(plan.daysC), isActive: true } });
-    setPlan(null); setNotice("Counting plan saved."); await due.reload();
+    setPlan(null); setNotice(tl("Counting plan saved.")); await due.reload();
   });
   const create = () => act.run(async () => {
     const sheet = await api<CycleCount>(`${c.base}/cycle-counts`, { method: "POST", headers: { "Idempotency-Key": newIdempotencyKey() },
@@ -55,49 +57,49 @@ export default function CycleCountsPage() {
       <div className="filters">
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} />
         <Field label="Count date"><input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
-        <Field label="Show"><select aria-label="Show" value={onlyDue ? "due" : "all"} onChange={(e) => setOnlyDue(e.target.value === "due")}>
-          <option value="due">Due items</option><option value="all">All items</option></select></Field>
+        <Field label="Show"><select aria-label={tl("Show")} value={onlyDue ? "due" : "all"} onChange={(e) => setOnlyDue(e.target.value === "due")}>
+          <option value="due">{tl("Due items")}</option><option value="all">{tl("All items")}</option></select></Field>
       </div>
       {p && <div className="card">
-        <div className="card-head"><h2>Counting plan · {p.warehouseCode}</h2>
-          {canAdjust && !plan && <Button onClick={() => setPlan({ daysA: String(p.daysA), daysB: String(p.daysB), daysC: String(p.daysC) })}>Change intervals</Button>}</div>
+        <div className="card-head"><h2>{tl("Counting plan ·")}{" "}{p.warehouseCode}</h2>
+          {canAdjust && !plan && <Button onClick={() => setPlan({ daysA: String(p.daysA), daysB: String(p.daysB), daysC: String(p.daysC) })}>{tl("Change intervals")}</Button>}</div>
         {plan ? <div className="filters">
-          {(["daysA", "daysB", "daysC"] as const).map((k) => <Field key={k} label={`Class ${k.slice(-1)} every (days)`}>
+          {(["daysA", "daysB", "daysC"] as const).map((k) => <Field key={k} label={tl("Class {abc} every (days)", { abc: k.slice(-1) })}>
             <input type="number" min={1} max={3650} value={plan[k]} onChange={(e) => setPlan({ ...plan, [k]: e.target.value })} /></Field>)}
-          <Button variant="primary" busy={act.busy} onClick={() => void savePlan()}>Save plan</Button><Button onClick={() => setPlan(null)}>Cancel</Button>
-        </div> : <p>Class A every <b>{p.daysA}</b> days · class B every <b>{p.daysB}</b> days · class C every <b>{p.daysC}</b> days{p.isDefault && <span className="muted"> (default — not saved yet)</span>}</p>}
-        <p className="small muted">{due.data?.method}{due.data && due.data.skippedTrackedItems > 0 && ` ${due.data.skippedTrackedItems} batch- or serial-tracked item(s) are not listed: count those with a stock adjustment, which records batches and serials.`}</p>
+          <Button variant="primary" busy={act.busy} onClick={() => void savePlan()}>{tl("Save plan")}</Button><Button onClick={() => setPlan(null)}>{tl("Cancel")}</Button>
+        </div> : <p>{rich(tl("Class A every {a} days · class B every {b} days · class C every {c} days"), { a: <b>{p.daysA}</b>, b: <b>{p.daysB}</b>, c: <b>{p.daysC}</b> })}{p.isDefault && <span className="muted">{" "}{tl("(default — not saved yet)")}</span>}</p>}
+        <p className="small muted">{due.data && tl(due.data.method)}{due.data && due.data.skippedTrackedItems > 0 && tl(" {skippedTrackedItems} batch- or serial-tracked item(s) are not listed: count those with a stock adjustment, which records batches and serials.", { skippedTrackedItems: due.data.skippedTrackedItems })}</p>
       </div>}
       <div className="card">
-        <div className="card-head"><h2>{onlyDue ? "Due for counting" : "Items in this warehouse"}</h2>
+        <div className="card-head"><h2>{onlyDue ? tl("Due for counting") : tl("Items in this warehouse")}</h2>
           {canAdjust && warehouseId && <span className="row gap-sm">
-            <label className="check"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /> Blind count (hide book quantity)</label>
+            <label className="check"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} />{" "}{tl("Blind count (hide book quantity)")}</label>
             <Button variant="primary" busy={act.busy} disabled={!picked.size && !rows.some((r) => r.isDue && !r.onOpenSheet)} onClick={() => void create()}>
-              {picked.size ? `Create count sheet (${picked.size} items)` : "Create count sheet for all due items"}</Button></span>}
+              {picked.size ? tl("Create count sheet ({size} items)", { size: picked.size }) : tl("Create count sheet for all due items")}</Button></span>}
         </div>
-        {due.loading && !due.data ? <Loading /> : !warehouseId ? <Empty title="Choose a warehouse." /> : rows.length === 0 ? <Empty title={onlyDue ? "Nothing is due for counting on this date." : "No stock items in this warehouse."} /> :
+        {due.loading && !due.data ? <Loading /> : !warehouseId ? <Empty title="Choose a warehouse." /> : rows.length === 0 ? <Empty title={onlyDue ? tl("Nothing is due for counting on this date.") : tl("No stock items in this warehouse.")} /> :
           <div className="table-wrap"><table>
-            <thead><tr>{canAdjust && <th />}<th>Item</th><th>Class</th><th className="num">Issued (12 months)</th><th className="num">On hand</th><th>Last counted</th><th>Next due</th><th /></tr></thead>
+            <thead><tr>{canAdjust && <th />}<th>{tl("Item")}</th><th>{tl("Class")}</th><th className="num">{tl("Issued (12 months)")}</th><th className="num">{tl("On hand")}</th><th>{tl("Last counted")}</th><th>{tl("Next due")}</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.itemId}>
-                {canAdjust && <td><input type="checkbox" aria-label={`Count ${r.itemCode}`} disabled={r.onOpenSheet} checked={picked.has(r.itemId)}
+                {canAdjust && <td><input type="checkbox" aria-label={tl("Count {itemCode}", { itemCode: r.itemCode })} disabled={r.onOpenSheet} checked={picked.has(r.itemId)}
                   onChange={(e) => { const s = new Set(picked); if (e.target.checked) s.add(r.itemId); else s.delete(r.itemId); setPicked(s); }} /></td>}
                 <td><span className="mono">{r.itemCode}</span> · {r.itemName}</td>
                 <td><Badge tone={CLASS_TONE[r.abcClass]}>{r.abcClass}</Badge></td>
                 <td className="num">{money(r.issueValue12M)}</td><td className="num">{qtyFmt(r.onHand)} {r.unit}</td>
-                <td>{r.lastCounted ? date(r.lastCounted) : <span className="muted">Never</span>}</td>
-                <td>{r.isDue ? <Badge tone="warn">Due {date(r.nextDue)}</Badge> : date(r.nextDue)}</td>
-                <td>{r.onOpenSheet && <Badge tone="info">On an open sheet</Badge>}</td>
+                <td>{r.lastCounted ? date(r.lastCounted) : <span className="muted">{tl("Never")}</span>}</td>
+                <td>{r.isDue ? <Badge tone="warn">{tl("Due")}{" "}{date(r.nextDue)}</Badge> : date(r.nextDue)}</td>
+                <td>{r.onOpenSheet && <Badge tone="info">{tl("On an open sheet")}</Badge>}</td>
               </tr>
             ))}</tbody>
           </table></div>}
       </div>
       <div className="card">
-        <div className="card-head"><h2>Count sheets</h2></div>
+        <div className="card-head"><h2>{tl("Count sheets")}</h2></div>
         <Alert>{sheets.error}</Alert>
         {sheets.loading && !sheets.data ? <Loading /> : !sheets.data?.items.length ? <Empty title="No count sheets yet." /> : <>
           <div className="table-wrap"><table>
-            <thead><tr><th>Date</th><th>Number</th><th>Warehouse</th><th>Status</th><th className="num">Counted</th><th className="num">Differences</th><th>Adjustment</th></tr></thead>
+            <thead><tr><th>{tl("Date")}</th><th>{tl("Number")}</th><th>{tl("Warehouse")}</th><th>{tl("Status")}</th><th className="num">{tl("Counted")}</th><th className="num">{tl("Differences")}</th><th>{tl("Adjustment")}</th></tr></thead>
             <tbody>{sheets.data.items.map((s) => (
               <tr key={s.id} className="clickable" onClick={() => router.push(`${c.path}/cycle-counts/${s.id}`)}>
                 <td>{date(s.countDate)}</td>

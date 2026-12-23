@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
@@ -31,8 +31,8 @@ export default function InternalOrderPage() {
       <PageHeader title={`${o.code} · ${o.name}`} subtitle={<><Badge tone={st.tone}>{st.label}</Badge> &nbsp;{tl(o.orderType)}{o.costCentreCode && <>{" "}{tl("· cost centre")}{" "}{o.costCentreCode}</>}</>}
         actions={can && <>
           {o.status !== "Closed" && <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>}
-          {o.status === "Created" && <Button variant="primary" busy={act.busy} onClick={() => void call("release", "Released — journals can now post to this order.")}>{tl("Release")}</Button>}
-          {o.status === "Released" && <Button busy={act.busy} onClick={() => void call("complete", "Technically complete — no new postings.")}>{tl("Technically complete")}</Button>}
+          {o.status === "Created" && <Button variant="primary" busy={act.busy} onClick={() => void call("release", tl("Released — journals can now post to this order."))}>{tl("Release")}</Button>}
+          {o.status === "Released" && <Button busy={act.busy} onClick={() => void call("complete", tl("Technically complete — no new postings."))}>{tl("Technically complete")}</Button>}
           {o.status === "TechnicallyComplete" && <>
             <Button busy={act.busy} onClick={() => void call("reopen", "Reopened.")}>{tl("Reopen")}</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void call("close", "Closed.")}>{tl("Close")}</Button>
@@ -45,7 +45,7 @@ export default function InternalOrderPage() {
         <div className="stat card"><div className="stat-label">{tl("Actual cost")}</div><div className="stat-value">{money(o.actualCost)}</div></div>
         <div className="stat card"><div className="stat-label">{tl("Revenue / recoveries")}</div><div className="stat-value">{money(o.actualRevenue)}</div></div>
         <div className="stat card"><div className="stat-label">{tl("Remaining")}</div><div className="stat-value">{money(o.remaining)}</div>
-          <div className="small muted">{o.utilisationPercent === null ? tl("No budget") : `${o.utilisationPercent.toFixed(1)}% used`}</div></div>
+          <div className="small muted">{o.utilisationPercent === null ? tl("No budget") : tl("{percent}% used", { percent: o.utilisationPercent.toFixed(1) })}</div></div>
       </div>
       {o.description && <p className="muted">{o.description}</p>}
       <div className="card">

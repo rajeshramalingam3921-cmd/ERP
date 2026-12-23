@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -31,16 +31,16 @@ export default function ProposalDetail() {
   const canCancel = live && c.has("payments.create") && (p.status !== "Approved" || c.has("payments.approve"));
   return (
     <>
-      <PageHeader title={p.number ?? tl("Payment proposal")} subtitle={<><StatusBadge status={p.status} /> &nbsp;{p.bills}{" "}{tl("bill(s) ·")}{" "}{money(p.total)}{" "}{tl("· pay on")}{" "}{date(p.paymentDate)}</>}
+      <PageHeader title={p.number ?? tl("Payment proposal")} subtitle={<><StatusBadge status={p.status} /> &nbsp;{tl("{bills} bill(s) · {total} · pay on {date}", { bills: p.bills, total: money(p.total), date: date(p.paymentDate) })}</>}
         actions={<>
           {p.status === "Draft" && c.has("payments.create") && <Button variant="primary" busy={act.busy}
-            onClick={() => void call("submit", undefined, (x) => (x.status === "Approved" ? "Approved; ready to pay." : "Submitted for approval."))}>{c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Approve")}</Button>}
+            onClick={() => void call("submit", undefined, (x) => (x.status === "Approved" ? tl("Approved; ready to pay.") : tl("Submitted for approval.")))}>{c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Approve")}</Button>}
           {p.status === "PendingApproval" && c.has("payments.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Approved; ready to pay.")}>{tl("Approve")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Approved; ready to pay."))}>{tl("Approve")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {p.status === "Approved" && c.has("payments.create") && <Button variant="primary" busy={act.busy}
-            onClick={() => void call("execute", undefined, (x) => `Paid: ${x.suppliers.length} supplier payment(s) posted.`)}>{tl("Execute payments")}</Button>}
+            onClick={() => void call("execute", undefined, (x) => tl("Paid: {length} supplier payment(s) posted.", { length: x.suppliers.length }))}>{tl("Execute payments")}</Button>}
           {canCancel && <Button variant="ghost" onClick={() => setDialog("cancel")}>{tl("Cancel proposal")}</Button>}
         </>} />
       <Alert kind="success">{notice}</Alert>
@@ -86,10 +86,10 @@ export default function ProposalDetail() {
         </table></div>
       </div>
       <ReasonModal title={tl("Reject proposal")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy}
-        onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+        onConfirm={(reason) => void call("reject", { reason }, () => tl("Returned to the maker as a draft."))} />
       <ReasonModal title={tl("Cancel proposal")} action="Cancel proposal" open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy}
         note={tl("The bills become free for another proposal. Nothing has been paid yet.")}
-        onConfirm={(reason) => void call("cancel", { reason }, () => "Proposal cancelled.")} />
+        onConfirm={(reason) => void call("cancel", { reason }, () => tl("Proposal cancelled."))} />
     </>
   );
 }

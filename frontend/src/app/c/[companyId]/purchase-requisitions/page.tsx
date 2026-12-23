@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { qs } from "@/lib/api";
@@ -8,10 +8,12 @@ import { date, money } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { Paged, Requisition } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader, Pagination, StatusBadge } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 const STATUSES = ["Draft", "PendingApproval", "Approved", "Rejected", "Closed", "Cancelled"];
 
 export default function RequisitionList() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const [status, setStatus] = useState("");
@@ -21,15 +23,15 @@ export default function RequisitionList() {
   return (
     <>
       <PageHeader title="Purchase requisitions" subtitle="Internal requests for goods and services."
-        actions={c.has("purchase.create") && <Button variant="primary" onClick={() => router.push(`${c.path}/purchase-requisitions/new`)}>New requisition</Button>} />
+        actions={c.has("purchase.create") && <Button variant="primary" onClick={() => router.push(`${c.path}/purchase-requisitions/new`)}>{tl("New requisition")}</Button>} />
       <div className="filters">
-        <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{STATUSES.map((s) => <option key={s} value={s}>{s.replace("PendingApproval", "Pending approval")}</option>)}</select></Field>
+        <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{tl("All")}</option>{STATUSES.map((s) => <option key={s} value={s}>{tl(s.replace("PendingApproval", "Pending approval"))}</option>)}</select></Field>
       </div>
       <Alert>{error}</Alert>
       <div className="card">
         {loading && !data ? <Loading /> : !data || data.items.length === 0 ? <Empty title="No requisitions found." /> : <>
           <div className="table-wrap"><table>
-            <thead><tr><th>Date</th><th>Number</th><th>Items</th><th>Required by</th><th>Status</th><th className="num">Est. value</th></tr></thead>
+            <thead><tr><th>{tl("Date")}</th><th>{tl("Number")}</th><th>{tl("Items")}</th><th>{tl("Required by")}</th><th>{tl("Status")}</th><th className="num">{tl("Est. value")}</th></tr></thead>
             <tbody>{data.items.map((r) => (
               <tr key={r.id} className="clickable" onClick={() => router.push(`${c.path}/purchase-requisitions/${r.id}`)}>
                 <td>{date(r.requisitionDate)}</td>

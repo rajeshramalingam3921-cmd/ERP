@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { money, qtyFmt, rupees } from "@/lib/format";
 import type { Kpi, OverviewPeriod } from "@/lib/overviewTypes";
@@ -62,6 +62,12 @@ function Change({ kpi }: { kpi: Kpi }) {
   return <span>{pct >= 0 ? "▲" : "▼"} {Math.abs(pct).toFixed(1)}{tl("% vs last month")}</span>;
 }
 
+/** A KPI note from the API. One note starts with a number ("3 item(s), now"), so the number is lifted out before translating. */
+function noteText(tl: (text: string, vars?: Record<string, string>) => string, note: string) {
+  const count = /^(\d+) item\(s\), now$/.exec(note)?.[1];
+  return count ? tl("{count} item(s), now", { count }) : tl(note);
+}
+
 export function KpiCard({ kpi, months, href }: { kpi: Kpi; months: string[]; href?: string }) {
   const tl = useT();
   const value = fmtKpi(kpi.unit, kpi.value);
@@ -71,7 +77,7 @@ export function KpiCard({ kpi, months, href }: { kpi: Kpi; months: string[]; hre
       <div className="stat-value">{href ? <Link href={href} style={{ color: "inherit" }}>{value}</Link> : value}</div>
       <div className="stat-sub"><Change kpi={kpi} /></div>
       <Sparkline kpi={kpi} months={months} />
-      {kpi.note && <div className="stat-sub muted small">{tl(kpi.note)}</div>}
+      {kpi.note && <div className="stat-sub muted small">{noteText(tl, kpi.note)}</div>}
     </div>
   );
 }
@@ -131,9 +137,10 @@ export function AgingTable({ a, link }: { a: { notDue: number; days1To30: number
 }
 
 export function QuickLinks({ base, links }: { base: string; links: { href: string; label: string; sub: string }[] }) {
+  const tl = useT();
   return (
     <div className="quick-links">
-      {links.map((l) => <Link key={l.href} href={`${base}/${l.href}`} className="card quick-link"><strong>{l.label}</strong><span className="muted small">{l.sub}</span></Link>)}
+      {links.map((l) => <Link key={l.href} href={`${base}/${l.href}`} className="card quick-link"><strong>{tl(l.label)}</strong><span className="muted small">{tl(l.sub)}</span></Link>)}
     </div>
   );
 }

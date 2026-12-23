@@ -41,9 +41,9 @@ export function TdsChallanForm({ existing, onSaved }: { existing?: TdsChallan; o
     setLoadError(null);
     api<TdsPendingRow[]>(`${c.base}/tds-challans/pending/${month}-01`)
       .then((rows) => { if (live) setFetched({ month, rows }); })
-      .catch((e) => { if (live) setLoadError(e instanceof Error ? e.message : "Could not load pending TDS."); });
+      .catch((e) => { if (live) setLoadError(e instanceof Error ? e.message : tl("Could not load pending TDS.")); });
     return () => { live = false; };
-  }, [c.base, month]);
+  }, [c.base, month, tl]);
   const pending = fetched?.month === month ? fetched.rows : null;
   const seededFor = useRef<string | null>(existing ? month : null);
   const act = useAction();
@@ -63,12 +63,12 @@ export function TdsChallanForm({ existing, onSaved }: { existing?: TdsChallan; o
   const total = sumPaise(parsed.map((x) => x.v ?? 0));
 
   const save = () => {
-    if (!paidFrom) return act.setError("Choose the bank account the tax was paid from.");
-    if (bsr && !/^\d{7}$/.test(bsr)) return act.setError("BSR code is 7 digits.");
-    if (serial && !/^\d{5}$/.test(serial)) return act.setError("Challan serial number is 5 digits.");
-    for (const { r, v } of parsed) if (v === null) return act.setError(`${r.code}: invalid amount.`);
+    if (!paidFrom) return act.setError(tl("Choose the bank account the tax was paid from."));
+    if (bsr && !/^\d{7}$/.test(bsr)) return act.setError(tl("BSR code is 7 digits."));
+    if (serial && !/^\d{5}$/.test(serial)) return act.setError(tl("Challan serial number is 5 digits."));
+    for (const { r, v } of parsed) if (v === null) return act.setError(tl("{code}: invalid amount.", { code: r.code }));
     const lines = parsed.filter((x) => (x.v ?? 0) > 0).map((x) => ({ tdsSectionId: x.r.tdsSectionId, amount: x.v }));
-    if (!lines.length) return act.setError("Enter the amount deposited for at least one section.");
+    if (!lines.length) return act.setError(tl("Enter the amount deposited for at least one section."));
     void act.run(async () => {
       const body = { branchId, challanDate, paidFromAccountId: paidFrom, periodMonth: `${month}-01`, bsrCode: bsr || null, challanSerial: serial || null, notes: notes || null, lines };
       const r = existing
@@ -101,7 +101,7 @@ export function TdsChallanForm({ existing, onSaved }: { existing?: TdsChallan; o
             <tbody>{parsed.map(({ r, v }) => (
               <tr key={r.tdsSectionId}><td><span className="mono">{r.code}</span> <span className="muted small">{r.name}</span></td>
                 <td className="num">{money(r.deducted)}</td><td className="num">{money(r.deposited)}</td><td className="num">{money(r.pending)}</td>
-                <td className="amount"><input aria-label={`Deposit ${r.code}`} inputMode="decimal" value={amounts[r.tdsSectionId] ?? ""} aria-invalid={v === null}
+                <td className="amount"><input aria-label={tl("Deposit {code}", { code: r.code })} inputMode="decimal" value={amounts[r.tdsSectionId] ?? ""} aria-invalid={v === null}
                   onChange={(e) => setAmounts({ ...amounts, [r.tdsSectionId]: e.target.value })} /></td></tr>
             ))}</tbody>
             <tfoot><tr><td colSpan={4}>{tl("Challan total")}</td><td className="num"><strong>{money(total)}</strong></td></tr></tfoot>

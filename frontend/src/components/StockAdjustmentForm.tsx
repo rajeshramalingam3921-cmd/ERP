@@ -9,6 +9,7 @@ import type { MaintenanceWorkOrder } from "@/lib/enterpriseP4Types";
 import { Alert, Button, Field } from "./ui";
 import { AccountSelect } from "./purchasing";
 import { defaultWarehouseId, ItemSelect, parseSerials, SerialPick, useItems, useWarehouses, WarehouseSelect } from "./inventory";
+import { useT } from "@/lib/i18n";
 
 type Kind = (typeof ADJUSTMENT_KINDS)[number];
 type Row = { key: number; itemId: string; quantity: string; unitCost: string; batchNo: string; expiryDate: string; serials: string; fromBlocked: boolean };
@@ -24,6 +25,7 @@ const HELP: Record<Kind, string> = {
 const NOT_OFFSET = new Set(["Inventory", "Receivable", "Payable", "GrniClearing", "TaxInput", "TaxOutput", "InputCgst", "InputSgst", "InputIgst", "OutputCgst", "OutputSgst", "OutputIgst", "RetainedEarnings"]);
 
 export function StockAdjustmentForm({ existing, onSaved, workOrderId }: { existing?: StockAdjustment; onSaved: (a: StockAdjustment) => void; workOrderId?: string }) {
+  const tl = useT();
   const c = useCompany();
   const { items } = useItems();
   const { warehouses } = useWarehouses();
@@ -51,19 +53,19 @@ export function StockAdjustmentForm({ existing, onSaved, workOrderId }: { existi
   const offsets = c.accounts.filter((a) => !a.isGroup && a.isActive && !NOT_OFFSET.has(a.subtype));
 
   const save = () => {
-    if (!wh) return act.setError("Choose a warehouse.");
-    if (!reason.trim()) return act.setError("A reason is required.");
+    if (!wh) return act.setError(tl("Choose a warehouse."));
+    if (!reason.trim()) return act.setError(tl("A reason is required."));
     for (const [i, r] of rows.entries()) {
       const p = parsed[i];
-      if (!p.item) return act.setError(`Line ${i + 1}: choose an item.`);
-      if (p.q === null || (kind !== "Count" && !p.q)) return act.setError(`Line ${i + 1}: ${kind === "Count" ? "counted quantity must be zero or more" : "quantity must be positive"} (max 3 decimals).`);
-      if (!p.item.allowsFraction && p.q !== Math.trunc(p.q)) return act.setError(`Line ${i + 1}: ${p.item.unitCode} takes whole numbers only.`);
-      if (inward && (p.cost === null || p.cost < 0)) return act.setError(`Line ${i + 1}: unit cost is required (max 4 decimals).`);
-      if (r.unitCost.trim() && p.cost === null) return act.setError(`Line ${i + 1}: unit cost must be a number (max 4 decimals).`);
-      if (inward && p.item.trackBatch && !r.batchNo.trim()) return act.setError(`Line ${i + 1}: ${p.item.code} is batch-tracked; enter the batch number.`);
-      if (inward && p.item.trackExpiry && !r.expiryDate) return act.setError(`Line ${i + 1}: ${p.item.code} needs an expiry date.`);
-      if (p.item.trackSerial && kind === "Count") return act.setError(`Line ${i + 1}: ${p.item.code} is serial-tracked; count it with receipts and issues that name the serials.`);
-      if (p.item.trackSerial && parseSerials(r.serials).length !== p.q) return act.setError(`Line ${i + 1}: ${p.item.code} is serial-tracked; enter exactly one serial per unit.`);
+      if (!p.item) return act.setError(tl("Line {n}: choose an item.", { n: i + 1 }));
+      if (p.q === null || (kind !== "Count" && !p.q)) return act.setError(kind === "Count" ? tl("Line {n}: counted quantity must be zero or more (max 3 decimals).", { n: i + 1 }) : tl("Line {n}: quantity must be positive (max 3 decimals).", { n: i + 1 }));
+      if (!p.item.allowsFraction && p.q !== Math.trunc(p.q)) return act.setError(tl("Line {n}: {unitCode} takes whole numbers only.", { n: i + 1, unitCode: p.item.unitCode }));
+      if (inward && (p.cost === null || p.cost < 0)) return act.setError(tl("Line {n}: unit cost is required (max 4 decimals).", { n: i + 1 }));
+      if (r.unitCost.trim() && p.cost === null) return act.setError(tl("Line {n}: unit cost must be a number (max 4 decimals).", { n: i + 1 }));
+      if (inward && p.item.trackBatch && !r.batchNo.trim()) return act.setError(tl("Line {n}: {code} is batch-tracked; enter the batch number.", { n: i + 1, code: p.item.code }));
+      if (inward && p.item.trackExpiry && !r.expiryDate) return act.setError(tl("Line {n}: {code} needs an expiry date.", { n: i + 1, code: p.item.code }));
+      if (p.item.trackSerial && kind === "Count") return act.setError(tl("Line {n}: {code} is serial-tracked; count it with receipts and issues that name the serials.", { n: i + 1, code: p.item.code }));
+      if (p.item.trackSerial && parseSerials(r.serials).length !== p.q) return act.setError(tl("Line {n}: {code} is serial-tracked; enter exactly one serial per unit.", { n: i + 1, code: p.item.code }));
     }
     void act.run(async () => {
       const body = { warehouseId: wh, kind, adjustmentDate: adjDate, offsetAccountId: (kind === "Receipt" || kind === "Issue") && offset ? offset : null,
@@ -82,53 +84,53 @@ export function StockAdjustmentForm({ existing, onSaved, workOrderId }: { existi
     <div className="stack">
       <Alert>{act.error}</Alert>
       <div className="card"><div className="card-body"><div className="form-grid">
-        <Field label="Adjustment type"><select aria-label="Adjustment type" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-          {ADJUSTMENT_KINDS.map((x) => <option key={x} value={x}>{ADJUSTMENT_KIND_LABEL[x]}</option>)}</select></Field>
+        <Field label="Adjustment type"><select aria-label={tl("Adjustment type")} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+          {ADJUSTMENT_KINDS.map((x) => <option key={x} value={x}>{tl(ADJUSTMENT_KIND_LABEL[x])}</option>)}</select></Field>
         <WarehouseSelect value={wh} onChange={setWarehouseId} warehouses={warehouses} />
         <Field label="Date"><input type="date" value={adjDate} onChange={(e) => setDate(e.target.value)} /></Field>
-        {(kind === "Receipt" || kind === "Issue") && <AccountSelect label={kind === "Receipt" ? "Credit ledger" : "Debit ledger"} ariaLabel="Offset ledger" value={offset} onChange={setOffset} accounts={offsets} />}
-        {(kind === "Receipt" || kind === "Issue") && (wos || woId) && <Field label="Maintenance work order" hint={kind === "Issue" ? "Spares issued to this order are costed on it." : "Spares returned from this order reduce its cost."}>
-          <select aria-label="Maintenance work order" value={woId} onChange={(e) => setWoId(e.target.value)}>
-            <option value="">None</option>
-            {woId && !openWos.some((w) => w.id === woId) && <option value={woId}>{existing?.maintenanceWorkOrderNumber ?? "Selected work order"}</option>}
+        {(kind === "Receipt" || kind === "Issue") && <AccountSelect label={kind === "Receipt" ? tl("Credit ledger") : tl("Debit ledger")} ariaLabel={tl("Offset ledger")} value={offset} onChange={setOffset} accounts={offsets} />}
+        {(kind === "Receipt" || kind === "Issue") && (wos || woId) && <Field label="Maintenance work order" hint={kind === "Issue" ? tl("Spares issued to this order are costed on it.") : tl("Spares returned from this order reduce its cost.")}>
+          <select aria-label={tl("Maintenance work order")} value={woId} onChange={(e) => setWoId(e.target.value)}>
+            <option value="">{tl("None")}</option>
+            {woId && !openWos.some((w) => w.id === woId) && <option value={woId}>{existing?.maintenanceWorkOrderNumber ?? tl("Selected work order")}</option>}
             {openWos.map((w) => <option key={w.id} value={w.id}>{w.number} · {w.equipmentCode} · {w.description.slice(0, 40)}</option>)}
           </select></Field>}
-        <Field label="Reason" wide><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Why this adjustment is needed" /></Field>
+        <Field label="Reason" wide><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={tl("Why this adjustment is needed")} /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
-        <p className="muted small">{HELP[kind]}{(kind === "Receipt" || kind === "Issue") && " Leave the ledger blank to use Inventory Adjustments."}</p>
+        <p className="muted small">{tl(HELP[kind])}{(kind === "Receipt" || kind === "Issue") && tl(" Leave the ledger blank to use Inventory Adjustments.")}</p>
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th>#</th><th style={{ minWidth: 220 }}>Item</th><th className="num">{kind === "Count" ? "Counted qty" : "Quantity"}</th>
-          {costed && <th className="num">{kind === "Count" ? "Unit cost (gains)" : "Unit cost"}</th>}<th>Batch</th>{(inward || kind === "Count") && <th>Expiry</th>}
-          {serialised && <th>Serial numbers</th>}{inward && <th className="num">Value</th>}{!inward && <th className="num">Book stock</th>}{kind === "Issue" && <th>From blocked</th>}<th /></tr></thead>
+        <thead><tr><th>#</th><th style={{ minWidth: 220 }}>{tl("Item")}</th><th className="num">{kind === "Count" ? tl("Counted qty") : tl("Quantity")}</th>
+          {costed && <th className="num">{kind === "Count" ? tl("Unit cost (gains)") : tl("Unit cost")}</th>}<th>{tl("Batch")}</th>{(inward || kind === "Count") && <th>{tl("Expiry")}</th>}
+          {serialised && <th>{tl("Serial numbers")}</th>}{inward && <th className="num">{tl("Value")}</th>}{!inward && <th className="num">{tl("Book stock")}</th>}{kind === "Issue" && <th>{tl("From blocked")}</th>}<th /></tr></thead>
         <tbody>{rows.map((r, i) => {
           const p = parsed[i];
           return (
             <tr key={r.key}>
               <td className="muted">{i + 1}</td>
-              <td><ItemSelect ariaLabel={`Line ${i + 1} item`} value={r.itemId} items={stockItems} onChange={(it) => upd(r.key, { itemId: it?.id ?? "", unitCost: r.unitCost || (inward && it?.purchaseRate ? String(it.purchaseRate) : "") })} /></td>
-              <td className="amount"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && p.q === null} onChange={(e) => upd(r.key, { quantity: e.target.value })} />
+              <td><ItemSelect ariaLabel={tl("Line {n} item", { n: i + 1 })} value={r.itemId} items={stockItems} onChange={(it) => upd(r.key, { itemId: it?.id ?? "", unitCost: r.unitCost || (inward && it?.purchaseRate ? String(it.purchaseRate) : "") })} /></td>
+              <td className="amount"><input aria-label={tl("Line {n} quantity", { n: i + 1 })} inputMode="decimal" value={r.quantity} aria-invalid={r.quantity !== "" && p.q === null} onChange={(e) => upd(r.key, { quantity: e.target.value })} />
                 {p.item && <span className="muted small"> {p.item.unitCode}</span>}</td>
-              {costed && <td className="amount"><input aria-label={`Line ${i + 1} unit cost`} inputMode="decimal" value={r.unitCost} placeholder={kind === "Count" ? "average" : ""} onChange={(e) => upd(r.key, { unitCost: e.target.value })} /></td>}
-              <td style={{ width: 120 }}><input aria-label={`Line ${i + 1} batch`} value={r.batchNo} disabled={!p.item?.trackBatch} placeholder={p.item?.trackBatch && !inward ? "FEFO" : ""} onChange={(e) => upd(r.key, { batchNo: e.target.value })} maxLength={40} /></td>
-              {(inward || kind === "Count") && <td style={{ width: 150 }}><input type="date" aria-label={`Line ${i + 1} expiry`} value={r.expiryDate} disabled={!p.item?.trackExpiry} onChange={(e) => upd(r.key, { expiryDate: e.target.value })} /></td>}
-              {serialised && <td>{p.item?.trackSerial && <SerialPick itemId={r.itemId} warehouseId={inward ? null : wh} ariaLabel={`Line ${i + 1} serials`} value={r.serials}
+              {costed && <td className="amount"><input aria-label={tl("Line {n} unit cost", { n: i + 1 })} inputMode="decimal" value={r.unitCost} placeholder={kind === "Count" ? tl("average") : ""} onChange={(e) => upd(r.key, { unitCost: e.target.value })} /></td>}
+              <td style={{ width: 120 }}><input aria-label={tl("Line {n} batch", { n: i + 1 })} value={r.batchNo} disabled={!p.item?.trackBatch} placeholder={p.item?.trackBatch && !inward ? tl("FEFO") : ""} onChange={(e) => upd(r.key, { batchNo: e.target.value })} maxLength={40} /></td>
+              {(inward || kind === "Count") && <td style={{ width: 150 }}><input type="date" aria-label={tl("Line {n} expiry", { n: i + 1 })} value={r.expiryDate} disabled={!p.item?.trackExpiry} onChange={(e) => upd(r.key, { expiryDate: e.target.value })} /></td>}
+              {serialised && <td>{p.item?.trackSerial && <SerialPick itemId={r.itemId} warehouseId={inward ? null : wh} ariaLabel={tl("Line {n} serials", { n: i + 1 })} value={r.serials}
                 onChange={(v) => upd(r.key, { serials: v })} needed={p.q} />}</td>}
               {inward && <td className="num">{p.q && p.cost ? money(lineAmount(p.q, p.cost)) : ""}</td>}
-              {!inward && <td className="num muted">{p.item ? `${qtyFmt(p.item.onHand)} (all warehouses)${p.item.blockedQuantity ? `, ${qtyFmt(p.item.blockedQuantity)} blocked` : ""}` : ""}</td>}
-              {kind === "Issue" && <td><input type="checkbox" aria-label={`Line ${i + 1} from blocked stock`} title="Write off quality-rejected (blocked) stock" checked={r.fromBlocked}
+              {!inward && <td className="num muted">{!p.item ? "" : p.item.blockedQuantity ? tl("{quantity} (all warehouses), {blocked} blocked", { quantity: qtyFmt(p.item.onHand), blocked: qtyFmt(p.item.blockedQuantity) }) : tl("{quantity} (all warehouses)", { quantity: qtyFmt(p.item.onHand) })}</td>}
+              {kind === "Issue" && <td><input type="checkbox" aria-label={tl("Line {n} from blocked stock", { n: i + 1 })} title={tl("Write off quality-rejected (blocked) stock")} checked={r.fromBlocked}
                 onChange={(e) => upd(r.key, { fromBlocked: e.target.checked })} /></td>}
-              <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
+              <td><button className="icon-btn" aria-label={tl("Remove line {n}", { n: i + 1 })} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
             </tr>
           );
         })}</tbody>
-        {inward && <tfoot><tr><td colSpan={serialised ? 7 : 6}>Total value</td><td className="num"><strong>{money(value)}</strong></td><td /></tr></tfoot>}
+        {inward && <tfoot><tr><td colSpan={serialised ? 7 : 6}>{tl("Total value")}</td><td className="num"><strong>{money(value)}</strong></td><td /></tr></tfoot>}
       </table></div>
-        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank()])}>+ Add line</Button></div>
+        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setRows([...rows, blank()])}>{tl("+ Add line")}</Button></div>
       </div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
-        <span className="muted small">Stock and the ledger change only when the adjustment is posted{c.company.requireStockAdjustmentApproval ? " (after approval)" : ""}.</span></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button>
+        <span className="muted small">{tl("Stock and the ledger change only when the adjustment is posted")}{c.company.requireStockAdjustmentApproval ? tl(" (after approval)") : ""}.</span></div>
     </div>
   );
 }
