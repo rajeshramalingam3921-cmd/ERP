@@ -892,6 +892,11 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   existing 8 warnings. The pages of the four areas, detail pages included, were opened in Tamil for 10 test companies (407 page views, no page
   error) and the English left on them was read through: company data, month names, and server messages and texts with values. Eight pages were
   also opened in Arabic: no page error and no sideways overflow. No API, database or permission change.
+- **An action could bring back the previous tab's list (fixed)**: found from a browser test that failed once in CI. When a tab or filter was
+  changed while a save was still running, the end of the save loaded the list of the tab that had been open before, so for example a reopened task was
+  missing under "Open" until the page was refreshed. Only the screen was wrong, not the data. Cause: `reload` of the shared `useApi` hook
+  (`frontend/src/lib/hooks.ts`) kept the address it was created with; it now reloads what is on screen. E2E `my-tasks.spec.ts` changes the
+  tab during a slow save: it fails with the old hook and passes with the new one.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
