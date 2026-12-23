@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { money, moneyCompact } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 type Point = { month: string; income: number; expenses: number };
 const COLORS = ["var(--series-1)", "var(--series-2)"] as const;
@@ -15,7 +16,10 @@ function niceMax(v: number) {
 /** Grouped bars: two series per month (income vs expenses by default). Hover or focus a month for exact values; table view for accessibility. */
 export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net", title = "Monthly income and expenses" }:
   { data: Point[]; labels?: [string, string]; net?: string | null; title?: string }) {
-  const SERIES = [{ key: "income", label: labels[0], color: COLORS[0] }, { key: "expenses", label: labels[1], color: COLORS[1] }] as const;
+  const tl = useT();
+  const names = [tl(labels[0]), tl(labels[1])];
+  const netName = net && tl(net);
+  const SERIES = [{ key: "income", label: names[0], color: COLORS[0] }, { key: "expenses", label: names[1], color: COLORS[1] }] as const;
   const [hover, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
   const W = 720, H = 240, L = 56, R = 8, T = 10, B = 26;
@@ -44,18 +48,18 @@ export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net",
           {SERIES.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}
         </div>
         <div className="spacer" />
-        <button className="btn btn-ghost" onClick={() => setAsTable(!asTable)} aria-pressed={asTable}>{asTable ? "Show chart" : "Show table"}</button>
+        <button className="btn btn-ghost" onClick={() => setAsTable(!asTable)} aria-pressed={asTable}>{asTable ? tl("Show chart") : tl("Show table")}</button>
       </div>
       {asTable ? (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Month</th><th className="num">{labels[0]}</th><th className="num">{labels[1]}</th>{net && <th className="num">{net}</th>}</tr></thead>
+            <thead><tr><th>{tl("Month")}</th><th className="num">{names[0]}</th><th className="num">{names[1]}</th>{net && <th className="num">{netName}</th>}</tr></thead>
             <tbody>{data.map((d) => <tr key={d.month}><td>{d.month}</td><td className="num">{money(d.income)}</td><td className="num">{money(d.expenses)}</td>{net && <td className="num">{money(d.income - d.expenses)}</td>}</tr>)}</tbody>
           </table>
         </div>
       ) : (
         <div style={{ position: "relative" }}>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={title} style={{ display: "block", overflow: "visible" }}
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={tl(title)} style={{ display: "block", overflow: "visible" }}
             onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
@@ -67,7 +71,7 @@ export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net",
               const cx = L + band * i + band / 2;
               const x1 = cx - barW - 1, x2 = cx + 1; // 2px gap between the pair
               return (
-                <g key={d.month} tabIndex={0} role="listitem" aria-label={`${d.month}: ${labels[0]} ${money(d.income)}, ${labels[1]} ${money(d.expenses)}`}
+                <g key={d.month} tabIndex={0} role="listitem" aria-label={`${d.month}: ${names[0]} ${money(d.income)}, ${names[1]} ${money(d.expenses)}`}
                   onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} style={{ outline: "none" }}>
                   <rect x={L + band * i} y={T} width={band} height={H - T - B} fill={hover === i ? "var(--surface-2)" : "transparent"} />
                   {bar(x1, d.income) && <path d={bar(x1, d.income)!} fill={SERIES[0].color} />}
@@ -82,7 +86,7 @@ export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net",
             <div className="chart-tip" style={{ left: `${((L + band * hover + band / 2) / W) * 100}%`, top: 0, transform: hover > data.length / 2 ? "translateX(-105%)" : "translateX(5%)" }}>
               <strong>{data[hover].month}</strong>
               {SERIES.map((s) => <div key={s.key} className="row gap-sm"><i style={{ width: 10, height: 10, borderRadius: 2, background: s.color, display: "inline-block" }} />{s.label}<span className="spacer" /><span className="num">₹{money(data[hover][s.key])}</span></div>)}
-              {net && <div className="row gap-sm muted">{net}<span className="spacer" /><span className="num">₹{money(data[hover].income - data[hover].expenses)}</span></div>}
+              {net && <div className="row gap-sm muted">{netName}<span className="spacer" /><span className="num">₹{money(data[hover].income - data[hover].expenses)}</span></div>}
             </div>
           )}
         </div>

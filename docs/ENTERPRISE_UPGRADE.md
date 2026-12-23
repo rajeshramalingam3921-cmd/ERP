@@ -794,7 +794,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   breadcrumbs, sign-in and two-step pages, the module launcher, command palette, notification bell, status badges, and the shared screen
   parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
 - **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
-  in **English** until it is translated module by module (listed as planned: "Translation of all page text"). Messages from the server
+  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance is done, see phase L2
+  below). Messages from the server
   (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
   language — only words on screen change.
 - **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a
@@ -814,6 +815,28 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   with nothing spilling off the screen; back to the company default).
 - Verified locally on 2026-12-21: full backend suite 481/481; full Playwright 82 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at
   its existing 8 warnings (none new).
+
+### Screen languages, phase L2: Finance pages (built 2026-12-23)
+- **What is translated now**: the Finance pages' own text in the 13 languages — table headings, help sentences, form fields, drop-downs,
+  dialogs, status and type names, chart legends, and the fixed texts the API sends with its figures (dashboard labels, ratio formulas,
+  GSTR-3B lines). 2,006 texts per language in total. Covers general ledger, receivables, payables, bank, assets, tax, controlling, budgets,
+  period close and their reports.
+- **What stays in English on these pages**: notices and validation messages built in the page (for example "Imported 3 lines …"), error
+  messages from the server, server texts that contain counts, month names and dates, account sub-type codes on the chart of accounts
+  (GoodsInTransit, TdsPayable …), exported files (CSV, Excel, PDF), and the company's own data (account, branch and party names). The other modules' page text is still English.
+- **Quality**: machine-assisted, as in L1. Finance, GST and TDS wording should be checked by a native speaker who knows accounting before
+  anyone relies on it. The translated texts are screen labels, not statutory wording.
+- **How it works**: `frontend/scripts/i18n-wrap.mjs` wraps the visible text of a page in `tl("…")`; `scripts/i18n-scope.json` lists the
+  files covered, the label maps (`_labels`) and the fixed API texts (`_server`, with the C# file each comes from — if that wording changes,
+  the page shows English until the list and catalogues are updated); `npm run i18n:extract` rebuilds `_keys.json`.
+- **Drop-downs keep their English value**: an `<option>` without `value` submits its text, so a translated one would have sent, for example,
+  Tamil text to the API. The script now adds the value, and an E2E check refuses a translated option without one.
+- **Also fixed**: in right-to-left pages amounts keep the minus sign on the left (`-900.00`, not `900.00-`); the financial-year label no
+  longer covers the company picker when the words are longer; date ranges are one sentence, so the word order is right in every language.
+- **Tests**: E2E `i18n.spec.ts` (every catalogue complete with matching `{placeholders}`; option values; Tamil journals page; top bar). All 54
+  Finance pages without a document number were opened in Tamil and listed for leftover English: only company data, account sub-type codes and one month label remained.
+- Verified locally on 2026-12-23: full backend suite 481/481; full Playwright 83 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at its
+  existing 8 warnings (none new). No API, database or permission change.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

@@ -5,11 +5,13 @@ import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { money } from "@/lib/format";
 import type { StatementLine } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
 /** A statement section (e.g. Income, Assets) grouped by parent group, each line drilling into the ledger. */
 export function StatementSection({ title, lines, total, extra, from, to, branchId }: {
   title: string; lines: StatementLine[]; total: number; extra?: { label: string; amount: number }[]; from: string; to: string; branchId: string;
 }) {
+  const tl = useT();
   const c = useCompany();
   const groups = [...new Set(lines.map((l) => l.groupName ?? ""))];
   return (
@@ -28,10 +30,10 @@ export function StatementSection({ title, lines, total, extra, from, to, branchI
             ))}
           </Fragment>
         ))}
-        {extra?.map((e) => <tr key={e.label}><td /><td>{e.label}</td><td className="num">{money(e.amount)}</td></tr>)}
-        {lines.length === 0 && !extra?.length && <tr><td colSpan={3} className="muted">Nothing posted.</td></tr>}
+        {extra?.map((e) => <tr key={e.label}><td /><td>{tl(e.label)}</td><td className="num">{money(e.amount)}</td></tr>)}
+        {lines.length === 0 && !extra?.length && <tr><td colSpan={3} className="muted">{tl("Nothing posted.")}</td></tr>}
       </tbody>
-      <tfoot><tr><td colSpan={2}>Total {title.toLowerCase()}</td><td className="num">{money(total)}</td></tr></tfoot></table>
+      <tfoot><tr><td colSpan={2}>{tl("Total")}{" "}{title.toLowerCase()}</td><td className="num">{money(total)}</td></tr></tfoot></table>
     </div>
   );
 }

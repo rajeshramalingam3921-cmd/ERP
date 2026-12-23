@@ -9,8 +9,10 @@ import { PAYMENT_MODES, type CustomerReceipt, type Paged, type SalesInvoice } fr
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 import { BranchSelect, defaultBranchId } from "@/components/purchasing";
 import { CustomerSelect, useCustomers } from "@/components/sales";
+import { useT } from "@/lib/i18n";
 
 function NewReceipt() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const sp = useSearchParams();
@@ -71,7 +73,7 @@ function NewReceipt() {
         <Field label="Deposited to">
           <select value={depositTo} onChange={(e) => setDepositTo(e.target.value)}>{banks.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select>
         </Field>
-        <Field label="Mode"><select value={mode} onChange={(e) => setMode(e.target.value)}>{PAYMENT_MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}</select></Field>
+        <Field label="Mode"><select value={mode} onChange={(e) => setMode(e.target.value)}>{PAYMENT_MODES.map((m) => <option key={m} value={m}>{tl(MODE_LABEL[m])}</option>)}</select></Field>
         <Field label="Reference" hint="UTR, cheque number…"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} /></Field>
         <Field label="Amount received" hint="Leave blank to receive the allocated total less TDS."><input inputMode="decimal" value={amount} placeholder={allocated ? money(allocated) : ""} aria-invalid={amount !== "" && parseAmount(amount) === null} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field label="TDS deducted by customer" hint="Settles the invoice along with the cash; booked to TDS receivable."><input inputMode="decimal" value={tdsAmount} aria-invalid={parseAmount(tdsAmount) === null} onChange={(e) => setTdsAmount(e.target.value)} /></Field>
@@ -79,28 +81,28 @@ function NewReceipt() {
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div></div></div>
       {customerId && <div className="card">
-        <div className="card-head"><h2>Apply to open invoices</h2></div>
-        {loading ? <Loading /> : open.length === 0 ? <div className="card-body muted">No unpaid posted invoices for this customer.</div> : (
+        <div className="card-head"><h2>{tl("Apply to open invoices")}</h2></div>
+        {loading ? <Loading /> : open.length === 0 ? <div className="card-body muted">{tl("No unpaid posted invoices for this customer.")}</div> : (
           <div className="table-wrap"><table className="lines-table">
-            <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th className="num">Total</th><th className="num">Outstanding</th><th className="num" style={{ width: 160 }}>Apply</th></tr></thead>
+            <thead><tr><th>{tl("Invoice")}</th><th>{tl("Date")}</th><th>{tl("Due")}</th><th className="num">{tl("Total")}</th><th className="num">{tl("Outstanding")}</th><th className="num" style={{ width: 160 }}>{tl("Apply")}</th></tr></thead>
             <tbody>{allocParsed.map(({ i, v }) => (
               <tr key={i.id}>
                 <td className="mono">{i.number}</td><td>{date(i.invoiceDate)}</td><td>{date(i.dueDate)}</td>
                 <td className="num">{money(i.totalAmount)}</td><td className="num">{money(i.outstanding)}</td>
                 <td className="amount"><div className="row gap-sm">
                   <input aria-label={`Apply to ${i.number}`} inputMode="decimal" value={allocOf(i)} aria-invalid={v === null || (v ?? 0) > i.outstanding} onChange={(e) => setAlloc({ ...alloc, [i.id]: e.target.value })} />
-                  <button className="icon-btn" title="Apply in full" aria-label={`Apply ${i.number} in full`} onClick={() => setAlloc({ ...alloc, [i.id]: String(i.outstanding) })}>⤓</button>
+                  <button className="icon-btn" title={tl("Apply in full")} aria-label={`Apply ${i.number} in full`} onClick={() => setAlloc({ ...alloc, [i.id]: String(i.outstanding) })}>⤓</button>
                 </div></td>
               </tr>
             ))}</tbody>
-            <tfoot><tr><td colSpan={5}>Applied</td><td className="num">{money(allocated)}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={5}>{tl("Applied")}</td><td className="num">{money(allocated)}</td></tr></tfoot>
           </table></div>
         )}
       </div>}
       <div className="row gap-sm">
-        <Button variant="primary" busy={act.busy} onClick={() => save(true)}>Save &amp; post</Button>
-        <Button busy={act.busy} onClick={() => save(false)}>Save draft</Button>
-        {amt !== null && amt > allocated && <span className="muted small">{money(sumPaise([amt, -allocated]))} will be held as an advance.</span>}
+        <Button variant="primary" busy={act.busy} onClick={() => save(true)}>{tl("Save & post")}</Button>
+        <Button busy={act.busy} onClick={() => save(false)}>{tl("Save draft")}</Button>
+        {amt !== null && amt > allocated && <span className="muted small">{money(sumPaise([amt, -allocated]))}{" "}{tl("will be held as an advance.")}</span>}
       </div>
     </>
   );

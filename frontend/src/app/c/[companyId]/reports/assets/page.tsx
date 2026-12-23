@@ -2,15 +2,17 @@
 import { useMemo, useState } from "react";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, fyRange, money, todayIso } from "@/lib/format";
+import { STATUS_LABEL, date, fyRange, money, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { AssetCategory, AssetMovement, AssetRegister, MovementRow, TaxDepreciation } from "@/lib/hrTypes";
 import { Alert, Empty, Field, Loading, PageHeader, Tabs } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 type Tab = "register" | "movement" | "tax";
 
 export default function AssetReports() {
+  const tl = useT();
   const c = useCompany();
   const [tab, setTab] = useState<Tab>("register");
   const fy = useMemo(() => fyRange(c.company.financialYearStartMonth), [c.company.financialYearStartMonth]);
@@ -23,7 +25,7 @@ export default function AssetReports() {
   const tabs: { id: Tab; label: string }[] = [{ id: "register", label: "Asset register" }, { id: "movement", label: "Depreciation & movement" }];
   if (c.membership.allBranches) tabs.push({ id: "tax", label: "Tax depreciation" });
   const category = (
-    <Field label="Category"><select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">All categories</option>
+    <Field label="Category"><select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">{tl("All categories")}</option>
       {(cats ?? []).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></Field>
   );
   return (
@@ -53,6 +55,7 @@ export default function AssetReports() {
 }
 
 function Register({ path }: { path: string }) {
+  const tl = useT();
   const c = useCompany();
   const { data, error, loading } = useApi<AssetRegister>(path);
   return (
@@ -60,15 +63,15 @@ function Register({ path }: { path: string }) {
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : !data || data.rows.length === 0 ? <Empty title="No capitalised assets at this date." /> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Code</th><th>Asset</th><th>Category</th><th>Branch</th><th>Location / custodian</th><th>In use from</th><th className="num">Cost</th>
-            <th className="num">Depreciation</th><th className="num">Impairment</th><th className="num">Net book value</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tl("Code")}</th><th>{tl("Asset")}</th><th>{tl("Category")}</th><th>{tl("Branch")}</th><th>{tl("Location / custodian")}</th><th>{tl("In use from")}</th><th className="num">{tl("Cost")}</th>
+            <th className="num">{tl("Depreciation")}</th><th className="num">{tl("Impairment")}</th><th className="num">{tl("Net book value")}</th><th>{tl("Status")}</th></tr></thead>
           <tbody>{data.rows.map((r) => (
             <tr key={r.assetId}><td className="mono">{r.code}</td><td>{r.name}</td><td>{r.categoryCode}</td><td>{c.branches.find((b) => b.id === r.branchId)?.name}</td>
               <td>{r.location}{r.custodianName && <div className="muted small">{r.custodianName}</div>}</td><td>{date(r.capitalisationDate)}</td>
               <td className="num">{money(r.cost)}</td><td className="num">{money(r.accumulatedDepreciation)}</td><td className="num">{money(r.impairment)}</td>
-              <td className="num">{money(r.netBookValue)}</td><td>{r.status}</td></tr>
+              <td className="num">{money(r.netBookValue)}</td><td>{tl(STATUS_LABEL[r.status] ?? r.status)}</td></tr>
           ))}</tbody>
-          <tfoot><tr><td colSpan={6}>Total</td><td className="num">{money(data.cost)}</td><td className="num">{money(data.accumulatedDepreciation)}</td>
+          <tfoot><tr><td colSpan={6}>{tl("Total")}</td><td className="num">{money(data.cost)}</td><td className="num">{money(data.accumulatedDepreciation)}</td>
             <td className="num">{money(data.impairment)}</td><td className="num"><strong>{money(data.netBookValue)}</strong></td><td /></tr></tfoot>
         </table></div>
       )}
@@ -77,10 +80,11 @@ function Register({ path }: { path: string }) {
 }
 
 function Movement({ path }: { path: string }) {
+  const tl = useT();
   const { data, error, loading } = useApi<AssetMovement>(path);
   const row = (r: MovementRow, total = false) => (
     <tr key={r.assetId}>
-      <td>{total ? <strong>Total</strong> : <>{r.code} · {r.name}<div className="muted small">{r.categoryCode}</div></>}</td>
+      <td>{total ? <strong>{tl("Total")}</strong> : <>{r.code} · {r.name}<div className="muted small">{r.categoryCode}</div></>}</td>
       <td className="num">{money(r.openingCost)}</td><td className="num">{money(r.additions)}</td><td className="num">{money(r.disposalCost)}</td><td className="num">{money(r.closingCost)}</td>
       <td className="num">{money(r.openingAccumulated)}</td><td className="num">{money(r.broughtIn)}</td><td className="num">{money(r.depreciation)}</td><td className="num">{money(r.impairment)}</td>
       <td className="num">{money(r.disposalAccumulated)}</td><td className="num">{money(r.closingAccumulated)}</td><td className="num">{money(r.closingNbv)}</td>
@@ -92,9 +96,9 @@ function Movement({ path }: { path: string }) {
       {loading && !data ? <Loading /> : !data || data.rows.length === 0 ? <Empty title="No asset movement in this period." /> : (
         <div className="table-wrap"><table>
           <thead>
-            <tr><th rowSpan={2}>Asset</th><th colSpan={4} className="num">Cost</th><th colSpan={6} className="num">Accumulated depreciation and impairment</th><th rowSpan={2} className="num">Closing book value</th></tr>
-            <tr><th className="num">Opening</th><th className="num">Additions</th><th className="num">Disposals</th><th className="num">Closing</th>
-              <th className="num">Opening</th><th className="num">Brought in</th><th className="num">Charge</th><th className="num">Impairment</th><th className="num">On disposals</th><th className="num">Closing</th></tr>
+            <tr><th rowSpan={2}>{tl("Asset")}</th><th colSpan={4} className="num">{tl("Cost")}</th><th colSpan={6} className="num">{tl("Accumulated depreciation and impairment")}</th><th rowSpan={2} className="num">{tl("Closing book value")}</th></tr>
+            <tr><th className="num">{tl("Opening")}</th><th className="num">{tl("Additions")}</th><th className="num">{tl("Disposals")}</th><th className="num">{tl("Closing")}</th>
+              <th className="num">{tl("Opening")}</th><th className="num">{tl("Brought in")}</th><th className="num">{tl("Charge")}</th><th className="num">{tl("Impairment")}</th><th className="num">{tl("On disposals")}</th><th className="num">{tl("Closing")}</th></tr>
           </thead>
           <tbody>{data.rows.map((r) => row(r))}</tbody>
           <tfoot>{row(data.totals, true)}</tfoot>
@@ -105,22 +109,23 @@ function Movement({ path }: { path: string }) {
 }
 
 function Tax({ path }: { path: string }) {
+  const tl = useT();
   const { data, error, loading } = useApi<TaxDepreciation>(path);
   return (
     <>
-      <Alert kind="info">Calculated from the rates, thresholds and opening values entered on each category. Have it checked before using it for a return.</Alert>
+      <Alert kind="info">{tl("Calculated from the rates, thresholds and opening values entered on each category. Have it checked before using it for a return.")}</Alert>
       <div className="card">
         <Alert>{error}</Alert>
         {loading && !data ? <Loading /> : !data || data.rows.length === 0 ? <Empty title="No categories with tax activity." /> : (
           <div className="table-wrap"><table>
-            <thead><tr><th>Block</th><th className="num">Rate</th><th className="num">Opening WDV</th><th className="num">Additions</th><th className="num">of which at half rate</th>
-              <th className="num">Sale proceeds</th><th className="num">Base</th><th className="num">Depreciation</th><th className="num">Closing WDV</th></tr></thead>
+            <thead><tr><th>{tl("Block")}</th><th className="num">{tl("Rate")}</th><th className="num">{tl("Opening WDV")}</th><th className="num">{tl("Additions")}</th><th className="num">{tl("of which at half rate")}</th>
+              <th className="num">{tl("Sale proceeds")}</th><th className="num">{tl("Base")}</th><th className="num">{tl("Depreciation")}</th><th className="num">{tl("Closing WDV")}</th></tr></thead>
             <tbody>{data.rows.map((r) => (
               <tr key={r.categoryId}><td>{r.code} · {r.name}{r.note && <div className="muted small">{r.note}</div>}</td><td className="num">{r.rate === null ? "—" : `${r.rate}%`}</td>
                 <td className="num">{money(r.opening)}</td><td className="num">{money(r.additions)}</td><td className="num">{money(r.additionsHalfRate)}</td><td className="num">{money(r.deletions)}</td>
                 <td className="num">{money(r.base)}</td><td className="num">{money(r.depreciation)}</td><td className="num">{money(r.closing)}</td></tr>
             ))}</tbody>
-            <tfoot><tr><td colSpan={7}>Total for {date(data.yearStart)} – {date(data.yearEnd)}</td><td className="num"><strong>{money(data.depreciation)}</strong></td><td /></tr></tfoot>
+            <tfoot><tr><td colSpan={7}>{tl("Total for")}{" "}{date(data.yearStart)} – {date(data.yearEnd)}</td><td className="num"><strong>{money(data.depreciation)}</strong></td><td /></tr></tfoot>
           </table></div>
         )}
       </div>

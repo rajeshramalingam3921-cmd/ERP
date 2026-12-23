@@ -7,6 +7,7 @@ import { todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { Account, Paged, Supplier } from "@/lib/types";
 import { Button, Field, Modal } from "./ui";
+import { useT } from "@/lib/i18n";
 
 /** Active suppliers for pickers (first 200 by name). */
 export function useSuppliers(includeInactive = false) {
@@ -16,11 +17,12 @@ export function useSuppliers(includeInactive = false) {
 }
 
 export function SupplierSelect({ value, onChange, suppliers, label = "Supplier", disabled }: { value: string; onChange: (id: string) => void; suppliers: Supplier[]; label?: string; disabled?: boolean }) {
+  const tl = useT();
   return (
     <Field label={label}>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
-        <option value="">Select supplier…</option>
-        {suppliers.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}{s.stateCode ? ` (state ${s.stateCode})` : ""}</option>)}
+      <select aria-label={tl(label)} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+        <option value="">{tl("Select supplier…")}</option>
+        {suppliers.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}{s.stateCode ? ` (${tl("state {code}", { code: s.stateCode })})` : ""}</option>)}
       </select>
     </Field>
   );
@@ -35,9 +37,10 @@ export function purchaseAccounts(accounts: Account[]) {
 }
 
 export function AccountSelect({ value, onChange, accounts, label, ariaLabel }: { value: string; onChange: (id: string) => void; accounts: Account[]; label?: string; ariaLabel?: string }) {
+  const tl = useT();
   const select = (
     <select aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Select account…</option>
+      <option value="">{tl("Select account…")}</option>
       {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
     </select>
   );
@@ -61,10 +64,11 @@ export const defaultBranchId = (branches: { id: string; isHeadOffice: boolean; i
 export function ReasonModal({ title, open, onClose, onConfirm, busy, action = "Reject", note }: {
   title: string; open: boolean; onClose: () => void; onConfirm: (reason: string) => void; busy?: boolean; action?: string; note?: string;
 }) {
+  const tl = useT();
   const [reason, setReason] = useState("");
   return (
     <Modal title={title} open={open} onClose={onClose}
-      footer={<><Button onClick={onClose}>Back</Button><Button variant="danger" busy={busy} disabled={!reason.trim()} onClick={() => onConfirm(reason)}>{action}</Button></>}>
+      footer={<><Button onClick={onClose}>{tl("Back")}</Button><Button variant="danger" busy={busy} disabled={!reason.trim()} onClick={() => onConfirm(reason)}>{tl(action)}</Button></>}>
       {note && <p className="muted" style={{ marginTop: 0 }}>{note}</p>}
       <Field label="Reason"><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus /></Field>
     </Modal>
@@ -75,34 +79,37 @@ export function ReasonModal({ title, open, onClose, onConfirm, busy, action = "R
 export function CancelModal({ open, onClose, onConfirm, busy, posted, minDate, what }: {
   open: boolean; onClose: () => void; onConfirm: (body: { reason?: string; reversalDate?: string }) => void; busy?: boolean; posted: boolean; minDate: string; what: string;
 }) {
+  const tl = useT();
   const [reason, setReason] = useState("");
   const [rev, setRev] = useState(todayIso() < minDate ? minDate : todayIso());
   return (
-    <Modal title={`Cancel ${what}`} open={open} onClose={onClose}
-      footer={<><Button onClick={onClose}>Keep it</Button>
-        <Button variant="danger" busy={busy} disabled={posted && !reason.trim()} onClick={() => onConfirm(posted ? { reason, reversalDate: rev } : {})}>Cancel {what}</Button></>}>
+    <Modal title={tl("Cancel {what}", { what: tl(what) })} open={open} onClose={onClose}
+      footer={<><Button onClick={onClose}>{tl("Keep it")}</Button>
+        <Button variant="danger" busy={busy} disabled={posted && !reason.trim()} onClick={() => onConfirm(posted ? { reason, reversalDate: rev } : {})}>{tl("Cancel {what}", { what: tl(what) })}</Button></>}>
       {posted ? <>
-        <p className="muted" style={{ marginTop: 0 }}>A reversing journal will be posted and the {what} marked cancelled. Nothing is deleted. This cannot be undone.</p>
+        <p className="muted" style={{ marginTop: 0 }}>{tl("A reversing journal will be posted and the {what} marked cancelled. Nothing is deleted. This cannot be undone.", { what: tl(what) })}</p>
         <div className="form-grid">
           <Field label="Reversal date"><input type="date" value={rev} min={minDate} onChange={(e) => setRev(e.target.value)} /></Field>
           <Field label="Reason" wide><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></Field>
         </div>
-      </> : <p>This {what} has not affected the ledger. It will be marked cancelled and stay visible for audit.</p>}
+      </> : <p>{tl("This {what} has not affected the ledger. It will be marked cancelled and stay visible for audit.", { what: tl(what) })}</p>}
     </Modal>
   );
 }
 
-export function JournalLink({ id, children = "View journal" }: { id: string | null; children?: React.ReactNode }) {
+export function JournalLink({ id, children }: { id: string | null; children?: React.ReactNode }) {
+  const tl = useT();
   const c = useCompany();
   if (!id || !c.has("journal.view")) return null;
-  return <Link href={`${c.path}/journals/${id}`}>{children}</Link>;
+  return <Link href={`${c.path}/journals/${id}`}>{children ?? tl("View journal")}</Link>;
 }
 
 /** POST to a document action and return the updated document. */
 export const docAction = <T,>(url: string, body: unknown = {}) => api<T>(url, { method: "POST", body });
 
 export function MatchBadge({ status }: { status: string }) {
-  const label: Record<string, string> = { NotApplicable: "No PO", Matched: "Matched", Exception: "Match exception" };
+  const tl = useT();
+  const label: Record<string, string> = { NotApplicable: tl("No PO"), Matched: tl("Matched"), Exception: tl("Match exception") };
   const tone = status === "Matched" ? "good" : status === "Exception" ? "warn" : "neutral";
-  return <span className={`badge tone-${tone}`}>{label[status] ?? status}</span>;
+  return <span className={`badge tone-${tone}`}>{tl(label[status] ?? status)}</span>;
 }

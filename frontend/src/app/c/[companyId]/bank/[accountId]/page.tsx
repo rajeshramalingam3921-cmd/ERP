@@ -7,10 +7,12 @@ import { useApi } from "@/lib/hooks";
 import type { BankAccountSummary } from "@/lib/types";
 import { MatchWorkspace, ReconciliationReport, StatementImport, StatementList } from "@/components/bank";
 import { Alert, Field, Loading, PageHeader, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type Tab = "match" | "statements" | "reconciliation";
 
 export default function BankAccountPage() {
+  const tl = useT();
   const { accountId } = useParams<{ accountId: string }>();
   const c = useCompany();
   const [tab, setTab] = useState<Tab>("match");
@@ -21,7 +23,7 @@ export default function BankAccountPage() {
   const acc = data?.find((a) => a.id === accountId);
   const changed = () => setTick((t) => t + 1);
   if (!data) return error ? <Alert>{error}</Alert> : <Loading />;
-  if (!acc) return <Alert>Bank ledger not found.</Alert>;
+  if (!acc) return <Alert>{tl("Bank ledger not found.")}</Alert>;
   return (
     <>
       <PageHeader title={`${acc.code} · ${acc.name}`}

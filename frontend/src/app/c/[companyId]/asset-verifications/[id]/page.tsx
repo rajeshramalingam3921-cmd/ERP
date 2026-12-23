@@ -8,10 +8,12 @@ import { date, dateTime, money } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { AssetCondition, AssetVerification, AssetVerificationResult } from "@/lib/types";
 import { Alert, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type Edit = { result: AssetVerificationResult; condition: AssetCondition | ""; foundLocation: string; remarks: string };
 
 export default function AssetVerificationPage() {
+  const tl = useT();
   const c = useCompany();
   const { id } = useParams<{ id: string }>();
   const { data: v, error, loading, setData } = useApi<AssetVerification>(`${c.base}/asset-verifications/${id}`);
@@ -54,24 +56,24 @@ export default function AssetVerificationPage() {
   const s = v.summary;
   return (
     <>
-      <PageHeader title={`Asset verification ${v.number}`} subtitle={<>{v.branchName} · {v.location ?? "whole branch"} · {date(v.verificationDate)} · <StatusBadge status={v.status} /></>}
+      <PageHeader title={`Asset verification ${v.number}`} subtitle={<>{v.branchName} · {v.location ?? tl("whole branch")} · {date(v.verificationDate)} · <StatusBadge status={v.status} /></>}
         actions={open && <>
-          <Button variant="primary" busy={act.busy} disabled={changed.length === 0} onClick={save}>Save results{changed.length ? ` (${changed.length})` : ""}</Button>
-          <Button busy={act.busy} disabled={s.pending > 0 || changed.length > 0} onClick={complete}>Complete</Button>
-          <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel</Button>
+          <Button variant="primary" busy={act.busy} disabled={changed.length === 0} onClick={save}>{tl("Save results")}{changed.length ? ` (${changed.length})` : ""}</Button>
+          <Button busy={act.busy} disabled={s.pending > 0 || changed.length > 0} onClick={complete}>{tl("Complete")}</Button>
+          <Button variant="danger" onClick={() => setCancelOpen(true)}>{tl("Cancel")}</Button>
         </>} />
       <Alert kind="success">{act.notice}</Alert>
       <Alert>{act.error}</Alert>
-      {v.status === "Completed" && <Alert kind="info">Completed {v.completedAt && dateTime(v.completedAt)}. Follow up discrepancies on each asset (transfer, impairment or disposal) — nothing was posted by this sheet.</Alert>}
-      {v.status === "Cancelled" && <Alert kind="warning">Cancelled: {v.cancelReason}</Alert>}
+      {v.status === "Completed" && <Alert kind="info">{tl("Completed")}{" "}{v.completedAt && dateTime(v.completedAt)}{tl(". Follow up discrepancies on each asset (transfer, impairment or disposal) — nothing was posted by this sheet.")}</Alert>}
+      {v.status === "Cancelled" && <Alert kind="warning">{tl("Cancelled:")}{" "}{v.cancelReason}</Alert>}
       <div className="grid grid-4" data-testid="verification-summary">
-        <div className="stat card"><div className="stat-label">Assets</div><div className="stat-value">{s.total}</div>{s.pending > 0 && <div className="stat-sub">{s.pending} to check</div>}</div>
-        <div className="stat card"><div className="stat-label">Not found</div><div className="stat-value" data-testid="not-found">{s.notFound}</div><div className="stat-sub">{money(s.notFoundNetBookValue)} book value</div></div>
-        <div className="stat card"><div className="stat-label">Damaged / idle / obsolete</div><div className="stat-value">{s.notGood}</div></div>
-        <div className="stat card"><div className="stat-label">Found elsewhere</div><div className="stat-value">{s.locationMismatch}</div></div>
+        <div className="stat card"><div className="stat-label">{tl("Assets")}</div><div className="stat-value">{s.total}</div>{s.pending > 0 && <div className="stat-sub">{s.pending}{" "}{tl("to check")}</div>}</div>
+        <div className="stat card"><div className="stat-label">{tl("Not found")}</div><div className="stat-value" data-testid="not-found">{s.notFound}</div><div className="stat-sub">{money(s.notFoundNetBookValue)}{" "}{tl("book value")}</div></div>
+        <div className="stat card"><div className="stat-label">{tl("Damaged / idle / obsolete")}</div><div className="stat-value">{s.notGood}</div></div>
+        <div className="stat card"><div className="stat-label">{tl("Found elsewhere")}</div><div className="stat-value">{s.locationMismatch}</div></div>
       </div>
       <div className="card"><div className="table-wrap"><table data-testid="verification-lines">
-        <thead><tr><th>#</th><th>Asset</th><th>Expected at</th><th className="num">Book value</th><th>Result</th><th>Condition</th><th>Found at</th><th>Remarks</th></tr></thead>
+        <thead><tr><th>#</th><th>{tl("Asset")}</th><th>{tl("Expected at")}</th><th className="num">{tl("Book value")}</th><th>{tl("Result")}</th><th>{tl("Condition")}</th><th>{tl("Found at")}</th><th>{tl("Remarks")}</th></tr></thead>
         <tbody>{v.lines.map((l) => {
           const e = edits[l.id] ?? { result: l.result, condition: l.condition ?? "", foundLocation: l.foundLocation ?? "", remarks: l.remarks ?? "" };
           return (
@@ -82,9 +84,9 @@ export default function AssetVerificationPage() {
               <td className="num">{money(l.netBookValue)}</td>
               {open ? <>
                 <td><select aria-label={`${l.assetCode} result`} value={e.result} onChange={(ev) => set(l.id, { result: ev.target.value as AssetVerificationResult })}>
-                  <option value="Pending">To check</option><option value="Found">Found</option><option value="NotFound">Not found</option></select></td>
+                  <option value="Pending">{tl("To check")}</option><option value="Found">{tl("Found")}</option><option value="NotFound">{tl("Not found")}</option></select></td>
                 <td>{e.result === "Found" && <select aria-label={`${l.assetCode} condition`} value={e.condition} onChange={(ev) => set(l.id, { condition: ev.target.value as AssetCondition })}>
-                  <option value="">Choose…</option><option value="Good">Good</option><option value="Damaged">Damaged</option><option value="Idle">Idle</option><option value="Obsolete">Obsolete</option></select>}</td>
+                  <option value="">{tl("Choose…")}</option><option value="Good">{tl("Good")}</option><option value="Damaged">{tl("Damaged")}</option><option value="Idle">{tl("Idle")}</option><option value="Obsolete">{tl("Obsolete")}</option></select>}</td>
                 <td>{e.result === "Found" && <input aria-label={`${l.assetCode} found at`} value={e.foundLocation} placeholder={l.expectedLocation ?? ""} maxLength={200} onChange={(ev) => set(l.id, { foundLocation: ev.target.value })} />}</td>
                 <td><input aria-label={`${l.assetCode} remarks`} value={e.remarks} maxLength={500} onChange={(ev) => set(l.id, { remarks: ev.target.value })} /></td>
               </> : <>
@@ -95,7 +97,7 @@ export default function AssetVerificationPage() {
         })}</tbody>
       </table></div></div>
       <Modal title="Cancel verification" open={cancelOpen} onClose={() => setCancelOpen(false)}
-        footer={<Button variant="danger" busy={act.busy} disabled={!reason.trim()} onClick={cancel}>Cancel verification</Button>}>
+        footer={<Button variant="danger" busy={act.busy} disabled={!reason.trim()} onClick={cancel}>{tl("Cancel verification")}</Button>}>
         <Field label="Reason"><input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></Field>
       </Modal>
     </>

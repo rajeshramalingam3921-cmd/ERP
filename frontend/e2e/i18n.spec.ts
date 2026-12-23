@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
@@ -17,8 +17,18 @@ test("every language catalogue has every text with the same placeholders", () =>
     const cat = JSON.parse(readFileSync(join(locales, `${code}.json`), "utf8")) as Record<string, string>;
     const missing = keys.filter((k) => !cat[k]?.trim());
     expect(missing, `${code} missing`).toEqual([]);
-    for (const k of keys) expect(ph(cat[k]), `${code}: ${k}`).toBe(ph(k));
+    // One check per language: an expect for each of the ~26,000 texts takes 17 seconds.
+    expect(keys.filter((k) => ph(cat[k]) !== ph(k)), `${code} placeholders`).toEqual([]);
   }
+});
+
+test("a translated drop-down option keeps its English value", () => {
+  // <option>Text</option> submits its text, so a translated option without a value would send e.g. Tamil text to the API.
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
+    f.isDirectory() ? walk(join(dir, f.name)) : f.name.endsWith(".tsx") ? [join(dir, f.name)] : []);
+  const bad = walk(join(__dirname, "..", "src")).flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(/<option(?![^>]*\bvalue=)[^>]*>\s*\{t[tl]?\([^<]*<\/option>/g)].map((m) => `${file}: ${m[0]}`));
+  expect(bad).toEqual([]);
 });
 
 test("language picker, company default and right-to-left", async ({ page }) => {
@@ -33,7 +43,7 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await page.goto("/companies");
   const code = `I18N${Date.now().toString(36).toUpperCase()}`;
   await page.getByRole("button", { name: "New company" }).click();
-  await page.getByRole("textbox", { name: /^Code/ }).fill(code);
+  await page.getByRole("textbox", { name: /^(Code|குறியீடு)/ }).fill(code);
   await page.getByLabel("Display name").fill(`Languages ${code}`);
   await page.getByRole("textbox", { name: /GST state code/ }).fill("33");
   await page.getByRole("button", { name: "Create company" }).click();
@@ -43,6 +53,19 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await expect(nav.getByText("நிதி & கணக்கியல்")).toBeVisible();
   await expect(page.getByRole("button", { name: "வெளியேறு" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/i18n-tamil.png` });
+
+  // Finance pages translate their own text too (L2): the journals page heading and its action button.
+  const companyPath = new URL(page.url()).pathname.split("/").slice(0, 3).join("/");
+  await page.goto(`${companyPath}/journals`);
+  await expect(page.getByRole("heading", { name: "ஜர்னல்கள்" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "புதிய ஜர்னல்" })).toBeVisible();
+  await expect(page.getByLabel("தேடு", { exact: true })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/i18n-tamil-journals.png` });
+  // The longer Tamil words must not push the financial-year label over the company picker.
+  const picker = (await page.locator("#company-select").boundingBox())!, year = (await page.locator(".topbar .context-chip").boundingBox())!;
+  expect(picker.x + picker.width).toBeLessThanOrEqual(year.x);
+  await page.goto(`${companyPath}/journals/new`);
+  await expect(page.locator(".breadcrumbs [aria-current=page]")).toHaveText("புதியது");
 
   // Arabic turns the page right-to-left.
   await page.locator("#language-select").selectOption("ar");

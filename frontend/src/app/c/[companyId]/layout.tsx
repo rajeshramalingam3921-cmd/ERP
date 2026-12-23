@@ -209,7 +209,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                 <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{t(here.module.name)}</Link></li>
                 {here.section.num && here.section.items.length > 1 && <li><span>{t(here.section.label)}</span></li>}
                 <li>{current === here.item.href ? <span aria-current="page">{t(here.item.label)}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{t(here.item.label)}</Link>}</li>
-                {current !== here.item.href && <li><span aria-current="page">{t(current.endsWith("/new") ? "New" : "Details")}</span></li>}
+                {current !== here.item.href && <li><span aria-current="page">{current.endsWith("/new") ? t("New") : t("Details")}</span></li>}
               </ol>
             </nav>
           )}

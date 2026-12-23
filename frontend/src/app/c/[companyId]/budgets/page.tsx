@@ -9,8 +9,10 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { BudgetSummary, BudgetView } from "@/lib/types";
 import { useYears, YearSelect } from "@/components/budgets";
 import { Alert, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function BudgetsPage() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const { years, current } = useYears();
@@ -24,26 +26,26 @@ export default function BudgetsPage() {
     const v = await api<BudgetView>(`${c.base}/budgets`, { method: "POST", body: { financialYearId: fy, branchId: form.scope || null, name: form.name, lines: [] } });
     router.push(`${c.path}/budgets/${v.summary.id}`);
   });
-  const scopes = [...(c.membership.allBranches ? [{ id: "", label: "Whole company" }] : []), ...c.branches.map((b) => ({ id: b.id, label: `${b.code} · ${b.name}` }))];
+  const scopes = [...(c.membership.allBranches ? [{ id: "", label: tl("Whole company") }] : []), ...c.branches.map((b) => ({ id: b.id, label: `${b.code} · ${b.name}` }))];
   return (
     <>
       <PageHeader title="Budgets" subtitle="Monthly amounts for income and expense ledgers, for the whole company or one branch. Approved by a second person; changes are new revisions."
-        actions={c.has("budget.manage") && fy ? <Button variant="primary" onClick={() => { setForm({ name: "", scope: scopes[0]?.id ?? "" }); setOpen(true); }}>New budget</Button> : undefined} />
+        actions={c.has("budget.manage") && fy ? <Button variant="primary" onClick={() => { setForm({ name: "", scope: scopes[0]?.id ?? "" }); setOpen(true); }}>{tl("New budget")}</Button> : undefined} />
       <div className="filters"><YearSelect value={fy} onChange={setFy} years={years} /></div>
       <Alert>{error}</Alert>
       <div className="card">
         {loading && !data ? <Loading /> : !data || data.length === 0 ? <Empty title="No budgets for this year." /> : (
           <div className="table-wrap"><table>
-            <thead><tr><th>Scope</th><th>Name</th><th className="num">Revision</th><th>Status</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Net</th></tr></thead>
+            <thead><tr><th>{tl("Scope")}</th><th>{tl("Name")}</th><th className="num">{tl("Revision")}</th><th>{tl("Status")}</th><th className="num">{tl("Income")}</th><th className="num">{tl("Expenses")}</th><th className="num">{tl("Net")}</th></tr></thead>
             <tbody>{data.map((b) => (
-              <tr key={b.id}><td>{b.branchName ?? "Whole company"}</td><td><Link href={`${c.path}/budgets/${b.id}`}>{b.name}</Link></td><td className="num">{b.revision}</td>
+              <tr key={b.id}><td>{b.branchName ?? tl("Whole company")}</td><td><Link href={`${c.path}/budgets/${b.id}`}>{b.name}</Link></td><td className="num">{b.revision}</td>
                 <td><StatusBadge status={b.status} /></td><td className="num">{money(b.income)}</td><td className="num">{money(b.expenses)}</td><td className="num">{money(b.net)}</td></tr>
             ))}</tbody>
           </table></div>
         )}
       </div>
       <Modal title="New budget" open={open} onClose={() => setOpen(false)}
-        footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={create}>Create budget</Button></>}>
+        footer={<><Button onClick={() => setOpen(false)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={create}>{tl("Create budget")}</Button></>}>
         <Alert>{act.error}</Alert>
         <div className="form-grid">
           <Field label="Budget name"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} /></Field>

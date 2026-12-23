@@ -12,6 +12,7 @@ import { Alert, Button, Field } from "./ui";
 import { gstPreview } from "./PurchaseOrderForm";
 import { AccountSelect, BranchSelect, defaultBranchId, purchaseAccounts, SupplierSelect, useSuppliers } from "./purchasing";
 import { parseSerials, SerialInput, useWarehouses, WarehouseSelect } from "./inventory";
+import { useT } from "@/lib/i18n";
 
 const netRate = (taxable: number, qty: number) => Number((taxable / qty).toFixed(4));
 
@@ -23,6 +24,7 @@ export const cashBankAccounts = (c: ReturnType<typeof useCompany>) =>
 
 /** Debit note / purchase return against one posted supplier invoice; one row per bill line. */
 export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice: SupplierInvoice; existing?: SupplierDebitNote; onSaved: (id: string) => void }) {
+  const tl = useT();
   const c = useCompany();
   const [noteDate, setNoteDate] = useState(existing?.noteDate ?? (todayIso() < invoice.postingDate ? invoice.postingDate : todayIso()));
   const [reason, setReason] = useState<string>(existing?.reason ?? "PurchaseReturn");
@@ -73,22 +75,22 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
       <Alert>{act.error}</Alert>
       <div className="card"><div className="card-body"><div className="form-grid">
         <Field label="Note date"><input type="date" value={noteDate} min={invoice.postingDate} onChange={(e) => setNoteDate(e.target.value)} /></Field>
-        <Field label="Reason"><select aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)}>
-          {DEBIT_NOTE_REASONS.map((r) => <option key={r} value={r}>{DEBIT_NOTE_REASON_LABEL[r]}</option>)}</select></Field>
-        {fromGrn && <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} branchId={invoice.branchId} label="Return from warehouse (blank = receiving warehouse)" allowAll />}
+        <Field label="Reason"><select aria-label={tl("Reason")} value={reason} onChange={(e) => setReason(e.target.value)}>
+          {DEBIT_NOTE_REASONS.map((r) => <option key={r} value={r}>{tl(DEBIT_NOTE_REASON_LABEL[r])}</option>)}</select></Field>
+        {fromGrn && <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} branchId={invoice.branchId} label={tl("Return from warehouse (blank = receiving warehouse)")} allowAll />}
         <Field label="Reason details"><input value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={500} /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
         <p className="muted small">
-          The note reduces what you owe the supplier and reverses the input GST claimed on these lines; any TDS deducted on the bill is reversed in proportion.
-          {c.company.requirePurchaseApproval ? " It needs approval by another user with purchase approval rights." : " It posts when submitted."}
-          {isReturn && " Stock items received on a goods receipt leave the warehouse at the cost they came in at. For serial-tracked items, enter the serial numbers going back, one per unit in the stock unit."}
+          {tl("The note reduces what you owe the supplier and reverses the input GST claimed on these lines; any TDS deducted on the bill is reversed in proportion.")}
+          {c.company.requirePurchaseApproval ? tl(" It needs approval by another user with purchase approval rights.") : tl(" It posts when submitted.")}
+          {isReturn && tl(" Stock items received on a goods receipt leave the warehouse at the cost they came in at. For serial-tracked items, enter the serial numbers going back, one per unit in the stock unit.")}
         </p>
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th>#</th><th>Bill line</th><th className="num">Billed</th><th className="num">Rate billed</th><th className="num">GST %</th><th className="num" style={{ width: 120 }}>Quantity</th><th className="num" style={{ width: 130 }}>Rate</th><th className="num">Taxable</th>{fromGrn && <th>Serials (serial-tracked items)</th>}</tr></thead>
+        <thead><tr><th>#</th><th>{tl("Bill line")}</th><th className="num">{tl("Billed")}</th><th className="num">{tl("Rate billed")}</th><th className="num">{tl("GST %")}</th><th className="num" style={{ width: 120 }}>{tl("Quantity")}</th><th className="num" style={{ width: 130 }}>{tl("Rate")}</th><th className="num">{tl("Taxable")}</th>{fromGrn && <th>{tl("Serials (serial-tracked items)")}</th>}</tr></thead>
         <tbody>{parsed.map((p) => (
-          <tr key={p.l.id}><td className="muted">{p.l.lineNo}</td><td>{p.l.description}{p.l.goodsReceiptLineId && <div className="muted small">Received on a goods receipt</div>}</td>
+          <tr key={p.l.id}><td className="muted">{p.l.lineNo}</td><td>{p.l.description}{p.l.goodsReceiptLineId && <div className="muted small">{tl("Received on a goods receipt")}</div>}</td>
             <td className="num">{qtyFmt(p.l.quantity)}</td><td className="num">{money(netRate(p.l.taxableAmount, p.l.quantity))}</td><td className="num">{p.l.gstRate}</td>
             <td className="amount"><input aria-label={`Note quantity line ${p.l.lineNo}`} inputMode="decimal" value={rows[p.l.id].qty} aria-invalid={p.q === null}
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], qty: e.target.value } })} /></td>
@@ -99,14 +101,14 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
               onChange={(v) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], serials: v } })} needed={null} />}</td>}</tr>
         ))}</tbody>
         <tfoot>
-          <tr><td colSpan={7}>Taxable value</td><td className="num">{money(taxable)}</td></tr>
-          <tr><td colSpan={7}>GST ({invoice.isInterState ? "IGST" : "CGST + SGST"}, estimate)</td><td className="num">{money(tax)}</td></tr>
-          <tr><td colSpan={7}>Note total</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td></tr>
+          <tr><td colSpan={7}>{tl("Taxable value")}</td><td className="num">{money(taxable)}</td></tr>
+          <tr><td colSpan={7}>{tl("GST (")}{invoice.isInterState ? tl("IGST") : tl("CGST + SGST")}{tl(", estimate)")}</td><td className="num">{money(tax)}</td></tr>
+          <tr><td colSpan={7}>{tl("Note total")}</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td></tr>
         </tfoot>
       </table></div>
-        <div className="card-body muted small">For a price adjustment, enter the quantity affected and the per-unit reduction as the rate.</div>
+        <div className="card-body muted small">{tl("For a price adjustment, enter the quantity affected and the per-unit reduction as the rate.")}</div>
       </div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button></div>
     </div>
   );
 }
@@ -114,6 +116,7 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
 // ------------------------------------------------------------------ contra voucher
 
 export function ContraVoucherForm({ existing, onSaved }: { existing?: ContraVoucher; onSaved: (id: string) => void }) {
+  const tl = useT();
   const c = useCompany();
   const ledgers = cashBankAccounts(c);
   const [branchId, setBranchId] = useState(existing?.branchId ?? defaultBranchId(c.branches));
@@ -147,16 +150,16 @@ export function ContraVoucherForm({ existing, onSaved }: { existing?: ContraVouc
       <div className="card"><div className="card-body"><div className="form-grid">
         <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing} />
         <Field label="Date"><input type="date" value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} /></Field>
-        <AccountSelect label="From (money leaves)" ariaLabel="From ledger" value={from} onChange={setFrom} accounts={ledgers} />
-        <AccountSelect label="To (money arrives)" ariaLabel="To ledger" value={to} onChange={setTo} accounts={ledgers} />
-        <Field label="Amount"><input aria-label="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <AccountSelect label={tl("From (money leaves)")} ariaLabel={tl("From ledger")} value={from} onChange={setFrom} accounts={ledgers} />
+        <AccountSelect label={tl("To (money arrives)")} ariaLabel={tl("To ledger")} value={to} onChange={setTo} accounts={ledgers} />
+        <Field label="Amount"><input aria-label={tl("Amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field label="Reference" hint="Deposit slip, cheque or transfer reference"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
-        <p className="muted small">{kind && <><strong>{kind}.</strong> </>}Only cash and bank ledgers can be used.
-          {c.company.requirePaymentApproval ? " Needs approval by another user with payment approval rights." : " Posts when submitted."}</p>
+        <p className="muted small">{kind && <><strong>{tl(kind)}.</strong> </>}{tl("Only cash and bank ledgers can be used.")}
+          {c.company.requirePaymentApproval ? tl(" Needs approval by another user with payment approval rights.") : tl(" Posts when submitted.")}</p>
       </div></div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button></div>
     </div>
   );
 }
@@ -164,6 +167,7 @@ export function ContraVoucherForm({ existing, onSaved }: { existing?: ContraVouc
 // ------------------------------------------------------------------ customer refund
 
 export function CustomerRefundForm({ customerId, existing, onSaved }: { customerId: string; existing?: CustomerRefund; onSaved: (id: string) => void }) {
+  const tl = useT();
   const c = useCompany();
   const ledgers = cashBankAccounts(c);
   const { data: refundable, error } = useApi<Refundable>(`${c.base}/customer-refunds/refundable/${customerId}`);
@@ -202,32 +206,32 @@ export function CustomerRefundForm({ customerId, existing, onSaved }: { customer
       <Alert>{act.error ?? error}</Alert>
       {refundable && <div className="card"><div className="card-body">
         <dl className="meta-list">
-          <dt>Credit balance</dt><dd>{money(refundable.creditBalance)}</dd>
-          <dt>Refunds awaiting approval</dt><dd>{money(refundable.pendingRefunds)}</dd>
-          <dt>Can be refunded</dt><dd><strong>{money(refundable.refundable)}</strong></dd>
+          <dt>{tl("Credit balance")}</dt><dd>{money(refundable.creditBalance)}</dd>
+          <dt>{tl("Refunds awaiting approval")}</dt><dd>{money(refundable.pendingRefunds)}</dd>
+          <dt>{tl("Can be refunded")}</dt><dd><strong>{money(refundable.refundable)}</strong></dd>
         </dl>
-        {sources.length === 0 && !existing && <Alert kind="info">This customer has no unapplied receipt or credit note to refund.</Alert>}
+        {sources.length === 0 && !existing && <Alert kind="info">{tl("This customer has no unapplied receipt or credit note to refund.")}</Alert>}
       </div></div>}
       <div className="card"><div className="card-body"><div className="form-grid">
         <BranchSelect value={branchId} onChange={setBranchId} disabled={!!existing} />
         <Field label="Refund date"><input type="date" value={refundDate} onChange={(e) => setRefundDate(e.target.value)} /></Field>
         <Field label="Refund of">
-          <select aria-label="Refund of" value={sourceId} onChange={(e) => { setSourceId(e.target.value); const s = sources.find((x) => x.id === e.target.value); if (s && !amount) setAmount(String(Math.min(s.available, refundable?.refundable ?? s.available))); }}>
-            <option value="">Select…</option>
+          <select aria-label={tl("Refund of")} value={sourceId} onChange={(e) => { setSourceId(e.target.value); const s = sources.find((x) => x.id === e.target.value); if (s && !amount) setAmount(String(Math.min(s.available, refundable?.refundable ?? s.available))); }}>
+            <option value="">{tl("Select…")}</option>
             {existing && !source && <option value={sourceId}>{existing.sourceNumber}</option>}
-            {sources.map((s) => <option key={s.id} value={s.id}>{s.source === "Receipt" ? "Receipt" : "Credit note"} {s.number} · {s.date} · {money(s.available)} available</option>)}
+            {sources.map((s) => <option key={s.id} value={s.id}>{s.source === "Receipt" ? tl("Receipt") : tl("Credit note")} {s.number} · {s.date} · {money(s.available)}{" "}{tl("available")}</option>)}
           </select>
         </Field>
-        <AccountSelect label="Paid from" ariaLabel="Paid from" value={paidFrom} onChange={setPaidFrom} accounts={ledgers} />
-        <Field label="Amount"><input aria-label="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-        <Field label="Mode"><select value={mode} onChange={(e) => setMode(e.target.value)}>{PAYMENT_MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}</select></Field>
+        <AccountSelect label={tl("Paid from")} ariaLabel={tl("Paid from")} value={paidFrom} onChange={setPaidFrom} accounts={ledgers} />
+        <Field label="Amount"><input aria-label={tl("Amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label="Mode"><select value={mode} onChange={(e) => setMode(e.target.value)}>{PAYMENT_MODES.map((m) => <option key={m} value={m}>{tl(MODE_LABEL[m])}</option>)}</select></Field>
         <Field label="Reference"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
-        <p className="muted small">A refund cannot exceed what is left of the receipt or credit note, nor the customer&apos;s credit balance.
-          {c.company.requirePaymentApproval ? " It needs approval by another user with payment approval rights." : " It posts when submitted."}</p>
+        <p className="muted small">{tl("A refund cannot exceed what is left of the receipt or credit note, nor the customer's credit balance.")}
+          {c.company.requirePaymentApproval ? tl(" It needs approval by another user with payment approval rights.") : tl(" It posts when submitted.")}</p>
       </div></div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button></div>
     </div>
   );
 }
@@ -235,6 +239,7 @@ export function CustomerRefundForm({ customerId, existing, onSaved }: { customer
 // ------------------------------------------------------------------ supplier quotation
 
 export function SupplierQuotationForm({ requisition, existing, onSaved }: { requisition: Requisition; existing?: SupplierQuotation; onSaved: (id: string) => void }) {
+  const tl = useT();
   const c = useCompany();
   const { suppliers } = useSuppliers();
   const accounts = purchaseAccounts(c.accounts);
@@ -288,18 +293,18 @@ export function SupplierQuotationForm({ requisition, existing, onSaved }: { requ
       <div className="card"><div className="card-body"><div className="form-grid">
         <SupplierSelect value={supplierId} onChange={setSupplierId} suppliers={suppliers} disabled={!!existing} />
         <Field label="Quotation date"><input type="date" value={quotationDate} onChange={(e) => setQuotationDate(e.target.value)} /></Field>
-        <Field label="Valid until"><input aria-label="Valid until" type="date" value={validUntil} min={quotationDate} onChange={(e) => setValidUntil(e.target.value)} /></Field>
+        <Field label="Valid until"><input aria-label={tl("Valid until")} type="date" value={validUntil} min={quotationDate} onChange={(e) => setValidUntil(e.target.value)} /></Field>
         <Field label="Supplier's reference"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} /></Field>
         <Field label="Terms" wide><textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={2000} /></Field>
       </div>
-        <p className="muted small">GST shown is an intra-state estimate; the supplier&apos;s state decides CGST/SGST or IGST when saved.</p>
+        <p className="muted small">{tl("GST shown is an intra-state estimate; the supplier's state decides CGST/SGST or IGST when saved.")}</p>
       </div></div>
       <div className="card"><div className="table-wrap"><table className="lines-table">
-        <thead><tr><th></th><th>#</th><th>Requisition line</th><th>Ledger</th><th className="num" style={{ width: 100 }}>Qty</th><th className="num" style={{ width: 120 }}>Rate</th><th className="num" style={{ width: 80 }}>GST %</th><th className="num" style={{ width: 90 }}>Delivery days</th><th className="num">Taxable</th></tr></thead>
+        <thead><tr><th></th><th>#</th><th>{tl("Requisition line")}</th><th>{tl("Ledger")}</th><th className="num" style={{ width: 100 }}>{tl("Qty")}</th><th className="num" style={{ width: 120 }}>{tl("Rate")}</th><th className="num" style={{ width: 80 }}>{tl("GST %")}</th><th className="num" style={{ width: 90 }}>{tl("Delivery days")}</th><th className="num">{tl("Taxable")}</th></tr></thead>
         <tbody>{parsed.map((p) => (
           <tr key={p.l.id}>
             <td><input type="checkbox" aria-label={`Quote line ${p.l.lineNo}`} checked={p.r.on} onChange={(e) => set(p.l.id, { on: e.target.checked })} /></td>
-            <td className="muted">{p.l.lineNo}</td><td>{p.l.description}<div className="muted small">{qtyFmt(p.l.quantity)} {p.l.uom} · est. {money(p.l.estimatedRate)}</div></td>
+            <td className="muted">{p.l.lineNo}</td><td>{p.l.description}<div className="muted small">{qtyFmt(p.l.quantity)} {p.l.uom}{" "}{tl("· est.")}{" "}{money(p.l.estimatedRate)}</div></td>
             <td><AccountSelect ariaLabel={`Ledger line ${p.l.lineNo}`} value={p.r.account} onChange={(v) => set(p.l.id, { account: v })} accounts={accounts} /></td>
             <td className="amount"><input aria-label={`Quoted quantity line ${p.l.lineNo}`} inputMode="decimal" value={p.r.qty} onChange={(e) => set(p.l.id, { qty: e.target.value })} /></td>
             <td className="amount"><input aria-label={`Quoted rate line ${p.l.lineNo}`} inputMode="decimal" value={p.r.rate} onChange={(e) => set(p.l.id, { rate: e.target.value })} /></td>
@@ -309,12 +314,12 @@ export function SupplierQuotationForm({ requisition, existing, onSaved }: { requ
           </tr>
         ))}</tbody>
         <tfoot>
-          <tr><td colSpan={8}>Taxable value</td><td className="num">{money(taxable)}</td></tr>
-          <tr><td colSpan={8}>GST (estimate)</td><td className="num">{money(tax)}</td></tr>
-          <tr><td colSpan={8}>Total</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td></tr>
+          <tr><td colSpan={8}>{tl("Taxable value")}</td><td className="num">{money(taxable)}</td></tr>
+          <tr><td colSpan={8}>{tl("GST (estimate)")}</td><td className="num">{money(tax)}</td></tr>
+          <tr><td colSpan={8}>{tl("Total")}</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td></tr>
         </tfoot>
       </table></div></div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save quotation"}</Button></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save quotation")}</Button></div>
     </div>
   );
 }

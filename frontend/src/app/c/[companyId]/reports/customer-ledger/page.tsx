@@ -11,10 +11,12 @@ import type { CustomerLedger } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { CustomerSelect, useCustomers } from "@/components/sales";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 const SOURCE_PATH: Record<string, string> = { SalesInvoice: "sales-invoices", CustomerReceipt: "customer-receipts", CustomerNote: "customer-notes", CustomerRefund: "customer-refunds" };
 
 function Ledger() {
+  const tl = useT();
   const c = useCompany();
   const p = useReportParams();
   const { customers } = useCustomers(true);
@@ -28,17 +30,17 @@ function Ledger() {
         <Field label="From"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
         <ExportButtons path={`${c.base}/reports/sales/customer-ledger/${customerId}${qs({ from: p.from, to: p.to })}`} name="customer-ledger" disabled={!customerId} />
-        <Button onClick={() => window.print()}>Print / PDF</Button>
+        <Button onClick={() => window.print()}>{tl("Print / PDF")}</Button>
       </div>
       <Alert>{error}</Alert>
       {!customerId ? <Empty title="Choose a customer." /> : loading && !data ? <Loading /> : data && (
         <div className="card">
           <div className="card-head"><h2>{data.name} <span className="muted mono small">{data.code}</span></h2></div>
-          <div className="print-only" style={{ padding: "0 16px" }}><p>{c.company.name} · statement {date(data.from)} – {date(data.to)}</p></div>
+          <div className="print-only" style={{ padding: "0 16px" }}><p>{c.company.name}{" "}{tl("· statement")}{" "}{date(data.from)} – {date(data.to)}</p></div>
           <div className="table-wrap"><table>
-            <thead><tr><th>Date</th><th>Voucher</th><th>Particulars</th><th className="num">Debit (billed)</th><th className="num">Credit (received)</th><th className="num">Balance</th></tr></thead>
+            <thead><tr><th>{tl("Date")}</th><th>{tl("Voucher")}</th><th>{tl("Particulars")}</th><th className="num">{tl("Debit (billed)")}</th><th className="num">{tl("Credit (received)")}</th><th className="num">{tl("Balance")}</th></tr></thead>
             <tbody>
-              <tr><td>{date(data.from)}</td><td /><td><em>Opening balance</em></td><td /><td /><td className="num">{money(data.openingBalance)}</td></tr>
+              <tr><td>{date(data.from)}</td><td /><td><em>{tl("Opening balance")}</em></td><td /><td /><td className="num">{money(data.openingBalance)}</td></tr>
               {data.entries.map((e, i) => (
                 <tr key={`${e.journalId}-${i}`}>
                   <td>{date(e.date)}</td>
@@ -49,7 +51,7 @@ function Ledger() {
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={3}>Closing balance</td><td className="num">{money(data.totalDebit)}</td><td className="num">{money(data.totalCredit)}</td><td className="num"><strong>{money(data.closingBalance)}</strong></td></tr></tfoot>
+            <tfoot><tr><td colSpan={3}>{tl("Closing balance")}</td><td className="num">{money(data.totalDebit)}</td><td className="num">{money(data.totalCredit)}</td><td className="num"><strong>{money(data.closingBalance)}</strong></td></tr></tfoot>
           </table></div>
         </div>
       )}

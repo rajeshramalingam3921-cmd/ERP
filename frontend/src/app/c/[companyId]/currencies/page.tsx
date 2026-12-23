@@ -7,8 +7,10 @@ import { date, money, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { CompanyCurrency, ExchangeRate, ForexGainLossResult } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function CurrenciesPage() {
+  const tl = useT();
   const c = useCompany();
   const { data: currencies, loading, error, reload } = useApi<CompanyCurrency[]>(`${c.base}/currencies`);
   const { data: rates, reload: reloadRates } = useApi<ExchangeRate[]>(`${c.base}/currencies/rates`);
@@ -57,40 +59,40 @@ export default function CurrenciesPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Multi-currency & Forex" subtitle={`Base currency: ${c.company.baseCurrency} · Manage foreign currencies, dated exchange rates and realized forex gain/loss`} />
+      <PageHeader title="Multi-currency & Forex" subtitle={tl("Base currency: {currency} · Manage foreign currencies, dated exchange rates and realized forex gain/loss", { currency: c.company.baseCurrency })} />
       {error && <Alert>{error}</Alert>}
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert tone="good">{act.notice}</Alert>}
 
       <div className="grid grid-2">
         <div className="card">
-          <div className="card-head"><h2>Enabled foreign currencies</h2></div>
+          <div className="card-head"><h2>{tl("Enabled foreign currencies")}</h2></div>
           <div className="card-body stack">
             {loading ? <Loading /> : (
               <div className="table-wrap"><table className="table">
-                <thead><tr><th>Code</th><th>Name</th><th>Symbol</th><th className="num">Latest rate</th><th>Status</th></tr></thead>
+                <thead><tr><th>{tl("Code")}</th><th>{tl("Name")}</th><th>{tl("Symbol")}</th><th className="num">{tl("Latest rate")}</th><th>{tl("Status")}</th></tr></thead>
                 <tbody>
-                  {(currencies ?? []).length === 0 ? <tr><td colSpan={5} className="muted">No foreign currencies added yet.</td></tr> : (currencies ?? []).map((x) => (
+                  {(currencies ?? []).length === 0 ? <tr><td colSpan={5} className="muted">{tl("No foreign currencies added yet.")}</td></tr> : (currencies ?? []).map((x) => (
                     <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}</td><td>{x.symbol}</td>
                       <td className="num">{x.latestRate ? `${x.latestRate.toFixed(4)} (${date(x.latestRateDate!)})` : "—"}</td>
-                      <td><Badge tone={x.isActive ? "good" : "neutral"}>{x.isActive ? "Active" : "Inactive"}</Badge></td></tr>
+                      <td><Badge tone={x.isActive ? "good" : "neutral"}>{x.isActive ? tl("Active") : tl("Inactive")}</Badge></td></tr>
                   ))}
                 </tbody>
               </table></div>
             )}
             {canManage && (
               <form className="row wrap gap-sm" onSubmit={(e) => void addCurrency(e)}>
-                <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="USD" style={{ width: 80 }} required />
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="US Dollar" style={{ flex: 1 }} required />
+                <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={tl("USD")} style={{ width: 80 }} required />
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tl("US Dollar")} style={{ flex: 1 }} required />
                 <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="$" style={{ width: 60 }} required />
-                <Button type="submit" variant="primary" busy={act.busy}>Add currency</Button>
+                <Button type="submit" variant="primary" busy={act.busy}>{tl("Add currency")}</Button>
               </form>
             )}
           </div>
         </div>
 
         <div className="card">
-          <div className="card-head"><h2>Dated exchange rates</h2></div>
+          <div className="card-head"><h2>{tl("Dated exchange rates")}</h2></div>
           <div className="card-body stack">
             {canManage && (
               <form className="row wrap gap-sm" onSubmit={(e) => void addRate(e)}>
@@ -98,12 +100,12 @@ export default function CurrenciesPage() {
                   {(currencies ?? []).map((x) => <option key={x.id} value={x.code}>{x.code}</option>)}
                 </select>
                 <input type="date" value={rDate} onChange={(e) => setRDate(e.target.value)} required />
-                <input type="number" step="0.000001" value={rVal} onChange={(e) => setRVal(e.target.value)} placeholder="Rate to INR" style={{ width: 120 }} required />
-                <Button type="submit" variant="secondary" busy={act.busy}>Save rate</Button>
+                <input type="number" step="0.000001" value={rVal} onChange={(e) => setRVal(e.target.value)} placeholder={tl("Rate to INR")} style={{ width: 120 }} required />
+                <Button type="submit" variant="secondary" busy={act.busy}>{tl("Save rate")}</Button>
               </form>
             )}
             <div className="table-wrap"><table className="table">
-              <thead><tr><th>Currency</th><th>Effective date</th><th className="num">1 unit = {c.company.baseCurrency}</th></tr></thead>
+              <thead><tr><th>{tl("Currency")}</th><th>{tl("Effective date")}</th><th className="num">{tl("1 unit =")}{" "}{c.company.baseCurrency}</th></tr></thead>
               <tbody>
                 {(rates ?? []).slice(0, 12).map((r) => (
                   <tr key={r.id}><td className="mono">{r.currencyCode}</td><td>{date(r.effectiveDate)}</td><td className="num mono">{r.rateToBase.toFixed(4)}</td></tr>
@@ -116,7 +118,7 @@ export default function CurrenciesPage() {
 
       {c.has("journal.post") && (
         <div className="card">
-          <div className="card-head"><h2>Post realized Forex Gain / Loss</h2></div>
+          <div className="card-head"><h2>{tl("Post realized Forex Gain / Loss")}</h2></div>
           <form className="card-body stack" onSubmit={(e) => void postFx(e)}>
             <div className="grid grid-4">
               <Field label="Branch"><select value={fxBranch} onChange={(e) => setFxBranch(e.target.value)}>{c.branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}</select></Field>
@@ -127,13 +129,13 @@ export default function CurrenciesPage() {
               <Field label="Settlement rate"><input type="number" step="0.0001" value={fxSettle} onChange={(e) => setFxSettle(e.target.value)} required /></Field>
               <Field label="Counter account">
                 <select value={fxAccount} onChange={(e) => setFxAccount(e.target.value)} required>
-                  <option value="">Select bank/control ledger…</option>
+                  <option value="">{tl("Select bank/control ledger…")}</option>
                   {bankAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
                 </select>
               </Field>
-              <div style={{ alignSelf: "flex-end" }}><Button type="submit" variant="primary" busy={act.busy}>Post to 4310 Forex</Button></div>
+              <div style={{ alignSelf: "flex-end" }}><Button type="submit" variant="primary" busy={act.busy}>{tl("Post to 4310 Forex")}</Button></div>
             </div>
-            {fxRes && <Alert tone="good">Posted {fxRes.kind}: {money(fxRes.gainLossAmount)} in journal <Link href={`${c.path}/journals/${fxRes.journalId}`}>{fxRes.journalNumber}</Link></Alert>}
+            {fxRes && <Alert tone="good">{tl("Posted")}{" "}{fxRes.kind}: {money(fxRes.gainLossAmount)}{" "}{tl("in journal")}{" "}<Link href={`${c.path}/journals/${fxRes.journalId}`}>{fxRes.journalNumber}</Link></Alert>}
           </form>
         </div>
       )}

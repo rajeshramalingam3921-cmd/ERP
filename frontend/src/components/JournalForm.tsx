@@ -9,12 +9,14 @@ import { ACCOUNT_TYPES, type Journal } from "@/lib/types";
 import { Alert, Button, Field } from "./ui";
 import { useSuppliers } from "./purchasing";
 import { useCustomers } from "./sales";
+import { useT } from "@/lib/i18n";
 
 type Row = { key: number; accountId: string; debit: string; credit: string; description: string; costCentreId: string; partyId: string; internalOrderId: string };
 let rowKey = 0;
 const blank = (): Row => ({ key: ++rowKey, accountId: "", debit: "", credit: "", description: "", costCentreId: "", partyId: "", internalOrderId: "" });
 
 export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved: (j: Journal) => void }) {
+  const tl = useT();
   const c = useCompany();
   const defaultBranch = c.branches.find((b) => b.isHeadOffice && b.isActive) ?? c.branches.find((b) => b.isActive);
   const [branchId, setBranchId] = useState(existing?.branchId ?? defaultBranch?.id ?? "");
@@ -108,7 +110,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
           </Field>
           <Field label="Type">
             <select value={type} onChange={(e) => setType(e.target.value as "Manual" | "Opening")}>
-              <option value="Manual">Journal voucher</option><option value="Opening">Opening balance</option>
+              <option value="Manual">{tl("Journal voucher")}</option><option value="Opening">{tl("Opening balance")}</option>
             </select>
           </Field>
           <Field label="Reference" hint="Optional: bill no., cheque no., etc."><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} /></Field>
@@ -116,67 +118,67 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
             <Field label="Auto-reverse on" hint="Accruals: the reversal is posted on this date when an accountant runs due reversals (Accruals page).">
               <input type="date" value={autoReverseOn} onChange={(e) => setAutoReverseOn(e.target.value)} />
             </Field>)}
-          <Field label="Narration" wide><textarea value={narration} onChange={(e) => setNarration(e.target.value)} maxLength={1000} placeholder="What is this entry for?" /></Field>
+          <Field label="Narration" wide><textarea value={narration} onChange={(e) => setNarration(e.target.value)} maxLength={1000} placeholder={tl("What is this entry for?")} /></Field>
         </div>
       </div></div>
 
       <div className="card">
         <div className="table-wrap">
           <table className="lines-table">
-            <thead><tr><th style={{ width: 36 }}>#</th><th style={{ minWidth: 240 }}>Account</th><th style={{ minWidth: 180 }}>Party / line note</th>
-              {c.costCentres.length > 0 && <th>Cost centre</th>}{showOrders && <th>Internal order</th>}<th className="num" style={{ width: 150 }}>Debit</th><th className="num" style={{ width: 150 }}>Credit</th><th style={{ width: 40 }} /></tr></thead>
+            <thead><tr><th style={{ width: 36 }}>#</th><th style={{ minWidth: 240 }}>{tl("Account")}</th><th style={{ minWidth: 180 }}>{tl("Party / line note")}</th>
+              {c.costCentres.length > 0 && <th>{tl("Cost centre")}</th>}{showOrders && <th>{tl("Internal order")}</th>}<th className="num" style={{ width: 150 }}>{tl("Debit")}</th><th className="num" style={{ width: 150 }}>{tl("Credit")}</th><th style={{ width: 40 }} /></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.key}>
                   <td className="muted">{i + 1}</td>
                   <td>
-                    <select aria-label={`Line ${i + 1} account`} value={r.accountId} onChange={(e) => update(r.key, { accountId: e.target.value, partyId: subtypeOf(e.target.value) === subtypeOf(r.accountId) ? r.partyId : "" })}>
-                      <option value="">Select account…</option>
+                    <select aria-label={tl("Line {n} account", { n: i + 1 })} value={r.accountId} onChange={(e) => update(r.key, { accountId: e.target.value, partyId: subtypeOf(e.target.value) === subtypeOf(r.accountId) ? r.partyId : "" })}>
+                      <option value="">{tl("Select account…")}</option>
                       {ACCOUNT_TYPES.map((t) => (
-                        <optgroup key={t} label={t}>
-                          {ledgerAccounts.filter((a) => a.type === t).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}{a.isActive ? "" : " (inactive)"}</option>)}
+                        <optgroup key={t} label={tl(t)}>
+                          {ledgerAccounts.filter((a) => a.type === t).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}{a.isActive ? "" : tl(" (inactive)")}</option>)}
                         </optgroup>
                       ))}
                     </select>
                   </td>
                   <td>
                     {isPayable(r.accountId) && (
-                      <select aria-label={`Line ${i + 1} supplier`} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
-                        <option value="">Supplier (required)…</option>
+                      <select aria-label={tl("Line {n} supplier", { n: i + 1 })} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
+                        <option value="">{tl("Supplier (required)…")}</option>
                         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
                       </select>
                     )}
                     {isReceivable(r.accountId) && (
-                      <select aria-label={`Line ${i + 1} customer`} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
-                        <option value="">Customer (required)…</option>
+                      <select aria-label={tl("Line {n} customer", { n: i + 1 })} value={r.partyId} onChange={(e) => update(r.key, { partyId: e.target.value })} style={{ marginBottom: 4 }}>
+                        <option value="">{tl("Customer (required)…")}</option>
                         {customers.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
                       </select>
                     )}
-                    <input aria-label={`Line ${i + 1} note`} value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={500} />
+                    <input aria-label={tl("Line {n} note", { n: i + 1 })} value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={500} />
                   </td>
                   {c.costCentres.length > 0 && (
-                    <td><select aria-label={`Line ${i + 1} cost centre`} value={r.costCentreId} onChange={(e) => update(r.key, { costCentreId: e.target.value })}>
+                    <td><select aria-label={tl("Line {n} cost centre", { n: i + 1 })} value={r.costCentreId} onChange={(e) => update(r.key, { costCentreId: e.target.value })}>
                       <option value="">—</option>{c.costCentres.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
                     </select></td>
                   )}
                   {showOrders && (
-                    <td>{isPnl(r.accountId) || r.internalOrderId ? <select aria-label={`Line ${i + 1} internal order`} value={r.internalOrderId} onChange={(e) => update(r.key, { internalOrderId: e.target.value })}>
+                    <td>{isPnl(r.accountId) || r.internalOrderId ? <select aria-label={tl("Line {n} internal order", { n: i + 1 })} value={r.internalOrderId} onChange={(e) => update(r.key, { internalOrderId: e.target.value })}>
                       <option value="">—</option>{orders?.map((o) => <option key={o.id} value={o.id}>{o.code}</option>)}
-                      {r.internalOrderId && !orders?.some((o) => o.id === r.internalOrderId) && <option value={r.internalOrderId}>(not released)</option>}
+                      {r.internalOrderId && !orders?.some((o) => o.id === r.internalOrderId) && <option value={r.internalOrderId}>{tl("(not released)")}</option>}
                     </select> : null}</td>
                   )}
-                  <td className="amount"><input aria-label={`Line ${i + 1} debit`} inputMode="decimal" value={r.debit} aria-invalid={parsed[i].dr === null}
+                  <td className="amount"><input aria-label={tl("Line {n} debit", { n: i + 1 })} inputMode="decimal" value={r.debit} aria-invalid={parsed[i].dr === null}
                     onChange={(e) => update(r.key, { debit: e.target.value, ...(e.target.value ? { credit: "" } : {}) })} /></td>
-                  <td className="amount"><input aria-label={`Line ${i + 1} credit`} inputMode="decimal" value={r.credit} aria-invalid={parsed[i].cr === null}
+                  <td className="amount"><input aria-label={tl("Line {n} credit", { n: i + 1 })} inputMode="decimal" value={r.credit} aria-invalid={parsed[i].cr === null}
                     onChange={(e) => update(r.key, { credit: e.target.value, ...(e.target.value ? { debit: "" } : {}) })} /></td>
-                  <td><button className="icon-btn" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 2} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
+                  <td><button className="icon-btn" aria-label={tl("Remove line {n}", { n: i + 1 })} disabled={rows.length <= 2} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>✕</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div className="row wrap gap" style={{ padding: "10px 16px" }}>
-          <Button variant="ghost" onClick={() => setRows([...rows, blank()])}>+ Add line</Button>
+          <Button variant="ghost" onClick={() => setRows([...rows, blank()])}>{tl("+ Add line")}</Button>
           {diff !== 0 && !invalidAmount && (
             <Button variant="ghost" onClick={() => {
               const amt = Math.abs(diff).toFixed(2);
@@ -184,19 +186,19 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
               const target = [...rows].reverse().find((r) => !r.debit.trim() && !r.credit.trim()) ?? null;
               const patch = diff > 0 ? { credit: amt, debit: "" } : { debit: amt, credit: "" };
               if (target) update(target.key, patch); else setRows([...rows, { ...blank(), ...patch }]);
-            }}>Balance the entry</Button>
+            }}>{tl("Balance the entry")}</Button>
           )}
           <div className="spacer" />
           <div className="totals" style={{ padding: 0 }}>
-            <span>Debit <strong className="num">{money(totalDr)}</strong></span>
-            <span>Credit <strong className="num">{money(totalCr)}</strong></span>
-            <span className={diff === 0 ? "pos" : "neg"}>{diff === 0 ? "✓ Balanced" : `Difference ${money(Math.abs(diff))}`}</span>
+            <span>{tl("Debit")}{" "}<strong className="num">{money(totalDr)}</strong></span>
+            <span>{tl("Credit")}{" "}<strong className="num">{money(totalCr)}</strong></span>
+            <span className={diff === 0 ? "pos" : "neg"}>{diff === 0 ? tl("✓ Balanced") : `Difference ${money(Math.abs(diff))}`}</span>
           </div>
         </div>
       </div>
       <div className="row gap-sm">
-        <Button variant="primary" busy={busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
-        <span className="muted small">Ctrl+S to save. Saved journals stay as drafts until submitted or posted.</span>
+        <Button variant="primary" busy={busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button>
+        <span className="muted small">{tl("Ctrl+S to save. Saved journals stay as drafts until submitted or posted.")}</span>
       </div>
     </div>
   );

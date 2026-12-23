@@ -10,6 +10,7 @@ import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 import { AccountSelect, BranchSelect, defaultBranchId, purchaseAccounts, SupplierSelect, useSuppliers } from "@/components/purchasing";
 import { GST_RATES, gstPreview } from "@/components/PurchaseOrderForm";
 import { useTdsSections } from "@/components/tax";
+import { useT } from "@/lib/i18n";
 
 type Matched = { grnLineId: string; selected: boolean; qty: string; rate: string; gst: string };
 type Direct = { key: number; accountId: string; description: string; qty: string; rate: string; gst: string };
@@ -17,6 +18,7 @@ let k = 0;
 const blankDirect = (): Direct => ({ key: ++k, accountId: "", description: "", qty: "1", rate: "", gst: "18" });
 
 function NewInvoice() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const { suppliers } = useSuppliers();
@@ -97,23 +99,23 @@ function NewInvoice() {
         <Field label="Posting date"><input type="date" value={postingDate} min={invoiceDate} onChange={(e) => setPostingDate(e.target.value)} /></Field>
         <Field label="Due date" hint={supplier ? `Default: invoice date + ${supplier.paymentTermsDays} days` : undefined}><input type="date" value={dueDate} min={invoiceDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
         <Field label="TDS" hint="The amount is worked out when saved, from the section's rate and thresholds on the posting date.">
-          <select aria-label="TDS section" value={tds} onChange={(e) => setTds(e.target.value)}>
-            <option value="">{supplier?.tdsSectionId ? `Supplier default (${sections.find((x) => x.id === supplier.tdsSectionId)?.code ?? "section"})` : "No TDS (supplier has no section)"}</option>
+          <select aria-label={tl("TDS section")} value={tds} onChange={(e) => setTds(e.target.value)}>
+            <option value="">{supplier?.tdsSectionId ? `Supplier default (${sections.find((x) => x.id === supplier.tdsSectionId)?.code ?? "section"})` : tl("No TDS (supplier has no section)")}</option>
             {sections.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
-            <option value="none">Do not deduct TDS</option>
+            <option value="none">{tl("Do not deduct TDS")}</option>
           </select>
         </Field>
         {tds === "none" && supplier?.tdsSectionId && <Field label="Reason TDS is not deducted" hint="Needs purchase approval or tax management permission." wide>
-          <textarea value={waiver} onChange={(e) => setWaiver(e.target.value)} maxLength={500} placeholder="e.g. lower-deduction certificate number and validity" />
+          <textarea value={waiver} onChange={(e) => setWaiver(e.target.value)} maxLength={500} placeholder={tl("e.g. lower-deduction certificate number and validity")} />
         </Field>}
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div></div></div>
 
       {supplierId && <div className="card">
-        <div className="card-head"><h2>Received, not yet invoiced</h2></div>
-        {loading ? <Loading /> : openLines.length === 0 ? <div className="card-body muted">No open goods receipts for this supplier and branch.</div> : (
+        <div className="card-head"><h2>{tl("Received, not yet invoiced")}</h2></div>
+        {loading ? <Loading /> : openLines.length === 0 ? <div className="card-body muted">{tl("No open goods receipts for this supplier and branch.")}</div> : (
           <div className="table-wrap"><table className="lines-table">
-            <thead><tr><th /><th>GRN</th><th>Description</th><th className="num">Open qty</th><th className="num">PO rate</th><th className="num" style={{ width: 120 }}>Invoice qty</th><th className="num" style={{ width: 130 }}>Invoice rate</th><th style={{ width: 90 }}>GST %</th><th className="num">Taxable</th></tr></thead>
+            <thead><tr><th /><th>{tl("GRN")}</th><th>{tl("Description")}</th><th className="num">{tl("Open qty")}</th><th className="num">{tl("PO rate")}</th><th className="num" style={{ width: 120 }}>{tl("Invoice qty")}</th><th className="num" style={{ width: 130 }}>{tl("Invoice rate")}</th><th style={{ width: 90 }}>{tl("GST %")}</th><th className="num">{tl("Taxable")}</th></tr></thead>
             <tbody>{openLines.map((x) => {
               const v = m(x.l.id, x.open, x.l.rate, x.l.gstRate);
               const q = parseDecimal(v.qty, 3), r = parseDecimal(v.rate, 4);
@@ -127,7 +129,7 @@ function NewInvoice() {
                   <td className="num">{money(x.l.rate)}</td>
                   <td className="amount"><input aria-label={`Quantity ${x.g.number} line ${x.l.lineNo}`} inputMode="decimal" disabled={!v.selected} value={v.qty} aria-invalid={v.selected && (!q || q > x.open)} onChange={(e) => setM(x.l.id, v, { qty: e.target.value })} /></td>
                   <td className="amount"><input aria-label={`Rate ${x.g.number} line ${x.l.lineNo}`} inputMode="decimal" disabled={!v.selected} value={v.rate} aria-invalid={v.selected && r === null} onChange={(e) => setM(x.l.id, v, { rate: e.target.value })} />
-                    {v.selected && diff && <div className="small" style={{ color: "var(--warn)" }}>≠ PO rate</div>}</td>
+                    {v.selected && diff && <div className="small" style={{ color: "var(--warn)" }}>{tl("≠ PO rate")}</div>}</td>
                   <td><select aria-label={`GST ${x.g.number} line ${x.l.lineNo}`} disabled={!v.selected} value={v.gst} onChange={(e) => setM(x.l.id, v, { gst: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
                   <td className="num">{v.selected && q && r !== null ? money(lineAmount(q, r)) : ""}</td>
                 </tr>
@@ -138,9 +140,9 @@ function NewInvoice() {
       </div>}
 
       <div className="card">
-        <div className="card-head"><h2>Direct expense lines (no PO)</h2></div>
+        <div className="card-head"><h2>{tl("Direct expense lines (no PO)")}</h2></div>
         {direct.length > 0 && <div className="table-wrap"><table className="lines-table">
-          <thead><tr><th style={{ minWidth: 200 }}>Account</th><th style={{ minWidth: 200 }}>Description</th><th className="num">Qty</th><th className="num">Rate</th><th>GST %</th><th className="num">Taxable</th><th /></tr></thead>
+          <thead><tr><th style={{ minWidth: 200 }}>{tl("Account")}</th><th style={{ minWidth: 200 }}>{tl("Description")}</th><th className="num">{tl("Qty")}</th><th className="num">{tl("Rate")}</th><th>{tl("GST %")}</th><th className="num">{tl("Taxable")}</th><th /></tr></thead>
           <tbody>{direct.map((d, i) => {
             const q = parseDecimal(d.qty, 3), r = parseDecimal(d.rate, 4);
             const up = (p: Partial<Direct>) => setDirect(direct.map((x) => (x.key === d.key ? { ...x, ...p } : x)));
@@ -157,20 +159,20 @@ function NewInvoice() {
             );
           })}</tbody>
         </table></div>}
-        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setDirect([...direct, blankDirect()])}>+ Add direct line</Button></div>
+        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setDirect([...direct, blankDirect()])}>{tl("+ Add direct line")}</Button></div>
       </div>
 
       <div className="card"><div className="card-body">
         <div className="totals">
-          <span>Taxable <strong className="num">{money(taxable)}</strong></span>
-          <span>{inter ? "IGST" : "CGST + SGST"} (estimate) <strong className="num">{money(tax)}</strong></span>
-          <span>Total <strong className="num">{money(taxable + tax)}</strong></span>
+          <span>{tl("Taxable")}{" "}<strong className="num">{money(taxable)}</strong></span>
+          <span>{inter ? tl("IGST") : tl("CGST + SGST")}{" "}{tl("(estimate)")}{" "}<strong className="num">{money(tax)}</strong></span>
+          <span>{tl("Total")}{" "}<strong className="num">{money(taxable + tax)}</strong></span>
         </div>
       </div></div>
       <div className="row gap-sm">
-        <Button variant="primary" busy={act.busy} onClick={() => save(true)}>Save &amp; post</Button>
-        <Button busy={act.busy} onClick={() => save(false)}>Save draft</Button>
-        <span className="muted small">Rate, GST or supply-type differences from the PO send the invoice for approval instead of posting.</span>
+        <Button variant="primary" busy={act.busy} onClick={() => save(true)}>{tl("Save & post")}</Button>
+        <Button busy={act.busy} onClick={() => save(false)}>{tl("Save draft")}</Button>
+        <span className="muted small">{tl("Rate, GST or supply-type differences from the PO send the invoice for approval instead of posting.")}</span>
       </div>
     </>
   );

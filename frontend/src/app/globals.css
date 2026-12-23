@@ -147,9 +147,9 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .topbar { height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 20px; position: sticky; top: 0; z-index: 5; }
 .content { padding: 24px; max-width: 1400px; width: 100%; }
 .menu-toggle { display: none; }
-.company-switch select { font-weight: 600; min-width: 200px; }
+.company-switch select { font-weight: 600; min-width: 0; }
 /* Keep the top bar inside the screen in every language: the company and language pickers shrink, the user's name truncates, buttons never wrap. */
-.company-switch { min-width: 0; flex: 0 1 auto; }
+.company-switch { min-width: 110px; flex: 0 1 auto; }
 .company-switch select { max-width: 100%; }
 .topbar #language-select, .topbar #theme-select { max-width: 130px; }
 .topbar-user { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -166,7 +166,8 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
   .menu-toggle { display: inline-flex; }
   .content { padding: 16px; }
   .topbar { padding: 0 12px; }
-  .company-switch select { min-width: 0; max-width: 46vw; }
+  .company-switch { min-width: 0; }
+  .company-switch select { max-width: 46vw; }
   .hide-sm { display: none !important; }
 }
 
@@ -347,6 +348,7 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 /* Phase 10: Tally Go-To command palette & shortcuts */
 kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); }
 .goto-btn { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: pointer; font: inherit; font-size: 13px; }
+.goto-btn { white-space: nowrap; }
 .goto-btn:hover { border-color: var(--border-strong); color: var(--text); }
 .cmd-palette { width: min(600px, 94vw); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 16px 40px rgb(0 0 0 / 28%); overflow: hidden; display: flex; flex-direction: column; max-height: 75vh; }
 .cmd-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
@@ -378,6 +380,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius
 .close-list li { display: flex; gap: 10px; align-items: flex-start; }
 .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .quick-link { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; color: var(--text); }
+.quick-link { overflow-wrap: anywhere; }
 .quick-link:hover { text-decoration: none; border-color: var(--accent); }
 .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; padding: 12px 16px; }
 .board > div { text-align: center; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 6px; }
@@ -405,6 +408,9 @@ td.actions > * { margin: 2px 6px 2px 0; vertical-align: middle; }
 div.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 
 /* Right-to-left (Arabic): mirror the few rules that name a physical side. */
+/* Amounts keep their minus sign and currency on the left ("-900.00", not "900.00-") on a right-to-left page. */
+[dir="rtl"] .num, [dir="rtl"] .stat-value, [dir="rtl"] .stat-sub { unicode-bidi: plaintext; }
+[dir="rtl"] .stat-value, [dir="rtl"] .stat-sub { text-align: right; }
 [dir="rtl"] .sidebar { border-right: 0; border-left: 1px solid var(--nav-bg-2); }
 [dir="rtl"] .nav a.active { box-shadow: inset -3px 0 0 var(--nav-gold); }
 [dir="rtl"] .nav-planned-tag, [dir="rtl"] .nav-count { margin-left: 0; margin-right: auto; }
