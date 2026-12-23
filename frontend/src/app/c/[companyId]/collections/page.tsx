@@ -8,8 +8,10 @@ import { useAction, useApi } from "@/lib/hooks";
 import { DUNNING_LEVEL_LABEL, type DunningCandidate, type DunningNotice, type Paged } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { BranchSelect, defaultBranchId } from "@/components/purchasing";
+import { useT } from "@/lib/i18n";
 
 export default function Collections() {
+  const tl = useT();
   const c = useCompany();
   const [branchId, setBranchId] = useState(defaultBranchId(c.branches));
   const [asOf, setAsOf] = useState(todayIso());
@@ -39,19 +41,19 @@ export default function Collections() {
       </div>
       <Alert>{error ?? act.error}</Alert>
       {result && <Alert kind={result.issued.length ? "success" : "info"}>
-        {result.issued.length} reminder(s) issued{result.issued.length > 0 && <>: {result.issued.map((n, i) => <span key={n.id}>{i > 0 && ", "}<Link href={`${c.path}/collections/notices/${n.id}`}>{n.number}</Link></span>)}</>}.
-        {result.skipped.length > 0 && <> Skipped: {result.skipped.join("; ")}.</>}
+        {result.issued.length}{" "}{tl("reminder(s) issued")}{result.issued.length > 0 && <>: {result.issued.map((n, i) => <span key={n.id}>{i > 0 && ", "}<Link href={`${c.path}/collections/notices/${n.id}`}>{n.number}</Link></span>)}</>}.
+        {result.skipped.length > 0 && <>{" "}{tl("Skipped:")}{" "}{result.skipped.join("; ")}.</>}
       </Alert>}
       <div className="card">
-        <div className="card-head"><h2>Overdue customers</h2>
+        <div className="card-head"><h2>{tl("Overdue customers")}</h2>
           {c.has("sales.create") && <div className="row gap-sm">
-            <Button variant="ghost" disabled={eligible.length === 0} onClick={() => setPick(new Set(eligible.map((d) => d.customerId)))}>Select all eligible</Button>
-            <Button variant="primary" busy={act.busy} disabled={pick.size === 0} onClick={() => void run()}>Issue reminders ({pick.size})</Button>
+            <Button variant="ghost" disabled={eligible.length === 0} onClick={() => setPick(new Set(eligible.map((d) => d.customerId)))}>{tl("Select all eligible")}</Button>
+            <Button variant="primary" busy={act.busy} disabled={pick.size === 0} onClick={() => void run()}>{tl("Issue reminders (")}{pick.size})</Button>
           </div>}
         </div>
         {loading && !data ? <Loading /> : !data || data.length === 0 ? <Empty title="No customer is overdue by this date." /> : (
           <div className="table-wrap"><table data-testid="dunning-candidates">
-            <thead><tr><th></th><th>Customer</th><th className="num">Invoices</th><th className="num">Oldest (days)</th><th className="num">Overdue</th><th>Last reminder</th><th>Next</th><th>Status</th></tr></thead>
+            <thead><tr><th></th><th>{tl("Customer")}</th><th className="num">{tl("Invoices")}</th><th className="num">{tl("Oldest (days)")}</th><th className="num">{tl("Overdue")}</th><th>{tl("Last reminder")}</th><th>{tl("Next")}</th><th>{tl("Status")}</th></tr></thead>
             <tbody>{data.map((d) => (
               <tr key={d.customerId}>
                 <td>{c.has("sales.create") && <input type="checkbox" aria-label={`Remind ${d.customerName}`} disabled={!!d.blocked} checked={pick.has(d.customerId)}
@@ -59,22 +61,22 @@ export default function Collections() {
                 <td><Link href={`${c.path}/collections/customers/${d.customerId}`}>{d.customerName}</Link><div className="muted small">{d.customerCode}{d.phone ? ` · ${d.phone}` : ""}</div></td>
                 <td className="num">{d.invoices}</td><td className="num">{d.oldestDaysOverdue}</td><td className="num">{money(d.overdue)}</td>
                 <td>{d.lastNoticeDate ? `${date(d.lastNoticeDate)} · level ${d.lastLevel}` : "—"}</td>
-                <td><Badge tone={d.nextLevel >= 3 ? "bad" : d.nextLevel === 2 ? "warn" : "info"}>{DUNNING_LEVEL_LABEL[d.nextLevel]}</Badge></td>
-                <td className="small">{d.blocked ? <span className="muted">{d.blocked}</span> : "Ready"}</td>
+                <td><Badge tone={d.nextLevel >= 3 ? "bad" : d.nextLevel === 2 ? "warn" : "info"}>{tl(DUNNING_LEVEL_LABEL[d.nextLevel])}</Badge></td>
+                <td className="small">{d.blocked ? <span className="muted">{d.blocked}</span> : tl("Ready")}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
       </div>
       <div className="card">
-        <div className="card-head"><h2>Recent reminders</h2></div>
+        <div className="card-head"><h2>{tl("Recent reminders")}</h2></div>
         {notices.loading && !notices.data ? <Loading /> : !notices.data || notices.data.items.length === 0 ? <Empty title="No reminders sent yet." /> : (
           <div className="table-wrap"><table>
-            <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Level</th><th>Status</th><th className="num">Overdue then</th><th className="num">Outstanding now</th></tr></thead>
+            <thead><tr><th>{tl("Number")}</th><th>{tl("Date")}</th><th>{tl("Customer")}</th><th>{tl("Level")}</th><th>{tl("Status")}</th><th className="num">{tl("Overdue then")}</th><th className="num">{tl("Outstanding now")}</th></tr></thead>
             <tbody>{notices.data.items.map((n) => (
               <tr key={n.id}>
                 <td className="mono"><Link href={`${c.path}/collections/notices/${n.id}`}>{n.number}</Link></td><td>{date(n.noticeDate)}</td><td>{n.customerName}</td>
-                <td>{DUNNING_LEVEL_LABEL[n.level]}</td><td><StatusBadge status={n.status} /></td><td className="num">{money(n.totalOverdue)}</td><td className="num">{money(n.outstandingNow)}</td>
+                <td>{tl(DUNNING_LEVEL_LABEL[n.level])}</td><td><StatusBadge status={n.status} /></td><td className="num">{money(n.totalOverdue)}</td><td className="num">{money(n.outstandingNow)}</td>
               </tr>
             ))}</tbody>
           </table></div>

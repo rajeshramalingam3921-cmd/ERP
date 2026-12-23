@@ -4,6 +4,7 @@ import { useState } from "react";
 import { money, qtyFmt, rupees } from "@/lib/format";
 import type { Kpi, OverviewPeriod } from "@/lib/overviewTypes";
 import { Field } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 /** The current month as yyyy-MM. */
 export const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -21,6 +22,7 @@ export function fmtKpi(unit: Kpi["unit"], v: number | null | undefined): string 
 
 /** Single-series trend line for a KPI card. Missing months are left as gaps; hover a point for its value. */
 function Sparkline({ kpi, months }: { kpi: Kpi; months: string[] }) {
+  const tl = useT();
   const [hover, setHover] = useState<number | null>(null);
   const pts = kpi.trend;
   const vals = pts.filter((v): v is number => v !== null);
@@ -33,7 +35,7 @@ function Sparkline({ kpi, months }: { kpi: Kpi; months: string[] }) {
   pts.forEach((v, i) => { if (v === null) return; d += `${d && pts[i - 1] !== null ? "L" : "M"}${x(i)},${y(v)} `; });
   return (
     <div className="spark">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={`${kpi.label}, last ${pts.length} months: ${pts.map((v, i) => `${months[i]} ${fmtKpi(kpi.unit, v)}`).join(", ")}`}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={`${tl("{name}, last {count} months:", { name: tl(kpi.label), count: pts.length })} ${pts.map((v, i) => `${months[i]} ${fmtKpi(kpi.unit, v)}`).join(", ")}`}
         onMouseLeave={() => setHover(null)}>
         <path d={d} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((v, i) => v === null ? null : (
@@ -49,25 +51,27 @@ function Sparkline({ kpi, months }: { kpi: Kpi; months: string[] }) {
 }
 
 function Change({ kpi }: { kpi: Kpi }) {
+  const tl = useT();
   if (kpi.value === null || kpi.previous === null) return null;
-  if (kpi.previous === 0) return <span className="muted">{kpi.value === 0 ? "No change" : `Previous ${fmtKpi(kpi.unit, 0)}`} vs last month</span>;
+  if (kpi.previous === 0) return <span className="muted">{kpi.value === 0 ? tl("No change") : tl("Previous {value}", { value: fmtKpi(kpi.unit, 0) })}{" "}{tl("vs last month")}</span>;
   const pct = ((kpi.value - kpi.previous) / Math.abs(kpi.previous)) * 100;
   if (kpi.unit === "percent" || kpi.unit === "ratio") {
     const diff = kpi.value - kpi.previous;
-    return <span>{diff >= 0 ? "▲" : "▼"} {Math.abs(diff).toFixed(kpi.unit === "ratio" ? 2 : 1)}{kpi.unit === "percent" ? " pp" : ""} vs last month</span>;
+    return <span>{diff >= 0 ? "▲" : "▼"} {Math.abs(diff).toFixed(kpi.unit === "ratio" ? 2 : 1)}{kpi.unit === "percent" ? tl(" pp") : ""}{" "}{tl("vs last month")}</span>;
   }
-  return <span>{pct >= 0 ? "▲" : "▼"} {Math.abs(pct).toFixed(1)}% vs last month</span>;
+  return <span>{pct >= 0 ? "▲" : "▼"} {Math.abs(pct).toFixed(1)}{tl("% vs last month")}</span>;
 }
 
 export function KpiCard({ kpi, months, href }: { kpi: Kpi; months: string[]; href?: string }) {
+  const tl = useT();
   const value = fmtKpi(kpi.unit, kpi.value);
   return (
     <div className="card stat kpi-card">
-      <div className="stat-label">{kpi.label}</div>
+      <div className="stat-label">{tl(kpi.label)}</div>
       <div className="stat-value">{href ? <Link href={href} style={{ color: "inherit" }}>{value}</Link> : value}</div>
       <div className="stat-sub"><Change kpi={kpi} /></div>
       <Sparkline kpi={kpi} months={months} />
-      {kpi.note && <div className="stat-sub muted small">{kpi.note}</div>}
+      {kpi.note && <div className="stat-sub muted small">{tl(kpi.note)}</div>}
     </div>
   );
 }
@@ -77,18 +81,20 @@ export function KpiRow({ kpis, months, links = {} }: { kpis: Kpi[]; months: stri
 }
 
 export function MonthPicker({ month, setMonth, period }: { month: string; setMonth: (m: string) => void; period?: OverviewPeriod }) {
+  const tl = useT();
   return (
     <div className="filters">
       <Field label="Month"><input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Field>
-      {period && <p className="muted small" style={{ alignSelf: "end" }}>Compared with {period.months[period.months.length - 2]}; trends cover {period.months[0]} to {period.months[period.months.length - 1]}.</p>}
+      {period && <p className="muted small" style={{ alignSelf: "end" }}>{tl("Compared with {previous}; trends cover {from} to {to}.", { previous: period.months[period.months.length - 2], from: period.months[0], to: period.months[period.months.length - 1] })}</p>}
     </div>
   );
 }
 
 export function Panel({ title, link, linkLabel = "View all", children }: { title: string; link?: string; linkLabel?: string; children: React.ReactNode }) {
+  const tl = useT();
   return (
     <section className="card" aria-label={title}>
-      <div className="card-head"><h2>{title}</h2>{link && <Link href={link}>{linkLabel} →</Link>}</div>
+      <div className="card-head"><h2>{title}</h2>{link && <Link href={link}>{tl(linkLabel)} →</Link>}</div>
       {children}
     </section>
   );
@@ -112,13 +118,14 @@ export function ShareBars({ rows, format = money }: { rows: { name: string; amou
 
 /** Aging buckets as a table with each bucket's share. */
 export function AgingTable({ a, link }: { a: { notDue: number; days1To30: number; days31To60: number; days61To90: number; over90: number; total: number }; link?: string }) {
-  const rows: [string, number][] = [["Not yet due", a.notDue], ["1–30 days overdue", a.days1To30], ["31–60 days", a.days31To60], ["61–90 days", a.days61To90], ["Over 90 days", a.over90]];
+  const tl = useT();
+  const rows: [string, number][] = [[tl("Not yet due"), a.notDue], [tl("1–30 days overdue"), a.days1To30], [tl("31–60 days"), a.days31To60], [tl("61–90 days"), a.days61To90], [tl("Over 90 days"), a.over90]];
   const pct = (v: number) => (a.total ? `${((v / a.total) * 100).toFixed(1)}%` : "—");
   return (
     <table>
-      <thead><tr><th>Bucket</th><th className="num">Amount</th><th className="num">Share</th></tr></thead>
+      <thead><tr><th>{tl("Bucket")}</th><th className="num">{tl("Amount")}</th><th className="num">{tl("Share")}</th></tr></thead>
       <tbody>{rows.map(([l, v]) => <tr key={l}><td>{l}</td><td className="num">{money(v)}</td><td className="num">{pct(v)}</td></tr>)}</tbody>
-      <tfoot><tr><td>{link ? <Link href={link}>Total open</Link> : "Total open"}</td><td className="num">{money(a.total)}</td><td className="num">{a.total ? "100%" : "—"}</td></tr></tfoot>
+      <tfoot><tr><td>{link ? <Link href={link}>{tl("Total open")}</Link> : tl("Total open")}</td><td className="num">{money(a.total)}</td><td className="num">{a.total ? "100%" : "—"}</td></tr></tfoot>
     </table>
   );
 }

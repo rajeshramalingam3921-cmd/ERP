@@ -6,8 +6,10 @@ import { parseAmount } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import { ORDER_TYPES, type InternalOrder } from "@/lib/enterpriseP3Types";
 import { Alert, Button, Field } from "./ui";
+import { useT } from "@/lib/i18n";
 
 export function InternalOrderForm({ existing, onSaved, onCancel }: { existing?: InternalOrder; onSaved: (o: InternalOrder) => void; onCancel?: () => void }) {
+  const tl = useT();
   const c = useCompany();
   const [f, setF] = useState({
     code: existing?.code ?? "", name: existing?.name ?? "", orderType: existing?.orderType ?? "Overhead", costCentreId: existing?.costCentreId ?? "",
@@ -29,7 +31,7 @@ export function InternalOrderForm({ existing, onSaved, onCancel }: { existing?: 
       <div className="form-grid">
         <Field label="Order code"><input value={f.code} maxLength={20} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>
         <Field label="Order name"><input value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Order type"><select value={f.orderType} onChange={(e) => setF({ ...f, orderType: e.target.value })}>{ORDER_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Order type"><select value={f.orderType} onChange={(e) => setF({ ...f, orderType: e.target.value })}>{ORDER_TYPES.map((t) => <option key={t} value={t}>{tl(t)}</option>)}</select></Field>
         <Field label="Responsible cost centre"><select value={f.costCentreId} onChange={(e) => setF({ ...f, costCentreId: e.target.value })}>
           <option value="">—</option>{c.costCentres.filter((x) => x.isActive || x.id === f.costCentreId).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></Field>
         <Field label="Budget"><input inputMode="decimal" value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} /></Field>
@@ -37,7 +39,7 @@ export function InternalOrderForm({ existing, onSaved, onCancel }: { existing?: 
         <Field label="End date"><input type="date" value={f.endDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
         <Field label="Description" wide><textarea value={f.description} maxLength={1000} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
       </div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Create order"}</Button>{onCancel && <Button onClick={onCancel}>Cancel</Button>}</div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Create order")}</Button>{onCancel && <Button onClick={onCancel}>{tl("Cancel")}</Button>}</div>
     </div></div>
   );
 }

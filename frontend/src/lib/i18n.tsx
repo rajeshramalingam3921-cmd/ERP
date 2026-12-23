@@ -86,7 +86,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     return () => { live = false; };
   }, [lang]);
 
-  const t = useCallback((text: string, vars?: Vars) => fill(catalog.messages[text] || text, vars), [catalog]);
+  // Spaces around a text (e.g. " · pay on" between values) are kept as written; the catalogue holds the trimmed text.
+  const t = useCallback((text: string, vars?: Vars) => {
+    const core = text.trim();
+    if (core === text) return fill(catalog.messages[text] || text, vars);
+    const lead = text.slice(0, text.indexOf(core)), trail = text.slice(text.indexOf(core) + core.length);
+    return lead + fill(catalog.messages[core] || core, vars) + trail;
+  }, [catalog]);
   const setUserLanguage = useCallback((c: string | null) => {
     const v = c && LANGUAGE_CODES.includes(c) ? c : null;
     try { if (v) localStorage.setItem(STORAGE_KEY, v); else localStorage.removeItem(STORAGE_KEY); } catch { /* storage blocked */ }

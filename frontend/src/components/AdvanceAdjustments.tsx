@@ -8,9 +8,11 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { AdvanceAdjustment, Paged, SupplierInvoice, SupplierPayment } from "@/lib/types";
 import { Alert, Badge, Button, Field } from "@/components/ui";
 import { ReasonModal } from "@/components/purchasing";
+import { useT } from "@/lib/i18n";
 
 /** A posted payment's advance (unallocated) balance, adjusted against the supplier's posted bills. The server checks every limit. */
 export function AdvanceAdjustments({ payment, onChanged }: { payment: SupplierPayment; onChanged: () => Promise<void> | void }) {
+  const tl = useT();
   const c = useCompany();
   const url = `${c.base}/supplier-payments/${payment.id}/adjustments`;
   const { data, reload } = useApi<AdvanceAdjustment[]>(url);
@@ -47,23 +49,23 @@ export function AdvanceAdjustments({ payment, onChanged }: { payment: SupplierPa
 
   if (payment.status !== "Posted" && !data?.length) return null;
   return (
-    <div className="card" aria-label="Advance adjustments">
-      <div className="card-head"><h2>Advance adjustments</h2>{payment.status === "Posted" && <Badge tone={balance > 0 ? "warn" : "good"}>Advance left {money(balance)}</Badge>}</div>
+    <div className="card" aria-label={tl("Advance adjustments")}>
+      <div className="card-head"><h2>{tl("Advance adjustments")}</h2>{payment.status === "Posted" && <Badge tone={balance > 0 ? "warn" : "good"}>{tl("Advance left")}{" "}{money(balance)}</Badge>}</div>
       <div className="card-body">
         <Alert kind="success">{notice}</Alert>
         <Alert>{act.error}</Alert>
         {data && data.length > 0 && (
           <div className="table-wrap"><table>
-            <thead><tr><th>Date</th><th>Invoice</th><th>Bill no.</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>{tl("Date")}</th><th>{tl("Invoice")}</th><th>{tl("Bill no.")}</th><th className="num">{tl("Amount")}</th><th>{tl("Status")}</th><th /></tr></thead>
             <tbody>{data.map((a) => (
               <tr key={a.id}>
                 <td>{date(a.adjustmentDate)}</td>
                 <td className="mono"><Link href={`${c.path}/supplier-invoices/${a.supplierInvoiceId}`}>{a.invoiceNumber}</Link></td>
                 <td className="mono">{a.supplierInvoiceNumber}</td>
                 <td className="num">{money(a.amount)}</td>
-                <td>{a.status === "Active" ? <Badge tone="good">Active</Badge> : <span title={a.reversalReason ?? ""}><Badge>Reversed</Badge></span>}
+                <td>{a.status === "Active" ? <Badge tone="good">{tl("Active")}</Badge> : <span title={a.reversalReason ?? ""}><Badge>{tl("Reversed")}</Badge></span>}
                   {a.note && <div className="muted small">{a.note}</div>}</td>
-                <td>{a.status === "Active" && c.has("payments.approve") && <Button variant="ghost" onClick={() => setReversing(a)}>Reverse</Button>}</td>
+                <td>{a.status === "Active" && c.has("payments.approve") && <Button variant="ghost" onClick={() => setReversing(a)}>{tl("Reverse")}</Button>}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -71,27 +73,27 @@ export function AdvanceAdjustments({ payment, onChanged }: { payment: SupplierPa
         {canAdjust && (
           <div className="form-grid">
             <Field label="Bill">
-              <select aria-label="Bill to adjust" value={invoiceId} onChange={(e) => {
+              <select aria-label={tl("Bill to adjust")} value={invoiceId} onChange={(e) => {
                 setInvoiceId(e.target.value);
                 const b = bills?.items.find((x) => x.id === e.target.value);
                 if (b) setAmount(String(Math.min(b.outstanding, balance)));
               }}>
-                <option value="">Choose an open bill</option>
-                {bills?.items.map((b) => <option key={b.id} value={b.id}>{b.number} · {b.supplierInvoiceNumber} · {money(b.outstanding)} open</option>)}
+                <option value="">{tl("Choose an open bill")}</option>
+                {bills?.items.map((b) => <option key={b.id} value={b.id}>{b.number} · {b.supplierInvoiceNumber} · {money(b.outstanding)}{" "}{tl("open")}</option>)}
               </select>
             </Field>
             <Field label="Amount" hint={bill ? `Up to ${money(Math.min(bill.outstanding, balance))}` : undefined}>
-              <input aria-label="Adjust amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+              <input aria-label={tl("Adjust amount")} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
             </Field>
-            <Field label="Date"><input aria-label="Adjustment date" type="date" value={on} min={payment.paymentDate} onChange={(e) => setOn(e.target.value)} /></Field>
-            <Field label="Note"><input aria-label="Adjustment note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
-            <div className="field wide"><Button variant="primary" busy={act.busy} onClick={adjust}>Adjust advance</Button></div>
+            <Field label="Date"><input aria-label={tl("Adjustment date")} type="date" value={on} min={payment.paymentDate} onChange={(e) => setOn(e.target.value)} /></Field>
+            <Field label="Note"><input aria-label={tl("Adjustment note")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
+            <div className="field wide"><Button variant="primary" busy={act.busy} onClick={adjust}>{tl("Adjust advance")}</Button></div>
           </div>
         )}
-        {canAdjust && bills && bills.items.length === 0 && <p className="muted small">This supplier has no open posted bills to adjust against.</p>}
+        {canAdjust && bills && bills.items.length === 0 && <p className="muted small">{tl("This supplier has no open posted bills to adjust against.")}</p>}
       </div>
-      <ReasonModal title="Reverse adjustment" action="Reverse" open={reversing !== null} onClose={() => setReversing(null)} busy={act.busy}
-        note="The bill and the advance re-open. The adjustment stays on record as reversed." onConfirm={reverse} />
+      <ReasonModal title={tl("Reverse adjustment")} action="Reverse" open={reversing !== null} onClose={() => setReversing(null)} busy={act.busy}
+        note={tl("The bill and the advance re-open. The adjustment stays on record as reversed.")} onConfirm={reverse} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useAction } from "@/lib/hooks";
 import type { TdsChallan, TdsPendingRow } from "@/lib/types";
 import { Alert, Button, Field, Loading } from "./ui";
 import { BranchSelect, defaultBranchId } from "./purchasing";
+import { useT } from "@/lib/i18n";
 
 /** First day of the month before `iso` — deposits are normally for the previous month's deductions. */
 export function previousMonth(iso = todayIso()) {
@@ -20,6 +21,7 @@ export function previousMonth(iso = todayIso()) {
  * for the chosen month; the server refuses more than is pending, so a deposit cannot exceed the tax actually deducted.
  */
 export function TdsChallanForm({ existing, onSaved }: { existing?: TdsChallan; onSaved: (id: string) => void }) {
+  const tl = useT();
   const c = useCompany();
   const banks = c.accounts.filter((a) => (a.subtype === "Bank" || a.subtype === "Cash") && !a.isGroup && a.isActive);
   const [branchId, setBranchId] = useState(existing?.branchId ?? defaultBranchId(c.branches));
@@ -91,23 +93,23 @@ export function TdsChallanForm({ existing, onSaved }: { existing?: TdsChallan; o
         <Field label="Notes" wide><textarea value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div></div></div>
       <div className="card">
-        <div className="card-head"><h2>Amount by section</h2></div>
+        <div className="card-head"><h2>{tl("Amount by section")}</h2></div>
         <Alert>{loadError}</Alert>
-        {!pending ? (loadError ? null : <Loading />) : rows.length === 0 ? <div className="card-body muted">No TDS deducted up to this month.</div> : (
+        {!pending ? (loadError ? null : <Loading />) : rows.length === 0 ? <div className="card-body muted">{tl("No TDS deducted up to this month.")}</div> : (
           <div className="table-wrap"><table className="lines-table">
-            <thead><tr><th>Section</th><th className="num">Deducted</th><th className="num">Deposited / awaiting approval</th><th className="num">Pending</th><th className="num" style={{ width: 160 }}>Deposit now</th></tr></thead>
+            <thead><tr><th>{tl("Section")}</th><th className="num">{tl("Deducted")}</th><th className="num">{tl("Deposited / awaiting approval")}</th><th className="num">{tl("Pending")}</th><th className="num" style={{ width: 160 }}>{tl("Deposit now")}</th></tr></thead>
             <tbody>{parsed.map(({ r, v }) => (
               <tr key={r.tdsSectionId}><td><span className="mono">{r.code}</span> <span className="muted small">{r.name}</span></td>
                 <td className="num">{money(r.deducted)}</td><td className="num">{money(r.deposited)}</td><td className="num">{money(r.pending)}</td>
                 <td className="amount"><input aria-label={`Deposit ${r.code}`} inputMode="decimal" value={amounts[r.tdsSectionId] ?? ""} aria-invalid={v === null}
                   onChange={(e) => setAmounts({ ...amounts, [r.tdsSectionId]: e.target.value })} /></td></tr>
             ))}</tbody>
-            <tfoot><tr><td colSpan={4}>Challan total</td><td className="num"><strong>{money(total)}</strong></td></tr></tfoot>
+            <tfoot><tr><td colSpan={4}>{tl("Challan total")}</td><td className="num"><strong>{money(total)}</strong></td></tr></tfoot>
           </table></div>
         )}
       </div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
-        <span className="muted small">Record a challan only after the bank has accepted the payment. This does not pay or file anything with the tax department.</span></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button>
+        <span className="muted small">{tl("Record a challan only after the bank has accepted the payment. This does not pay or file anything with the tax department.")}</span></div>
     </div>
   );
 }

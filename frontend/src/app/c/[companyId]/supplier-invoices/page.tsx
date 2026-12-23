@@ -10,8 +10,10 @@ import { useApi } from "@/lib/hooks";
 import type { Paged, SupplierInvoice } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader, Pagination, StatusBadge } from "@/components/ui";
 import { MatchBadge, useSuppliers } from "@/components/purchasing";
+import { useT } from "@/lib/i18n";
 
 function InvoiceList() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const sp = useSearchParams();
@@ -27,18 +29,18 @@ function InvoiceList() {
   return (
     <>
       <PageHeader title="Supplier invoices" subtitle="Bills from suppliers, matched to purchase orders and receipts."
-        actions={c.has("purchase.invoice") && <Button variant="primary" onClick={() => router.push(`${c.path}/supplier-invoices/new`)}>Record invoice</Button>} />
+        actions={c.has("purchase.invoice") && <Button variant="primary" onClick={() => router.push(`${c.path}/supplier-invoices/new`)}>{tl("Record invoice")}</Button>} />
       <div className="filters">
-        <Field label="Search"><input type="search" placeholder="Bill or PI number" value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
-        <Field label="Supplier"><select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}><option value="">All</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-        <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="Draft">Draft</option><option value="PendingApproval">Pending approval</option><option value="Posted">Posted</option><option value="Cancelled">Cancelled</option></select></Field>
-        <label className="check field"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> Unpaid only</label>
+        <Field label="Search"><input type="search" placeholder={tl("Bill or PI number")} value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
+        <Field label="Supplier"><select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}><option value="">{tl("All")}</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{tl("All")}</option><option value="Draft">{tl("Draft")}</option><option value="PendingApproval">{tl("Pending approval")}</option><option value="Posted">{tl("Posted")}</option><option value="Cancelled">{tl("Cancelled")}</option></select></Field>
+        <label className="check field"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />{" "}{tl("Unpaid only")}</label>
       </div>
       <Alert>{error}</Alert>
       <div className="card">
         {loading && !data ? <Loading /> : !data || data.items.length === 0 ? <Empty title="No supplier invoices found." /> : <>
           <div className="table-wrap"><table>
-            <thead><tr><th>Posting date</th><th>Number</th><th>Supplier</th><th>Bill no.</th><th>Match</th><th>Status</th><th>Due</th><th className="num">Total</th><th className="num">Outstanding</th></tr></thead>
+            <thead><tr><th>{tl("Posting date")}</th><th>{tl("Number")}</th><th>{tl("Supplier")}</th><th>{tl("Bill no.")}</th><th>{tl("Match")}</th><th>{tl("Status")}</th><th>{tl("Due")}</th><th className="num">{tl("Total")}</th><th className="num">{tl("Outstanding")}</th></tr></thead>
             <tbody>{data.items.map((i) => (
               <tr key={i.id} className="clickable" onClick={() => router.push(`${c.path}/supplier-invoices/${i.id}`)}>
                 <td>{date(i.postingDate)}</td>

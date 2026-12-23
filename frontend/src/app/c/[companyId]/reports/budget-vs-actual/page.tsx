@@ -12,8 +12,10 @@ import { MonthField } from "@/components/hr";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { TrendChart } from "@/components/TrendChart";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 function Report() {
+  const tl = useT();
   const c = useCompany();
   const sp = useSearchParams();
   const { years, current } = useYears();
@@ -35,10 +37,10 @@ function Report() {
           <td className="num">{money(r.budget)}</td><td className="num">{money(r.actual)}</td>
           <td className={`num ${r.variance === 0 ? "" : r.favourable ? "pos" : "neg"}`}>{money(r.variance)}</td>
           <td className="num">{r.variancePercent === null ? "—" : `${r.variancePercent.toFixed(1)}%`}</td>
-          <td>{r.variance === 0 ? "On budget" : r.favourable ? "Favourable" : "Adverse"}</td>
+          <td>{r.variance === 0 ? tl("On budget") : r.favourable ? tl("Favourable") : tl("Adverse")}</td>
         </tr>
       ))}
-      <tr><td><strong>Total {income ? "income" : "expenses"}</strong></td><td className="num"><strong>{money(budget)}</strong></td><td className="num"><strong>{money(actual)}</strong></td>
+      <tr><td><strong>{tl("Total")}{" "}{income ? tl("income") : tl("expenses")}</strong></td><td className="num"><strong>{money(budget)}</strong></td><td className="num"><strong>{money(actual)}</strong></td>
         <td className="num"><strong>{money(actual - budget)}</strong></td><td /><td /></tr>
     </>
   );
@@ -49,47 +51,47 @@ function Report() {
       <div className="filters">
         <YearSelect value={fy} onChange={setFy} years={years} />
         {range && <>
-          <MonthField label="From month" value={range.from} onChange={(from) => setRange({ ...range, from })} />
-          <MonthField label="To month" value={range.to} onChange={(to) => setRange({ ...range, to })} />
+          <MonthField label={tl("From month")} value={range.from} onChange={(from) => setRange({ ...range, from })} />
+          <MonthField label={tl("To month")} value={range.to} onChange={(to) => setRange({ ...range, to })} />
         </>}
         <Field label="Branch">
           <select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">{c.membership.allBranches ? "All branches" : "My branches"}</option>
+            <option value="">{c.membership.allBranches ? tl("All branches") : tl("My branches")}</option>
             {c.branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
           </select>
         </Field>
         <div className="row gap-sm">
           <ExportButtons disabled={!query} path={`${c.base}/reports/budget-vs-actual${query}`} name="budget-vs-actual" />
-          <Button onClick={() => window.print()}>Print</Button>
+          <Button onClick={() => window.print()}>{tl("Print")}</Button>
         </div>
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && (
         <div className="stack">
-          <Alert kind={data.budgets.length ? "info" : "warning"}>{data.basis}{data.budgets.length > 0 && <> {data.budgets.map((b) => (
-            <span key={b.id}> <Link href={`${c.path}/budgets/${b.id}`}>{b.name} (revision {b.revision})</Link></span>))}</>}</Alert>
+          <Alert kind={data.budgets.length ? "info" : "warning"}>{tl(data.basis)}{data.budgets.length > 0 && <> {data.budgets.map((b) => (
+            <span key={b.id}> <Link href={`${c.path}/budgets/${b.id}`}>{b.name}{" "}{tl("(revision")}{" "}{b.revision})</Link></span>))}</>}</Alert>
           <div className="grid grid-4">
-            {[["Income", data.incomeBudget, data.incomeActual], ["Expenses", data.expenseBudget, data.expenseActual], ["Net profit", data.netBudget, data.netActual]].map(([l, b, a]) => (
+            {[[tl("Income"), data.incomeBudget, data.incomeActual], [tl("Expenses"), data.expenseBudget, data.expenseActual], [tl("Net profit"), data.netBudget, data.netActual]].map(([l, b, a]) => (
               <div key={l as string} className="card stat"><div className="stat-label">{l as string}</div><div className={`stat-value ${(a as number) < 0 ? "neg" : ""}`}>{rupees(a as number)}</div>
-                <div className="stat-sub">Budget {rupees(b as number)} · variance {rupees((a as number) - (b as number))}</div></div>
+                <div className="stat-sub">{tl("Budget")}{" "}{rupees(b as number)}{" "}{tl("· variance")}{" "}{rupees((a as number) - (b as number))}</div></div>
             ))}
           </div>
           <div className="card">
-            <div className="card-head"><h2>Net profit by month: budget and actual</h2></div>
+            <div className="card-head"><h2>{tl("Net profit by month: budget and actual")}</h2></div>
             <div className="card-body">
               <TrendChart data={data.months.map((m) => ({ month: shortMonth(m.month), income: m.incomeBudget - m.expenseBudget, expenses: m.incomeActual - m.expenseActual }))}
-                labels={["Budget", "Actual"]} net={null} title="Monthly net profit, budget and actual" />
+                labels={[tl("Budget"), tl("Actual")]} net={null} title={tl("Monthly net profit, budget and actual")} />
             </div>
           </div>
           <div className="card">
             {data.rows.length === 0 ? <Empty title="No budget or postings in these months." /> : (
               <div className="table-wrap"><table>
-                <thead><tr><th>Ledger</th><th className="num">Budget</th><th className="num">Actual</th><th className="num">Variance</th><th className="num">Variance %</th><th>Result</th></tr></thead>
+                <thead><tr><th>{tl("Ledger")}</th><th className="num">{tl("Budget")}</th><th className="num">{tl("Actual")}</th><th className="num">{tl("Variance")}</th><th className="num">{tl("Variance %")}</th><th>{tl("Result")}</th></tr></thead>
                 <tbody>
                   {section("Income", data.rows.filter((r) => r.type === "Income"), data.incomeBudget, data.incomeActual, true)}
                   {section("Expenses", data.rows.filter((r) => r.type === "Expense"), data.expenseBudget, data.expenseActual, false)}
                 </tbody>
-                <tfoot><tr><td>Net profit</td><td className="num">{money(data.netBudget)}</td><td className="num">{money(data.netActual)}</td>
+                <tfoot><tr><td>{tl("Net profit")}</td><td className="num">{money(data.netBudget)}</td><td className="num">{money(data.netActual)}</td>
                   <td className={`num ${data.netActual >= data.netBudget ? "pos" : "neg"}`}>{money(data.netActual - data.netBudget)}</td><td /><td /></tr></tfoot>
               </table></div>
             )}

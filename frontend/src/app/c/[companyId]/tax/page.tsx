@@ -7,6 +7,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { GstRateSlab, TaxSettings, TdsRate, TdsSection, TdsThresholdMode } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
 import { parsePercent, THRESHOLD_MODE_LABEL } from "@/components/tax";
+import { useT } from "@/lib/i18n";
 
 type Tab = "settings" | "gst" | "tds";
 
@@ -28,6 +29,7 @@ export default function TaxSetupPage() {
 }
 
 function SettingsTab() {
+  const tl = useT();
   const c = useCompany();
   const { data, error, loading, setData } = useApi<TaxSettings>(`${c.base}/tax-settings`);
   const [f, setF] = useState<Record<string, string | boolean> | null>(null);
@@ -55,25 +57,25 @@ function SettingsTab() {
   return (
     <div className="card"><div className="card-body stack">
       <Alert>{act.error}</Alert>
-      <Alert kind="success">{saved && "Tax settings saved."}</Alert>
+      <Alert kind="success">{saved && tl("Tax settings saved.")}</Alert>
       <fieldset disabled={!can} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="form-grid">
-          <label className="check field wide"><input type="checkbox" checked={v.enforceGstRates as boolean} onChange={(e) => set({ enforceGstRates: e.target.checked })} /> Only allow GST rates from the rate slabs valid on the document date</label>
+          <label className="check field wide"><input type="checkbox" checked={v.enforceGstRates as boolean} onChange={(e) => set({ enforceGstRates: e.target.checked })} />{" "}{tl("Only allow GST rates from the rate slabs valid on the document date")}</label>
           <Field label="Minimum HSN/SAC digits on tax invoices" hint="Set according to your turnover band; 0 leaves HSN optional.">
-            <select aria-label="Minimum HSN digits" value={v.minHsnDigits as string} onChange={(e) => set({ minHsnDigits: e.target.value })}>
-              <option value="0">Optional</option><option value="4">4 digits</option><option value="6">6 digits</option><option value="8">8 digits</option>
+            <select aria-label={tl("Minimum HSN digits")} value={v.minHsnDigits as string} onChange={(e) => set({ minHsnDigits: e.target.value })}>
+              <option value="0">{tl("Optional")}</option><option value="4">{tl("4 digits")}</option><option value="6">{tl("6 digits")}</option><option value="8">{tl("8 digits")}</option>
             </select>
           </Field>
           <Field label="B2C-large invoice threshold" hint="Inter-state sales to unregistered buyers above this value are reported as B2CL. Blank: not set (the report warns).">
-            <input aria-label="B2CL threshold" inputMode="decimal" value={v.b2clThreshold as string} onChange={(e) => set({ b2clThreshold: e.target.value })} />
+            <input aria-label={tl("B2CL threshold")} inputMode="decimal" value={v.b2clThreshold as string} onChange={(e) => set({ b2clThreshold: e.target.value })} />
           </Field>
           <Field label="Letter of undertaking (LUT) number" hint="Needed to supply SEZ / export without paying IGST."><input value={v.lutNumber as string} maxLength={50} onChange={(e) => set({ lutNumber: e.target.value })} /></Field>
           <Field label="LUT valid from"><input type="date" value={v.lutValidFrom as string} onChange={(e) => set({ lutValidFrom: e.target.value })} /></Field>
           <Field label="LUT valid to"><input type="date" value={v.lutValidTo as string} onChange={(e) => set({ lutValidTo: e.target.value })} /></Field>
-          <label className="check field wide"><input type="checkbox" checked={v.tdsRoundToRupee as boolean} onChange={(e) => set({ tdsRoundToRupee: e.target.checked })} /> Round TDS deducted to whole rupees</label>
+          <label className="check field wide"><input type="checkbox" checked={v.tdsRoundToRupee as boolean} onChange={(e) => set({ tdsRoundToRupee: e.target.checked })} />{" "}{tl("Round TDS deducted to whole rupees")}</label>
         </div>
       </fieldset>
-      {can && <div><Button variant="primary" busy={act.busy} onClick={save}>Save tax settings</Button></div>}
+      {can && <div><Button variant="primary" busy={act.busy} onClick={save}>{tl("Save tax settings")}</Button></div>}
     </div></div>
   );
 }
@@ -81,6 +83,7 @@ function SettingsTab() {
 type SlabEdit = { id: string | null; rate: string; description: string; effectiveFrom: string; effectiveTo: string };
 
 function GstRatesTab() {
+  const tl = useT();
   const c = useCompany();
   const { data, error, loading, reload } = useApi<GstRateSlab[]>(`${c.base}/gst-rates`);
   const [edit, setEdit] = useState<SlabEdit | null>(null);
@@ -100,24 +103,24 @@ function GstRatesTab() {
   };
   return (
     <div className="card">
-      <div className="card-head"><h2>GST rate slabs</h2>{can && <Button variant="primary" onClick={() => { act.setError(null); setEdit({ id: null, rate: "", description: "", effectiveFrom: today, effectiveTo: "" }); }}>Add rate</Button>}</div>
+      <div className="card-head"><h2>{tl("GST rate slabs")}</h2>{can && <Button variant="primary" onClick={() => { act.setError(null); setEdit({ id: null, rate: "", description: "", effectiveFrom: today, effectiveTo: "" }); }}>{tl("Add rate")}</Button>}</div>
       <Alert>{error}</Alert>
-      {loading && !data ? <Loading /> : !data?.length ? <Empty title="No rate slabs yet.">Add the rates that apply to your supplies. Enforcement stays off until you turn it on in GST settings.</Empty> : (
+      {loading && !data ? <Loading /> : !data?.length ? <Empty title="No rate slabs yet.">{tl("Add the rates that apply to your supplies. Enforcement stays off until you turn it on in GST settings.")}</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th className="num">Rate</th><th>Description</th><th>From</th><th>To</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th className="num">{tl("Rate")}</th><th>{tl("Description")}</th><th>{tl("From")}</th><th>{tl("To")}</th><th>{tl("Status")}</th><th /></tr></thead>
           <tbody>{data.map((r) => {
             const current = r.effectiveFrom <= today && (!r.effectiveTo || r.effectiveTo >= today);
             return (
-              <tr key={r.id}><td className="num">{r.rate}%</td><td>{r.description}</td><td>{date(r.effectiveFrom)}</td><td>{r.effectiveTo ? date(r.effectiveTo) : <span className="muted">Open</span>}</td>
-                <td>{current ? <Badge tone="good">Current</Badge> : r.effectiveFrom > today ? <Badge tone="info">Future</Badge> : <Badge>Ended</Badge>}</td>
-                <td className="num">{can && <Button variant="ghost" onClick={() => { act.setError(null); setEdit({ id: r.id, rate: String(r.rate), description: r.description ?? "", effectiveFrom: r.effectiveFrom, effectiveTo: r.effectiveTo ?? "" }); }}>Edit</Button>}</td></tr>
+              <tr key={r.id}><td className="num">{r.rate}%</td><td>{r.description}</td><td>{date(r.effectiveFrom)}</td><td>{r.effectiveTo ? date(r.effectiveTo) : <span className="muted">{tl("Open")}</span>}</td>
+                <td>{current ? <Badge tone="good">{tl("Current")}</Badge> : r.effectiveFrom > today ? <Badge tone="info">{tl("Future")}</Badge> : <Badge>{tl("Ended")}</Badge>}</td>
+                <td className="num">{can && <Button variant="ghost" onClick={() => { act.setError(null); setEdit({ id: r.id, rate: String(r.rate), description: r.description ?? "", effectiveFrom: r.effectiveFrom, effectiveTo: r.effectiveTo ?? "" }); }}>{tl("Edit")}</Button>}</td></tr>
             );
           })}</tbody>
         </table></div>
       )}
-      <p className="muted small card-body">A rate that documents have used can only be ended (give it an end date), not changed; add a new slab for the new rate.</p>
-      <Modal title={edit?.id ? "Edit GST rate" : "Add GST rate"} open={!!edit} onClose={() => setEdit(null)}
-        footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={save}>Save</Button></>}>
+      <p className="muted small card-body">{tl("A rate that documents have used can only be ended (give it an end date), not changed; add a new slab for the new rate.")}</p>
+      <Modal title={edit?.id ? tl("Edit GST rate") : tl("Add GST rate")} open={!!edit} onClose={() => setEdit(null)}
+        footer={<><Button onClick={() => setEdit(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={save}>{tl("Save")}</Button></>}>
         {edit && <><Alert>{act.error}</Alert><div className="form-grid">
           <Field label="Rate (%)"><input inputMode="decimal" value={edit.rate} onChange={(e) => setEdit({ ...edit, rate: e.target.value })} /></Field>
           <Field label="Description"><input value={edit.description} maxLength={200} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></Field>
@@ -136,6 +139,7 @@ const blankRate = (): RateEdit => ({ key: ++rk, effectiveFrom: todayIso(), effec
 const str = (n: number | null) => (n === null ? "" : String(n));
 
 function TdsTab() {
+  const tl = useT();
   const c = useCompany();
   const { data, error, loading, reload } = useApi<TdsSection[]>(`${c.base}/tds-sections`);
   const [edit, setEdit] = useState<SectionEdit | null>(null);
@@ -178,47 +182,47 @@ function TdsTab() {
 
   return (
     <div className="card">
-      <div className="card-head"><h2>TDS sections</h2>{can && <Button variant="primary" onClick={() => open(null)}>Add section</Button>}</div>
+      <div className="card-head"><h2>{tl("TDS sections")}</h2>{can && <Button variant="primary" onClick={() => open(null)}>{tl("Add section")}</Button>}</div>
       <Alert>{error}</Alert>
-      {loading && !data ? <Loading /> : !data?.length ? <Empty title="No TDS sections yet.">Add each section you deduct under, with its rates and thresholds for the period they apply.</Empty> : (
+      {loading && !data ? <Loading /> : !data?.length ? <Empty title="No TDS sections yet.">{tl("Add each section you deduct under, with its rates and thresholds for the period they apply.")}</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Section</th><th>Name</th><th className="num">Current rate (ind. / other / no PAN)</th><th className="num">Thresholds (single / year)</th><th>Payable ledger</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{tl("Section")}</th><th>{tl("Name")}</th><th className="num">{tl("Current rate (ind. / other / no PAN)")}</th><th className="num">{tl("Thresholds (single / year)")}</th><th>{tl("Payable ledger")}</th><th>{tl("Status")}</th><th /></tr></thead>
           <tbody>{data.map((s) => {
             const cur = s.rates.find((r) => r.effectiveFrom <= today && (!r.effectiveTo || r.effectiveTo >= today));
             const a = acct(s.payableAccountId);
             return (
               <tr key={s.id}><td className="mono">{s.code}</td><td>{s.name}</td>
-                <td className="num">{cur ? `${cur.rateIndividual}% / ${cur.rateOther}% / ${cur.rateNoPan}%` : <span className="muted">No rate for today</span>}</td>
+                <td className="num">{cur ? `${cur.rateIndividual}% / ${cur.rateOther}% / ${cur.rateNoPan}%` : <span className="muted">{tl("No rate for today")}</span>}</td>
                 <td className="num">{cur ? `${cur.singleThreshold === null ? "—" : money(cur.singleThreshold)} / ${cur.aggregateThreshold === null ? "—" : money(cur.aggregateThreshold)}` : ""}</td>
-                <td>{a ? `${a.code} · ${a.name}` : <span className="muted">Default</span>}</td>
-                <td>{s.isActive ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
-                <td className="num">{can && <Button variant="ghost" onClick={() => open(s)}>Edit</Button>}</td></tr>
+                <td>{a ? `${a.code} · ${a.name}` : <span className="muted">{tl("Default")}</span>}</td>
+                <td>{s.isActive ? <Badge tone="good">{tl("Active")}</Badge> : <Badge>{tl("Inactive")}</Badge>}</td>
+                <td className="num">{can && <Button variant="ghost" onClick={() => open(s)}>{tl("Edit")}</Button>}</td></tr>
             );
           })}</tbody>
         </table></div>
       )}
-      <Modal title={edit?.id ? "Edit TDS section" : "Add TDS section"} open={!!edit} onClose={() => setEdit(null)} size="lg"
-        footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={save}>Save</Button></>}>
+      <Modal title={edit?.id ? tl("Edit TDS section") : tl("Add TDS section")} open={!!edit} onClose={() => setEdit(null)} size="lg"
+        footer={<><Button onClick={() => setEdit(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={save}>{tl("Save")}</Button></>}>
         {edit && <><Alert>{act.error}</Alert>
           <div className="form-grid">
             <Field label="Section code"><input value={edit.code} maxLength={20} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
             <Field label="Name"><input value={edit.name} maxLength={200} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
             <Field label="Threshold rule">
-              <select aria-label="Threshold rule" value={edit.thresholdMode} onChange={(e) => setEdit({ ...edit, thresholdMode: e.target.value as TdsThresholdMode })}>
-                {Object.entries(THRESHOLD_MODE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <select aria-label={tl("Threshold rule")} value={edit.thresholdMode} onChange={(e) => setEdit({ ...edit, thresholdMode: e.target.value as TdsThresholdMode })}>
+                {Object.entries(THRESHOLD_MODE_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
               </select>
             </Field>
             <Field label="TDS payable ledger">
-              <select aria-label="TDS payable ledger" value={edit.payableAccountId} onChange={(e) => setEdit({ ...edit, payableAccountId: e.target.value })}>
-                <option value="">Default TDS payable</option>
+              <select aria-label={tl("TDS payable ledger")} value={edit.payableAccountId} onChange={(e) => setEdit({ ...edit, payableAccountId: e.target.value })}>
+                <option value="">{tl("Default TDS payable")}</option>
                 {payables.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
               </select>
             </Field>
-            <label className="check"><input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active</label>
+            <label className="check"><input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />{" "}{tl("Active")}</label>
           </div>
-          <h3>Rates by period</h3>
+          <h3>{tl("Rates by period")}</h3>
           <div className="table-wrap"><table className="lines-table">
-            <thead><tr><th>From</th><th>To</th><th className="num">Individual / HUF %</th><th className="num">Other %</th><th className="num">No PAN %</th><th className="num">Single bill threshold</th><th className="num">Yearly threshold</th><th /></tr></thead>
+            <thead><tr><th>{tl("From")}</th><th>{tl("To")}</th><th className="num">{tl("Individual / HUF %")}</th><th className="num">{tl("Other %")}</th><th className="num">{tl("No PAN %")}</th><th className="num">{tl("Single bill threshold")}</th><th className="num">{tl("Yearly threshold")}</th><th /></tr></thead>
             <tbody>{edit.rates.map((r, i) => (
               <tr key={r.key}>
                 <td><input type="date" aria-label={`Period ${i + 1} from`} value={r.effectiveFrom} onChange={(e) => updRate(r.key, { effectiveFrom: e.target.value })} /></td>
@@ -226,14 +230,14 @@ function TdsTab() {
                 <td className="amount"><input aria-label={`Period ${i + 1} individual rate`} inputMode="decimal" value={r.rateIndividual} onChange={(e) => updRate(r.key, { rateIndividual: e.target.value })} /></td>
                 <td className="amount"><input aria-label={`Period ${i + 1} other rate`} inputMode="decimal" value={r.rateOther} onChange={(e) => updRate(r.key, { rateOther: e.target.value })} /></td>
                 <td className="amount"><input aria-label={`Period ${i + 1} no-PAN rate`} inputMode="decimal" value={r.rateNoPan} onChange={(e) => updRate(r.key, { rateNoPan: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} single threshold`} inputMode="decimal" value={r.singleThreshold} placeholder="None" onChange={(e) => updRate(r.key, { singleThreshold: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Period ${i + 1} yearly threshold`} inputMode="decimal" value={r.aggregateThreshold} placeholder="None" onChange={(e) => updRate(r.key, { aggregateThreshold: e.target.value })} /></td>
+                <td className="amount"><input aria-label={`Period ${i + 1} single threshold`} inputMode="decimal" value={r.singleThreshold} placeholder={tl("None")} onChange={(e) => updRate(r.key, { singleThreshold: e.target.value })} /></td>
+                <td className="amount"><input aria-label={`Period ${i + 1} yearly threshold`} inputMode="decimal" value={r.aggregateThreshold} placeholder={tl("None")} onChange={(e) => updRate(r.key, { aggregateThreshold: e.target.value })} /></td>
                 <td><button className="icon-btn" aria-label={`Remove period ${i + 1}`} disabled={edit.rates.length <= 1} onClick={() => setEdit({ ...edit, rates: edit.rates.filter((x) => x.key !== r.key) })}>✕</button></td>
               </tr>
             ))}</tbody>
           </table></div>
-          <div style={{ padding: "8px 0" }}><Button variant="ghost" onClick={() => setEdit({ ...edit, rates: [...edit.rates, blankRate()] })}>+ Add rate period</Button></div>
-          <p className="muted small">With no thresholds, TDS is deducted on every bill. The yearly threshold counts this supplier&apos;s posted bills under the same section in the financial year.</p>
+          <div style={{ padding: "8px 0" }}><Button variant="ghost" onClick={() => setEdit({ ...edit, rates: [...edit.rates, blankRate()] })}>{tl("+ Add rate period")}</Button></div>
+          <p className="muted small">{tl("With no thresholds, TDS is deducted on every bill. The yearly threshold counts this supplier's posted bills under the same section in the financial year.")}</p>
         </>}
       </Modal>
     </div>

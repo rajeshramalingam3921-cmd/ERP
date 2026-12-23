@@ -1,0 +1,264 @@
+{
+ "_note": "Files whose page text is translated (phase L2). i18n-extract.mjs collects the PageHeader / Field / Empty / Modal / Loading / Tabs texts of these files.",
+ "_labels_note": "Label maps shown through tl(MAP[key]): every string value in the named constant is collected.",
+ "_labels": {
+  "src/lib/format.ts": [
+   "MATCH_LABEL",
+   "MODE_LABEL"
+  ],
+  "src/lib/types.ts": [
+   "DUNNING_LEVEL_LABEL",
+   "ACCOUNT_TYPES"
+  ],
+  "src/lib/hrTypes.ts": [
+   "METHOD_LABEL"
+  ],
+  "src/lib/p9AccountingTypes.ts": [
+   "DEBIT_NOTE_REASON_LABEL",
+   "CONTRA_KIND_LABEL"
+  ],
+  "src/lib/enterpriseP3Types.ts": [
+   "ORDER_STATUS",
+   "ORDER_TYPES"
+  ],
+  "src/components/assets.tsx": [
+   "TX_LABEL"
+  ],
+  "src/components/tax.tsx": [
+   "DEDUCTEE_LABEL",
+   "THRESHOLD_MODE_LABEL"
+  ],
+  "src/app/c/[companyId]/finance/page.tsx": [
+   "TYPE_LABEL"
+  ],
+  "src/app/c/[companyId]/standard-costs/page.tsx": [
+   "SOURCE_LABEL"
+  ],
+  "src/app/c/[companyId]/reports/tax/page.tsx": [
+   "REPORTS",
+   "SECTION_LABEL",
+   "DOC_LABEL"
+  ],
+  "src/app/c/[companyId]/vendor-reconciliations/[id]/page.tsx": [
+   "MATCH_LABEL"
+  ],
+  "src/app/c/[companyId]/collections/customers/[id]/page.tsx": [
+   "KINDS"
+  ],
+  "src/app/c/[companyId]/reports/financial-ratios/page.tsx": [
+   "GROUPS"
+  ]
+ },
+ "_server_note": "Fixed texts that the API sends with its figures (labels, formulas, notes), shown through tl(). Keep the wording equal to the C# source named here; if it differs, the page shows the English text.",
+ "_server": {
+  "FinanceOverviewService.cs": [
+   "Total assets",
+   "Total liabilities",
+   "Shareholders' equity",
+   "Current ratio",
+   "Net profit (month)",
+   "As at the month end",
+   "Includes profit to date",
+   "Current assets ÷ current liabilities",
+   "Post all journals",
+   "No draft or pending journals dated in the month.",
+   "Bank reconciliation",
+   "No bank statements have been imported.",
+   "Every statement line up to the month end is matched.",
+   "Fixed asset depreciation",
+   "No capitalised assets.",
+   "Depreciation for the month is posted.",
+   "The month's depreciation run is a draft.",
+   "No depreciation run for the month.",
+   "Trial balance agrees",
+   "Debits equal credits.",
+   "Debits and credits differ; see the trial balance.",
+   "Close the period",
+   "No accounting period covers this month.",
+   "The accounting period is closed.",
+   "The accounting period is open."
+  ],
+  "FinancialRatiosService.cs": [
+   "Quick ratio",
+   "(Current assets − inventory) ÷ current liabilities",
+   "Cash ratio",
+   "Cash and bank ÷ current liabilities",
+   "Debt to equity",
+   "Borrowings (Financing liabilities) ÷ equity",
+   "Equity is negative.",
+   "Equity ratio",
+   "Equity ÷ total assets",
+   "Gross margin",
+   "(Income − cost of goods sold) ÷ income",
+   "Net profit margin",
+   "Net profit ÷ income",
+   "Return on equity",
+   "Net profit for the period ÷ closing equity (not annualised)",
+   "Not meaningful when equity is zero or negative.",
+   "Return on assets",
+   "Net profit for the period ÷ total assets (not annualised)",
+   "Debtor days",
+   "Receivables ÷ income × {days} days",
+   "Receivables include GST; income does not.",
+   "Creditor days",
+   "Payables ÷ posted supplier bills × {days} days",
+   "Inventory days",
+   "Inventory ÷ cost of goods sold × {days} days"
+  ],
+  "GstComplianceService.cs": [
+   "Working return summary prepared from posted ERP documents. Verify all figures, ITC eligibility and set-off rules against current GST law before uploading to the GST portal.",
+   "Outward taxable supplies (other than zero rated, nil rated and exempted)",
+   "Outward taxable supplies (zero rated — exports & SEZ)",
+   "Other outward supplies (nil rated, exempted)",
+   "Inward supplies (liable to reverse charge)",
+   "Inward supplies liable to reverse charge (ITC)",
+   "All other ITC (registered supplier bills net of debit notes)"
+  ],
+  "CashFlowService.cs": [
+   "Receipts from customers",
+   "Payments to suppliers",
+   "Salary payments",
+   "Salary advances",
+   "TDS deposited",
+   "Fixed asset purchases and sales",
+   "Cash sales",
+   "Supplier bills settled in cash",
+   "Customer credit and debit notes",
+   "Refunds to customers",
+   "Payroll",
+   "Manual journals",
+   "Posted journals in the period, year-end closing entries excluded. Cash means ledgers of subtype cash or bank. Ledgers without a section of their own follow the default rule: equity is financing, fixed-asset ledgers of asset categories are investing, and everything else is operating."
+  ],
+  "TaxReportService.cs": [
+   "No B2C-large threshold is configured; all unregistered sales are shown as B2CS."
+  ],
+  "BudgetService.cs": [
+   "The branch's approved budget.",
+   "No approved budget for this branch.",
+   "The approved company-wide budget.",
+   "No approved budget for this year."
+  ],
+  "YearEndService.cs": [
+   "The financial year is closed.",
+   "No active retained earnings ledger is set up.",
+   "Every income and expense ledger is already closed for this year."
+  ],
+  "BankingProvider.cs": [
+   "No banking connection is configured for this installation. Import the statement file downloaded from the bank, and make payments in the bank's own channel."
+  ],
+  "ControllingService.cs": [
+   "Each posted income or expense line is assigned to the profit centre of its cost centre, using the cost centre's current assignment. Lines with no cost centre, or a cost centre without a profit centre, are shown as Unassigned so the totals still agree with the profit and loss statement."
+  ],
+  "enum values shown as they are": [
+   "Manual",
+   "Opening",
+   "Reversal",
+   "System",
+   "Capitalisation",
+   "OpeningDepreciation",
+   "Depreciation",
+   "Impairment",
+   "Disposal",
+   "Material",
+   "Operation",
+   "Overhead",
+   "Purchase",
+   "Production",
+   "Matched",
+   "ValueMismatch",
+   "MissingIn2B",
+   "MissingInBooks"
+  ]
+ },
+ "finance": [
+  "src/app/c/[companyId]/account-clearing/page.tsx",
+  "src/app/c/[companyId]/accounts/page.tsx",
+  "src/app/c/[companyId]/accruals/page.tsx",
+  "src/app/c/[companyId]/asset-verifications/[id]/page.tsx",
+  "src/app/c/[companyId]/asset-verifications/page.tsx",
+  "src/app/c/[companyId]/assets/[id]/page.tsx",
+  "src/app/c/[companyId]/assets/page.tsx",
+  "src/app/c/[companyId]/bank/[accountId]/page.tsx",
+  "src/app/c/[companyId]/bank/page.tsx",
+  "src/app/c/[companyId]/budgets/[id]/page.tsx",
+  "src/app/c/[companyId]/budgets/page.tsx",
+  "src/app/c/[companyId]/collections/customers/[id]/page.tsx",
+  "src/app/c/[companyId]/collections/notices/[id]/page.tsx",
+  "src/app/c/[companyId]/collections/page.tsx",
+  "src/app/c/[companyId]/contra-vouchers/[id]/page.tsx",
+  "src/app/c/[companyId]/contra-vouchers/new/page.tsx",
+  "src/app/c/[companyId]/contra-vouchers/page.tsx",
+  "src/app/c/[companyId]/currencies/page.tsx",
+  "src/app/c/[companyId]/customer-receipts/[id]/page.tsx",
+  "src/app/c/[companyId]/customer-receipts/new/page.tsx",
+  "src/app/c/[companyId]/customer-receipts/page.tsx",
+  "src/app/c/[companyId]/customer-refunds/[id]/page.tsx",
+  "src/app/c/[companyId]/customer-refunds/new/page.tsx",
+  "src/app/c/[companyId]/customer-refunds/page.tsx",
+  "src/app/c/[companyId]/depreciation/page.tsx",
+  "src/app/c/[companyId]/finance/page.tsx",
+  "src/app/c/[companyId]/internal-orders/[id]/page.tsx",
+  "src/app/c/[companyId]/internal-orders/page.tsx",
+  "src/app/c/[companyId]/journals/[id]/page.tsx",
+  "src/app/c/[companyId]/journals/new/page.tsx",
+  "src/app/c/[companyId]/journals/page.tsx",
+  "src/app/c/[companyId]/payment-proposals/[id]/page.tsx",
+  "src/app/c/[companyId]/payment-proposals/new/page.tsx",
+  "src/app/c/[companyId]/payment-proposals/page.tsx",
+  "src/app/c/[companyId]/profit-centres/page.tsx",
+  "src/app/c/[companyId]/reports/assets/page.tsx",
+  "src/app/c/[companyId]/reports/balance-sheet/page.tsx",
+  "src/app/c/[companyId]/reports/budget-vs-actual/page.tsx",
+  "src/app/c/[companyId]/reports/cash-book/page.tsx",
+  "src/app/c/[companyId]/reports/cash-flow/page.tsx",
+  "src/app/c/[companyId]/reports/consolidation/page.tsx",
+  "src/app/c/[companyId]/reports/cost-centres/page.tsx",
+  "src/app/c/[companyId]/reports/customer-aging/page.tsx",
+  "src/app/c/[companyId]/reports/customer-ledger/page.tsx",
+  "src/app/c/[companyId]/reports/financial-ratios/page.tsx",
+  "src/app/c/[companyId]/reports/grni/page.tsx",
+  "src/app/c/[companyId]/reports/gst-compliance/page.tsx",
+  "src/app/c/[companyId]/reports/interest-calculation/page.tsx",
+  "src/app/c/[companyId]/reports/ledger/page.tsx",
+  "src/app/c/[companyId]/reports/profit-and-loss/page.tsx",
+  "src/app/c/[companyId]/reports/profit-centres/page.tsx",
+  "src/app/c/[companyId]/reports/standard-cost-variance/page.tsx",
+  "src/app/c/[companyId]/reports/supplier-aging/page.tsx",
+  "src/app/c/[companyId]/reports/supplier-ledger/page.tsx",
+  "src/app/c/[companyId]/reports/tax/page.tsx",
+  "src/app/c/[companyId]/reports/trial-balance/page.tsx",
+  "src/app/c/[companyId]/standard-costs/page.tsx",
+  "src/app/c/[companyId]/supplier-invoices/[id]/page.tsx",
+  "src/app/c/[companyId]/supplier-invoices/new/page.tsx",
+  "src/app/c/[companyId]/supplier-invoices/page.tsx",
+  "src/app/c/[companyId]/supplier-payments/[id]/page.tsx",
+  "src/app/c/[companyId]/supplier-payments/new/page.tsx",
+  "src/app/c/[companyId]/supplier-payments/page.tsx",
+  "src/app/c/[companyId]/tax/page.tsx",
+  "src/app/c/[companyId]/tds-challans/[id]/page.tsx",
+  "src/app/c/[companyId]/tds-challans/new/page.tsx",
+  "src/app/c/[companyId]/tds-challans/page.tsx",
+  "src/app/c/[companyId]/vendor-reconciliations/[id]/page.tsx",
+  "src/app/c/[companyId]/vendor-reconciliations/page.tsx",
+  "src/app/c/[companyId]/year-end/page.tsx",
+  "src/components/AccountingDocForms.tsx",
+  "src/components/AdvanceAdjustments.tsx",
+  "src/components/Attachments.tsx",
+  "src/components/ExportButtons.tsx",
+  "src/components/InternalOrderForm.tsx",
+  "src/components/JournalForm.tsx",
+  "src/components/Overview.tsx",
+  "src/components/ReportToolbar.tsx",
+  "src/components/Statement.tsx",
+  "src/components/TaxDocument.tsx",
+  "src/components/TdsChallanForm.tsx",
+  "src/components/TrendChart.tsx",
+  "src/components/assets.tsx",
+  "src/components/bank.tsx",
+  "src/components/budgets.tsx",
+  "src/components/provisions.tsx",
+  "src/components/tax.tsx",
+  "src/components/purchasing.tsx",
+  "src/components/sales.tsx"
+ ]
+}

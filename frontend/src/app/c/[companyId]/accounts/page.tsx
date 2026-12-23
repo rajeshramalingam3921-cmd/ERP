@@ -6,10 +6,12 @@ import { useCompany } from "@/lib/company";
 import { useAction } from "@/lib/hooks";
 import { ACCOUNT_SUBTYPES, ACCOUNT_TYPES, type Account, type AccountType } from "@/lib/types";
 import { Alert, Badge, Button, Field, Modal, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type Form = { code: string; name: string; type: AccountType; subtype: string; parentId: string; isGroup: boolean; description: string; isActive: boolean; cashFlowCategory: string };
 
 export default function AccountsPage() {
+  const tl = useT();
   const c = useCompany();
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -50,27 +52,27 @@ export default function AccountsPage() {
   return (
     <>
       <PageHeader title="Chart of accounts" subtitle="Groups organise the tree; postings go to ledger accounts."
-        actions={canEdit && <Button variant="primary" onClick={() => open()}>New account</Button>} />
+        actions={canEdit && <Button variant="primary" onClick={() => open()}>{tl("New account")}</Button>} />
       <div className="filters">
-        <Field label="Search"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code or name" /></Field>
-        <label className="check" style={{ paddingBottom: 8 }}><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive</label>
+        <Field label="Search"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tl("Code or name")} /></Field>
+        <label className="check" style={{ paddingBottom: 8 }}><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />{" "}{tl("Show inactive")}</label>
       </div>
       <div className="card"><div className="table-wrap"><table>
-        <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Function</th><th /></tr></thead>
+        <thead><tr><th>{tl("Code")}</th><th>{tl("Name")}</th><th>{tl("Type")}</th><th>{tl("Function")}</th><th /></tr></thead>
         <tbody>
           {visible.map(({ a, depth }) => (
             <tr key={a.id} className={a.isGroup ? "group-row" : ""}>
               <td className="mono">{a.code}</td>
               <td className={term ? "" : `indent-${Math.min(depth, 3)}`}>
                 {a.isGroup ? a.name : <Link href={`${c.path}/reports/ledger?account=${a.id}`}>{a.name}</Link>}
-                {!a.isActive && <> <Badge tone="bad">Inactive</Badge></>}
+                {!a.isActive && <> <Badge tone="bad">{tl("Inactive")}</Badge></>}
               </td>
-              <td>{a.type}</td>
-              <td className="muted">{a.isGroup ? "Group" : a.subtype === "None" ? "" : a.subtype}</td>
+              <td>{tl(a.type)}</td>
+              <td className="muted">{a.isGroup ? tl("Group") : a.subtype === "None" ? "" : a.subtype}</td>
               <td className="num no-print">
                 {canEdit && <>
-                  {a.isGroup && <Button variant="ghost" onClick={() => open(undefined, a)}>+ Child</Button>}
-                  <Button variant="ghost" onClick={() => open(a)}>Edit</Button>
+                  {a.isGroup && <Button variant="ghost" onClick={() => open(undefined, a)}>{tl("+ Child")}</Button>}
+                  <Button variant="ghost" onClick={() => open(a)}>{tl("Edit")}</Button>
                 </>}
               </td>
             </tr>
@@ -78,19 +80,19 @@ export default function AccountsPage() {
         </tbody>
       </table></div></div>
 
-      <Modal title={edit?.id ? "Edit account" : "New account"} open={!!edit} onClose={() => setEdit(null)}
-        footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void save()} disabled={!edit?.form.code || !edit?.form.name}>Save</Button></>}>
+      <Modal title={edit?.id ? tl("Edit account") : tl("New account")} open={!!edit} onClose={() => setEdit(null)}
+        footer={<><Button onClick={() => setEdit(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void save()} disabled={!edit?.form.code || !edit?.form.name}>{tl("Save")}</Button></>}>
         {edit && <>
           <Alert>{act.error}</Alert>
           <div className="form-grid">
             <Field label="Code"><input value={edit.form.code} onChange={(e) => set({ code: e.target.value })} maxLength={20} /></Field>
             <Field label="Name"><input value={edit.form.name} onChange={(e) => set({ name: e.target.value })} maxLength={200} /></Field>
             <Field label="Type" hint="Cannot change once entries exist">
-              <select value={edit.form.type} onChange={(e) => set({ type: e.target.value as AccountType, parentId: "" })}>{ACCOUNT_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+              <select value={edit.form.type} onChange={(e) => set({ type: e.target.value as AccountType, parentId: "" })}>{ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{tl(t)}</option>)}</select>
             </Field>
             <Field label="Parent group">
               <select value={edit.form.parentId} onChange={(e) => set({ parentId: e.target.value })}>
-                <option value="">(top level)</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.code} · {g.name}</option>)}
+                <option value="">{tl("(top level)")}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.code} · {g.name}</option>)}
               </select>
             </Field>
             <Field label="Function" hint="Used by reports such as cash and receivables">
@@ -99,13 +101,13 @@ export default function AccountsPage() {
             {edit.form.type !== "Income" && edit.form.type !== "Expense" && !edit.form.isGroup && edit.form.subtype !== "Cash" && edit.form.subtype !== "Bank" && (
               <Field label="Cash flow section" hint="Default: equity is financing, fixed-asset ledgers investing, others operating">
                 <select value={edit.form.cashFlowCategory} onChange={(e) => set({ cashFlowCategory: e.target.value })}>
-                  <option value="">Default rule</option><option>Operating</option><option>Investing</option><option>Financing</option>
+                  <option value="">{tl("Default rule")}</option><option value="Operating">{tl("Operating")}</option><option value="Investing">{tl("Investing")}</option><option value="Financing">{tl("Financing")}</option>
                 </select>
               </Field>
             )}
             <Field label="Description" wide><input value={edit.form.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} /></Field>
-            <label className="check"><input type="checkbox" checked={edit.form.isGroup} onChange={(e) => set({ isGroup: e.target.checked })} /> Group (no postings)</label>
-            <label className="check"><input type="checkbox" checked={edit.form.isActive} onChange={(e) => set({ isActive: e.target.checked })} /> Active</label>
+            <label className="check"><input type="checkbox" checked={edit.form.isGroup} onChange={(e) => set({ isGroup: e.target.checked })} />{" "}{tl("Group (no postings)")}</label>
+            <label className="check"><input type="checkbox" checked={edit.form.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{" "}{tl("Active")}</label>
           </div>
         </>}
       </Modal>
