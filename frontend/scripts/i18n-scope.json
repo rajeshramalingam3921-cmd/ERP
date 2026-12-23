@@ -501,6 +501,86 @@
    "Withdrawn",
    "Won",
    "Yes"
+  ],
+  "Phase3Overviews.cs (HR and CRM)": [
+   "Headcount",
+   "Employees on the rolls at the month end",
+   "New joiners",
+   "Exits",
+   "Attrition",
+   "Exits ÷ average headcount for the month",
+   "Payroll gross",
+   "Approved payroll runs, whole company",
+   "No department",
+   "New leads",
+   "Leads won",
+   "Of the leads created in each month",
+   "Won value",
+   "Expected value of won leads, by month created",
+   "Win rate",
+   "Won ÷ (won + lost), by month created"
+  ],
+  "ProductionOverviewService.cs": [
+   "Planned production",
+   "Released orders due in the month",
+   "Released orders",
+   "Released or in progress now",
+   "Completed quantity",
+   "Material shortages",
+   "Components short for open orders",
+   "Plan attainment",
+   "Completed ÷ planned quantity of orders completed in the month",
+   "Schedule adherence",
+   "Orders completed on or before their planned date"
+  ],
+  "ManufacturingService.cs": [
+   "Sufficient",
+   "Manufacture",
+   "Purchase",
+   "Order completed",
+   "Order cancelled"
+  ],
+  "MaintenanceService.cs": [
+   "Work order completed",
+   "Work order cancelled"
+  ],
+  "ManufacturingReportService.cs": [
+   "Incoming (goods receipts)",
+   "In-process",
+   "Final (finished goods)",
+   "Other",
+   "No supplier (in-process, final or other)",
+   "No item",
+   "Not linked to a lot"
+  ],
+  "ShopFloorService.cs": [
+   "Manual production confirmations entered by users. No machines are connected, so nothing here is live machine data.",
+   "Availability = (setup + run) ÷ (setup + run + downtime) of the recorded time. Performance = standard run minutes (routing time × good and scrap quantity) ÷ actual run minutes, only for confirmations against a routing operation. Quality = good ÷ (good + scrap). OEE = availability × performance × quality, shown only when all three are known. Utilisation = (setup + run) ÷ capacity (hours per day × calendar days in the range).",
+   "Standard minutes = routing setup once per operation that has confirmations + run minutes per unit × confirmed good and scrap quantity. Conversion cost = minutes × the work centre's hourly rate; it is a management figure and is not posted to the ledger. Material figures come from the order's issued components at their actual stock cost."
+  ],
+  "CapacityPlanningService.cs": [
+   "Rough-cut capacity plan calculated from open production orders (effective schedule date = planned date, or order date when unset) and BOM routing operations. Remaining load per operation = max(0, setup + run minutes per unit × remaining quantity − confirmed setup and run minutes). Daily capacity = work centre hours per day × 60 minutes; any work-centre day whose scheduled minutes exceed daily capacity is flagged overloaded."
+  ],
+  "ProvisionService.cs": [
+   "Calculated from the rule your company entered; no statutory rate, divisor, eligibility period or ceiling is built in. Have the rule and the amounts reviewed by a qualified professional (actuary, accountant or labour-law adviser) before relying on them."
+  ],
+  "SettlementService.cs": [
+   "Gratuity",
+   "Leave encashment"
+  ],
+  "PayrollService.cs": [
+   "No salary structure in force for the month"
+  ],
+  "PayrollDistributionService.cs": [
+   "Generic CSV for review or for re-keying into a bank's bulk-payment upload. Banks each publish their own file layout; converting to a specific bank's format needs that bank's specification. The file is not sent to any bank from here.",
+   "Bank account number or IFSC missing"
+  ],
+  "StatutoryReturnService.cs": [
+   "No UAN on the employee record.",
+   "The UAN must be 12 digits.",
+   "No ESI (IP) number on the employee record.",
+   "The ESI (IP) number must be 10 digits.",
+   "Zero days: enter the reason code for this employee on the portal."
   ]
  },
  "finance": [

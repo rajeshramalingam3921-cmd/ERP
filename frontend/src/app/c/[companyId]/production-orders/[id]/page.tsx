@@ -42,7 +42,7 @@ export default function ProductionOrderDetailPage() {
 
   return (
     <div className="stack">
-      <PageHeader title={`Production Order ${o.number ?? "(Draft)"}`} subtitle={tl("{finishedCode} · {finishedName} (BOM {bomCode})", { finishedCode: o.finishedCode, finishedName: o.finishedName, bomCode: o.bomCode })}
+      <PageHeader title={tl("Production order {number}", { number: o.number ?? tl("(Draft)") })} subtitle={tl("{finishedCode} · {finishedName} (BOM {bomCode})", { finishedCode: o.finishedCode, finishedName: o.finishedName, bomCode: o.bomCode })}
         actions={
           <div className="row wrap gap-sm">
             <Badge tone={o.status === "Completed" ? "good" : o.status === "Cancelled" ? "bad" : "info"}>{tl(words(o.status))}</Badge>

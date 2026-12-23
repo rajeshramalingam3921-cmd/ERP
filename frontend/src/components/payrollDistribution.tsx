@@ -29,7 +29,7 @@ export function BankTransferPanel({ runId, month }: { runId: string; month: stri
       <div className="card-body">
         <Alert>{error ?? act.error}</Alert>
         {!data ? (!error && <Loading />) : <>
-          <p className="muted small">{data.notice}</p>
+          <p className="muted small">{tl(data.notice)}</p>
           {data.rows.length === 0 ? <Empty title="No payslips to transfer." /> : (
             <div className="table-wrap"><table>
               <thead><tr><th>{tl("Employee")}</th><th>{tl("Bank")}</th><th>{tl("Account")}</th><th>{tl("IFSC")}</th><th>{tl("Reference")}</th><th className="num">{tl("Amount")}</th></tr></thead>
@@ -41,7 +41,7 @@ export function BankTransferPanel({ runId, month }: { runId: string; month: stri
             </table></div>
           )}
           {data.missing.length > 0 && <Alert kind="warning">{tl("Left out of the file (pay these separately or fix the bank details):")}{" "}
-            {data.missing.map((m) => `${m.employeeCode} ${m.employeeName} ${money(m.amount)} (${m.reason})`).join("; ")}</Alert>}
+            {data.missing.map((m) => `${m.employeeCode} ${m.employeeName} ${money(m.amount)} (${tl(m.reason)})`).join("; ")}</Alert>}
         </>}
       </div>
     </div>

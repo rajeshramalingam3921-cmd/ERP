@@ -42,7 +42,7 @@ function Rejection() {
             <thead><tr><th>{tl("Code")}</th><th>{tl("Name")}</th><th className="num">{tl("Lots")}</th><th className="num">{tl("Rejected lots")}</th><th className="num">{tl("Partly accepted")}</th>
               <th className="num">{tl("Inspected")}</th><th className="num">{tl("Accepted")}</th><th className="num">{tl("Rejected")}</th><th className="num">{tl("Rejection %")}</th><th className="num">{tl("NCRs")}</th></tr></thead>
             <tbody>{data.rows.length === 0 ? <tr><td colSpan={10} className="muted">{tl("No inspection decisions in this period.")}</td></tr> : data.rows.map((r) => (
-              <tr key={r.key}><td className="mono">{r.code}</td><td>{r.name}</td><td className="num">{r.lots}</td><td className="num">{r.lotsRejected}</td><td className="num">{r.lotsPartial}</td>
+              <tr key={r.key}><td className="mono">{r.code}</td><td>{groupBy === "Origin" || r.code === "—" ? tl(r.name) : r.name}</td><td className="num">{r.lots}</td><td className="num">{r.lotsRejected}</td><td className="num">{r.lotsPartial}</td>
                 <td className="num">{qtyFmt(r.inspected)}</td><td className="num">{qtyFmt(r.accepted)}</td><td className="num">{qtyFmt(r.rejected)}</td>
                 <td className={`num ${(r.rejectionPercent ?? 0) > 0 ? "text-bad" : ""}`}>{pct(r.rejectionPercent)}</td><td className="num">{r.ncrs}</td></tr>))}</tbody>
             <tfoot><tr><td colSpan={2}>{tl("Total")}</td><td className="num">{data.lots}</td><td /><td /><td className="num">{qtyFmt(data.inspected)}</td><td className="num">{qtyFmt(data.accepted)}</td>

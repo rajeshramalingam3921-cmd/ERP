@@ -49,7 +49,7 @@ export default function ProvisionRunPage() {
             <Button variant="primary" busy={act.busy} onClick={() => void call("post", {}, tl("Posted to the ledger."))}>{tl("Approve & post")}</Button>}
           {r.status === "Posted" && canApprove && <Button variant="danger" onClick={() => setReversing(true)}>{tl("Reverse")}</Button>}
         </>} />
-      <Alert kind="warning"><strong>{tl("Needs professional review.")}</strong> {r.reviewNotice}</Alert>
+      <Alert kind="warning"><strong>{tl("Needs professional review.")}</strong> {tl(r.reviewNotice)}</Alert>
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error}</Alert>
       {r.status === "Draft" && isPreparer && canApprove && <Alert kind="info">{tl("Another user with payroll.approve posts this run.")}</Alert>}

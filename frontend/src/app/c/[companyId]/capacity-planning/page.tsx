@@ -403,7 +403,7 @@ export default function CapacityPlanningPage() {
                   </table>
                 </div>
                 <div className="card-body">
-                  <p className="small muted" style={{ margin: 0 }}>{data.method}</p>
+                  <p className="small muted" style={{ margin: 0 }}>{tl(data.method)}</p>
                 </div>
               </>
             )}

@@ -25,7 +25,7 @@ export default function ProductionOrdersPage() {
         actions={c.has("inventory.adjust") && <Link href={`${c.path}/production-orders/new`}><Button variant="primary">{tl("New production order")}</Button></Link>} />
       <div className="row gap-sm">
         {["", "Draft", "Released", "InProgress", "Completed", "Cancelled"].map((s) => (
-          <Button key={s || "all"} variant={status === s ? "primary" : "secondary"} onClick={() => setStatus(s)}>{s || tl("All")}</Button>
+          <Button key={s || "all"} variant={status === s ? "primary" : "secondary"} onClick={() => setStatus(s)}>{s ? words(s) : tl("All")}</Button>
         ))}
       </div>
       {error && <Alert>{error}</Alert>}

@@ -65,7 +65,7 @@ function RunPage() {
       {r.status === "PendingApproval" && isPreparer && <Alert kind="info">{tl("Awaiting approval by another user.")}</Alert>}
       {r.rejectionReason && r.status === "Draft" && <Alert kind="warning">{tl("Returned by approver: {rejectionReason}", { rejectionReason: r.rejectionReason })}</Alert>}
       {r.cancelReason && <Alert kind="warning">{tl("Cancelled: {cancelReason}", { cancelReason: r.cancelReason })}</Alert>}
-      {r.skipped.length > 0 && <Alert kind="warning">{tl("Not included:")}{" "}{r.skipped.map((s) => `${s.code} (${s.reason})`).join("; ")}</Alert>}
+      {r.skipped.length > 0 && <Alert kind="warning">{tl("Not included:")}{" "}{r.skipped.map((s) => `${s.code} (${tl(s.reason)})`).join("; ")}</Alert>}
 
       <div className="grid grid-4">
         {([["Gross", r.gross], ["Deductions", r.deductions], ["Advance recovery", r.advanceRecovery], ["Net pay", r.net]] as const).map(([l, v]) => (

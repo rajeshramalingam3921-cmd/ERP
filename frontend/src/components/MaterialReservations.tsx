@@ -77,7 +77,7 @@ export function MaterialReservations({ kind, sourceId, active }: { kind: "produc
             <tr key={r.id}><td><strong>{r.itemCode}</strong> · {r.itemName}</td><td className="num">{qtyFmt(r.requested)}</td><td className="num">{qtyFmt(r.quantity)}</td>
               <td className="num">{qtyFmt(r.issuedQuantity)}</td><td className="num">{qtyFmt(r.remaining)}</td>
               <td>{r.status === "Open" ? (r.quantity < r.requested ? <Badge tone="warn">{tl("Short")}</Badge> : <Badge tone="good">{tl("Held")}</Badge>)
-                : <span title={r.closeReason ?? undefined}><Badge>{tl("Closed")}</Badge> <span className="small muted">{r.closedAt ? dateTime(r.closedAt) : ""}{r.closeReason ? ` · ${r.closeReason}` : ""}</span></span>}</td></tr>
+                : <span title={r.closeReason ? tl(r.closeReason) : undefined}><Badge>{tl("Closed")}</Badge> <span className="small muted">{r.closedAt ? dateTime(r.closedAt) : ""}{r.closeReason ? ` · ${tl(r.closeReason)}` : ""}</span></span>}</td></tr>
           ))}</tbody></table></div>}
       </div>
       <Modal title="Spares to reserve" open={edit !== null} onClose={() => setEdit(null)}

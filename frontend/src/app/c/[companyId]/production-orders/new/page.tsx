@@ -79,7 +79,7 @@ export default function NewProductionOrderPage() {
             <Field label="Planned completion date"><input type="date" value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} /></Field>
             <Field label="Planned quantity" required><input type="number" step="0.001" value={plannedQuantity} onChange={(e) => setPlannedQuantity(e.target.value)} required /></Field>
             <Field label="Manufacturing overhead (₹)"><input type="number" step="0.01" value={overheadCost} onChange={(e) => setOverheadCost(e.target.value)} /></Field>
-            <Field label="Overhead recovery ledger (required if overhead > 0)">
+            <Field label="Overhead recovery ledger (required when there is overhead)">
               <select value={overheadAccountId} onChange={(e) => setOverheadAccountId(e.target.value)}>
                 <option value="">{tl("None")}</option>
                 {expenseLedgers.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}

@@ -57,7 +57,7 @@ export default function SettlementPage() {
           {s.status === "Paid" && canApprove && <Button variant="ghost" onClick={() => setDialog("cancelPayment")}>{tl("Cancel payment")}</Button>}
           {canCancel && <Button variant="ghost" onClick={() => setDialog("cancel")}>{tl("Cancel settlement")}</Button>}
         </>} />
-      <Alert kind="warning"><strong>{tl("Needs professional review.")}</strong> {s.reviewNotice}</Alert>
+      <Alert kind="warning"><strong>{tl("Needs professional review.")}</strong> {tl(s.reviewNotice)}</Alert>
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error}</Alert>
       {s.status === "PendingApproval" && isPreparer && <Alert kind="info">{tl("Awaiting approval by another user.")}</Alert>}
@@ -95,7 +95,7 @@ export default function SettlementPage() {
         <div className="table-wrap"><table>
           <thead><tr><th>{tl("Item")}</th><th>{tl("Type")}</th><th>{tl("Basis")}</th><th className="num">{tl("Provision used")}</th><th className="num">{tl("Earnings")}</th><th className="num">{tl("Deductions")}</th></tr></thead>
           <tbody>{shown.map((l) => (
-            <tr key={l.lineNo}><td>{l.description}</td><td>{tl(SETTLEMENT_KIND_LABEL[l.kind])}</td><td className="small muted">{l.basis}</td>
+            <tr key={l.lineNo}><td>{l.kind === "Gratuity" || l.kind === "LeaveEncashment" ? tl(l.description) : l.description}</td><td>{tl(SETTLEMENT_KIND_LABEL[l.kind])}</td><td className="small muted">{l.basis}</td>
               <td className="num">{l.provisionUsed ? money(l.provisionUsed) : ""}</td>
               <td className="num">{isSettlementDeduction(l.kind) ? "" : money(l.amount)}</td><td className="num">{isSettlementDeduction(l.kind) ? money(l.amount) : ""}</td></tr>
           ))}</tbody>

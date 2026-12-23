@@ -70,7 +70,7 @@ export default function ServiceTicketsPage() {
 
       <div className="row gap-sm">
         {["", "Open", "InProgress", "Resolved", "Closed"].map((s) => (
-          <Button key={s || "all"} variant={statusFilter === s ? "primary" : "secondary"} onClick={() => setStatusFilter(s)}>{s || tl("All")}</Button>
+          <Button key={s || "all"} variant={statusFilter === s ? "primary" : "secondary"} onClick={() => setStatusFilter(s)}>{s ? words(s) : tl("All")}</Button>
         ))}
       </div>
 

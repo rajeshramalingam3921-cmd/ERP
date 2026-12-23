@@ -29,7 +29,7 @@ export default function ShopFloorPage() {
           {c.branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}</select></Field>
       </div>
       <Alert>{error}</Alert>
-      {data && <Alert kind="info"><b>{tl("Data source:")}</b> {data.dataSource}</Alert>}
+      {data && <Alert kind="info"><b>{tl("Data source:")}</b> {tl(data.dataSource)}</Alert>}
       <div className="card">
         <div className="card-head"><h2>{tl("Work centres")}</h2></div>
         {loading && !data ? <Loading /> : !data?.workCentres.length ? <Empty title="No work centres yet."><Link href={`${c.path}/work-centres`}>{tl("Set up work centres")}</Link></Empty> :
@@ -46,7 +46,7 @@ export default function ShopFloorPage() {
             ))}</tbody>
           </table></div>}
         {data && active.length === 0 && data.workCentres.length > 0 && <p className="muted">{tl("No confirmations in this range, so there is nothing to measure.")}</p>}
-        {data && <p className="small muted">{data.method}</p>}
+        {data && <p className="small muted">{tl(data.method)}</p>}
       </div>
       {data && data.downtime.length > 0 && <div className="card">
         <div className="card-head"><h2>{tl("Downtime by reason")}</h2></div>

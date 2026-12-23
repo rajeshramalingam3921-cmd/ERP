@@ -14,7 +14,7 @@ function Exceptions({ items }: { items: ReturnException[] }) {
   return (
     <Alert kind="warning">
       {rich(tl("{count} — fix the employee record and download again:"), { count: <strong>{tl("{count} employee(s) left out of the file", { count: items.length })}</strong> })}
-      <ul>{items.map((x) => <li key={`${x.employeeCode}-${x.code}`}>{x.employeeCode} {x.employeeName}: {x.message}</li>)}</ul>
+      <ul>{items.map((x) => <li key={`${x.employeeCode}-${x.code}`}>{x.employeeCode} {x.employeeName}: {tl(x.message)}</li>)}</ul>
     </Alert>
   );
 }

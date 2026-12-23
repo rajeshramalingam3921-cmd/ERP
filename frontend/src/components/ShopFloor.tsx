@@ -159,7 +159,7 @@ export function OrderShopFloor({ orderId, bomId, status }: { orderId: string; bo
               <td className="num">{qtyFmt(m.varianceQuantity)}</td><td className="num">{money(m.issuedCost)}</td></tr>
           ))}</tbody>
         </table></div>}
-        <p className="small muted">{v.method}</p>
+        <p className="small muted">{tl(v.method)}</p>
       </div>}
       <Modal title="Cancel confirmation" open={cancelId !== null} onClose={() => setCancelId(null)}
         footer={<><Button onClick={() => setCancelId(null)}>{tl("Back")}</Button><Button variant="danger" busy={act.busy} disabled={!reason.trim()} onClick={() => void cancel()}>{tl("Cancel confirmation")}</Button></>}>

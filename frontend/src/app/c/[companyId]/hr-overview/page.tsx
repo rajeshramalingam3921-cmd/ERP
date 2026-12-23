@@ -34,7 +34,7 @@ export default function HrOverviewPage() {
             <p className="card-body small muted">{tl("Only marked attendance and approved leave are counted; an unmarked employee is not assumed present.")}</p>
           </Panel>
           <Panel title={tl("Employees by department (month end)")} link={`${p}/employees`}>
-            <div className="card-body">{data.departments.length === 0 ? <Empty title="No employees on the rolls." /> : <ShareBars rows={data.departments.map((d) => ({ name: d.name, amount: d.count }))} format={fmt} />}</div>
+            <div className="card-body">{data.departments.length === 0 ? <Empty title="No employees on the rolls." /> : <ShareBars rows={data.departments.map((d) => ({ name: d.name === "No department" ? tl(d.name) : d.name, amount: d.count }))} format={fmt} />}</div>
           </Panel>
         </div>
         <div className="grid grid-2">
@@ -52,7 +52,7 @@ export default function HrOverviewPage() {
             </tbody></table>
             <div className="card-body">
               <h3 className="small">{tl("Employment type (month end)")}</h3>
-              {data.employmentTypes.length === 0 ? <p className="muted small">{tl("None.")}</p> : <ShareBars rows={data.employmentTypes.map((d) => ({ name: d.name, amount: d.count }))} format={fmt} />}
+              {data.employmentTypes.length === 0 ? <p className="muted small">{tl("None.")}</p> : <ShareBars rows={data.employmentTypes.map((d) => ({ name: tl(d.name), amount: d.count }))} format={fmt} />}
             </div>
           </Panel>
         </div>
