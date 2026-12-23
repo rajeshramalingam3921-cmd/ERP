@@ -7,6 +7,7 @@ import { date, qtyFmt, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { WorkCentre } from "@/lib/enterpriseP4Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { useT, rich } from "@/lib/i18n";
 
 type CapacitySummary = {
   activeWorkCentres: number;
@@ -166,6 +167,7 @@ function CapacityBar({ percent, overloaded }: { percent: number | null; overload
 }
 
 export default function CapacityPlanningPage() {
+  const tl = useT();
   const c = useCompany();
   const [from, setFrom] = useState(todayIso);
   const [to, setTo] = useState(() => addDaysIso(13));
@@ -225,7 +227,7 @@ export default function CapacityPlanningPage() {
       });
       setResched(null);
       await reload();
-    }, "Production order rescheduled and capacity load updated.");
+    }, tl("Production order rescheduled and capacity load updated."));
 
   return (
     <div className="stack">
@@ -234,10 +236,10 @@ export default function CapacityPlanningPage() {
         subtitle="Work-centre daily load versus available capacity from open production orders and BOM routings, with bottleneck alerts and order rescheduling."
         actions={
           <>
-            <Link href={`${c.path}/work-centres`}><Button variant="ghost">Work centres</Button></Link>
-            <Link href={`${c.path}/production-orders`}><Button variant="ghost">Production orders</Button></Link>
+            <Link href={`${c.path}/work-centres`}><Button variant="ghost">{tl("Work centres")}</Button></Link>
+            <Link href={`${c.path}/production-orders`}><Button variant="ghost">{tl("Production orders")}</Button></Link>
             <Button variant="secondary" disabled={!from || !to} busy={exportAct.busy} onClick={() => void exportCsv()}>
-              Export CSV
+              {tl("Export CSV")}
             </Button>
           </>
         }
@@ -245,22 +247,22 @@ export default function CapacityPlanningPage() {
 
       <div className="filters">
         <Field label="From">
-          <input type="date" aria-label="From date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input type="date" aria-label={tl("From date")} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="To">
-          <input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input type="date" aria-label={tl("To date")} value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         <Field label="Branch">
-          <select aria-label="Branch" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">All branches</option>
+          <select aria-label={tl("Branch")} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <option value="">{tl("All branches")}</option>
             {c.branches.map((b) => (
               <option key={b.id} value={b.id}>{b.code} · {b.name}</option>
             ))}
           </select>
         </Field>
         <Field label="Work centre">
-          <select aria-label="Work centre" value={workCentreId} onChange={(e) => setWorkCentreId(e.target.value)}>
-            <option value="">All active work centres</option>
+          <select aria-label={tl("Work centre")} value={workCentreId} onChange={(e) => setWorkCentreId(e.target.value)}>
+            <option value="">{tl("All active work centres")}</option>
             {activeWorkCentres.map((w) => (
               <option key={w.id} value={w.id}>{w.code} · {w.name}</option>
             ))}
@@ -268,7 +270,7 @@ export default function CapacityPlanningPage() {
         </Field>
         <label className="check" style={{ paddingBottom: 8 }}>
           <input type="checkbox" checked={includeDrafts} onChange={(e) => setIncludeDrafts(e.target.checked)} />
-          Include draft orders
+          {tl("Include draft orders")}
         </label>
       </div>
 
@@ -283,42 +285,42 @@ export default function CapacityPlanningPage() {
         <div className="stack">
           <div className="grid grid-4">
             <div className="stat card">
-              <div className="stat-label">Active work centres / Utilisation</div>
+              <div className="stat-label">{tl("Active work centres / Utilisation")}</div>
               <div className="stat-value">
                 {data.summary.activeWorkCentres} <span className="muted" style={{ fontSize: 16, fontWeight: 500 }}>· {pctFmt(data.summary.overallUtilisationPercent)}</span>
               </div>
               <div className="stat-sub">
-                {hoursFmt(data.summary.totalLoadMinutes)} scheduled of {hoursFmt(data.summary.totalAvailableMinutes)} available
+                {tl("{totalLoadMinutes} scheduled of {totalAvailableMinutes} available", { totalLoadMinutes: hoursFmt(data.summary.totalLoadMinutes), totalAvailableMinutes: hoursFmt(data.summary.totalAvailableMinutes) })}
               </div>
             </div>
 
             <div className="stat card">
-              <div className="stat-label">Overloaded work-centre days</div>
+              <div className="stat-label">{tl("Overloaded work-centre days")}</div>
               <div className={`stat-value ${data.summary.overloadedBuckets > 0 ? "neg" : "pos"}`}>
                 {data.summary.overloadedBuckets}
               </div>
               <div className="stat-sub">
                 {data.summary.overloadedBuckets > 0
-                  ? "Daily load exceeds available capacity"
-                  : "All scheduled days within capacity"}
+                  ? tl("Daily load exceeds available capacity")
+                  : tl("All scheduled days within capacity")}
               </div>
             </div>
 
             <div className="stat card">
-              <div className="stat-label">Scheduled / On-hold / Overdue</div>
+              <div className="stat-label">{tl("Scheduled / On-hold / Overdue")}</div>
               <div className="stat-value">
                 {data.summary.scheduledOrders} / {data.summary.onHoldOrders} /{" "}
                 <span className={data.summary.overdueOrders > 0 ? "neg" : undefined}>{data.summary.overdueOrders}</span>
               </div>
               <div className="stat-sub">
                 {data.summary.overdueOrders > 0
-                  ? `${data.summary.overdueOrders} open order(s) scheduled before ${date(data.from)}`
-                  : `Horizon ${date(data.from)} – ${date(data.to)}`}
+                  ? tl("{overdueOrders} open order(s) scheduled before {from}", { overdueOrders: data.summary.overdueOrders, from: date(data.from) })
+                  : tl("Horizon {from} – {to}", { from: date(data.from), to: date(data.to) })}
               </div>
             </div>
 
             <div className="stat card">
-              <div className="stat-label">Orders without routing</div>
+              <div className="stat-label">{tl("Orders without routing")}</div>
               <div
                 className={`stat-value ${data.summary.ordersWithoutRouting === 0 ? "pos" : ""}`}
                 style={data.summary.ordersWithoutRouting > 0 ? { color: "var(--warn)" } : undefined}
@@ -327,22 +329,22 @@ export default function CapacityPlanningPage() {
               </div>
               <div className="stat-sub">
                 {data.summary.ordersWithoutRouting > 0
-                  ? "Unscheduled until BOM routing is defined"
-                  : "All open orders have BOM routings"}
+                  ? tl("Unscheduled until BOM routing is defined")
+                  : tl("All open orders have BOM routings")}
               </div>
             </div>
           </div>
 
           <div className="card">
             <div className="card-head">
-              <h2>Work-centre load summary</h2>
+              <h2>{tl("Work-centre load summary")}</h2>
               {data.summary.overloadedBuckets > 0 && (
-                <Badge tone="bad">{data.summary.overloadedBuckets} overloaded day(s)</Badge>
+                <Badge tone="bad">{tl("{overloadedBuckets} overloaded day(s)", { overloadedBuckets: data.summary.overloadedBuckets })}</Badge>
               )}
             </div>
             {data.workCentres.length === 0 ? (
               <Empty title="No active work centres match the selected filter.">
-                <Link href={`${c.path}/work-centres`}>Set up work centres</Link>
+                <Link href={`${c.path}/work-centres`}>{tl("Set up work centres")}</Link>
               </Empty>
             ) : (
               <>
@@ -350,15 +352,15 @@ export default function CapacityPlanningPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Work centre</th>
-                        <th className="num">Daily capacity</th>
-                        <th className="num">Period capacity</th>
-                        <th className="num">Scheduled load</th>
-                        <th>Period utilisation</th>
-                        <th className="num">Peak day</th>
-                        <th className="num">Overloaded days</th>
-                        <th className="num">Orders</th>
-                        <th>Status</th>
+                        <th>{tl("Work centre")}</th>
+                        <th className="num">{tl("Daily capacity")}</th>
+                        <th className="num">{tl("Period capacity")}</th>
+                        <th className="num">{tl("Scheduled load")}</th>
+                        <th>{tl("Period utilisation")}</th>
+                        <th className="num">{tl("Peak day")}</th>
+                        <th className="num">{tl("Overloaded days")}</th>
+                        <th className="num">{tl("Orders")}</th>
+                        <th>{tl("Status")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -385,13 +387,13 @@ export default function CapacityPlanningPage() {
                             <td className="num">{w.orderCount}</td>
                             <td>
                               {hasOverload ? (
-                                <Badge tone="bad">Overloaded</Badge>
+                                <Badge tone="bad">{tl("Overloaded")}</Badge>
                               ) : (w.utilisationPercent ?? 0) >= 85 || w.peakDayUtilisationPercent >= 85 ? (
-                                <Badge tone="warn">High load</Badge>
+                                <Badge tone="warn">{tl("High load")}</Badge>
                               ) : w.scheduledMinutes > 0 ? (
-                                <Badge tone="good">Within capacity</Badge>
+                                <Badge tone="good">{tl("Within capacity")}</Badge>
                               ) : (
-                                <Badge tone="neutral">Idle</Badge>
+                                <Badge tone="neutral">{tl("Idle")}</Badge>
                               )}
                             </td>
                           </tr>
@@ -401,7 +403,7 @@ export default function CapacityPlanningPage() {
                   </table>
                 </div>
                 <div className="card-body">
-                  <p className="small muted" style={{ margin: 0 }}>{data.method}</p>
+                  <p className="small muted" style={{ margin: 0 }}>{tl(data.method)}</p>
                 </div>
               </>
             )}
@@ -409,8 +411,8 @@ export default function CapacityPlanningPage() {
 
           <div className="card">
             <div className="card-head">
-              <h2>Daily capacity load &amp; bottlenecks</h2>
-              <span className="muted small">{data.dailyLoad.length} active work-centre day(s)</span>
+              <h2>{tl("Daily capacity load & bottlenecks")}</h2>
+              <span className="muted small">{tl("{count} active work-centre day(s)", { count: data.dailyLoad.length })}</span>
             </div>
             {data.dailyLoad.length === 0 ? (
               <Empty title="No scheduled work-centre load in this date range." />
@@ -419,13 +421,13 @@ export default function CapacityPlanningPage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Work centre</th>
-                      <th>Date</th>
-                      <th className="num">Available mins</th>
-                      <th className="num">Scheduled mins</th>
-                      <th>Utilisation</th>
-                      <th>Status</th>
-                      <th>Orders on slot</th>
+                      <th>{tl("Work centre")}</th>
+                      <th>{tl("Date")}</th>
+                      <th className="num">{tl("Available mins")}</th>
+                      <th className="num">{tl("Scheduled mins")}</th>
+                      <th>{tl("Utilisation")}</th>
+                      <th>{tl("Status")}</th>
+                      <th>{tl("Orders on slot")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -440,11 +442,11 @@ export default function CapacityPlanningPage() {
                         </td>
                         <td>
                           {b.isOverloaded ? (
-                            <Badge tone="bad">Overloaded</Badge>
+                            <Badge tone="bad">{tl("Overloaded")}</Badge>
                           ) : b.utilisationPercent >= 85 ? (
-                            <Badge tone="warn">High load</Badge>
+                            <Badge tone="warn">{tl("High load")}</Badge>
                           ) : (
-                            <Badge tone="good">Within capacity</Badge>
+                            <Badge tone="good">{tl("Within capacity")}</Badge>
                           )}
                         </td>
                         <td>
@@ -452,12 +454,12 @@ export default function CapacityPlanningPage() {
                             {b.orders.map((o) => (
                               <span key={`${o.orderId}-${o.operationSequence}`} className="small">
                                 <Link className="mono" href={`${c.path}/production-orders/${o.orderId}`}>
-                                  {o.orderNumber ?? "(Draft)"}
+                                  {o.orderNumber ?? tl("(Draft)")}
                                 </Link>{" "}
                                 <span className="muted">
-                                  Op {o.operationSequence} ({qtyFmt(o.remainingMinutes)}m)
+                                  {tl("Op {operationSequence} ({remainingMinutes}m)", { operationSequence: o.operationSequence, remainingMinutes: qtyFmt(o.remainingMinutes) })}
                                 </span>
-                                {o.onHold && <> <Badge tone="warn">On hold</Badge></>}
+                                {o.onHold && <> <Badge tone="warn">{tl("On hold")}</Badge></>}
                               </span>
                             ))}
                           </div>
@@ -472,27 +474,27 @@ export default function CapacityPlanningPage() {
 
           <div className="card">
             <div className="card-head">
-              <h2>Production schedule board</h2>
-              <Link href={`${c.path}/production-orders`} className="small">All production orders →</Link>
+              <h2>{tl("Production schedule board")}</h2>
+              <Link href={`${c.path}/production-orders`} className="small">{tl("All production orders →")}</Link>
             </div>
             {data.schedule.length === 0 ? (
               <Empty title="No routed production orders scheduled in this window.">
-                <Link href={`${c.path}/production-orders`}>Review production orders</Link>
+                <Link href={`${c.path}/production-orders`}>{tl("Review production orders")}</Link>
               </Empty>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Schedule date</th>
-                      <th>Order #</th>
-                      <th>Finished item</th>
-                      <th>Work centre</th>
-                      <th>Operation</th>
-                      <th className="num">Qty (done / plan)</th>
-                      <th className="num">Remaining mins</th>
-                      <th>Status</th>
-                      <th className="num">Reschedules</th>
+                      <th>{tl("Schedule date")}</th>
+                      <th>{tl("Order #")}</th>
+                      <th>{tl("Finished item")}</th>
+                      <th>{tl("Work centre")}</th>
+                      <th>{tl("Operation")}</th>
+                      <th className="num">{tl("Qty (done / plan)")}</th>
+                      <th className="num">{tl("Remaining mins")}</th>
+                      <th>{tl("Status")}</th>
+                      <th className="num">{tl("Reschedules")}</th>
                       {canReschedule && <th />}
                     </tr>
                   </thead>
@@ -501,10 +503,10 @@ export default function CapacityPlanningPage() {
                       <tr key={`${s.orderId}-${s.operationSequence}`}>
                         <td>
                           {date(s.scheduleDate)}
-                          {!s.plannedDate && <div className="small muted">Order date</div>}
+                          {!s.plannedDate && <div className="small muted">{tl("Order date")}</div>}
                         </td>
                         <td className="mono">
-                          <Link href={`${c.path}/production-orders/${s.orderId}`}>{s.orderNumber ?? "(Draft)"}</Link>
+                          <Link href={`${c.path}/production-orders/${s.orderId}`}>{s.orderNumber ?? tl("(Draft)")}</Link>
                         </td>
                         <td>
                           <strong>{s.finishedItemCode}</strong> · {s.finishedItemName}
@@ -521,13 +523,13 @@ export default function CapacityPlanningPage() {
                           <Badge tone={ORDER_STATUS_TONE[s.status] ?? "neutral"}>
                             {ORDER_STATUS_LABEL[s.status] ?? s.status}
                           </Badge>
-                          {s.onHold && <> <Badge tone="warn">On hold</Badge></>}
+                          {s.onHold && <> <Badge tone="warn">{tl("On hold")}</Badge></>}
                         </td>
                         <td className="num">{s.rescheduleCount > 0 ? `${s.rescheduleCount}×` : "—"}</td>
                         {canReschedule && (
                           <td>
                             <Button variant="ghost" onClick={() => openReschedule(s)}>
-                              Reschedule
+                              {tl("Reschedule")}
                             </Button>
                           </td>
                         )}
@@ -542,24 +544,23 @@ export default function CapacityPlanningPage() {
           {data.ordersWithoutRouting.length > 0 && (
             <div className="card">
               <div className="card-head">
-                <h2>Orders without routing ({data.ordersWithoutRouting.length})</h2>
-                <Link href={`${c.path}/boms`}><Button variant="secondary">Add BOM routings</Button></Link>
+                <h2>{tl("Orders without routing ({count})", { count: data.ordersWithoutRouting.length })}</h2>
+                <Link href={`${c.path}/boms`}><Button variant="secondary">{tl("Add BOM routings")}</Button></Link>
               </div>
               <div className="card-body" style={{ paddingBottom: 0 }}>
                 <Alert kind="warning">
-                  These open production orders use BOMs with no routing operations, so their work-centre load is not included in the capacity plan above.
-                  Add routing operations on <Link href={`${c.path}/boms`}>Bills of Materials</Link> to schedule them.
+                  {rich(tl("These open production orders use BOMs with no routing operations, so their work-centre load is not included in the capacity plan above. Add routing operations on {link} to schedule them."), { link: <Link href={`${c.path}/boms`}>{tl("Bills of Materials")}</Link> })}
                 </Alert>
               </div>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Order #</th>
-                      <th>Schedule date</th>
-                      <th>Finished item</th>
-                      <th className="num">Planned qty</th>
-                      <th>Status</th>
+                      <th>{tl("Order #")}</th>
+                      <th>{tl("Schedule date")}</th>
+                      <th>{tl("Finished item")}</th>
+                      <th className="num">{tl("Planned qty")}</th>
+                      <th>{tl("Status")}</th>
                       <th />
                     </tr>
                   </thead>
@@ -567,7 +568,7 @@ export default function CapacityPlanningPage() {
                     {data.ordersWithoutRouting.map((u) => (
                       <tr key={u.orderId}>
                         <td className="mono">
-                          <Link href={`${c.path}/production-orders/${u.orderId}`}>{u.orderNumber ?? "(Draft)"}</Link>
+                          <Link href={`${c.path}/production-orders/${u.orderId}`}>{u.orderNumber ?? tl("(Draft)")}</Link>
                         </td>
                         <td>{date(u.scheduleDate)}</td>
                         <td>
@@ -578,10 +579,10 @@ export default function CapacityPlanningPage() {
                           <Badge tone={ORDER_STATUS_TONE[u.status] ?? "neutral"}>
                             {ORDER_STATUS_LABEL[u.status] ?? u.status}
                           </Badge>
-                          {u.onHold && <> <Badge tone="warn">On hold</Badge></>}
+                          {u.onHold && <> <Badge tone="warn">{tl("On hold")}</Badge></>}
                         </td>
                         <td>
-                          <Link href={`${c.path}/boms`} className="small">Set routing →</Link>
+                          <Link href={`${c.path}/boms`} className="small">{tl("Set routing →")}</Link>
                         </td>
                       </tr>
                     ))}
@@ -599,14 +600,14 @@ export default function CapacityPlanningPage() {
         onClose={() => setResched(null)}
         footer={
           <>
-            <Button onClick={() => setResched(null)}>Cancel</Button>
+            <Button onClick={() => setResched(null)}>{tl("Cancel")}</Button>
             <Button
               variant="primary"
               busy={act.busy}
               disabled={!resched?.plannedDate || !resched?.reason.trim()}
               onClick={() => void saveReschedule()}
             >
-              Save new date
+              {tl("Save new date")}
             </Button>
           </>
         }
@@ -615,13 +616,13 @@ export default function CapacityPlanningPage() {
           <div className="stack">
             <Alert>{act.error}</Alert>
             <p className="muted" style={{ margin: 0 }}>
-              Order <strong className="mono">{resched.orderLabel}</strong> · {resched.itemLabel}
+              {rich(tl("Order {orderLabel}"), { orderLabel: <strong className="mono">{resched.orderLabel}</strong> })}{" "}· {resched.itemLabel}
             </p>
             <div className="form-grid">
-              <Field label="New planned date" required hint={`On or after order date (${date(resched.orderDate)})`}>
+              <Field label="New planned date" required hint={tl("On or after order date ({orderDate})", { orderDate: date(resched.orderDate) })}>
                 <input
                   type="date"
-                  aria-label="New planned date"
+                  aria-label={tl("New planned date")}
                   min={resched.orderDate}
                   value={resched.plannedDate}
                   onChange={(e) => setResched({ ...resched, plannedDate: e.target.value })}
@@ -629,9 +630,9 @@ export default function CapacityPlanningPage() {
               </Field>
               <Field label="Reason" required wide>
                 <input
-                  aria-label="Reschedule reason"
+                  aria-label={tl("Reschedule reason")}
                   maxLength={500}
-                  placeholder="e.g. Level work-centre overload to next available day"
+                  placeholder={tl("e.g. Level work-centre overload to next available day")}
                   value={resched.reason}
                   onChange={(e) => setResched({ ...resched, reason: e.target.value })}
                 />

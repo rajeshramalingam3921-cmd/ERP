@@ -72,7 +72,7 @@ export function fyRange(startMonth: number, iso = todayIso()): { from: string; t
 
 export const STATUS_LABEL: Record<string, string> = { InTransit: "In transit", InStock: "In stock", Out: "Out",
   Draft: "Draft", PendingApproval: "Pending approval", Posted: "Posted", Reversed: "Reversed", Cancelled: "Cancelled",
-  Approved: "Approved", Rejected: "Rejected", Closed: "Closed",
+  Approved: "Approved", Rejected: "Rejected", Closed: "Closed", InProgress: "In progress",
   Pending: "Pending", Capitalised: "In use", Disposed: "Disposed", Active: "Active", Exited: "Exited", Superseded: "Superseded",
   Sent: "Sent", Accepted: "Accepted", Lost: "Lost", Dispatched: "Dispatched", Delivered: "Delivered",
 };
@@ -126,3 +126,6 @@ export const JOURNAL_SOURCE_LABEL: Record<string, string> = {
   ProvisionRun: "Provision run", FinalSettlement: "Final settlement", FinalSettlementPayment: "Final settlement payment",
 };
 export const ADJUSTMENT_KIND_LABEL: Record<string, string> = { Opening: "Opening stock", Receipt: "Stock receipt", Issue: "Stock issue", Count: "Physical count" };
+
+/** "InProgress" → "In progress": the readable form of a name the API sends, for lists that have no label map of their own. */
+export const words = (s: string) => s.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);

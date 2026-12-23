@@ -794,8 +794,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   breadcrumbs, sign-in and two-step pages, the module launcher, command palette, notification bell, status badges, and the shared screen
   parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
 - **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
-  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance, Purchase, Inventory and
-  Sales are done, see phase L2 below). Messages from the server
+  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance, Purchase, Inventory,
+  Sales, Production, Quality, HR and CRM are done, see phases L2 and L3 below). Messages from the server
   (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
   language — only words on screen change.
 - **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a
@@ -869,6 +869,29 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Deploy script**: `.github/workflows/deploy-vps.yml` decided "was the web changed?" with `git diff … | grep -q`, which fails under
   `pipefail` when the list of changed files is long, so the web rebuild was skipped although the deploy was reported as successful. It now
   uses the exit code of `git diff --quiet`.
+
+### Screen languages, phase L3: Production, Quality, HR and CRM pages (built 2026-12-23)
+- **What is translated now**: the pages' own text of Production (BOM, work centres, shop floor, orders, MRP, capacity, job work, yield and
+  rejection reports), Quality (plans, lots, NCR, gauges, complaints), HR (employees, attendance, leave, shifts, payroll, advances, claims,
+  provisions, final settlement, statutory returns, recruitment, performance, training) and CRM (leads, pipeline, accounts, campaigns, service
+  contracts and tickets) in the 13 languages, as in phase L2. 5,473 texts per language in total.
+- **Fixed texts the API sends** are listed under `_server` in `frontend/scripts/i18n-scope.json` and translated on the page: dashboard labels
+  and hints, MRP actions, rejection-report group names, reservation release reasons, payroll and PF / ESI left-out reasons, and the
+  explanations of OEE, capacity and conversion cost (including the statement that no machine is connected). When such a text is changed in
+  C#, change it in that list too; until then the page shows the English one.
+- **Status names** made of two words ("InProgress") now read as words ("In progress") in every language, English included.
+- **What stays in English**: error messages from the server, server texts that contain values (a gratuity rule's summary, amounts worked out
+  with a formula), month names, exported files, and the company's own data (employee, item, ledger, lead-source and pay-component names,
+  notes). Payslips and settlement statements are PDFs made by the server in English. The remaining modules' page text (projects, PLM, EHS, transport,
+  maintenance, administration …) is still English.
+- **Wording**: the subtitles of the CRM, service-ticket and BOM pages no longer refer to another vendor's product.
+- **Quality**: machine-assisted, as in L1; payroll, PF / ESI, gratuity and labour-law wording needs a native speaker's check before anyone relies on it.
+- **Tests**: E2E `i18n.spec.ts` also opens a Production, two Quality, an HR and a CRM page in Tamil and checks that a translated status
+  filter keeps its English value.
+- Verified locally on 2026-12-23: full backend suite 481/481; full Playwright 84 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at its
+  existing 8 warnings. The pages of the four areas, detail pages included, were opened in Tamil for 10 test companies (407 page views, no page
+  error) and the English left on them was read through: company data, month names, and server messages and texts with values. Eight pages were
+  also opened in Arabic: no page error and no sideways overflow. No API, database or permission change.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

@@ -2,10 +2,12 @@
 import { useMemo, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, rupees, todayIso } from "@/lib/format";
+import { date, dateTime, rupees, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { monthLabel, type EmploymentType, type LeaveApplication, type LeaveBalance, type Reimbursement } from "@/lib/hrTypes";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+import { KIND_LABEL } from "@/components/hr";
 
 type EssTab = "profile" | "payslips" | "leave" | "attendance" | "reimbursements" | "training" | "reviews";
 
@@ -174,6 +176,7 @@ const attendanceTone = (status: string): "good" | "warn" | "bad" | "info" => {
 };
 
 export default function EssPage() {
+  const tl = useT();
   const c = useCompany();
   const act = useAction();
 
@@ -255,7 +258,7 @@ export default function EssPage() {
 
   const submitLeave = () => {
     if (!leaveForm.leaveTypeId || !leaveForm.fromDate || !leaveForm.toDate) {
-      act.setError("Select a leave type and date range.");
+      act.setError(tl("Select a leave type and date range."));
       return;
     }
     void act.run(async () => {
@@ -272,7 +275,7 @@ export default function EssPage() {
       });
       setApplyingLeave(false);
       await leaveApi.reload();
-    }, "Leave request submitted for HR approval.");
+    }, tl("Leave request submitted for HR approval."));
   };
 
   const openClaimModal = () => {
@@ -288,7 +291,7 @@ export default function EssPage() {
 
   const submitClaim = () => {
     if (!claimForm.description.trim() || !claimForm.amount) {
-      act.setError("Enter a claim description and amount.");
+      act.setError(tl("Enter a claim description and amount."));
       return;
     }
     void act.run(async () => {
@@ -303,7 +306,7 @@ export default function EssPage() {
       });
       setSubmittingClaim(false);
       await reimbApi.reload();
-    }, "Reimbursement claim submitted for approval.");
+    }, tl("Reimbursement claim submitted for approval."));
   };
 
   const openSelfModal = (rev: PerformanceReviewView) => {
@@ -332,7 +335,7 @@ export default function EssPage() {
       });
       setSelfTarget(null);
       await reviewsApi.reload();
-    }, "Self-assessment submitted to your manager.");
+    }, tl("Self-assessment submitted to your manager."));
   };
 
   const selectedLeaveType = leaveData?.leaveTypes.find((t) => t.id === leaveForm.leaveTypeId);
@@ -344,13 +347,13 @@ export default function EssPage() {
         subtitle={
           emp
             ? `${emp.name} (${emp.code}) · ${[emp.designationName, emp.departmentName, emp.branchName].filter(Boolean).join(" · ")}`
-            : `${c.company.name} · Personal workspace for payslips, leave, attendance, reimbursements, training, and appraisals.`
+            : tl("{name} · Personal workspace for payslips, leave, attendance, reimbursements, training, and appraisals.", { name: c.company.name })
         }
         actions={
           linked && emp?.status === "Active" && (
             <>
-              <Button onClick={openClaimModal}>Submit claim</Button>
-              <Button variant="primary" onClick={openLeaveModal}>Apply leave</Button>
+              <Button onClick={openClaimModal}>{tl("Submit claim")}</Button>
+              <Button variant="primary" onClick={openLeaveModal}>{tl("Apply leave")}</Button>
             </>
           )
         }
@@ -364,32 +367,31 @@ export default function EssPage() {
       ) : profileApi.data && !linked ? (
         <div className="card card-body">
           <Alert kind="info">
-            Your signed-in account ({profileApi.data.userEmail}) is not yet linked to an employee profile in {c.company.name}.
-            Ask your HR team to link your user account or set your work email on your employee master record.
+            {tl("Your signed-in account ({userEmail}) is not yet linked to an employee profile in {name}. Ask your HR team to link your user account or set your work email on your employee master record.", { userEmail: profileApi.data.userEmail, name: c.company.name })}
           </Alert>
         </div>
       ) : emp && (
         <>
           <div className="grid grid-4">
             <div className="card stat">
-              <div className="stat-label">Available Paid Leave</div>
-              <div className="stat-value">{totalLeaveAvailable} days</div>
-              <div className="stat-sub">{leaveData?.applications.length ?? 0} total request(s)</div>
+              <div className="stat-label">{tl("Available Paid Leave")}</div>
+              <div className="stat-value">{tl("{totalLeaveAvailable} days", { totalLeaveAvailable })}</div>
+              <div className="stat-sub">{tl("{count} total request(s)", { count: leaveData?.applications.length ?? 0 })}</div>
             </div>
             <div className="card stat">
-              <div className="stat-label">Latest Net Pay</div>
+              <div className="stat-label">{tl("Latest Net Pay")}</div>
               <div className="stat-value">{payslips[0] ? rupees(payslips[0].net) : "—"}</div>
-              <div className="stat-sub">{payslips[0] ? monthLabel(payslips[0].month) : "No approved payslips yet"}</div>
+              <div className="stat-sub">{payslips[0] ? monthLabel(payslips[0].month) : tl("No approved payslips yet")}</div>
             </div>
             <div className="card stat">
-              <div className="stat-label">Pending Claims</div>
+              <div className="stat-label">{tl("Pending Claims")}</div>
               <div className="stat-value">{pendingClaimsCount}</div>
-              <div className="stat-sub">{reimbData?.claims.length ?? 0} total claim(s)</div>
+              <div className="stat-sub">{tl("{count} total claim(s)", { count: reimbData?.claims.length ?? 0 })}</div>
             </div>
             <div className="card stat">
-              <div className="stat-label">Appraisals Action Needed</div>
+              <div className="stat-label">{tl("Appraisals Action Needed")}</div>
               <div className="stat-value">{openSelfReviewsCount}</div>
-              <div className="stat-sub">{reviews.length} total review(s)</div>
+              <div className="stat-sub">{tl("{count} total review(s)", { count: reviews.length })}</div>
             </div>
           </div>
 
@@ -398,61 +400,61 @@ export default function EssPage() {
             onChange={setTab}
             tabs={[
               { id: "profile", label: "My profile" },
-              { id: "payslips", label: `Payslips (${payslips.length})` },
-              { id: "leave", label: `Leave (${leaveData?.applications.length ?? 0})` },
+              { id: "payslips", label: tl("Payslips ({length})", { length: payslips.length }) },
+              { id: "leave", label: tl("Leave ({length})", { length: leaveData?.applications.length ?? 0 }) },
               { id: "attendance", label: "Attendance" },
-              { id: "reimbursements", label: `Reimbursements (${reimbData?.claims.length ?? 0})` },
-              { id: "training", label: `Training (${trainings.length})` },
-              { id: "reviews", label: `Appraisals (${reviews.length})` },
+              { id: "reimbursements", label: tl("Reimbursements ({length})", { length: reimbData?.claims.length ?? 0 }) },
+              { id: "training", label: tl("Training ({length})", { length: trainings.length }) },
+              { id: "reviews", label: tl("Appraisals ({length})", { length: reviews.length }) },
             ]}
           />
 
           {tab === "profile" && (
             <div className="card">
               <div className="card-head">
-                <h2>Employment profile</h2>
+                <h2>{tl("Employment profile")}</h2>
                 <StatusBadge status={emp.status} />
               </div>
               <div className="card-body">
                 <div className="grid grid-2">
                   <div>
-                    <div className="small muted">Employee Code</div>
+                    <div className="small muted">{tl("Employee Code")}</div>
                     <div className="mono"><strong>{emp.code}</strong></div>
                   </div>
                   <div>
-                    <div className="small muted">Full Name</div>
+                    <div className="small muted">{tl("Full Name")}</div>
                     <div><strong>{emp.name}</strong></div>
                   </div>
                   <div>
-                    <div className="small muted">Branch</div>
+                    <div className="small muted">{tl("Branch")}</div>
                     <div>{emp.branchName}</div>
                   </div>
                   <div>
-                    <div className="small muted">Department</div>
+                    <div className="small muted">{tl("Department")}</div>
                     <div>{emp.departmentName ?? "—"}</div>
                   </div>
                   <div>
-                    <div className="small muted">Designation</div>
+                    <div className="small muted">{tl("Designation")}</div>
                     <div>{emp.designationName ?? "—"}</div>
                   </div>
                   <div>
-                    <div className="small muted">Reporting Manager</div>
+                    <div className="small muted">{tl("Reporting Manager")}</div>
                     <div>{emp.managerName ?? "—"}</div>
                   </div>
                   <div>
-                    <div className="small muted">Employment Type</div>
-                    <div>{emp.employmentType}</div>
+                    <div className="small muted">{tl("Employment Type")}</div>
+                    <div>{tl(emp.employmentType)}</div>
                   </div>
                   <div>
-                    <div className="small muted">Date of Joining</div>
+                    <div className="small muted">{tl("Date of Joining")}</div>
                     <div>{date(emp.dateOfJoining)}</div>
                   </div>
                   <div>
-                    <div className="small muted">Confirmation Date</div>
+                    <div className="small muted">{tl("Confirmation Date")}</div>
                     <div>{emp.confirmationDate ? date(emp.confirmationDate) : "—"}</div>
                   </div>
                   <div>
-                    <div className="small muted">Work Contact</div>
+                    <div className="small muted">{tl("Work Contact")}</div>
                     <div>{[emp.workEmail, emp.workPhone].filter(Boolean).join(" · ") || "—"}</div>
                   </div>
                 </div>
@@ -463,8 +465,8 @@ export default function EssPage() {
           {tab === "payslips" && (
             <div className="card">
               <div className="card-head">
-                <h2>Approved payslips</h2>
-                <span className="muted small">Only approved payroll runs are visible here.</span>
+                <h2>{tl("Approved payslips")}</h2>
+                <span className="muted small">{tl("Only approved payroll runs are visible here.")}</span>
               </div>
               {payslipsApi.loading && !payslipsApi.data ? (
                 <Loading />
@@ -475,13 +477,13 @@ export default function EssPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Month</th>
-                        <th className="num">Payable / Days</th>
-                        <th className="num">Gross</th>
-                        <th className="num">Deductions</th>
-                        <th className="num">Reimbursements</th>
-                        <th className="num">Net Pay</th>
-                        <th>Payment</th>
+                        <th>{tl("Month")}</th>
+                        <th className="num">{tl("Payable / Days")}</th>
+                        <th className="num">{tl("Gross")}</th>
+                        <th className="num">{tl("Deductions")}</th>
+                        <th className="num">{tl("Reimbursements")}</th>
+                        <th className="num">{tl("Net Pay")}</th>
+                        <th>{tl("Payment")}</th>
                         <th />
                       </tr>
                     </thead>
@@ -496,13 +498,13 @@ export default function EssPage() {
                           <td className="num"><strong>{rupees(p.net)}</strong></td>
                           <td>
                             {p.paid ? (
-                              <Badge tone="good">Paid{p.paidOn ? ` ${date(p.paidOn)}` : ""}</Badge>
+                              <Badge tone="good">{tl("Paid")}{p.paidOn ? ` ${date(p.paidOn)}` : ""}</Badge>
                             ) : (
-                              <Badge tone="warn">Approved</Badge>
+                              <Badge tone="warn">{tl("Approved")}</Badge>
                             )}
                           </td>
                           <td>
-                            <Button variant="ghost" onClick={() => setSlipDetail(p)}>Breakdown</Button>
+                            <Button variant="ghost" onClick={() => setSlipDetail(p)}>{tl("Breakdown")}</Button>
                           </td>
                         </tr>
                       ))}
@@ -517,9 +519,9 @@ export default function EssPage() {
             <div className="stack">
               <div className="card">
                 <div className="card-head">
-                  <h2>Leave balances</h2>
+                  <h2>{tl("Leave balances")}</h2>
                   {emp.status === "Active" && (
-                    <Button variant="primary" onClick={openLeaveModal}>Apply leave</Button>
+                    <Button variant="primary" onClick={openLeaveModal}>{tl("Apply leave")}</Button>
                   )}
                 </div>
                 {leaveApi.loading && !leaveData ? (
@@ -531,12 +533,12 @@ export default function EssPage() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Leave Type</th>
-                          <th className="num">Credited</th>
-                          <th className="num">Taken</th>
-                          <th className="num">Balance</th>
-                          <th className="num">Pending</th>
-                          <th className="num">Available</th>
+                          <th>{tl("Leave Type")}</th>
+                          <th className="num">{tl("Credited")}</th>
+                          <th className="num">{tl("Taken")}</th>
+                          <th className="num">{tl("Balance")}</th>
+                          <th className="num">{tl("Pending")}</th>
+                          <th className="num">{tl("Available")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -557,7 +559,7 @@ export default function EssPage() {
               </div>
 
               <div className="card">
-                <div className="card-head"><h2>My leave applications</h2></div>
+                <div className="card-head"><h2>{tl("My leave applications")}</h2></div>
                 {(leaveData?.applications.length ?? 0) === 0 ? (
                   <Empty title="You have not submitted any leave applications yet." />
                 ) : (
@@ -565,12 +567,12 @@ export default function EssPage() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Type</th>
-                          <th>Dates</th>
-                          <th className="num">Days</th>
-                          <th>Reason</th>
-                          <th>Status</th>
-                          <th>Decision Note</th>
+                          <th>{tl("Type")}</th>
+                          <th>{tl("Dates")}</th>
+                          <th className="num">{tl("Days")}</th>
+                          <th>{tl("Reason")}</th>
+                          <th>{tl("Status")}</th>
+                          <th>{tl("Decision Note")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -601,14 +603,14 @@ export default function EssPage() {
               </div>
               {attData && (
                 <div className="grid grid-4">
-                  <div className="card stat"><div className="stat-label">Present</div><div className="stat-value">{attData.presentCount}</div></div>
-                  <div className="card stat"><div className="stat-label">On Duty</div><div className="stat-value">{attData.onDutyCount}</div></div>
-                  <div className="card stat"><div className="stat-label">Half Day</div><div className="stat-value">{attData.halfDayCount}</div></div>
-                  <div className="card stat"><div className="stat-label">Absent</div><div className="stat-value">{attData.absentCount}</div></div>
+                  <div className="card stat"><div className="stat-label">{tl("Present")}</div><div className="stat-value">{attData.presentCount}</div></div>
+                  <div className="card stat"><div className="stat-label">{tl("On Duty")}</div><div className="stat-value">{attData.onDutyCount}</div></div>
+                  <div className="card stat"><div className="stat-label">{tl("Half Day")}</div><div className="stat-value">{attData.halfDayCount}</div></div>
+                  <div className="card stat"><div className="stat-label">{tl("Absent")}</div><div className="stat-value">{attData.absentCount}</div></div>
                 </div>
               )}
               <div className="card">
-                <div className="card-head"><h2>Attendance marks · {monthLabel(`${attMonth}-01`)}</h2></div>
+                <div className="card-head"><h2>{tl("Attendance marks ·")}{" "}{monthLabel(`${attMonth}-01`)}</h2></div>
                 {attApi.loading && !attData ? (
                   <Loading />
                 ) : (attData?.entries.length ?? 0) === 0 ? (
@@ -618,16 +620,16 @@ export default function EssPage() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Date</th>
-                          <th>Status</th>
-                          <th>Notes</th>
+                          <th>{tl("Date")}</th>
+                          <th>{tl("Status")}</th>
+                          <th>{tl("Notes")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {(attData?.entries ?? []).map((e) => (
                           <tr key={e.date}>
                             <td>{date(e.date)}</td>
-                            <td><Badge tone={attendanceTone(e.status)}>{e.status}</Badge></td>
+                            <td><Badge tone={attendanceTone(e.status)}>{tl(words(e.status))}</Badge></td>
                             <td className="small muted">{e.notes ?? "—"}</td>
                           </tr>
                         ))}
@@ -642,9 +644,9 @@ export default function EssPage() {
           {tab === "reimbursements" && (
             <div className="card">
               <div className="card-head">
-                <h2>My reimbursement claims</h2>
+                <h2>{tl("My reimbursement claims")}</h2>
                 {emp.status === "Active" && (
-                  <Button variant="primary" onClick={openClaimModal}>Submit claim</Button>
+                  <Button variant="primary" onClick={openClaimModal}>{tl("Submit claim")}</Button>
                 )}
               </div>
               {reimbApi.loading && !reimbData ? (
@@ -656,11 +658,11 @@ export default function EssPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Claim Date</th>
-                        <th>Description</th>
-                        <th className="num">Amount</th>
-                        <th>Status</th>
-                        <th>Decision Note</th>
+                        <th>{tl("Claim Date")}</th>
+                        <th>{tl("Description")}</th>
+                        <th className="num">{tl("Amount")}</th>
+                        <th>{tl("Status")}</th>
+                        <th>{tl("Decision Note")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -682,7 +684,7 @@ export default function EssPage() {
 
           {tab === "training" && (
             <div className="card">
-              <div className="card-head"><h2>My training &amp; certifications</h2></div>
+              <div className="card-head"><h2>{tl("My training & certifications")}</h2></div>
               {trainingApi.loading && !trainingApi.data ? (
                 <Loading />
               ) : trainings.length === 0 ? (
@@ -692,12 +694,12 @@ export default function EssPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Course</th>
-                        <th>Completed On</th>
-                        <th>Expires On</th>
-                        <th>Trainer</th>
-                        <th>Certificate</th>
-                        <th>Status</th>
+                        <th>{tl("Course")}</th>
+                        <th>{tl("Completed On")}</th>
+                        <th>{tl("Expires On")}</th>
+                        <th>{tl("Trainer")}</th>
+                        <th>{tl("Certificate")}</th>
+                        <th>{tl("Status")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -705,7 +707,7 @@ export default function EssPage() {
                         <tr key={t.id}>
                           <td><strong className="mono">{t.courseCode}</strong> · {t.courseName}</td>
                           <td>{date(t.completedOn)}</td>
-                          <td>{t.expiresOn ? date(t.expiresOn) : <span className="muted">No expiry</span>}</td>
+                          <td>{t.expiresOn ? date(t.expiresOn) : <span className="muted">{tl("No expiry")}</span>}</td>
                           <td className="small">{t.trainer ?? <span className="muted">—</span>}</td>
                           <td className="mono small">{t.certificateNo ?? <span className="muted">—</span>}</td>
                           <td><Badge tone={trainingTone(t.state)}>{t.state}</Badge></td>
@@ -720,7 +722,7 @@ export default function EssPage() {
 
           {tab === "reviews" && (
             <div className="card">
-              <div className="card-head"><h2>My performance appraisals</h2></div>
+              <div className="card-head"><h2>{tl("My performance appraisals")}</h2></div>
               {reviewsApi.loading && !reviewsApi.data ? (
                 <Loading />
               ) : reviews.length === 0 ? (
@@ -730,13 +732,13 @@ export default function EssPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Cycle</th>
-                        <th>Reviewer</th>
-                        <th className="num">KPI Goals</th>
-                        <th>Status</th>
-                        <th className="num">Self Rating</th>
-                        <th className="num">Final Rating</th>
-                        <th>Actions</th>
+                        <th>{tl("Cycle")}</th>
+                        <th>{tl("Reviewer")}</th>
+                        <th className="num">{tl("KPI Goals")}</th>
+                        <th>{tl("Status")}</th>
+                        <th className="num">{tl("Self Rating")}</th>
+                        <th className="num">{tl("Final Rating")}</th>
+                        <th>{tl("Actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -750,7 +752,7 @@ export default function EssPage() {
                           <td className="num">{rev.goals.length}</td>
                           <td>
                             <Badge tone={rev.status === "Completed" ? "good" : rev.status === "ManagerReview" ? "info" : "warn"}>
-                              {rev.status}
+                              {tl(words(rev.status))}
                             </Badge>
                           </td>
                           <td className="num">{rev.selfRating !== null ? `${rev.selfRating.toFixed(2)} / 5` : "—"}</td>
@@ -758,11 +760,11 @@ export default function EssPage() {
                           <td>
                             {rev.cycleStatus !== "Closed" && (rev.status === "GoalSetting" || rev.status === "SelfReview") ? (
                               <Button variant="primary" onClick={() => openSelfModal(rev)}>
-                                Submit self-assessment
+                                {tl("Submit self-assessment")}
                               </Button>
                             ) : (
                               <span className="muted small">
-                                {rev.completedAt ? `Completed ${dateTime(rev.completedAt)}` : "Submitted"}
+                                {rev.completedAt ? tl("Completed {completedAt}", { completedAt: dateTime(rev.completedAt) }) : tl("Submitted")}
                               </span>
                             )}
                           </td>
@@ -779,35 +781,35 @@ export default function EssPage() {
 
       {/* Payslip Breakdown Modal */}
       <Modal
-        title={slipDetail ? `Payslip · ${monthLabel(slipDetail.month)}` : "Payslip"}
+        title={slipDetail ? tl("Payslip · {month}", { month: monthLabel(slipDetail.month) }) : tl("Payslip")}
         open={slipDetail !== null}
         onClose={() => setSlipDetail(null)}
         size="lg"
-        footer={<Button onClick={() => setSlipDetail(null)}>Close</Button>}
+        footer={<Button onClick={() => setSlipDetail(null)}>{tl("Close")}</Button>}
       >
         {slipDetail && (
           <div className="stack">
             <div className="grid grid-4">
-              <div className="card stat"><div className="stat-label">Payable Days</div><div className="stat-value">{slipDetail.payableDays} / {slipDetail.daysInMonth}</div></div>
-              <div className="card stat"><div className="stat-label">Gross</div><div className="stat-value">{rupees(slipDetail.gross)}</div></div>
-              <div className="card stat"><div className="stat-label">Deductions</div><div className="stat-value">{rupees(slipDetail.deductions + slipDetail.advanceRecovery)}</div></div>
-              <div className="card stat"><div className="stat-label">Net Pay</div><div className="stat-value">{rupees(slipDetail.net)}</div></div>
+              <div className="card stat"><div className="stat-label">{tl("Payable Days")}</div><div className="stat-value">{slipDetail.payableDays} / {slipDetail.daysInMonth}</div></div>
+              <div className="card stat"><div className="stat-label">{tl("Gross")}</div><div className="stat-value">{rupees(slipDetail.gross)}</div></div>
+              <div className="card stat"><div className="stat-label">{tl("Deductions")}</div><div className="stat-value">{rupees(slipDetail.deductions + slipDetail.advanceRecovery)}</div></div>
+              <div className="card stat"><div className="stat-label">{tl("Net Pay")}</div><div className="stat-value">{rupees(slipDetail.net)}</div></div>
             </div>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Kind</th>
-                    <th>Component</th>
-                    <th className="num">Full Amount</th>
-                    <th className="num">Amount</th>
-                    <th>Basis</th>
+                    <th>{tl("Kind")}</th>
+                    <th>{tl("Component")}</th>
+                    <th className="num">{tl("Full Amount")}</th>
+                    <th className="num">{tl("Amount")}</th>
+                    <th>{tl("Basis")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {slipDetail.lines.map((l, idx) => (
                     <tr key={`${l.code}-${idx}`}>
-                      <td className="small">{l.kind}</td>
+                      <td className="small">{tl(KIND_LABEL[l.kind] ?? l.kind)}</td>
                       <td><strong className="mono">{l.code}</strong> · {l.name}</td>
                       <td className="num">{rupees(l.fullAmount)}</td>
                       <td className="num"><strong>{rupees(l.amount)}</strong></td>
@@ -828,8 +830,8 @@ export default function EssPage() {
         onClose={() => setApplyingLeave(false)}
         footer={
           <>
-            <Button onClick={() => setApplyingLeave(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitLeave}>Submit request</Button>
+            <Button onClick={() => setApplyingLeave(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitLeave}>{tl("Submit request")}</Button>
           </>
         }
       >
@@ -837,9 +839,9 @@ export default function EssPage() {
         <div className="form-grid">
           <Field label="Leave type" required wide>
             <select value={leaveForm.leaveTypeId} onChange={(e) => setLeaveForm({ ...leaveForm, leaveTypeId: e.target.value })}>
-              <option value="">Select leave type…</option>
+              <option value="">{tl("Select leave type…")}</option>
               {(leaveData?.leaveTypes ?? []).map((t) => (
-                <option key={t.id} value={t.id}>{t.code} · {t.name}{t.isPaid ? "" : " (Unpaid)"}</option>
+                <option key={t.id} value={t.id}>{t.code} · {t.name}{t.isPaid ? "" : tl(" (Unpaid)")}</option>
               ))}
             </select>
           </Field>
@@ -857,7 +859,7 @@ export default function EssPage() {
                   checked={leaveForm.halfDayStart}
                   onChange={(e) => setLeaveForm({ ...leaveForm, halfDayStart: e.target.checked })}
                 />
-                <span>Half day on start date</span>
+                <span>{tl("Half day on start date")}</span>
               </label>
               <label className="check">
                 <input
@@ -865,7 +867,7 @@ export default function EssPage() {
                   checked={leaveForm.halfDayEnd}
                   onChange={(e) => setLeaveForm({ ...leaveForm, halfDayEnd: e.target.checked })}
                 />
-                <span>Half day on end date</span>
+                <span>{tl("Half day on end date")}</span>
               </label>
             </>
           )}
@@ -882,8 +884,8 @@ export default function EssPage() {
         onClose={() => setSubmittingClaim(false)}
         footer={
           <>
-            <Button onClick={() => setSubmittingClaim(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitClaim}>Submit claim</Button>
+            <Button onClick={() => setSubmittingClaim(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitClaim}>{tl("Submit claim")}</Button>
           </>
         }
       >
@@ -897,28 +899,28 @@ export default function EssPage() {
           </Field>
           <Field label="Expense ledger" wide>
             <select value={claimForm.expenseAccountId} onChange={(e) => setClaimForm({ ...claimForm, expenseAccountId: e.target.value })}>
-              <option value="">Default expense account</option>
+              <option value="">{tl("Default expense account")}</option>
               {(reimbData?.expenseAccounts ?? []).map((a) => (
                 <option key={a.id} value={a.id}>{a.code} · {a.name}</option>
               ))}
             </select>
           </Field>
           <Field label="Description" required wide>
-            <textarea rows={3} maxLength={300} placeholder="e.g. Client travel taxi receipt" value={claimForm.description} onChange={(e) => setClaimForm({ ...claimForm, description: e.target.value })} />
+            <textarea rows={3} maxLength={300} placeholder={tl("e.g. Client travel taxi receipt")} value={claimForm.description} onChange={(e) => setClaimForm({ ...claimForm, description: e.target.value })} />
           </Field>
         </div>
       </Modal>
 
       {/* ESS Self-Assessment Modal */}
       <Modal
-        title={selfTarget ? `Self-assessment · ${selfTarget.cycleName}` : "Self-assessment"}
+        title={selfTarget ? tl("Self-assessment · {cycleName}", { cycleName: selfTarget.cycleName }) : tl("Self-assessment")}
         open={selfTarget !== null}
         onClose={() => setSelfTarget(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setSelfTarget(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitSelfAssessment}>Submit self-assessment</Button>
+            <Button onClick={() => setSelfTarget(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitSelfAssessment}>{tl("Submit self-assessment")}</Button>
           </>
         }
       >
@@ -930,10 +932,10 @@ export default function EssPage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>KPI Goal</th>
-                      <th>Metric</th>
-                      <th className="num">Weight</th>
-                      <th className="num">Your score (1–5)</th>
+                      <th>{tl("KPI Goal")}</th>
+                      <th>{tl("Metric")}</th>
+                      <th className="num">{tl("Weight")}</th>
+                      <th className="num">{tl("Your score (1–5)")}</th>
                     </tr>
                   </thead>
                   <tbody>

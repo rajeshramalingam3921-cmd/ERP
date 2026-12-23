@@ -7,6 +7,7 @@ import { date, money } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { LeadStage } from "@/lib/phase11Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type PipelineLeadCard = {
   id: string;
@@ -83,6 +84,7 @@ const DEFAULT_PROB: Record<LeadStage, number> = {
 };
 
 export default function CrmPipelinePage() {
+  const tl = useT();
   const c = useCompany();
   const canEdit = c.has("sales.create");
   const [tab, setTab] = useState<"board" | "analytics">("board");
@@ -120,7 +122,7 @@ export default function CrmPipelinePage() {
           notes: lead.notes,
         },
       }),
-      `Moved ${lead.code} to ${nextStage}.`
+      tl("Moved {code} to {nextStage}.", { code: lead.code, nextStage: tl(nextStage) })
     );
     if (res) {
       setLostModal(null);
@@ -137,8 +139,8 @@ export default function CrmPipelinePage() {
         subtitle="Stage-wise Kanban board, probability-weighted revenue forecast, conversion funnel, and lost-deal analysis"
         actions={
           <>
-            <Link className="btn btn-ghost" href={`${c.path}/crm`}>CRM Leads</Link>
-            <Link className="btn btn-ghost" href={`${c.path}/crm/campaigns`}>Campaigns &amp; ROI</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/crm`}>{tl("CRM Leads")}</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/crm/campaigns`}>{tl("Campaigns & ROI")}</Link>
           </>
         }
       />
@@ -150,7 +152,7 @@ export default function CrmPipelinePage() {
       <div className="filters">
         <Field label="Filter by Campaign">
           <select value={campaignFilter} onChange={(e) => setCampaignFilter(e.target.value)}>
-            <option value="">All Campaigns</option>
+            <option value="">{tl("All Campaigns")}</option>
             {(campaigns ?? []).map((cmp) => (
               <option key={cmp.id} value={cmp.id}>{cmp.code} · {cmp.name}</option>
             ))}
@@ -166,24 +168,24 @@ export default function CrmPipelinePage() {
         <>
           <div className="grid grid-4">
             <div className="stat card">
-              <div className="stat-label">Open Pipeline</div>
+              <div className="stat-label">{tl("Open Pipeline")}</div>
               <div className="stat-value">₹{money(board.totalPipelineValue)}</div>
-              <div className="stat-sub">{board.openLeads} open of {board.totalLeads} total leads</div>
+              <div className="stat-sub">{tl("{openLeads} open of {totalLeads} total leads", { openLeads: board.openLeads, totalLeads: board.totalLeads })}</div>
             </div>
             <div className="stat card">
-              <div className="stat-label">Weighted Forecast</div>
+              <div className="stat-label">{tl("Weighted Forecast")}</div>
               <div className="stat-value">₹{money(board.weightedForecast)}</div>
-              <div className="stat-sub">Expected Value × Win Probability</div>
+              <div className="stat-sub">{tl("Expected Value × Win Probability")}</div>
             </div>
             <div className="stat card">
-              <div className="stat-label">Won Revenue</div>
+              <div className="stat-label">{tl("Won Revenue")}</div>
               <div className="stat-value pos">₹{money(board.wonValue)}</div>
-              <div className="stat-sub">{board.wonLeads} deals won · ₹{money(board.lostValue)} lost</div>
+              <div className="stat-sub">{tl("{wonLeads} deals won", { wonLeads: board.wonLeads })}{" "}· {tl("₹{lostValue} lost", { lostValue: money(board.lostValue) })}</div>
             </div>
             <div className="stat card">
-              <div className="stat-label">Win Rate / Conversion</div>
+              <div className="stat-label">{tl("Win Rate / Conversion")}</div>
               <div className="stat-value">{board.winRatePercent.toFixed(1)}%</div>
-              <div className="stat-sub">Overall conversion: {board.conversionRate.toFixed(1)}% ({board.lostLeads} lost)</div>
+              <div className="stat-sub">{tl("Overall conversion: {conversionRate}% ({lostLeads} lost)", { conversionRate: board.conversionRate.toFixed(1), lostLeads: board.lostLeads })}</div>
             </div>
           </div>
 
@@ -215,13 +217,13 @@ export default function CrmPipelinePage() {
                       </div>
                       <div className="small muted" style={{ marginTop: 4 }}>
                         ₹{money(col.totalValue)}
-                        {col.stage !== "Won" && col.stage !== "Lost" && ` · Wtd ₹${money(col.weightedForecast)}`}
+                        {col.stage !== "Won" && col.stage !== "Lost" && tl(" · Wtd ₹{weightedForecast}", { weightedForecast: money(col.weightedForecast) })}
                       </div>
                     </div>
                   </div>
                   <div className="card-body" style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
                     {col.leads.length === 0 ? (
-                      <div className="small muted" style={{ padding: "8px 4px", textAlign: "center" }}>No opportunities</div>
+                      <div className="small muted" style={{ padding: "8px 4px", textAlign: "center" }}>{tl("No opportunities")}</div>
                     ) : (
                       col.leads.map((lead) => (
                         <div
@@ -239,35 +241,35 @@ export default function CrmPipelinePage() {
                           </div>
                           <div className="row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
                             <strong>₹{money(lead.expectedValue)}</strong>
-                            <span className="muted">Wtd ₹{money(lead.weightedValue)}</span>
+                            <span className="muted">{tl("Wtd ₹{weightedValue}", { weightedValue: money(lead.weightedValue) })}</span>
                           </div>
                           {(lead.campaignCode || lead.expectedCloseDate || lead.salespersonName) && (
                             <div className="row wrap gap-sm small muted">
                               {lead.campaignCode && <Badge tone="info">{lead.campaignCode}</Badge>}
-                              {lead.expectedCloseDate && <span>Close: {date(lead.expectedCloseDate)}</span>}
+                              {lead.expectedCloseDate && <span>{tl("Close: {expectedCloseDate}", { expectedCloseDate: date(lead.expectedCloseDate) })}</span>}
                               {lead.salespersonName && <span>{lead.salespersonName}</span>}
                             </div>
                           )}
                           {lead.lostReason && (
-                            <div className="small neg">Lost: {lead.lostReason}</div>
+                            <div className="small neg">{tl("Lost: {lostReason}", { lostReason: lead.lostReason })}</div>
                           )}
                           <div className="row gap-sm" style={{ justifyContent: "space-between", marginTop: 2 }}>
                             {lead.convertedCustomerId ? (
                               <Link className="small" href={`${c.path}/customers/${lead.convertedCustomerId}`}>
-                                Customer 360 →
+                                {tl("Customer 360 →")}
                               </Link>
                             ) : (
                               <span />
                             )}
                             {canEdit && (
                               <select
-                                aria-label={`Move ${lead.code} stage`}
+                                aria-label={tl("Move {code} stage", { code: lead.code })}
                                 value={lead.stage}
                                 disabled={act.busy}
                                 style={{ width: "auto", minHeight: 28, padding: "2px 6px", fontSize: 12 }}
                                 onChange={(e) => void updateStage(lead, e.target.value as LeadStage)}
                               >
-                                {STAGES.map((st) => <option key={st} value={st}>{st}</option>)}
+                                {STAGES.map((st) => <option key={st} value={st}>{tl(st)}</option>)}
                               </select>
                             )}
                           </div>
@@ -281,7 +283,7 @@ export default function CrmPipelinePage() {
           ) : (
             <div className="grid grid-2">
               <div className="card">
-                <div className="card-head"><h2>Conversion Funnel by Stage</h2></div>
+                <div className="card-head"><h2>{tl("Conversion Funnel by Stage")}</h2></div>
                 <div className="card-body stack">
                   {board.stages.map((col) => {
                     const pct = Math.min(100, Math.round((col.totalValue / maxStageValue) * 100));
@@ -290,11 +292,11 @@ export default function CrmPipelinePage() {
                         <div className="row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
                           <div className="row gap-sm">
                             <Badge tone={STAGE_TONE[col.stage]}>{col.stage}</Badge>
-                            <span className="small muted">{col.count} deal{col.count === 1 ? "" : "s"}</span>
+                            <span className="small muted">{tl("{count} deal(s)", { count: col.count })}</span>
                           </div>
                           <div className="small num">
                             <strong>₹{money(col.totalValue)}</strong>{" "}
-                            <span className="muted">(Wtd ₹{money(col.weightedForecast)})</span>
+                            <span className="muted">{tl("(Wtd ₹{weightedForecast})", { weightedForecast: money(col.weightedForecast) })}</span>
                           </div>
                         </div>
                         <div style={{ height: 8, background: "var(--surface-2)", borderRadius: 999, overflow: "hidden" }}>
@@ -314,7 +316,7 @@ export default function CrmPipelinePage() {
               </div>
 
               <div className="card">
-                <div className="card-head"><h2>Lost Reasons Breakdown</h2></div>
+                <div className="card-head"><h2>{tl("Lost Reasons Breakdown")}</h2></div>
                 {board.lostReasons.length === 0 ? (
                   <Empty title="No lost opportunities recorded." />
                 ) : (
@@ -322,9 +324,9 @@ export default function CrmPipelinePage() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Lost Reason</th>
-                          <th className="num">Deals</th>
-                          <th className="num">Lost Value (₹)</th>
+                          <th>{tl("Lost Reason")}</th>
+                          <th className="num">{tl("Deals")}</th>
+                          <th className="num">{tl("Lost Value (₹)")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -346,19 +348,19 @@ export default function CrmPipelinePage() {
       )}
 
       <Modal
-        title={lostModal ? `Mark ${lostModal.lead.code} as Lost` : ""}
+        title={lostModal ? tl("Mark {code} as Lost", { code: lostModal.lead.code }) : ""}
         open={lostModal !== null}
         onClose={() => setLostModal(null)}
         footer={
           <>
-            <Button onClick={() => setLostModal(null)}>Cancel</Button>
+            <Button onClick={() => setLostModal(null)}>{tl("Cancel")}</Button>
             <Button
               variant="danger"
               busy={act.busy}
               disabled={!lostModal?.reason.trim()}
               onClick={() => lostModal && void updateStage(lostModal.lead, "Lost", lostModal.reason.trim())}
             >
-              Confirm Lost
+              {tl("Confirm Lost")}
             </Button>
           </>
         }
@@ -367,7 +369,7 @@ export default function CrmPipelinePage() {
           <Field label="Lost Reason" required>
             <input
               value={lostModal.reason}
-              placeholder="Price too high, competitor selected, budget deferred…"
+              placeholder={tl("Price too high, competitor selected, budget deferred…")}
               onChange={(e) => setLostModal({ ...lostModal, reason: e.target.value })}
             />
           </Field>

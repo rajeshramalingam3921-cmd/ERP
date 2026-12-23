@@ -7,6 +7,7 @@ import { date, money, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Lead } from "@/lib/phase11Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type CampaignStatus = "Planned" | "Active" | "Completed" | "Cancelled";
 
@@ -73,6 +74,7 @@ const blankForm = (): CampaignForm => ({
 });
 
 export default function CrmCampaignsPage() {
+  const tl = useT();
   const c = useCompany();
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [search, setSearch] = useState("");
@@ -108,7 +110,7 @@ export default function CrmCampaignsPage() {
   const saveCampaign = async () => {
     if (!form) return;
     if (!form.name.trim()) {
-      act.setError("Campaign name is required.");
+      act.setError(tl("Campaign name is required."));
       return;
     }
     const body = {
@@ -126,7 +128,7 @@ export default function CrmCampaignsPage() {
     const path = form.id ? `${c.base}/crm/campaigns/${form.id}` : `${c.base}/crm/campaigns`;
     const res = await act.run(
       () => api<CrmCampaign>(path, { method: form.id ? "PUT" : "POST", body }),
-      form.id ? "Campaign updated." : "Campaign created."
+      form.id ? tl("Campaign updated.") : tl("Campaign created.")
     );
     if (res) {
       setForm(null);
@@ -136,7 +138,7 @@ export default function CrmCampaignsPage() {
 
   const assignLead = async () => {
     if (!selectedLeadId) {
-      act.setError("Select a lead to assign.");
+      act.setError(tl("Select a lead to assign."));
       return;
     }
     const res = await act.run(
@@ -144,7 +146,7 @@ export default function CrmCampaignsPage() {
         method: "POST",
         body: { campaignId: selectedCampaignId || null },
       }),
-      selectedCampaignId ? "Lead linked to campaign." : "Lead unlinked from campaign."
+      selectedCampaignId ? tl("Lead linked to campaign.") : tl("Lead unlinked from campaign.")
     );
     if (res) {
       setAssignOpen(false);
@@ -170,12 +172,12 @@ export default function CrmCampaignsPage() {
         subtitle="Track outreach budgets, actual spend, linked leads, pipeline value, and won-deal ROI"
         actions={
           <>
-            <Link className="btn btn-ghost" href={`${c.path}/crm`}>CRM Leads</Link>
-            <Link className="btn btn-ghost" href={`${c.path}/crm/pipeline`}>Sales Pipeline</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/crm`}>{tl("CRM Leads")}</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/crm/pipeline`}>{tl("Sales Pipeline")}</Link>
             {canEdit && (
               <>
-                <Button variant="secondary" onClick={() => setAssignOpen(true)}>Link Lead</Button>
-                <Button variant="primary" onClick={() => setForm(blankForm())}>New Campaign</Button>
+                <Button variant="secondary" onClick={() => setAssignOpen(true)}>{tl("Link Lead")}</Button>
+                <Button variant="primary" onClick={() => setForm(blankForm())}>{tl("New Campaign")}</Button>
               </>
             )}
           </>
@@ -188,26 +190,26 @@ export default function CrmCampaignsPage() {
 
       <div className="grid grid-4">
         <div className="stat card">
-          <div className="stat-label">Campaigns</div>
+          <div className="stat-label">{tl("Campaigns")}</div>
           <div className="stat-value">{list.length}</div>
-          <div className="stat-sub">{list.filter((x) => x.status === "Active").length} active · {totalLeads} linked leads</div>
+          <div className="stat-sub">{tl("{count} active", { count: list.filter((x) => x.status === "Active").length })}{" "}· {tl("{totalLeads} linked leads", { totalLeads })}</div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Actual Spend</div>
+          <div className="stat-label">{tl("Actual Spend")}</div>
           <div className="stat-value">₹{money(totalSpend)}</div>
-          <div className="stat-sub">Budget: ₹{money(totalBudget)}</div>
+          <div className="stat-sub">{tl("Budget: ₹{totalBudget}", { totalBudget: money(totalBudget) })}</div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Open Pipeline</div>
+          <div className="stat-label">{tl("Open Pipeline")}</div>
           <div className="stat-value">₹{money(totalPipeline)}</div>
-          <div className="stat-sub">Weighted: ₹{money(totalWeighted)}</div>
+          <div className="stat-sub">{tl("Weighted: ₹{totalWeighted}", { totalWeighted: money(totalWeighted) })}</div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Won Revenue &amp; ROI</div>
+          <div className="stat-label">{tl("Won Revenue & ROI")}</div>
           <div className="stat-value">₹{money(totalWon)}</div>
           <div className="stat-sub">
-            {blendedRoi === null ? "No spend recorded" : (
-              <span className={blendedRoi >= 0 ? "pos" : "neg"}>Blended ROI: {blendedRoi.toFixed(1)}%</span>
+            {blendedRoi === null ? tl("No spend recorded") : (
+              <span className={blendedRoi >= 0 ? "pos" : "neg"}>{tl("Blended ROI: {blendedRoi}%", { blendedRoi: blendedRoi.toFixed(1) })}</span>
             )}
           </div>
         </div>
@@ -217,13 +219,13 @@ export default function CrmCampaignsPage() {
         <Field label="Search" wide={false}>
           <input
             type="search"
-            placeholder="Code, name, channel or audience"
+            placeholder={tl("Code, name, channel or audience")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </Field>
         <div className="row wrap gap-sm">
-          <Button variant={statusFilter === "" ? "primary" : "secondary"} onClick={() => setStatusFilter("")}>All</Button>
+          <Button variant={statusFilter === "" ? "primary" : "secondary"} onClick={() => setStatusFilter("")}>{tl("All")}</Button>
           {STATUSES.map((st) => (
             <Button key={st} variant={statusFilter === st ? "primary" : "secondary"} onClick={() => setStatusFilter(st)}>
               {st}
@@ -237,24 +239,24 @@ export default function CrmCampaignsPage() {
           <Loading />
         ) : list.length === 0 ? (
           <Empty title="No CRM campaigns yet.">
-            Create a campaign to attribute leads and track marketing ROI.
+            {tl("Create a campaign to attribute leads and track marketing ROI.")}
           </Empty>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Campaign</th>
-                  <th>Channel</th>
-                  <th>Period</th>
-                  <th className="num">Budget</th>
-                  <th className="num">Actual Spend</th>
-                  <th className="num">Leads (Won)</th>
-                  <th className="num">Pipeline</th>
-                  <th className="num">Won Value</th>
-                  <th className="num">ROI %</th>
-                  <th>Status</th>
+                  <th>{tl("Code")}</th>
+                  <th>{tl("Campaign")}</th>
+                  <th>{tl("Channel")}</th>
+                  <th>{tl("Period")}</th>
+                  <th className="num">{tl("Budget")}</th>
+                  <th className="num">{tl("Actual Spend")}</th>
+                  <th className="num">{tl("Leads (Won)")}</th>
+                  <th className="num">{tl("Pipeline")}</th>
+                  <th className="num">{tl("Won Value")}</th>
+                  <th className="num">{tl("ROI %")}</th>
+                  <th>{tl("Status")}</th>
                   <th />
                 </tr>
               </thead>
@@ -266,7 +268,7 @@ export default function CrmCampaignsPage() {
                       <strong>{cmp.name}</strong>
                       {cmp.audienceSegment && <div className="small muted">{cmp.audienceSegment}</div>}
                     </td>
-                    <td>{cmp.channel}</td>
+                    <td>{tl(cmp.channel)}</td>
                     <td className="small">
                       {date(cmp.startDate)}
                       {cmp.endDate ? ` – ${date(cmp.endDate)}` : ""}
@@ -274,16 +276,16 @@ export default function CrmCampaignsPage() {
                     <td className="num">{money(cmp.budget)}</td>
                     <td className="num">
                       {money(cmp.actualSpend)}
-                      {cmp.costPerLead !== null && <div className="small muted">₹{money(cmp.costPerLead)}/lead</div>}
+                      {cmp.costPerLead !== null && <div className="small muted">{tl("₹{costPerLead}/lead", { costPerLead: money(cmp.costPerLead) })}</div>}
                     </td>
                     <td className="num">
                       <strong>{cmp.leadsCount}</strong>{" "}
-                      <span className="small muted">({cmp.wonCount} won)</span>
+                      <span className="small muted">{tl("({wonCount} won)", { wonCount: cmp.wonCount })}</span>
                     </td>
                     <td className="num">
                       {money(cmp.pipelineValue)}
                       {cmp.weightedPipelineValue > 0 && (
-                        <div className="small muted">Wtd ₹{money(cmp.weightedPipelineValue)}</div>
+                        <div className="small muted">{tl("Wtd ₹{weightedPipelineValue}", { weightedPipelineValue: money(cmp.weightedPipelineValue) })}</div>
                       )}
                     </td>
                     <td className="num"><strong>{money(cmp.wonValue)}</strong></td>
@@ -296,7 +298,7 @@ export default function CrmCampaignsPage() {
                     </td>
                     <td><Badge tone={STATUS_TONE[cmp.status]}>{cmp.status}</Badge></td>
                     <td className="num">
-                      {canEdit && <Button variant="ghost" onClick={() => openEdit(cmp)}>Edit</Button>}
+                      {canEdit && <Button variant="ghost" onClick={() => openEdit(cmp)}>{tl("Edit")}</Button>}
                     </td>
                   </tr>
                 ))}
@@ -307,32 +309,32 @@ export default function CrmCampaignsPage() {
       </div>
 
       <Modal
-        title={form?.id ? `Edit Campaign · ${form.code}` : "New CRM Campaign"}
+        title={form?.id ? tl("Edit Campaign · {code}", { code: form.code }) : tl("New CRM Campaign")}
         open={form !== null}
         onClose={() => setForm(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setForm(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void saveCampaign()}>Save Campaign</Button>
+            <Button onClick={() => setForm(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void saveCampaign()}>{tl("Save Campaign")}</Button>
           </>
         }
       >
         {form && (
           <div className="grid grid-2">
             <Field label="Campaign Code">
-              <input value={form.code} maxLength={40} placeholder="Auto-generated if blank" onChange={(e) => setForm({ ...form, code: e.target.value })} />
+              <input value={form.code} maxLength={40} placeholder={tl("Auto-generated if blank")} onChange={(e) => setForm({ ...form, code: e.target.value })} />
             </Field>
             <Field label="Campaign Name" required>
-              <input value={form.name} maxLength={160} placeholder="Q2 Industrial Expo Outreach" onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input value={form.name} maxLength={160} placeholder={tl("Q2 Industrial Expo Outreach")} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
             <Field label="Channel">
               <select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value })}>
-                {CHANNELS.map((ch) => <option key={ch} value={ch}>{ch}</option>)}
+                {CHANNELS.map((ch) => <option key={ch} value={ch}>{tl(ch)}</option>)}
               </select>
             </Field>
             <Field label="Audience Segment">
-              <input value={form.audienceSegment} maxLength={200} placeholder="OEM Manufacturers, Tier-1 Auto" onChange={(e) => setForm({ ...form, audienceSegment: e.target.value })} />
+              <input value={form.audienceSegment} maxLength={200} placeholder={tl("OEM Manufacturers, Tier-1 Auto")} onChange={(e) => setForm({ ...form, audienceSegment: e.target.value })} />
             </Field>
             <Field label="Start Date" required>
               <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
@@ -348,7 +350,7 @@ export default function CrmCampaignsPage() {
             </Field>
             <Field label="Status">
               <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as CampaignStatus })}>
-                {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+                {STATUSES.map((st) => <option key={st} value={st}>{tl(st)}</option>)}
               </select>
             </Field>
             <Field label="Notes" wide>
@@ -364,25 +366,25 @@ export default function CrmCampaignsPage() {
         onClose={() => setAssignOpen(false)}
         footer={
           <>
-            <Button onClick={() => setAssignOpen(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void assignLead()}>Save Link</Button>
+            <Button onClick={() => setAssignOpen(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void assignLead()}>{tl("Save Link")}</Button>
           </>
         }
       >
         <div className="stack">
           <Field label="Lead / Opportunity" required>
             <select value={selectedLeadId} onChange={(e) => setSelectedLeadId(e.target.value)}>
-              <option value="">Select lead…</option>
+              <option value="">{tl("Select lead…")}</option>
               {(leads ?? []).map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.code} · {l.name} ({l.stage} · ₹{money(l.expectedValue)})
+                  {l.code} · {l.name} ({tl(l.stage)} · ₹{money(l.expectedValue)})
                 </option>
               ))}
             </select>
           </Field>
           <Field label="Campaign (leave blank to unlink)">
             <select value={selectedCampaignId} onChange={(e) => setSelectedCampaignId(e.target.value)}>
-              <option value="">None (unlink campaign)</option>
+              <option value="">{tl("None (unlink campaign)")}</option>
               {list.map((cmp) => (
                 <option key={cmp.id} value={cmp.id}>{cmp.code} · {cmp.name}</option>
               ))}

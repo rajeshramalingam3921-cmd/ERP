@@ -5,6 +5,7 @@ import { EMPLOYMENT_TYPES, type Designation, type Employee } from "@/lib/hrTypes
 import type { Department } from "@/lib/types";
 import { BranchSelect } from "./purchasing";
 import { Field } from "./ui";
+import { useT } from "@/lib/i18n";
 
 export type EmployeeForm = {
   branchId: string; code: string; name: string; departmentId: string; designationId: string; managerId: string; employmentType: string;
@@ -21,6 +22,7 @@ export function employeeBody(f: EmployeeForm) {
 
 /** Fields shared by the new-employee and edit-employee dialogs. */
 export function EmployeeFields({ f, setF, managers, lockBranch }: { f: EmployeeForm; setF: (f: EmployeeForm) => void; managers: Employee[]; lockBranch?: boolean }) {
+  const tl = useT();
   const c = useCompany();
   const { data: departments } = useApi<Department[]>(`${c.base}/departments`);
   const { data: designations } = useApi<Designation[]>(`${c.base}/designations`);
@@ -31,25 +33,25 @@ export function EmployeeFields({ f, setF, managers, lockBranch }: { f: EmployeeF
       <BranchSelect value={f.branchId} onChange={(branchId) => setF({ ...f, branchId })} disabled={lockBranch} />
       <Field label="Department">
         <select value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
-          <option value="">None</option>
+          <option value="">{tl("None")}</option>
           {(departments ?? []).filter((d) => d.isActive || d.id === f.departmentId).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </Field>
       <Field label="Designation">
         <select value={f.designationId} onChange={(e) => setF({ ...f, designationId: e.target.value })}>
-          <option value="">None</option>
+          <option value="">{tl("None")}</option>
           {(designations ?? []).filter((d) => d.isActive || d.id === f.designationId).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </Field>
       <Field label="Reports to">
         <select value={f.managerId} onChange={(e) => setF({ ...f, managerId: e.target.value })}>
-          <option value="">No one</option>
+          <option value="">{tl("No one")}</option>
           {managers.map((m) => <option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}
         </select>
       </Field>
       <Field label="Employment type">
         <select value={f.employmentType} onChange={(e) => setF({ ...f, employmentType: e.target.value })}>
-          {EMPLOYMENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          {EMPLOYMENT_TYPES.map((t) => <option key={t} value={t}>{tl(t)}</option>)}
         </select>
       </Field>
       <Field label="Date of joining"><input type="date" value={f.dateOfJoining} onChange={(e) => setF({ ...f, dateOfJoining: e.target.value })} /></Field>

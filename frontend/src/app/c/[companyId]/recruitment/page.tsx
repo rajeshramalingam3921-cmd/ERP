@@ -9,6 +9,7 @@ import { EMPLOYMENT_TYPES, type Designation, type EmploymentType } from "@/lib/h
 import type { Department } from "@/lib/types";
 import { defaultBranchId } from "@/components/purchasing";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type RequisitionStatus = "Draft" | "Submitted" | "Approved" | "Open" | "Closed" | "Cancelled";
 type CandidateStage = "Applied" | "Screening" | "Interview" | "Offer" | "Hired" | "Rejected" | "Withdrawn";
@@ -98,6 +99,7 @@ const stageTone = (s: CandidateStage): "neutral" | "good" | "warn" | "bad" | "in
 };
 
 export default function RecruitmentPage() {
+  const tl = useT();
   const c = useCompany();
   const canManage = c.has("hr.manage");
   const canApprove = c.has("hr.approve");
@@ -224,12 +226,12 @@ export default function RecruitmentPage() {
 
   const submitNewReq = () => {
     if (!reqForm.title.trim()) {
-      act.setError("Job requisition title is required.");
+      act.setError(tl("Job requisition title is required."));
       return;
     }
     const openings = Number(reqForm.openings);
     if (!Number.isInteger(openings) || openings <= 0) {
-      act.setError("Openings must be a positive whole number.");
+      act.setError(tl("Openings must be a positive whole number."));
       return;
     }
     void act.run(async () => {
@@ -252,7 +254,7 @@ export default function RecruitmentPage() {
       });
       setCreatingReq(false);
       await reloadAll();
-    }, "Job requisition created.");
+    }, tl("Job requisition created."));
   };
 
   const reqAction = (id: string, action: "submit" | "approve" | "close", message: string) => {
@@ -265,7 +267,7 @@ export default function RecruitmentPage() {
   const confirmRejectReq = () => {
     if (!rejectTarget) return;
     if (!rejectReason.trim()) {
-      act.setError("Provide a rejection reason.");
+      act.setError(tl("Provide a rejection reason."));
       return;
     }
     void act.run(async () => {
@@ -276,7 +278,7 @@ export default function RecruitmentPage() {
       setRejectTarget(null);
       setRejectReason("");
       await reloadAll();
-    }, "Requisition returned to draft.");
+    }, tl("Requisition returned to draft."));
   };
 
   const openAddCand = (requisitionId?: string) => {
@@ -296,7 +298,7 @@ export default function RecruitmentPage() {
 
   const submitAddCand = () => {
     if (!candForm.requisitionId || !candForm.candidateName.trim() || !candForm.email.trim()) {
-      act.setError("Requisition, candidate name, and email are required.");
+      act.setError(tl("Requisition, candidate name, and email are required."));
       return;
     }
     void act.run(async () => {
@@ -315,7 +317,7 @@ export default function RecruitmentPage() {
       });
       setAddingCand(false);
       await reloadAll();
-    }, "Candidate added to pipeline.");
+    }, tl("Candidate added to pipeline."));
   };
 
   const openStageModal = (cand: CandidateApplicationView) => {
@@ -356,7 +358,7 @@ export default function RecruitmentPage() {
       });
       setStageTarget(null);
       await reloadAll();
-    }, "Candidate stage updated.");
+    }, tl("Candidate stage updated."));
   };
 
   const openConvertModal = (cand: CandidateApplicationView) => {
@@ -384,7 +386,7 @@ export default function RecruitmentPage() {
       });
       setConvertTarget(null);
       await reloadAll();
-      act.setNotice(`Candidate converted to employee ${res.employeeCode} (${res.employeeName}).`);
+      act.setNotice(tl("Candidate converted to employee {employeeCode} ({employeeName}).", { employeeCode: res.employeeCode, employeeName: res.employeeName }));
     });
   };
 
@@ -392,15 +394,15 @@ export default function RecruitmentPage() {
     <div className="stack">
       <PageHeader
         title="Recruitment & Hiring"
-        subtitle={`${c.company.name} · Job requisitions, approval workflow, interview pipeline, and one-click hire conversion.`}
+        subtitle={tl("{name} · Job requisitions, approval workflow, interview pipeline, and one-click hire conversion.", { name: c.company.name })}
         actions={
           canManage && (
             <>
               <Button onClick={() => openAddCand()} disabled={openReqs.length === 0}>
-                Add candidate
+                {tl("Add candidate")}
               </Button>
               <Button variant="primary" onClick={openNewReq}>
-                New requisition
+                {tl("New requisition")}
               </Button>
             </>
           )
@@ -412,24 +414,24 @@ export default function RecruitmentPage() {
 
       <div className="grid grid-4">
         <div className="card stat">
-          <div className="stat-label">Open / Approved Requisitions</div>
+          <div className="stat-label">{tl("Open / Approved Requisitions")}</div>
           <div className="stat-value">{openReqs.length}</div>
-          <div className="stat-sub">{requisitions.length} total requisition(s)</div>
+          <div className="stat-sub">{tl("{count} total requisition(s)", { count: requisitions.length })}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Approved Headcount Openings</div>
+          <div className="stat-label">{tl("Approved Headcount Openings")}</div>
           <div className="stat-value">{totalOpenings}</div>
-          <div className="stat-sub">Across open requisitions</div>
+          <div className="stat-sub">{tl("Across open requisitions")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Active Pipeline Candidates</div>
+          <div className="stat-label">{tl("Active Pipeline Candidates")}</div>
           <div className="stat-value">{activePipeline}</div>
-          <div className="stat-sub">{candidates.length} total application(s)</div>
+          <div className="stat-sub">{tl("{count} total application(s)", { count: candidates.length })}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Hired &amp; Converted</div>
+          <div className="stat-label">{tl("Hired & Converted")}</div>
           <div className="stat-value">{hiredCount}</div>
-          <div className="stat-sub">Onboarded to employee master</div>
+          <div className="stat-sub">{tl("Onboarded to employee master")}</div>
         </div>
       </div>
 
@@ -437,8 +439,8 @@ export default function RecruitmentPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "requisitions", label: `Job requisitions (${requisitions.length})` },
-          { id: "candidates", label: `Candidate pipeline (${candidates.length})` },
+          { id: "requisitions", label: tl("Job requisitions ({length})", { length: requisitions.length }) },
+          { id: "candidates", label: tl("Candidate pipeline ({length})", { length: candidates.length }) },
         ]}
       />
 
@@ -448,16 +450,16 @@ export default function RecruitmentPage() {
             <Field label="Search" wide>
               <input
                 type="search"
-                placeholder="Code or job title"
+                placeholder={tl("Code or job title")}
                 value={reqSearch}
                 onChange={(e) => setReqSearch(e.target.value)}
               />
             </Field>
             <Field label="Status">
               <select value={reqStatus} onChange={(e) => setReqStatus(e.target.value)}>
-                <option value="">All statuses</option>
+                <option value="">{tl("All statuses")}</option>
                 {REQ_STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
+                  <option key={s} value={s}>{tl(s)}</option>
                 ))}
               </select>
             </Field>
@@ -468,21 +470,21 @@ export default function RecruitmentPage() {
               <Loading />
             ) : requisitions.length === 0 ? (
               <Empty title="No job requisitions found.">
-                {canManage ? "Create a job requisition to start hiring." : "No requisitions match the selected filters."}
+                {canManage ? tl("Create a job requisition to start hiring.") : tl("No requisitions match the selected filters.")}
               </Empty>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Code</th>
-                      <th>Role &amp; Department</th>
-                      <th>Branch</th>
-                      <th className="num">Filled / Openings</th>
-                      <th className="num">Budget CTC</th>
-                      <th>Target Join</th>
-                      <th>Status</th>
-                      <th>Actions</th>
+                      <th>{tl("Code")}</th>
+                      <th>{tl("Role & Department")}</th>
+                      <th>{tl("Branch")}</th>
+                      <th className="num">{tl("Filled / Openings")}</th>
+                      <th className="num">{tl("Budget CTC")}</th>
+                      <th>{tl("Target Join")}</th>
+                      <th>{tl("Status")}</th>
+                      <th>{tl("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -496,7 +498,7 @@ export default function RecruitmentPage() {
                           </div>
                           {r.rejectionReason && (
                             <div className="small" style={{ color: "var(--bad)" }}>
-                              Returned: {r.rejectionReason}
+                              {tl("Returned: {rejectionReason}", { rejectionReason: r.rejectionReason })}
                             </div>
                           )}
                         </td>
@@ -508,7 +510,7 @@ export default function RecruitmentPage() {
                             style={{ height: 28, padding: "0 8px" }}
                             onClick={() => { setCandReqId(r.id); setTab("candidates"); }}
                           >
-                            {r.hiredCount} / {r.openings} ({r.candidateCount} cand.)
+                            {tl("{hiredCount} / {openings} ({candidateCount} cand.)", { hiredCount: r.hiredCount, openings: r.openings, candidateCount: r.candidateCount })}
                           </button>
                         </td>
                         <td className="num small">
@@ -521,25 +523,25 @@ export default function RecruitmentPage() {
                         <td>
                           <div className="row gap-sm wrap">
                             {canManage && r.status === "Draft" && (
-                              <Button variant="primary" busy={act.busy} onClick={() => reqAction(r.id, "submit", `Requisition ${r.code} submitted.`)}>
-                                Submit
+                              <Button variant="primary" busy={act.busy} onClick={() => reqAction(r.id, "submit", tl("Requisition {code} submitted.", { code: r.code }))}>
+                                {tl("Submit")}
                               </Button>
                             )}
                             {canApprove && r.status === "Submitted" && (
                               <>
-                                <Button variant="primary" busy={act.busy} onClick={() => reqAction(r.id, "approve", `Requisition ${r.code} approved.`)}>
-                                  Approve
+                                <Button variant="primary" busy={act.busy} onClick={() => reqAction(r.id, "approve", tl("Requisition {code} approved.", { code: r.code }))}>
+                                  {tl("Approve")}
                                 </Button>
                                 <Button variant="danger" busy={act.busy} onClick={() => { setRejectTarget(r); setRejectReason(""); act.setError(null); }}>
-                                  Reject
+                                  {tl("Reject")}
                                 </Button>
                               </>
                             )}
                             {canManage && (r.status === "Approved" || r.status === "Open") && (
                               <>
-                                <Button onClick={() => openAddCand(r.id)}>+ Candidate</Button>
-                                <Button variant="ghost" busy={act.busy} onClick={() => reqAction(r.id, "close", `Requisition ${r.code} closed.`)}>
-                                  Close
+                                <Button onClick={() => openAddCand(r.id)}>{tl("+ Candidate")}</Button>
+                                <Button variant="ghost" busy={act.busy} onClick={() => reqAction(r.id, "close", tl("Requisition {code} closed.", { code: r.code }))}>
+                                  {tl("Close")}
                                 </Button>
                               </>
                             )}
@@ -560,7 +562,7 @@ export default function RecruitmentPage() {
           <div className="filters">
             <Field label="Requisition">
               <select value={candReqId} onChange={(e) => setCandReqId(e.target.value)}>
-                <option value="">All requisitions</option>
+                <option value="">{tl("All requisitions")}</option>
                 {requisitions.map((r) => (
                   <option key={r.id} value={r.id}>{r.code} · {r.title}</option>
                 ))}
@@ -568,16 +570,16 @@ export default function RecruitmentPage() {
             </Field>
             <Field label="Stage">
               <select value={candStage} onChange={(e) => setCandStage(e.target.value)}>
-                <option value="">All stages</option>
+                <option value="">{tl("All stages")}</option>
                 {CAND_STAGES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
+                  <option key={s} value={s}>{tl(s)}</option>
                 ))}
               </select>
             </Field>
             <Field label="Search" wide>
               <input
                 type="search"
-                placeholder="Candidate name, email or source"
+                placeholder={tl("Candidate name, email or source")}
                 value={candSearch}
                 onChange={(e) => setCandSearch(e.target.value)}
               />
@@ -589,20 +591,20 @@ export default function RecruitmentPage() {
               <Loading />
             ) : candidates.length === 0 ? (
               <Empty title="No candidates in pipeline.">
-                {canManage ? "Add a candidate to any approved or open requisition." : "No candidates match the selected filters."}
+                {canManage ? tl("Add a candidate to any approved or open requisition.") : tl("No candidates match the selected filters.")}
               </Empty>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Candidate</th>
-                      <th>Requisition</th>
-                      <th>Experience / Expected</th>
-                      <th>Stage</th>
-                      <th>Interview</th>
-                      <th>Offer</th>
-                      <th>Actions</th>
+                      <th>{tl("Candidate")}</th>
+                      <th>{tl("Requisition")}</th>
+                      <th>{tl("Experience / Expected")}</th>
+                      <th>{tl("Stage")}</th>
+                      <th>{tl("Interview")}</th>
+                      <th>{tl("Offer")}</th>
+                      <th>{tl("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -611,14 +613,14 @@ export default function RecruitmentPage() {
                         <td>
                           <div><strong>{cand.candidateName}</strong></div>
                           <div className="muted small">{cand.email}{cand.phone ? ` · ${cand.phone}` : ""}</div>
-                          {cand.source && <div className="muted small">Source: {cand.source}</div>}
+                          {cand.source && <div className="muted small">{tl("Source: {source}", { source: cand.source })}</div>}
                         </td>
                         <td>
                           <div className="mono small">{cand.requisitionCode}</div>
                           <div className="small">{cand.requisitionTitle}</div>
                         </td>
                         <td className="small">
-                          <div>{cand.experienceYears !== null ? `${cand.experienceYears} yrs` : <span className="muted">—</span>}</div>
+                          <div>{cand.experienceYears !== null ? tl("{experienceYears} yrs", { experienceYears: cand.experienceYears }) : <span className="muted">—</span>}</div>
                           <div className="muted">{cand.expectedCtc !== null ? rupees(cand.expectedCtc) : ""}</div>
                         </td>
                         <td>
@@ -626,7 +628,7 @@ export default function RecruitmentPage() {
                           {cand.convertedEmployeeId && (
                             <div className="small" style={{ marginTop: 4 }}>
                               <Link href={`${c.path}/employees/${cand.convertedEmployeeId}`}>
-                                {cand.convertedEmployeeCode ?? "View employee"}
+                                {cand.convertedEmployeeCode ?? tl("View employee")}
                               </Link>
                             </div>
                           )}
@@ -638,16 +640,16 @@ export default function RecruitmentPage() {
                         </td>
                         <td className="small">
                           {cand.offeredCtc !== null ? <div><strong>{rupees(cand.offeredCtc)}</strong></div> : <span className="muted">—</span>}
-                          {cand.offeredJoinDate && <div className="muted">Join: {date(cand.offeredJoinDate)}</div>}
+                          {cand.offeredJoinDate && <div className="muted">{tl("Join: {offeredJoinDate}", { offeredJoinDate: date(cand.offeredJoinDate) })}</div>}
                         </td>
                         <td>
                           <div className="row gap-sm wrap">
                             {canManage && !cand.convertedEmployeeId && cand.stage !== "Hired" && (
-                              <Button onClick={() => openStageModal(cand)}>Update stage</Button>
+                              <Button onClick={() => openStageModal(cand)}>{tl("Update stage")}</Button>
                             )}
                             {canManage && !cand.convertedEmployeeId && (cand.stage === "Offer" || cand.stage === "Hired") && (
                               <Button variant="primary" onClick={() => openConvertModal(cand)}>
-                                Convert to employee
+                                {tl("Convert to employee")}
                               </Button>
                             )}
                           </div>
@@ -670,8 +672,8 @@ export default function RecruitmentPage() {
         size="lg"
         footer={
           <>
-            <Button onClick={() => setCreatingReq(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitNewReq}>Create requisition</Button>
+            <Button onClick={() => setCreatingReq(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitNewReq}>{tl("Create requisition")}</Button>
           </>
         }
       >
@@ -685,14 +687,14 @@ export default function RecruitmentPage() {
             </select>
           </Field>
           <Field label="Code" hint="Leave blank to auto-generate">
-            <input value={reqForm.code} maxLength={40} placeholder="e.g. REQ-2026-001" onChange={(e) => setReqForm({ ...reqForm, code: e.target.value })} />
+            <input value={reqForm.code} maxLength={40} placeholder={tl("e.g. REQ-2026-001")} onChange={(e) => setReqForm({ ...reqForm, code: e.target.value })} />
           </Field>
           <Field label="Job title" required wide>
-            <input value={reqForm.title} maxLength={160} placeholder="e.g. Senior Mechanical Engineer" onChange={(e) => setReqForm({ ...reqForm, title: e.target.value })} />
+            <input value={reqForm.title} maxLength={160} placeholder={tl("e.g. Senior Mechanical Engineer")} onChange={(e) => setReqForm({ ...reqForm, title: e.target.value })} />
           </Field>
           <Field label="Department">
             <select value={reqForm.departmentId} onChange={(e) => setReqForm({ ...reqForm, departmentId: e.target.value })}>
-              <option value="">None</option>
+              <option value="">{tl("None")}</option>
               {(departments ?? []).filter((d) => d.isActive).map((d) => (
                 <option key={d.id} value={d.id}>{d.code} · {d.name}</option>
               ))}
@@ -700,7 +702,7 @@ export default function RecruitmentPage() {
           </Field>
           <Field label="Designation">
             <select value={reqForm.designationId} onChange={(e) => setReqForm({ ...reqForm, designationId: e.target.value })}>
-              <option value="">None</option>
+              <option value="">{tl("None")}</option>
               {(designations ?? []).filter((d) => d.isActive).map((d) => (
                 <option key={d.id} value={d.id}>{d.code} · {d.name}</option>
               ))}
@@ -711,7 +713,7 @@ export default function RecruitmentPage() {
           </Field>
           <Field label="Employment type">
             <select value={reqForm.employmentType} onChange={(e) => setReqForm({ ...reqForm, employmentType: e.target.value as EmploymentType })}>
-              {EMPLOYMENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              {EMPLOYMENT_TYPES.map((t) => <option key={t} value={t}>{tl(t)}</option>)}
             </select>
           </Field>
           <Field label="Budget CTC min (₹)">
@@ -734,13 +736,13 @@ export default function RecruitmentPage() {
 
       {/* Reject Requisition Modal */}
       <Modal
-        title={rejectTarget ? `Reject requisition ${rejectTarget.code}` : "Reject requisition"}
+        title={rejectTarget ? tl("Reject requisition {code}", { code: rejectTarget.code }) : tl("Reject requisition")}
         open={rejectTarget !== null}
         onClose={() => setRejectTarget(null)}
         footer={
           <>
-            <Button onClick={() => setRejectTarget(null)}>Cancel</Button>
-            <Button variant="danger" busy={act.busy} onClick={confirmRejectReq}>Reject to draft</Button>
+            <Button onClick={() => setRejectTarget(null)}>{tl("Cancel")}</Button>
+            <Button variant="danger" busy={act.busy} onClick={confirmRejectReq}>{tl("Reject to draft")}</Button>
           </>
         }
       >
@@ -758,8 +760,8 @@ export default function RecruitmentPage() {
         size="lg"
         footer={
           <>
-            <Button onClick={() => setAddingCand(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitAddCand}>Add candidate</Button>
+            <Button onClick={() => setAddingCand(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitAddCand}>{tl("Add candidate")}</Button>
           </>
         }
       >
@@ -767,7 +769,7 @@ export default function RecruitmentPage() {
         <div className="form-grid">
           <Field label="Job requisition" required wide>
             <select value={candForm.requisitionId} onChange={(e) => setCandForm({ ...candForm, requisitionId: e.target.value })}>
-              <option value="">Select requisition…</option>
+              <option value="">{tl("Select requisition…")}</option>
               {openReqs.map((r) => (
                 <option key={r.id} value={r.id}>{r.code} · {r.title}</option>
               ))}
@@ -783,7 +785,7 @@ export default function RecruitmentPage() {
             <input value={candForm.phone} maxLength={30} onChange={(e) => setCandForm({ ...candForm, phone: e.target.value })} />
           </Field>
           <Field label="Source">
-            <input value={candForm.source} maxLength={60} placeholder="Referral, LinkedIn, Portal…" onChange={(e) => setCandForm({ ...candForm, source: e.target.value })} />
+            <input value={candForm.source} maxLength={60} placeholder={tl("Referral, LinkedIn, Portal…")} onChange={(e) => setCandForm({ ...candForm, source: e.target.value })} />
           </Field>
           <Field label="Experience (years)">
             <input type="number" min={0} max={80} step="0.5" value={candForm.experienceYears} onChange={(e) => setCandForm({ ...candForm, experienceYears: e.target.value })} />
@@ -799,14 +801,14 @@ export default function RecruitmentPage() {
 
       {/* Update Candidate Stage Modal */}
       <Modal
-        title={stageTarget ? `Update stage · ${stageTarget.candidateName}` : "Update stage"}
+        title={stageTarget ? tl("Update stage · {candidateName}", { candidateName: stageTarget.candidateName }) : tl("Update stage")}
         open={stageTarget !== null}
         onClose={() => setStageTarget(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setStageTarget(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitStageUpdate}>Save update</Button>
+            <Button onClick={() => setStageTarget(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitStageUpdate}>{tl("Save update")}</Button>
           </>
         }
       >
@@ -814,7 +816,7 @@ export default function RecruitmentPage() {
         <div className="form-grid">
           <Field label="Stage" required>
             <select value={stageForm.stage} onChange={(e) => setStageForm({ ...stageForm, stage: e.target.value as CandidateStage })}>
-              {CAND_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+              {CAND_STAGES.map((s) => <option key={s} value={s}>{tl(s)}</option>)}
             </select>
           </Field>
           <Field label="Interview date & time">
@@ -843,23 +845,23 @@ export default function RecruitmentPage() {
 
       {/* Convert Candidate to Employee Modal */}
       <Modal
-        title={convertTarget ? `Convert ${convertTarget.candidateName} to employee` : "Convert to employee"}
+        title={convertTarget ? tl("Convert {candidateName} to employee", { candidateName: convertTarget.candidateName }) : tl("Convert to employee")}
         open={convertTarget !== null}
         onClose={() => setConvertTarget(null)}
         footer={
           <>
-            <Button onClick={() => setConvertTarget(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={submitConvert}>Create employee record</Button>
+            <Button onClick={() => setConvertTarget(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={submitConvert}>{tl("Create employee record")}</Button>
           </>
         }
       >
         <Alert>{act.error}</Alert>
         <p className="muted small" style={{ marginTop: 0 }}>
-          Creates an active employee record linked to this requisition&apos;s branch, department, and designation, and marks the candidate as Hired.
+          {tl("Creates an active employee record linked to this requisition's branch, department, and designation, and marks the candidate as Hired.")}
         </p>
         <div className="form-grid">
           <Field label="Employee code" hint="Leave blank to auto-generate">
-            <input value={convertForm.employeeCode} maxLength={20} placeholder="e.g. EMP0105" onChange={(e) => setConvertForm({ ...convertForm, employeeCode: e.target.value })} />
+            <input value={convertForm.employeeCode} maxLength={20} placeholder={tl("e.g. EMP0105")} onChange={(e) => setConvertForm({ ...convertForm, employeeCode: e.target.value })} />
           </Field>
           <Field label="Date of joining" required>
             <input type="date" value={convertForm.dateOfJoining} onChange={(e) => setConvertForm({ ...convertForm, dateOfJoining: e.target.value })} />

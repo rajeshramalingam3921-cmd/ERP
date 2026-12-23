@@ -4,6 +4,7 @@ import { useApi } from "@/lib/hooks";
 import type { Employee } from "@/lib/hrTypes";
 import type { Paged } from "@/lib/types";
 import { Field } from "./ui";
+import { useT } from "@/lib/i18n";
 
 /** Active employees for pickers (first 200 by code; the server applies the user's branch scope). */
 export function useEmployees(enabled = true) {
@@ -15,10 +16,11 @@ export function useEmployees(enabled = true) {
 export function EmployeeSelect({ value, onChange, employees, label = "Employee", optional }: {
   value: string; onChange: (id: string) => void; employees: Employee[]; label?: string; optional?: string;
 }) {
+  const tl = useT();
   return (
     <Field label={label}>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{optional ?? "Select employee…"}</option>
+        <option value="">{optional ?? tl("Select employee…")}</option>
         {employees.map((e) => <option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}
       </select>
     </Field>
