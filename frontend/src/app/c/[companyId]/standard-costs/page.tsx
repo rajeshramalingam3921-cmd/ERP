@@ -46,11 +46,11 @@ export default function StandardCostsPage() {
         body: { itemId, effectiveFrom, materialCost: parseDecimal(material, 4), conversionCost: parseDecimal(conversion, 4), overheadCost: parseDecimal(overhead, 4), notes: notes || null } });
     setOpen(s.id);
     await reload();
-  }, "Draft standard cost saved. Another person with approval rights releases it.");
+  }, tl("Draft standard cost saved. Another person with approval rights releases it."));
   const action = (s: StandardCost, verb: "release" | "cancel") => void act.run(async () => {
     await api(`${c.base}/standard-costs/${s.id}/${verb}`, { method: "POST" });
     await reload();
-  }, verb === "release" ? `Standard for ${s.itemCode} released.` : "Draft cancelled.");
+  }, verb === "release" ? tl("Standard for {itemCode} released.", { itemCode: s.itemCode }) : tl("Draft cancelled."));
 
   return (
     <>
@@ -70,7 +70,7 @@ export default function StandardCostsPage() {
               <>
                 <Field label="BOM" hint={itemBoms.length > 1 ? tl("This item has more than one active BOM") : undefined}>
                   <select aria-label={tl("BOM")} value={bomId} onChange={(e) => setBomId(e.target.value)}>
-                    <option value="">{itemBoms.length === 1 ? `${itemBoms[0].code} (only active BOM)` : tl("Choose…")}</option>
+                    <option value="">{itemBoms.length === 1 ? tl("{code} (only active BOM)", { code: itemBoms[0].code }) : tl("Choose…")}</option>
                     {itemBoms.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}</select></Field>
                 <Field label="Lot size" hint="Spreads setup time"><input inputMode="decimal" value={lotSize} onChange={(e) => setLotSize(e.target.value)} /></Field>
               </>
@@ -101,7 +101,7 @@ export default function StandardCostsPage() {
             <tr key={s.id} data-testid={`std-${s.itemCode}-${s.status}`}>
               <td><button className="link" onClick={() => setOpen(open === s.id ? null : s.id)}><span className="mono">{s.itemCode}</span> {s.itemName}</button></td>
               <td>{date(s.effectiveFrom)}</td>
-              <td>{s.source === "RollUp" ? `Roll-up${s.bomCode ? ` · ${s.bomCode}` : ""} · lot ${s.lotSize}` : tl("Manual")}</td>
+              <td>{s.source === "RollUp" ? `${tl("Roll-up")}${s.bomCode ? ` · ${s.bomCode}` : ""} · ${tl("lot {size}", { size: s.lotSize })}` : tl("Manual")}</td>
               <td className="num">{money(s.materialCost)}</td><td className="num">{money(s.conversionCost)}</td><td className="num">{money(s.overheadCost)}</td>
               <td className="num"><strong>{money(s.totalCost)}</strong></td>
               <td><StatusBadge status={s.status} />{s.hasMissingCosts && s.status === "Draft" && <div className="text-bad small">{tl("Missing costs")}</div>}</td>

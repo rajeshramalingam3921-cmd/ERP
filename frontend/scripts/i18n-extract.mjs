@@ -42,6 +42,7 @@ for (const [area, files] of Object.entries(scope)) {
     }
     for (const m of src.matchAll(new RegExp(String.raw`\b(?:what|action)=` + lit, "g"))) add(unescape(m[1]));
     for (const m of src.matchAll(new RegExp(String.raw`\bid:\s*"[^"]*",\s*label:\s*` + lit, "g"))) add(unescape(m[1]));
+    for (const m of src.matchAll(new RegExp(String.raw`\blabel:\s*` + lit + String.raw`,\s*sub:\s*` + lit, "g"))) { add(unescape(m[1])); add(unescape(m[2])); }
   }
 }
 for (const [f, names] of Object.entries(scope._labels)) {
@@ -50,7 +51,7 @@ for (const [f, names] of Object.entries(scope._labels)) {
     // From "const NAME … =" to the line that ends the constant; string values follow ":" in a map, or stand alone in a list.
     const body = new RegExp(String.raw`\bconst ${name}\b[^=]*=\s*([\s\S]*?[\]}])(?: as const)?;\r?\n`).exec(src)?.[1];
     if (!body) throw new Error(`${f}: constant ${name} not found`);
-    const values = body.startsWith("[") && !body.includes("{") ? body.matchAll(new RegExp(lit, "g")) : body.matchAll(new RegExp(String.raw`(?<!\b(?:tone|id)): ` + lit, "g"));
+    const values = body.startsWith("[") && !body.includes("{") ? body.matchAll(new RegExp(lit, "g")) : body.matchAll(new RegExp(String.raw`(?<!\b(?:tone|id|path)): ` + lit, "g"));
     for (const m of values) add(unescape(m[1]));
   }
 }

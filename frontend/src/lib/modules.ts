@@ -400,7 +400,7 @@ export const MODULES: ErpModule[] = [
     planned: [
       { label: "Scheduled e-mail reports", note: "needs an e-mail (SMTP) provider configured on the server" },
       { label: "Outgoing webhooks" },
-      { label: "Translation of all page text", note: "menu, sign-in, shared screens and Finance pages are done; other modules follow" },
+      { label: "Translation of all page text", note: "menu, sign-in, shared screens, Finance, Purchase, Inventory and Sales pages are done; other modules follow" },
     ],
   }),
   mod({

@@ -36,15 +36,15 @@ export default function ContraVoucherDetail() {
   const canCreate = c.has("payments.create");
   return (
     <>
-      <PageHeader title={v.number ?? tl("Contra voucher")} subtitle={<><StatusBadge status={v.status} /> &nbsp;{CONTRA_KIND_LABEL[v.kind]} · {money(v.amount)}</>}
+      <PageHeader title={v.number ?? tl("Contra voucher")} subtitle={<><StatusBadge status={v.status} /> &nbsp;{tl(CONTRA_KIND_LABEL[v.kind])} · {money(v.amount)}</>}
         actions={<>
           {v.status === "Draft" && canCreate && <>
             <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? "Posted." : "Submitted for approval."))}>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? "Posted." : tl("Submitted for approval.")))}>
               {c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Post")}</Button>
           </>}
           {v.status === "PendingApproval" && c.has("payments.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Approved and posted.")}>{tl("Approve & post")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Approved and posted."))}>{tl("Approve & post")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {((["Draft", "PendingApproval"].includes(v.status) && canCreate) || (posted && c.has("payments.approve"))) && <Button variant="ghost" onClick={() => setDialog("cancel")}>{tl("Cancel voucher")}</Button>}
@@ -67,9 +67,9 @@ export default function ContraVoucherDetail() {
         <p><JournalLink id={v.journalId} /></p>
       </div></div>
       <div className="no-print"><Attachments entityType="ContraVoucher" entityId={id} /></div>
-      <ReasonModal title={tl("Reject contra voucher")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+      <ReasonModal title={tl("Reject contra voucher")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => tl("Returned to the maker as a draft."))} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={v.voucherDate} what="voucher"
-        onConfirm={(body) => void call("cancel", body, () => "Voucher cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, () => tl("Voucher cancelled."))} />
     </>
   );
 }

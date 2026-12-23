@@ -12,10 +12,11 @@ import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/p
 import { Attachments } from "@/components/Attachments";
 import { PdfButton } from "@/components/ExportButtons";
 import { AdvanceAdjustments } from "@/components/AdvanceAdjustments";
-import { useT } from "@/lib/i18n";
+import { usePrintInEnglish, useT } from "@/lib/i18n";
 
 export default function PaymentDetail() {
   const tl = useT();
+  usePrintInEnglish();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const { me } = useAuth();
@@ -39,9 +40,9 @@ export default function PaymentDetail() {
           <PdfButton path={`${c.base}/supplier-payments/${p.id}/pdf`} name={`payment_${(p.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           <PdfButton path={`${c.base}/supplier-payments/${p.id}/cheque-pdf`} name={`cheque_${(p.number ?? "draft").replace(/\//g, "-")}.pdf`} label={tl("Print Cheque")} />
           {p.status === "Draft" && c.has("payments.create") && <Button variant="primary" busy={act.busy}
-            onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? "Payment posted." : "Submitted for approval."))}>{c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Post payment")}</Button>}
+            onClick={() => void call("submit", undefined, (x) => (x.status === "Posted" ? tl("Payment posted.") : tl("Submitted for approval.")))}>{c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Post payment")}</Button>}
           {p.status === "PendingApproval" && c.has("payments.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Approved and posted.")}>{tl("Approve & post")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Approved and posted."))}>{tl("Approve & post")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {((!posted && p.status !== "Cancelled" && c.has("payments.create")) || (posted && c.has("payments.approve"))) &&
@@ -80,9 +81,9 @@ export default function PaymentDetail() {
         </div></div>
       </div>
       <AdvanceAdjustments payment={p} onChanged={reload} />
-      <ReasonModal title={tl("Reject payment")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+      <ReasonModal title={tl("Reject payment")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => tl("Returned to the maker as a draft."))} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={p.paymentDate} what="payment"
-        onConfirm={(body) => void call("cancel", body, () => "Payment cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, () => tl("Payment cancelled."))} />
       <div className="no-print"><Attachments entityType="SupplierPayment" entityId={id} /></div>
     </>
   );

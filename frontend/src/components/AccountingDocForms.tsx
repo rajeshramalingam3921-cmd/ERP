@@ -52,15 +52,15 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
 
   const save = () => {
     for (const p of parsed) {
-      if (p.q === null) return act.setError(`Line ${p.l.lineNo}: invalid quantity.`);
-      if ((p.q ?? 0) > 0 && p.rate === null) return act.setError(`Line ${p.l.lineNo}: invalid rate.`);
-      if (isReturn && (p.q ?? 0) > p.l.quantity) return act.setError(`Line ${p.l.lineNo}: cannot return more than the ${qtyFmt(p.l.quantity)} billed.`);
+      if (p.q === null) return act.setError(tl("Line {n}: invalid quantity.", { n: p.l.lineNo }));
+      if ((p.q ?? 0) > 0 && p.rate === null) return act.setError(tl("Line {n}: invalid rate.", { n: p.l.lineNo }));
+      if (isReturn && (p.q ?? 0) > p.l.quantity) return act.setError(tl("Line {n}: cannot return more than the {quantity} billed.", { n: p.l.lineNo, quantity: qtyFmt(p.l.quantity) }));
     }
     const lines = parsed.filter((p) => (p.q ?? 0) > 0).map((p) => {
       const serials = isReturn && p.l.goodsReceiptLineId ? parseSerials(rows[p.l.id].serials) : [];
       return { supplierInvoiceLineId: p.l.id, quantity: p.q, rate: p.rate, description: null, serialNos: serials.length ? serials : null };
     });
-    if (lines.length === 0) return act.setError("Enter a quantity on at least one line.");
+    if (lines.length === 0) return act.setError(tl("Enter a quantity on at least one line."));
     void act.run(async () => {
       const body = { supplierInvoiceId: invoice.id, noteDate, reason, reasonText: reasonText || null, notes: notes || null, lines, warehouseId: fromGrn && warehouseId ? warehouseId : null };
       const n = existing
@@ -92,17 +92,17 @@ export function SupplierDebitNoteForm({ invoice, existing, onSaved }: { invoice:
         <tbody>{parsed.map((p) => (
           <tr key={p.l.id}><td className="muted">{p.l.lineNo}</td><td>{p.l.description}{p.l.goodsReceiptLineId && <div className="muted small">{tl("Received on a goods receipt")}</div>}</td>
             <td className="num">{qtyFmt(p.l.quantity)}</td><td className="num">{money(netRate(p.l.taxableAmount, p.l.quantity))}</td><td className="num">{p.l.gstRate}</td>
-            <td className="amount"><input aria-label={`Note quantity line ${p.l.lineNo}`} inputMode="decimal" value={rows[p.l.id].qty} aria-invalid={p.q === null}
+            <td className="amount"><input aria-label={tl("Note quantity line {n}", { n: p.l.lineNo })} inputMode="decimal" value={rows[p.l.id].qty} aria-invalid={p.q === null}
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], qty: e.target.value } })} /></td>
-            <td className="amount"><input aria-label={`Note rate line ${p.l.lineNo}`} inputMode="decimal" value={rows[p.l.id].rate} aria-invalid={p.rate === null}
+            <td className="amount"><input aria-label={tl("Note rate line {n}", { n: p.l.lineNo })} inputMode="decimal" value={rows[p.l.id].rate} aria-invalid={p.rate === null}
               onChange={(e) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], rate: e.target.value } })} /></td>
             <td className="num">{p.taxable ? money(p.taxable) : ""}</td>
-            {fromGrn && <td>{p.l.goodsReceiptLineId && (p.q ?? 0) > 0 && <SerialInput ariaLabel={`Return serials line ${p.l.lineNo}`} value={rows[p.l.id].serials}
+            {fromGrn && <td>{p.l.goodsReceiptLineId && (p.q ?? 0) > 0 && <SerialInput ariaLabel={tl("Return serials line {n}", { n: p.l.lineNo })} value={rows[p.l.id].serials}
               onChange={(v) => setRows({ ...rows, [p.l.id]: { ...rows[p.l.id], serials: v } })} needed={null} />}</td>}</tr>
         ))}</tbody>
         <tfoot>
           <tr><td colSpan={7}>{tl("Taxable value")}</td><td className="num">{money(taxable)}</td></tr>
-          <tr><td colSpan={7}>{tl("GST (")}{invoice.isInterState ? tl("IGST") : tl("CGST + SGST")}{tl(", estimate)")}</td><td className="num">{money(tax)}</td></tr>
+          <tr><td colSpan={7}>{tl("GST ({kind}, estimate)", { kind: invoice.isInterState ? "IGST" : "CGST + SGST" })}</td><td className="num">{money(tax)}</td></tr>
           <tr><td colSpan={7}>{tl("Note total")}</td><td className="num"><strong>{money(sumPaise([taxable, tax]))}</strong></td></tr>
         </tfoot>
       </table></div>
@@ -133,9 +133,9 @@ export function ContraVoucherForm({ existing, onSaved }: { existing?: ContraVouc
   const kind = fromAcc && toAcc ? (fromAcc.subtype === "Cash" ? (toAcc.subtype === "Cash" ? "Cash transfer" : "Cash deposit") : toAcc.subtype === "Cash" ? "Cash withdrawal" : "Bank transfer") : "";
   const save = () => {
     const amt = parseAmount(amount);
-    if (!from || !to) return act.setError("Choose both ledgers.");
-    if (from === to) return act.setError("Choose two different ledgers.");
-    if (amt === null || amt <= 0) return act.setError("Enter a positive amount.");
+    if (!from || !to) return act.setError(tl("Choose both ledgers."));
+    if (from === to) return act.setError(tl("Choose two different ledgers."));
+    if (amt === null || amt <= 0) return act.setError(tl("Enter a positive amount."));
     void act.run(async () => {
       const body = { branchId, voucherDate, fromAccountId: from, toAccountId: to, amount: amt, reference: reference || null, notes: notes || null };
       const v = existing
@@ -185,11 +185,11 @@ export function CustomerRefundForm({ customerId, existing, onSaved }: { customer
   const source = sources.find((s) => s.id === sourceId);
   const save = () => {
     const amt = parseAmount(amount);
-    if (!sourceId) return act.setError("Choose the receipt or credit note being refunded.");
-    if (amt === null || amt <= 0) return act.setError("Enter a positive amount.");
-    if (!paidFrom) return act.setError("Choose the bank or cash ledger the refund is paid from.");
+    if (!sourceId) return act.setError(tl("Choose the receipt or credit note being refunded."));
+    if (amt === null || amt <= 0) return act.setError(tl("Enter a positive amount."));
+    if (!paidFrom) return act.setError(tl("Choose the bank or cash ledger the refund is paid from."));
     const src = source ?? (existing ? { source: existing.source } : null);
-    if (!src) return act.setError("That source has nothing left to refund.");
+    if (!src) return act.setError(tl("That source has nothing left to refund."));
     void act.run(async () => {
       const body = {
         branchId, customerId, refundDate, source: src.source, customerReceiptId: src.source === "Receipt" ? sourceId : null, customerNoteId: src.source === "CreditNote" ? sourceId : null,
@@ -263,16 +263,16 @@ export function SupplierQuotationForm({ requisition, existing, onSaved }: { requ
     return { l, r, q, rate, gst, days, taxable, tax: gst !== null ? gstPreview(taxable, gst, false) : 0 };
   });
   const save = () => {
-    if (!supplierId) return act.setError("Choose the supplier.");
-    if (!validUntil) return act.setError("Enter the date the quotation is valid until.");
+    if (!supplierId) return act.setError(tl("Choose the supplier."));
+    if (!validUntil) return act.setError(tl("Enter the date the quotation is valid until."));
     const chosen = parsed.filter((p) => p.r.on);
-    if (chosen.length === 0) return act.setError("Quote at least one line.");
+    if (chosen.length === 0) return act.setError(tl("Quote at least one line."));
     for (const p of chosen) {
-      if (p.q === null || p.q <= 0) return act.setError(`Line ${p.l.lineNo}: invalid quantity.`);
-      if (p.q > p.l.quantity) return act.setError(`Line ${p.l.lineNo}: more than the ${qtyFmt(p.l.quantity)} requisitioned.`);
-      if (p.rate === null) return act.setError(`Line ${p.l.lineNo}: invalid rate.`);
-      if (p.gst === null) return act.setError(`Line ${p.l.lineNo}: invalid GST rate.`);
-      if (p.days === null) return act.setError(`Line ${p.l.lineNo}: delivery days must be a whole number.`);
+      if (p.q === null || p.q <= 0) return act.setError(tl("Line {n}: invalid quantity.", { n: p.l.lineNo }));
+      if (p.q > p.l.quantity) return act.setError(tl("Line {n}: more than the {quantity} requisitioned.", { n: p.l.lineNo, quantity: qtyFmt(p.l.quantity) }));
+      if (p.rate === null) return act.setError(tl("Line {n}: invalid rate.", { n: p.l.lineNo }));
+      if (p.gst === null) return act.setError(tl("Line {n}: invalid GST rate.", { n: p.l.lineNo }));
+      if (p.days === null) return act.setError(tl("Line {n}: delivery days must be a whole number.", { n: p.l.lineNo }));
     }
     void act.run(async () => {
       const body = {
@@ -303,13 +303,13 @@ export function SupplierQuotationForm({ requisition, existing, onSaved }: { requ
         <thead><tr><th></th><th>#</th><th>{tl("Requisition line")}</th><th>{tl("Ledger")}</th><th className="num" style={{ width: 100 }}>{tl("Qty")}</th><th className="num" style={{ width: 120 }}>{tl("Rate")}</th><th className="num" style={{ width: 80 }}>{tl("GST %")}</th><th className="num" style={{ width: 90 }}>{tl("Delivery days")}</th><th className="num">{tl("Taxable")}</th></tr></thead>
         <tbody>{parsed.map((p) => (
           <tr key={p.l.id}>
-            <td><input type="checkbox" aria-label={`Quote line ${p.l.lineNo}`} checked={p.r.on} onChange={(e) => set(p.l.id, { on: e.target.checked })} /></td>
+            <td><input type="checkbox" aria-label={tl("Quote line {n}", { n: p.l.lineNo })} checked={p.r.on} onChange={(e) => set(p.l.id, { on: e.target.checked })} /></td>
             <td className="muted">{p.l.lineNo}</td><td>{p.l.description}<div className="muted small">{qtyFmt(p.l.quantity)} {p.l.uom}{" "}{tl("· est.")}{" "}{money(p.l.estimatedRate)}</div></td>
-            <td><AccountSelect ariaLabel={`Ledger line ${p.l.lineNo}`} value={p.r.account} onChange={(v) => set(p.l.id, { account: v })} accounts={accounts} /></td>
-            <td className="amount"><input aria-label={`Quoted quantity line ${p.l.lineNo}`} inputMode="decimal" value={p.r.qty} onChange={(e) => set(p.l.id, { qty: e.target.value })} /></td>
-            <td className="amount"><input aria-label={`Quoted rate line ${p.l.lineNo}`} inputMode="decimal" value={p.r.rate} onChange={(e) => set(p.l.id, { rate: e.target.value })} /></td>
-            <td className="amount"><input aria-label={`GST rate line ${p.l.lineNo}`} inputMode="decimal" value={p.r.gst} onChange={(e) => set(p.l.id, { gst: e.target.value })} /></td>
-            <td className="amount"><input aria-label={`Delivery days line ${p.l.lineNo}`} inputMode="numeric" value={p.r.days} onChange={(e) => set(p.l.id, { days: e.target.value })} /></td>
+            <td><AccountSelect ariaLabel={tl("Ledger line {n}", { n: p.l.lineNo })} value={p.r.account} onChange={(v) => set(p.l.id, { account: v })} accounts={accounts} /></td>
+            <td className="amount"><input aria-label={tl("Quoted quantity line {n}", { n: p.l.lineNo })} inputMode="decimal" value={p.r.qty} onChange={(e) => set(p.l.id, { qty: e.target.value })} /></td>
+            <td className="amount"><input aria-label={tl("Quoted rate line {n}", { n: p.l.lineNo })} inputMode="decimal" value={p.r.rate} onChange={(e) => set(p.l.id, { rate: e.target.value })} /></td>
+            <td className="amount"><input aria-label={tl("GST rate line {n}", { n: p.l.lineNo })} inputMode="decimal" value={p.r.gst} onChange={(e) => set(p.l.id, { gst: e.target.value })} /></td>
+            <td className="amount"><input aria-label={tl("Delivery days line {n}", { n: p.l.lineNo })} inputMode="numeric" value={p.r.days} onChange={(e) => set(p.l.id, { days: e.target.value })} /></td>
             <td className="num">{p.taxable ? money(p.taxable) : ""}</td>
           </tr>
         ))}</tbody>

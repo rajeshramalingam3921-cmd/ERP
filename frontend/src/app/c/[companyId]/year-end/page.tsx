@@ -39,7 +39,7 @@ export default function YearEndPage() {
     const r = await api<YearEndClosing>(`${c.base}/year-end/closings`, { method: "POST", body: { financialYearId: fy, retainedEarningsAccountId: reAccount || null },
       headers: { "Idempotency-Key": key.current } });
     key.current = newIdempotencyKey();
-    done(r.status === "Posted" ? `Closing posted: ${rupees(r.amount)} transferred to ${r.retainedEarningsAccount}.` : "Closing requested; another user approves it.");
+    done(r.status === "Posted" ? tl("Closing posted: {amount} transferred to {retainedEarningsAccount}.", { amount: rupees(r.amount), retainedEarningsAccount: r.retainedEarningsAccount }) : tl("Closing requested; another user approves it."));
   });
   const decide = (id: string, path: string, msg: string, body?: unknown) => void act.run(async () => {
     await api(`${c.base}/year-end/closings/${id}/${path}`, { method: "POST", body: body ?? {} });
@@ -127,7 +127,7 @@ export default function YearEndPage() {
                   <td className="small">{y.approvedByName ? `${y.approvedByName}, ${dateTime(y.approvedAt!)}` : ""}</td>
                   <td className="num">
                     {y.status === "PendingApproval" && canApprove && !maker && <>
-                      <Button variant="primary" busy={act.busy} onClick={() => decide(y.id, "approve", "Closing approved and posted.")}>{tl("Approve")}</Button>{" "}
+                      <Button variant="primary" busy={act.busy} onClick={() => decide(y.id, "approve", tl("Closing approved and posted."))}>{tl("Approve")}</Button>{" "}
                       <Button onClick={() => setModal({ kind: "reject", id: y.id })}>{tl("Reject")}</Button>
                     </>}
                     {y.status === "PendingApproval" && maker && <span className="muted small">{tl("Awaiting another user")}</span>}
@@ -139,12 +139,12 @@ export default function YearEndPage() {
           </table></div>
         )}
       </div>
-      <ReasonModal title={modal?.kind === "reverse" ? tl("Reverse closing") : tl("Reject closing")} action={modal?.kind === "reverse" ? "Reverse" : "Reject"}
+      <ReasonModal title={modal?.kind === "reverse" ? tl("Reverse closing") : tl("Reject closing")} action={modal?.kind === "reverse" ? tl("Reverse") : tl("Reject")}
         open={!!modal} onClose={() => setModal(null)} busy={act.busy}
-        note={modal?.kind === "reverse" ? "Each closing journal is reversed on the year-end date; the income and expense balances return." : "The request is closed without posting."}
+        note={modal?.kind === "reverse" ? tl("Each closing journal is reversed on the year-end date; the income and expense balances return.") : tl("The request is closed without posting.")}
         onConfirm={(reason) => {
           const m = modal!; setModal(null);
-          decide(m.id, m.kind, m.kind === "reverse" ? "Closing reversed." : "Closing rejected.", { reason });
+          decide(m.id, m.kind, m.kind === "reverse" ? tl("Closing reversed.") : tl("Closing rejected."), { reason });
         }} />
     </>
   );

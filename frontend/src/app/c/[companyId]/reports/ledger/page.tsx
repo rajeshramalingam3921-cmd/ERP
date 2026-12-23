@@ -71,7 +71,7 @@ function Ledger() {
         {data && data.totalPages > 1 && (
           <div className="row gap-sm card-body no-print" role="navigation" aria-label={tl("Ledger pages")}>
             <Button disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>{tl("Previous page")}</Button>
-            <span>{tl("Page")}{" "}{data.page}{" "}{tl("of")}{" "}{data.totalPages} · {data.totalLines.toLocaleString("en-IN")}{" "}{tl("lines")}</span>
+            <span>{tl("Page {page} of {pages} · {lines} lines", { page: data.page, pages: data.totalPages, lines: data.totalLines.toLocaleString("en-IN") })}</span>
             <Button disabled={last || loading} onClick={() => setPage(page + 1)}>{tl("Next page")}</Button>
           </div>
         )}

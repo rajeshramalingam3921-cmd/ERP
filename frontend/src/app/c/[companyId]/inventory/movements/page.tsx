@@ -9,8 +9,10 @@ import type { MovementLedger } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { ItemSelect, SourceLink, useItems, useWarehouses, WarehouseSelect } from "@/components/inventory";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 function Movements() {
+  const tl = useT();
   const c = useCompany();
   const sp = useSearchParams();
   const fy = useMemo(() => fyRange(c.company.financialYearStartMonth), [c.company.financialYearStartMonth]);
@@ -24,9 +26,9 @@ function Movements() {
   return (
     <>
       <PageHeader title="Inventory movement ledger" subtitle="Every stock movement of an item with its source document, running quantity and value."
-        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/inventory/movements${qs({ itemId, warehouseId, from, to })}`} name="stock-movements" disabled={!itemId} /><Button onClick={() => window.print()}>Print / PDF</Button></div>} />
+        actions={<div className="row gap-sm"><ExportButtons path={`${c.base}/inventory/movements${qs({ itemId, warehouseId, from, to })}`} name="stock-movements" disabled={!itemId} /><Button onClick={() => window.print()}>{tl("Print / PDF")}</Button></div>} />
       <div className="filters">
-        <Field label="Item"><ItemSelect ariaLabel="Item" value={itemId} items={items} filter={(i) => i.type === "Stock"} onChange={(i) => setItemId(i?.id ?? "")} /></Field>
+        <Field label="Item"><ItemSelect ariaLabel={tl("Item")} value={itemId} items={items} filter={(i) => i.type === "Stock"} onChange={(i) => setItemId(i?.id ?? "")} /></Field>
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} warehouses={warehouses} allowAll />
         <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
@@ -36,14 +38,14 @@ function Movements() {
         <div className="card-body"><h2>{data.itemCode} · {data.itemName}</h2></div>
         {data.rows.length === 0 && <Empty title="No movements in this period." />}
         <div className="table-wrap"><table>
-          <thead><tr><th>Date</th><th>Document</th><th>Type</th><th>Warehouse</th><th>Batch</th><th className="num">In</th><th className="num">Out</th>
-            <th className="num">Unit cost</th><th className="num">Value</th><th className="num">Balance qty</th><th className="num">Balance value</th></tr></thead>
+          <thead><tr><th>{tl("Date")}</th><th>{tl("Document")}</th><th>{tl("Type")}</th><th>{tl("Warehouse")}</th><th>{tl("Batch")}</th><th className="num">{tl("In")}</th><th className="num">{tl("Out")}</th>
+            <th className="num">{tl("Unit cost")}</th><th className="num">{tl("Value")}</th><th className="num">{tl("Balance qty")}</th><th className="num">{tl("Balance value")}</th></tr></thead>
           <tbody>
-            <tr><td colSpan={9}>Opening balance</td><td className="num">{qtyFmt(data.openingQuantity)}</td><td className="num">{money(data.openingValue)}</td></tr>
+            <tr><td colSpan={9}>{tl("Opening balance")}</td><td className="num">{qtyFmt(data.openingQuantity)}</td><td className="num">{money(data.openingValue)}</td></tr>
             {data.rows.map((m) => (
               <tr key={m.id}>
                 <td>{date(m.date)}</td><td className="mono"><SourceLink type={m.sourceType} id={m.sourceId} number={m.sourceNumber} /></td>
-                <td>{SOURCE_LABEL[m.sourceType] ?? m.sourceType}{m.isReversal && <> <Badge tone="warn">Reversal</Badge></>}</td>
+                <td>{tl(SOURCE_LABEL[m.sourceType] ?? m.sourceType)}{m.isReversal && <> <Badge tone="warn">{tl("Reversal")}</Badge></>}</td>
                 <td className="mono">{m.warehouseCode}</td><td className="mono">{m.batchNo}</td>
                 <td className="num">{m.inQuantity ? qtyFmt(m.inQuantity) : ""}</td><td className="num">{m.outQuantity ? qtyFmt(m.outQuantity) : ""}</td>
                 <td className="num">{money(m.unitCost)}</td><td className="num">{money(m.value)}</td>
@@ -51,7 +53,7 @@ function Movements() {
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><td colSpan={5}>Closing ({data.unit})</td><td className="num">{qtyFmt(data.inQuantity)}</td><td className="num">{qtyFmt(data.outQuantity)}</td><td /><td />
+          <tfoot><tr><td colSpan={5}>{tl("Closing ({unit})", { unit: data.unit })}</td><td className="num">{qtyFmt(data.inQuantity)}</td><td className="num">{qtyFmt(data.outQuantity)}</td><td /><td />
             <td className="num"><strong>{qtyFmt(data.closingQuantity)}</strong></td><td className="num"><strong>{money(data.closingValue)}</strong></td></tr></tfoot>
         </table></div>
       </div>}

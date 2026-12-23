@@ -52,21 +52,21 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
   const update = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   const validate = (): string | null => {
-    if (!branchId) return "Choose a branch.";
-    if (!narration.trim()) return "Narration is required.";
-    if (autoReverseOn && type !== "Manual") return "Only a journal voucher can reverse automatically.";
-    if (autoReverseOn && autoReverseOn <= journalDate) return "The auto-reversal date must be after the journal date.";
-    if (invalidAmount) return "Amounts must be positive numbers with at most 2 decimal places.";
-    if (used.length < 2) return "Enter at least two lines.";
+    if (!branchId) return tl("Choose a branch.");
+    if (!narration.trim()) return tl("Narration is required.");
+    if (autoReverseOn && type !== "Manual") return tl("Only a journal voucher can reverse automatically.");
+    if (autoReverseOn && autoReverseOn <= journalDate) return tl("The auto-reversal date must be after the journal date.");
+    if (invalidAmount) return tl("Amounts must be positive numbers with at most 2 decimal places.");
+    if (used.length < 2) return tl("Enter at least two lines.");
     for (const [i, r] of rows.entries()) {
       const dr = parsed[i].dr ?? 0, cr = parsed[i].cr ?? 0;
       if (!r.accountId && !dr && !cr) continue;
-      if (!r.accountId) return `Line ${i + 1}: choose an account.`;
-      if ((dr > 0) === (cr > 0)) return `Line ${i + 1}: enter either a debit or a credit.`;
-      if (isPayable(r.accountId) && !r.partyId) return `Line ${i + 1}: choose the supplier for this payables line.`;
-      if (isReceivable(r.accountId) && !r.partyId) return `Line ${i + 1}: choose the customer for this receivables line.`;
+      if (!r.accountId) return tl("Line {n}: choose an account.", { n: i + 1 });
+      if ((dr > 0) === (cr > 0)) return tl("Line {n}: enter either a debit or a credit.", { n: i + 1 });
+      if (isPayable(r.accountId) && !r.partyId) return tl("Line {n}: choose the supplier for this payables line.", { n: i + 1 });
+      if (isReceivable(r.accountId) && !r.partyId) return tl("Line {n}: choose the customer for this receivables line.", { n: i + 1 });
     }
-    if (diff !== 0) return `Debits and credits differ by ${money(Math.abs(diff))}.`;
+    if (diff !== 0) return tl("Debits and credits differ by {value}.", { value: money(Math.abs(diff)) });
     return null;
   };
 
@@ -192,7 +192,7 @@ export function JournalForm({ existing, onSaved }: { existing?: Journal; onSaved
           <div className="totals" style={{ padding: 0 }}>
             <span>{tl("Debit")}{" "}<strong className="num">{money(totalDr)}</strong></span>
             <span>{tl("Credit")}{" "}<strong className="num">{money(totalCr)}</strong></span>
-            <span className={diff === 0 ? "pos" : "neg"}>{diff === 0 ? tl("✓ Balanced") : `Difference ${money(Math.abs(diff))}`}</span>
+            <span className={diff === 0 ? "pos" : "neg"}>{diff === 0 ? tl("✓ Balanced") : tl("Difference {value}", { value: money(Math.abs(diff)) })}</span>
           </div>
         </div>
       </div>

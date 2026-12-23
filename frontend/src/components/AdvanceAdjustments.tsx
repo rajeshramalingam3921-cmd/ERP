@@ -32,18 +32,18 @@ export function AdvanceAdjustments({ payment, onChanged }: { payment: SupplierPa
   const refresh = async () => { await Promise.all([reload(), reloadBills(), onChanged()]); };
   const adjust = () => {
     const amt = parseAmount(amount);
-    if (!invoiceId) { act.setError("Choose a bill."); return; }
-    if (amt === null || amt <= 0) { act.setError("Enter an amount greater than zero."); return; }
+    if (!invoiceId) { act.setError(tl("Choose a bill.")); return; }
+    if (amt === null || amt <= 0) { act.setError(tl("Enter an amount greater than zero.")); return; }
     void act.run(async () => {
       await api(url, { method: "POST", headers: { "Idempotency-Key": newIdempotencyKey() },
         body: { supplierInvoiceId: invoiceId, amount: amt, adjustmentDate: on, note: note.trim() || null } });
-      setInvoiceId(""); setAmount(""); setNote(""); setNotice("Advance adjusted against the bill.");
+      setInvoiceId(""); setAmount(""); setNote(""); setNotice(tl("Advance adjusted against the bill."));
       await refresh();
     });
   };
   const reverse = (reason: string) => void act.run(async () => {
     await api(`${url}/${reversing!.id}/reverse`, { method: "POST", body: { reason } });
-    setReversing(null); setNotice("Adjustment reversed; the bill and the advance are open again.");
+    setReversing(null); setNotice(tl("Adjustment reversed; the bill and the advance are open again."));
     await refresh();
   });
 
@@ -82,7 +82,7 @@ export function AdvanceAdjustments({ payment, onChanged }: { payment: SupplierPa
                 {bills?.items.map((b) => <option key={b.id} value={b.id}>{b.number} · {b.supplierInvoiceNumber} · {money(b.outstanding)}{" "}{tl("open")}</option>)}
               </select>
             </Field>
-            <Field label="Amount" hint={bill ? `Up to ${money(Math.min(bill.outstanding, balance))}` : undefined}>
+            <Field label="Amount" hint={bill ? tl("Up to {value}", { value: money(Math.min(bill.outstanding, balance)) }) : undefined}>
               <input aria-label={tl("Adjust amount")} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
             </Field>
             <Field label="Date"><input aria-label={tl("Adjustment date")} type="date" value={on} min={payment.paymentDate} onChange={(e) => setOn(e.target.value)} /></Field>

@@ -42,7 +42,7 @@ export default function ProfitCentrePnlPage() {
         <div className="card"><div className="table-wrap"><table>
           <thead><tr><th>{tl("Profit centre")}</th><th>{tl("Cost centres")}</th><th className="num">{tl("Income")}</th><th className="num">{tl("Expense")}</th><th className="num">{tl("Net profit")}</th><th className="num">{tl("Margin %")}</th></tr></thead>
           <tbody>{data.profitCentres.length === 0 ? <tr><td colSpan={6} className="muted">{tl("No posted income or expense in this period.")}</td></tr> : data.profitCentres.map((p) => (
-            <tr key={p.code}><td><span className="mono">{p.code}</span> · <strong>{p.name}</strong>
+            <tr key={p.code}><td><span className="mono">{p.code}</span> · <strong>{p.code === "UNASSIGNED" ? tl(p.name) : p.name}</strong>
               <div className="small muted">{p.lines.map((l) => `${l.accountCode} ${l.accountName}: ${money(l.amount)}`).join(" · ")}</div></td>
               <td className="mono small">{p.costCentres.join(", ") || "—"}</td>
               <td className="num">{money(p.income)}</td><td className="num">{money(p.expense)}</td><td className="num"><strong>{money(p.netProfit)}</strong></td>

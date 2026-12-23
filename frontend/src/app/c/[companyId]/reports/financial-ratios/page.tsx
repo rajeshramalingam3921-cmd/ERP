@@ -39,7 +39,7 @@ function Ratios() {
             <div className="stat card"><div className="stat-label">{tl("Current assets")}</div><div className="stat-value">{money(data.basis.currentAssets)}</div></div>
             <div className="stat card"><div className="stat-label">{tl("Current liabilities")}</div><div className="stat-value">{money(data.basis.currentLiabilities)}</div></div>
             <div className="stat card"><div className="stat-label">{tl("Equity")}</div><div className="stat-value">{money(data.basis.equity)}</div></div>
-            <div className="stat card"><div className="stat-label">{tl("Net profit (")}{data.basis.periodDays}{" "}{tl("days)")}</div><div className="stat-value">{money(data.basis.netProfit)}</div></div>
+            <div className="stat card"><div className="stat-label">{tl("Net profit ({days} days)", { days: data.basis.periodDays })}</div><div className="stat-value">{money(data.basis.netProfit)}</div></div>
           </div>
           <div className="card"><div className="table-wrap"><table data-testid="ratios">
             <thead><tr><th>{tl("Ratio")}</th><th className="num">{tl("Value")}</th><th>{tl("Formula")}</th><th className="num">{tl("Numerator")}</th><th className="num">{tl("Denominator")}</th></tr></thead>

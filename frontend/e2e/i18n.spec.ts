@@ -45,7 +45,7 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await page.getByRole("button", { name: "New company" }).click();
   await page.getByRole("textbox", { name: /^(Code|குறியீடு)/ }).fill(code);
   await page.getByLabel("Display name").fill(`Languages ${code}`);
-  await page.getByRole("textbox", { name: /GST state code/ }).fill("33");
+  await page.getByRole("textbox", { name: /GST மாநிலக் குறியீடு/ }).fill("33");
   await page.getByRole("button", { name: "Create company" }).click();
   await page.waitForURL(/\/c\/[0-9a-f-]{36}\//);
   await expect(page.getByRole("heading", { name: "டாஷ்போர்டு" })).toBeVisible();
@@ -61,6 +61,21 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await expect(page.getByRole("button", { name: "புதிய ஜர்னல்" })).toBeVisible();
   await expect(page.getByLabel("தேடு", { exact: true })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/i18n-tamil-journals.png` });
+  // So do Purchase, Inventory and Sales pages: the heading, and the status filter, whose values stay English for the API.
+  for (const [path, heading] of [["purchase-orders", "கொள்முதல் ஆணைகள்"], ["stock-transfers", "இருப்பு மாற்றங்கள்"], ["sales-orders", "விற்பனை ஆணைகள்"]]) {
+    await page.goto(`${companyPath}/${path}`);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
+  await page.goto(`${companyPath}/purchase-orders`);
+  await expect(page.locator("option[value=PendingApproval]")).toHaveText("ஒப்புதலுக்காகக் காத்திருக்கிறது");
+  // Statements, invoices and other papers for a customer or supplier print in English; the screen itself stays in Tamil.
+  await page.goto(`${companyPath}/reports/customer-ledger`);
+  await expect(page.getByRole("heading", { name: "வாடிக்கையாளர் பேரேடு" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await expect(page.getByRole("heading", { name: "Customer ledger" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.getByRole("heading", { name: "வாடிக்கையாளர் பேரேடு" })).toBeVisible();
+  await page.goto(`${companyPath}/journals`);
   // The longer Tamil words must not push the financial-year label over the company picker.
   const picker = (await page.locator("#company-select").boundingBox())!, year = (await page.locator(".topbar .context-chip").boundingBox())!;
   expect(picker.x + picker.width).toBeLessThanOrEqual(year.x);

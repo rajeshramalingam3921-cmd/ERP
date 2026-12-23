@@ -7,10 +7,12 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Item, Paged } from "@/lib/types";
 import type { PriceList, PriceListKind, ResolvedPrice } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { rich, useT } from "@/lib/i18n";
 
 type RowDraft = { itemId: string; minQuantity: string; rate: string; discountPercent: string };
 
 export default function PriceListsPage() {
+  const tl = useT();
   const c = useCompany();
   const { data: lists, loading, error, reload } = useApi<PriceList[]>(`${c.base}/price-lists`);
   const { data: itemsPage } = useApi<Paged<Item>>(`${c.base}/items?pageSize=200`);
@@ -54,7 +56,7 @@ export default function PriceListsPage() {
       items: rows.filter((r) => r.itemId).map((r) => ({ itemId: r.itemId, minQuantity: Number(r.minQuantity) || 0, rate: Number(r.rate) || 0, discountPercent: Number(r.discountPercent) || 0 })),
     };
     const path = editing === "new" ? `${c.base}/price-lists` : `${c.base}/price-lists/${(editing as PriceList).id}`;
-    const res = await act.run(() => api<PriceList>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), "Price list saved.");
+    const res = await act.run(() => api<PriceList>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), tl("Price list saved."));
     if (res) { setEditing(null); reload(); }
   };
 
@@ -69,31 +71,32 @@ export default function PriceListsPage() {
   return (
     <div className="stack">
       <PageHeader title="Price lists" subtitle="Tally-style customer, wholesale and quantity-tier price lists"
-        actions={canManage && <Button variant="primary" onClick={openNew}>New price list</Button>} />
+        actions={canManage && <Button variant="primary" onClick={openNew}>{tl("New price list")}</Button>} />
       {error && <Alert>{error}</Alert>}
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert tone="good">{act.notice}</Alert>}
 
       <div className="card">
-        <div className="card-head"><h2>Price lookup tester</h2></div>
+        <div className="card-head"><h2>{tl("Price lookup tester")}</h2></div>
         <div className="card-body row wrap gap">
           <Field label="Item">
             <select value={testItem} onChange={(e) => setTestItem(e.target.value)}>
-              <option value="">Select item…</option>
+              <option value="">{tl("Select item…")}</option>
               {items.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
             </select>
           </Field>
           <Field label="Quantity"><input type="number" step="0.001" value={testQty} onChange={(e) => setTestQty(e.target.value)} style={{ width: 100 }} /></Field>
           <Field label="Price list (optional)">
             <select value={testList} onChange={(e) => setTestList(e.target.value)}>
-              <option value="">Default active list</option>
+              <option value="">{tl("Default active list")}</option>
               {(lists ?? []).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
             </select>
           </Field>
-          <div style={{ alignSelf: "flex-end" }}><Button variant="secondary" onClick={() => void resolvePrice()} busy={act.busy}>Resolve price</Button></div>
+          <div style={{ alignSelf: "flex-end" }}><Button variant="secondary" onClick={() => void resolvePrice()} busy={act.busy}>{tl("Resolve price")}</Button></div>
           {resolved && (
             <div className="small" style={{ alignSelf: "flex-end", paddingBottom: 8 }}>
-              <strong>Rate: {money(resolved.rate)}</strong> · Discount: {resolved.discountPercent}% · Source: <Badge tone="info">{resolved.priceListName ?? resolved.source}</Badge>
+              {rich(tl("{rate} · Discount: {discount}% · Source: {source}", { discount: resolved.discountPercent }), {
+              rate: <strong>{tl("Rate: {rate}", { rate: money(resolved.rate) })}</strong>, source: <Badge tone="info">{resolved.priceListName ?? resolved.source}</Badge> })}
             </div>
           )}
         </div>
@@ -102,17 +105,17 @@ export default function PriceListsPage() {
       {loading ? <Loading /> : (
         <div className="card">
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Code</th><th>Name</th><th>Kind</th><th>Validity</th><th>Items</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>{tl("Code")}</th><th>{tl("Name")}</th><th>{tl("Kind")}</th><th>{tl("Validity")}</th><th>{tl("Items")}</th><th>{tl("Status")}</th><th /></tr></thead>
             <tbody>
-              {(lists ?? []).length === 0 ? <tr><td colSpan={7} className="muted">No price lists configured yet.</td></tr> : (lists ?? []).map((p) => (
+              {(lists ?? []).length === 0 ? <tr><td colSpan={7} className="muted">{tl("No price lists configured yet.")}</td></tr> : (lists ?? []).map((p) => (
                 <tr key={p.id}>
                   <td className="mono">{p.code}</td>
-                  <td>{p.name} {p.isDefault && <Badge tone="info">Default</Badge>}</td>
-                  <td>{p.kind}</td>
-                  <td className="small">{p.validFrom ? date(p.validFrom) : "Any"} → {p.validTo ? date(p.validTo) : "Open"}</td>
+                  <td>{p.name} {p.isDefault && <Badge tone="info">{tl("Default")}</Badge>}</td>
+                  <td>{tl(p.kind)}</td>
+                  <td className="small">{p.validFrom ? date(p.validFrom) : tl("Any")} → {p.validTo ? date(p.validTo) : tl("Open")}</td>
                   <td className="num">{p.items.length}</td>
-                  <td><Badge tone={p.isActive ? "good" : "neutral"}>{p.isActive ? "Active" : "Inactive"}</Badge></td>
-                  <td className="num">{canManage && <Button variant="ghost" onClick={() => openEdit(p)}>Edit</Button>}</td>
+                  <td><Badge tone={p.isActive ? "good" : "neutral"}>{p.isActive ? tl("Active") : tl("Inactive")}</Badge></td>
+                  <td className="num">{canManage && <Button variant="ghost" onClick={() => openEdit(p)}>{tl("Edit")}</Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -120,33 +123,33 @@ export default function PriceListsPage() {
         </div>
       )}
 
-      <Modal title={editing === "new" ? "New price list" : "Edit price list"} open={editing !== null} onClose={() => setEditing(null)}
-        footer={<><Button onClick={() => setEditing(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>Save</Button></>}>
+      <Modal title={editing === "new" ? tl("New price list") : tl("Edit price list")} open={editing !== null} onClose={() => setEditing(null)}
+        footer={<><Button onClick={() => setEditing(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save")}</Button></>}>
         <div className="stack">
           <div className="grid grid-2">
-            <Field label="Code" required><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="WHOLESALE" /></Field>
-            <Field label="Name" required><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Wholesale Tier 2026" /></Field>
-            <Field label="Kind"><select value={kind} onChange={(e) => setKind(e.target.value as PriceListKind)}><option value="Sales">Sales</option><option value="Purchase">Purchase</option></select></Field>
+            <Field label="Code" required><input value={code} onChange={(e) => setCode(e.target.value)} placeholder={tl("WHOLESALE")} /></Field>
+            <Field label="Name" required><input value={name} onChange={(e) => setName(e.target.value)} placeholder={tl("Wholesale Tier 2026")} /></Field>
+            <Field label="Kind"><select value={kind} onChange={(e) => setKind(e.target.value as PriceListKind)}><option value="Sales">{tl("Sales")}</option><option value="Purchase">{tl("Purchase")}</option></select></Field>
             <Field label="Valid from"><input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} /></Field>
             <Field label="Valid to"><input type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} /></Field>
             <div className="row gap" style={{ alignItems: "flex-end", paddingBottom: 6 }}>
-              <label className="row gap-sm"><input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> Default list</label>
-              <label className="row gap-sm"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> Active</label>
+              <label className="row gap-sm"><input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />{" "}{tl("Default list")}</label>
+              <label className="row gap-sm"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />{" "}{tl("Active")}</label>
             </div>
           </div>
           <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
           <div>
-            <div className="row" style={{ marginBottom: 8 }}><h3>Item price tiers</h3><div className="spacer" />
-              <Button variant="secondary" onClick={() => setRows([...rows, { itemId: items[0]?.id ?? "", minQuantity: "1", rate: "0", discountPercent: "0" }])}>+ Add tier</Button>
+            <div className="row" style={{ marginBottom: 8 }}><h3>{tl("Item price tiers")}</h3><div className="spacer" />
+              <Button variant="secondary" onClick={() => setRows([...rows, { itemId: items[0]?.id ?? "", minQuantity: "1", rate: "0", discountPercent: "0" }])}>{tl("+ Add tier")}</Button>
             </div>
             <div className="table-wrap"><table className="table">
-              <thead><tr><th>Item</th><th className="num">Min qty</th><th className="num">Rate (₹)</th><th className="num">Disc %</th><th /></tr></thead>
+              <thead><tr><th>{tl("Item")}</th><th className="num">{tl("Min qty")}</th><th className="num">{tl("Rate (₹)")}</th><th className="num">{tl("Disc %")}</th><th /></tr></thead>
               <tbody>
                 {rows.map((r, idx) => (
                   <tr key={idx}>
                     <td>
                       <select value={r.itemId} onChange={(e) => setRows(rows.map((x, i) => i === idx ? { ...x, itemId: e.target.value } : x))}>
-                        <option value="">Select…</option>
+                        <option value="">{tl("Select…")}</option>
                         {items.map((it) => <option key={it.id} value={it.id}>{it.code} · {it.name}</option>)}
                       </select>
                     </td>
@@ -160,7 +163,7 @@ export default function PriceListsPage() {
             </table></div>
           </div>
           {editing !== "new" && editing && (
-            <p className="small muted">Currently {qtyFmt(editing.items.length)} item tiers configured.</p>
+            <p className="small muted">{tl("Currently {count} item tiers configured.", { count: qtyFmt(editing.items.length) })}</p>
           )}
         </div>
       </Modal>

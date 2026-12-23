@@ -1,5 +1,6 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 /**
  * Screen languages. English is the source text: every other language is a catalogue in src/locales/<code>.json that maps the
@@ -30,7 +31,7 @@ const STORAGE_KEY = "vornlo-lang";
 
 export const languageOf = (code: string | null | undefined): Language => LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
 
-type Vars = Record<string, string | number>;
+type Vars = Record<string, string | number | null | undefined>;
 type Ctx = {
   lang: Language;
   /** Translates English source text; `{name}` placeholders are filled from `vars`. */
@@ -40,11 +41,14 @@ type Ctx = {
   /** The company's default language (Administration → Localization), used when the user has not chosen one. */
   setCompanyLanguage: (code: string | null) => void;
   userChoice: string | null;
+  /** Marks the open page as a document for a customer or supplier (see usePrintInEnglish); returns the undo. */
+  markOutgoing: () => () => void;
 };
 
-const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s);
+const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k] ?? "") : m)) : s);
+const NO_MESSAGES: Record<string, string> = {};
 const I18nContext = createContext<Ctx>({
-  lang: LANGUAGES[0], t: fill, setUserLanguage: () => {}, setCompanyLanguage: () => {}, userChoice: null,
+  lang: LANGUAGES[0], t: fill, setUserLanguage: () => {}, setCompanyLanguage: () => {}, userChoice: null, markOutgoing: () => () => {},
 });
 
 async function loadCatalog(code: string): Promise<Record<string, string>> {
@@ -72,27 +76,40 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     try { const v = localStorage.getItem(STORAGE_KEY); if (v && LANGUAGE_CODES.includes(v)) setUserChoice(v); } catch { /* storage blocked */ }
   }, []);
 
-  const code = userChoice ?? companyLang ?? "en";
+  // While a customer or supplier document is being printed the page is in English, whatever the reader's screen language.
+  const outgoing = useRef(0);
+  const [printing, setPrinting] = useState(false);
+  const markOutgoing = useCallback(() => { outgoing.current++; return () => { outgoing.current--; }; }, []);
+  useEffect(() => {
+    const before = () => { if (outgoing.current > 0) flushSync(() => setPrinting(true)); };
+    const after = () => setPrinting(false);
+    window.addEventListener("beforeprint", before); window.addEventListener("afterprint", after);
+    return () => { window.removeEventListener("beforeprint", before); window.removeEventListener("afterprint", after); };
+  }, []);
+
+  const code = printing ? "en" : userChoice ?? companyLang ?? "en";
   const lang = languageOf(code);
 
   useEffect(() => {
     let live = true;
-    loadCatalog(lang.code).then((messages) => { if (live) setCatalog({ code: lang.code, messages }); })
+    // The catalogue stays loaded while printing, so the screen returns to the reader's language at once.
+    if (!printing) loadCatalog(lang.code).then((messages) => { if (live) setCatalog({ code: lang.code, messages }); })
       .catch(() => { if (live) setCatalog({ code: "en", messages: {} }); });
     document.documentElement.lang = lang.locale;
     document.documentElement.dir = lang.dir;
     document.documentElement.style.setProperty("--font-script", lang.font ? `"${lang.font}", ` : "");
     applyFont(lang);
     return () => { live = false; };
-  }, [lang]);
+  }, [lang, printing]);
+  const messages = printing ? NO_MESSAGES : catalog.messages;
 
   // Spaces around a text (e.g. " · pay on" between values) are kept as written; the catalogue holds the trimmed text.
   const t = useCallback((text: string, vars?: Vars) => {
     const core = text.trim();
-    if (core === text) return fill(catalog.messages[text] || text, vars);
+    if (core === text) return fill(messages[text] || text, vars);
     const lead = text.slice(0, text.indexOf(core)), trail = text.slice(text.indexOf(core) + core.length);
-    return lead + fill(catalog.messages[core] || core, vars) + trail;
-  }, [catalog]);
+    return lead + fill(messages[core] || core, vars) + trail;
+  }, [messages]);
   const setUserLanguage = useCallback((c: string | null) => {
     const v = c && LANGUAGE_CODES.includes(c) ? c : null;
     try { if (v) localStorage.setItem(STORAGE_KEY, v); else localStorage.removeItem(STORAGE_KEY); } catch { /* storage blocked */ }
@@ -100,12 +117,33 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const setCompanyLanguage = useCallback((c: string | null) => setCompanyLang(c && LANGUAGE_CODES.includes(c) ? c : null), []);
 
-  const value = useMemo(() => ({ lang, t, setUserLanguage, setCompanyLanguage, userChoice }), [lang, t, setUserLanguage, setCompanyLanguage, userChoice]);
+  const value = useMemo(() => ({ lang, t, setUserLanguage, setCompanyLanguage, userChoice, markOutgoing }), [lang, t, setUserLanguage, setCompanyLanguage, userChoice, markOutgoing]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+/**
+ * Puts links, bold text or badges into a translated sentence, so the whole sentence is one text and each language can order it its
+ * own way. `text` is the translated sentence; `nodes` holds one node for each {placeholder}.
+ */
+export function rich(text: string, nodes: Record<string, React.ReactNode>): React.ReactNode {
+  return text.split(/(\{\w+\})/).map((part, i) => {
+    const key = /^\{(\w+)\}$/.exec(part)?.[1];
+    return key && key in nodes ? <Fragment key={i}>{nodes[key]}</Fragment> : part;
+  });
 }
 
 export const useI18n = () => useContext(I18nContext);
 export const useT = () => useContext(I18nContext).t;
+
+/**
+ * For pages whose print-out goes to a customer or supplier (invoice, quotation, order, challan, receipt, reminder …): they print in
+ * English, because the reader's screen language says nothing about the other party's, and the catalogues are not reviewed for formal
+ * documents. The screen itself stays in the reader's language. Reports and vouchers for the company's own use print as shown.
+ */
+export function usePrintInEnglish() {
+  const { markOutgoing } = useContext(I18nContext);
+  useEffect(() => markOutgoing(), [markOutgoing]);
+}
 
 /** Language picker: the user's own choice on this device, or "company default". */
 export function LanguageSelect({ className, includeDefault = true }: { className?: string; includeDefault?: boolean }) {

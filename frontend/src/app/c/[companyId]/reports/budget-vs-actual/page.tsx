@@ -88,8 +88,8 @@ function Report() {
               <div className="table-wrap"><table>
                 <thead><tr><th>{tl("Ledger")}</th><th className="num">{tl("Budget")}</th><th className="num">{tl("Actual")}</th><th className="num">{tl("Variance")}</th><th className="num">{tl("Variance %")}</th><th>{tl("Result")}</th></tr></thead>
                 <tbody>
-                  {section("Income", data.rows.filter((r) => r.type === "Income"), data.incomeBudget, data.incomeActual, true)}
-                  {section("Expenses", data.rows.filter((r) => r.type === "Expense"), data.expenseBudget, data.expenseActual, false)}
+                  {section(tl("Income"), data.rows.filter((r) => r.type === "Income"), data.incomeBudget, data.incomeActual, true)}
+                  {section(tl("Expenses"), data.rows.filter((r) => r.type === "Expense"), data.expenseBudget, data.expenseActual, false)}
                 </tbody>
                 <tfoot><tr><td>{tl("Net profit")}</td><td className="num">{money(data.netBudget)}</td><td className="num">{money(data.netActual)}</td>
                   <td className={`num ${data.netActual >= data.netBudget ? "pos" : "neg"}`}>{money(data.netActual - data.netBudget)}</td><td /><td /></tr></tfoot>

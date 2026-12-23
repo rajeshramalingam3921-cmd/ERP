@@ -6,6 +6,9 @@ import { useCompany } from "@/lib/company";
 import { date, MODE_LABEL, money } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { Alert, Badge, Empty, Loading, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+import { CUSTOMER_TREATMENT_LABEL } from "@/components/tax";
+import { CONTRACT_KIND, type ServiceContractKind } from "@/lib/enterpriseP5Types";
 
 type Customer360Profile = {
   id: string;
@@ -151,13 +154,14 @@ const PRIORITY_TONE: Record<string, "neutral" | "info" | "warn" | "bad"> = {
 };
 
 export default function Customer360Page() {
+  const tl = useT();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const [tab, setTab] = useState<TabId>("overview");
   const { data, loading, error } = useApi<Customer360>(`${c.base}/crm/customers/${id}/360`);
 
   if (loading && !data) return <Loading label="Loading Customer 360°…" />;
-  if (error || !data) return <Alert>{error ?? "Customer not found."}</Alert>;
+  if (error || !data) return <Alert>{error ?? tl("Customer not found.")}</Alert>;
 
   const { customer, financials, leads, quotations, salesOrders, salesInvoices, receipts, serviceTickets, serviceContracts, documents } = data;
 
@@ -168,17 +172,17 @@ export default function Customer360Page() {
         subtitle={
           <span className="row wrap gap-sm">
             <span className="mono">{customer.code}</span>
-            {customer.gstin && <>· <span className="mono">GSTIN {customer.gstin}</span></>}
-            {customer.stateCode && <>· State {customer.stateCode}</>}
-            <Badge tone={customer.isActive ? "good" : "neutral"}>{customer.isActive ? "Active" : "Inactive"}</Badge>
+            {customer.gstin && <>· <span className="mono">{tl("GSTIN")}{" "}{customer.gstin}</span></>}
+            {customer.stateCode && tl("· State {code}", { code: customer.stateCode })}
+            <Badge tone={customer.isActive ? "good" : "neutral"}>{customer.isActive ? tl("Active") : tl("Inactive")}</Badge>
           </span>
         }
         actions={
           <>
-            <Link className="btn btn-ghost" href={`${c.path}/customers`}>All Customers</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/customers`}>{tl("All Customers")}</Link>
             {c.has("sales.view") && (
               <Link className="btn btn-secondary" href={`${c.path}/reports/customer-ledger?customer=${customer.id}`}>
-                Customer Ledger
+                {tl("Customer Ledger")}
               </Link>
             )}
           </>
@@ -187,29 +191,29 @@ export default function Customer360Page() {
 
       <div className="grid grid-4">
         <div className="stat card">
-          <div className="stat-label">Outstanding Balance</div>
+          <div className="stat-label">{tl("Outstanding Balance")}</div>
           <div className={`stat-value ${financials.overdueBalance > 0 ? "neg" : ""}`}>₹{money(financials.outstandingBalance)}</div>
           <div className="stat-sub">
-            {financials.overdueBalance > 0 ? `Overdue: ₹${money(financials.overdueBalance)}` : "No overdue invoices"}
+            {financials.overdueBalance > 0 ? tl("Overdue: ₹{overdueBalance}", { overdueBalance: money(financials.overdueBalance) }) : tl("No overdue invoices")}
           </div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Total Invoiced (Posted)</div>
+          <div className="stat-label">{tl("Total Invoiced (Posted)")}</div>
           <div className="stat-value">₹{money(financials.totalInvoiced)}</div>
-          <div className="stat-sub">Received: ₹{money(financials.totalReceived)}</div>
+          <div className="stat-sub">{tl("Received: ₹")}{money(financials.totalReceived)}</div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Approved Open Orders</div>
+          <div className="stat-label">{tl("Approved Open Orders")}</div>
           <div className="stat-value">₹{money(financials.openOrdersValue)}</div>
-          <div className="stat-sub">Payment terms: {customer.paymentTermsDays} days</div>
+          <div className="stat-sub">{tl("Payment terms: {days} days", { days: customer.paymentTermsDays })}</div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Credit Available</div>
+          <div className="stat-label">{tl("Credit Available")}</div>
           <div className="stat-value">
-            {financials.creditAvailable === null ? "No limit" : `₹${money(financials.creditAvailable)}`}
+            {financials.creditAvailable === null ? tl("No limit") : `₹${money(financials.creditAvailable)}`}
           </div>
           <div className="stat-sub">
-            {financials.creditLimit === null ? "Unrestricted credit" : `Credit limit: ₹${money(financials.creditLimit)}`}
+            {financials.creditLimit === null ? tl("Unrestricted credit") : tl("Credit limit: ₹{creditLimit}", { creditLimit: money(financials.creditLimit) })}
           </div>
         </div>
       </div>
@@ -217,11 +221,11 @@ export default function Customer360Page() {
       <Tabs<TabId>
         tabs={[
           { id: "overview", label: "Overview" },
-          { id: "orders", label: `Quotations & Orders (${quotations.length + salesOrders.length})` },
-          { id: "billing", label: `Invoices & Receipts (${salesInvoices.length + receipts.length})` },
-          { id: "service", label: `Service & AMC (${serviceTickets.length + serviceContracts.length})` },
-          { id: "leads", label: `CRM Leads (${leads.length})` },
-          { id: "documents", label: `Documents (${documents.length})` },
+          { id: "orders", label: tl("Quotations & Orders ({value})", { value: quotations.length + salesOrders.length }) },
+          { id: "billing", label: tl("Invoices & Receipts ({value})", { value: salesInvoices.length + receipts.length }) },
+          { id: "service", label: tl("Service & AMC ({value})", { value: serviceTickets.length + serviceContracts.length }) },
+          { id: "leads", label: tl("CRM Leads ({length})", { length: leads.length }) },
+          { id: "documents", label: tl("Documents ({length})", { length: documents.length }) },
         ]}
         value={tab}
         onChange={setTab}
@@ -230,38 +234,38 @@ export default function Customer360Page() {
       {tab === "overview" && (
         <div className="grid grid-2">
           <div className="card">
-            <div className="card-head"><h2>Customer Profile</h2></div>
+            <div className="card-head"><h2>{tl("Customer Profile")}</h2></div>
             <div className="card-body">
               <table>
                 <tbody>
-                  <tr><td className="muted">Customer Code</td><td className="mono">{customer.code}</td></tr>
-                  <tr><td className="muted">Legal Name</td><td>{customer.legalName ?? customer.name}</td></tr>
-                  <tr><td className="muted">GST Treatment</td><td>{customer.gstTreatment}</td></tr>
-                  <tr><td className="muted">GSTIN / PAN</td><td className="mono">{customer.gstin ?? "—"} / {customer.pan ?? "—"}</td></tr>
-                  <tr><td className="muted">Email / Phone</td><td>{customer.email ?? "—"} · {customer.phone ?? "—"}</td></tr>
-                  <tr><td className="muted">Account Manager</td><td>{customer.salespersonName ?? "Unassigned"}</td></tr>
-                  <tr><td className="muted">Billing Address</td><td>{customer.billingAddress ?? "—"}</td></tr>
-                  <tr><td className="muted">Shipping Address</td><td>{customer.shippingAddress ?? "—"}</td></tr>
-                  <tr><td className="muted">Customer Since</td><td>{date(customer.createdAt)}</td></tr>
+                  <tr><td className="muted">{tl("Customer Code")}</td><td className="mono">{customer.code}</td></tr>
+                  <tr><td className="muted">{tl("Legal Name")}</td><td>{customer.legalName ?? customer.name}</td></tr>
+                  <tr><td className="muted">{tl("GST Treatment")}</td><td>{tl(CUSTOMER_TREATMENT_LABEL[customer.gstTreatment] ?? customer.gstTreatment)}</td></tr>
+                  <tr><td className="muted">{tl("GSTIN / PAN")}</td><td className="mono">{customer.gstin ?? "—"} / {customer.pan ?? "—"}</td></tr>
+                  <tr><td className="muted">{tl("Email / Phone")}</td><td>{customer.email ?? "—"} · {customer.phone ?? "—"}</td></tr>
+                  <tr><td className="muted">{tl("Account Manager")}</td><td>{customer.salespersonName ?? tl("Unassigned")}</td></tr>
+                  <tr><td className="muted">{tl("Billing Address")}</td><td>{customer.billingAddress ?? "—"}</td></tr>
+                  <tr><td className="muted">{tl("Shipping Address")}</td><td>{customer.shippingAddress ?? "—"}</td></tr>
+                  <tr><td className="muted">{tl("Customer Since")}</td><td>{date(customer.createdAt)}</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
 
           <div className="card">
-            <div className="card-head"><h2>Account Summary</h2></div>
+            <div className="card-head"><h2>{tl("Account Summary")}</h2></div>
             <div className="card-body">
               <table>
                 <tbody>
-                  <tr><td className="muted">Posted Sales Invoices</td><td className="num">₹{money(financials.totalInvoiced)}</td></tr>
-                  <tr><td className="muted">Posted Debit Notes (+)</td><td className="num">₹{money(financials.totalDebitNotes)}</td></tr>
-                  <tr><td className="muted">Posted Credit Notes (−)</td><td className="num">₹{money(financials.totalCreditNotes)}</td></tr>
-                  <tr><td className="muted">Posted Receipts &amp; TDS (−)</td><td className="num">₹{money(financials.totalReceived)}</td></tr>
-                  <tr><td><strong>GL Receivable Balance</strong></td><td className="num"><strong>₹{money(financials.outstandingBalance)}</strong></td></tr>
-                  <tr><td className="muted">Active Service Contracts</td><td className="num">{serviceContracts.filter((x) => x.status === "Active").length}</td></tr>
-                  <tr><td className="muted">Open Service Tickets</td><td className="num">{serviceTickets.filter((x) => x.status === "Open" || x.status === "InProgress").length}</td></tr>
-                  <tr><td className="muted">Converted CRM Leads</td><td className="num">{leads.length}</td></tr>
-                  <tr><td className="muted">Linked Documents</td><td className="num">{documents.length}</td></tr>
+                  <tr><td className="muted">{tl("Posted Sales Invoices")}</td><td className="num">₹{money(financials.totalInvoiced)}</td></tr>
+                  <tr><td className="muted">{tl("Posted Debit Notes (+)")}</td><td className="num">₹{money(financials.totalDebitNotes)}</td></tr>
+                  <tr><td className="muted">{tl("Posted Credit Notes (−)")}</td><td className="num">₹{money(financials.totalCreditNotes)}</td></tr>
+                  <tr><td className="muted">{tl("Posted Receipts & TDS (−)")}</td><td className="num">₹{money(financials.totalReceived)}</td></tr>
+                  <tr><td><strong>{tl("GL Receivable Balance")}</strong></td><td className="num"><strong>₹{money(financials.outstandingBalance)}</strong></td></tr>
+                  <tr><td className="muted">{tl("Active Service Contracts")}</td><td className="num">{serviceContracts.filter((x) => x.status === "Active").length}</td></tr>
+                  <tr><td className="muted">{tl("Open Service Tickets")}</td><td className="num">{serviceTickets.filter((x) => x.status === "Open" || x.status === "InProgress").length}</td></tr>
+                  <tr><td className="muted">{tl("Converted CRM Leads")}</td><td className="num">{leads.length}</td></tr>
+                  <tr><td className="muted">{tl("Linked Documents")}</td><td className="num">{documents.length}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -273,8 +277,8 @@ export default function Customer360Page() {
         <div className="stack">
           <div className="card">
             <div className="card-head">
-              <h2>Sales Quotations</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/quotations`}>Open Quotations</Link>
+              <h2>{tl("Sales Quotations")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/quotations`}>{tl("Open Quotations")}</Link>
             </div>
             {quotations.length === 0 ? (
               <Empty title="No quotations for this customer." />
@@ -282,12 +286,12 @@ export default function Customer360Page() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Number</th><th>Quote Date</th><th>Valid Until</th><th>Status</th><th className="num">Total (₹)</th></tr>
+                    <tr><th>{tl("Number")}</th><th>{tl("Quote Date")}</th><th>{tl("Valid Until")}</th><th>{tl("Status")}</th><th className="num">{tl("Total (₹)")}</th></tr>
                   </thead>
                   <tbody>
                     {quotations.map((q) => (
                       <tr key={q.id}>
-                        <td className="mono">{q.number ?? "Draft"}</td>
+                        <td className="mono">{q.number ?? tl("Draft")}</td>
                         <td>{date(q.quoteDate)}</td>
                         <td>{q.validUntil ? date(q.validUntil) : "—"}</td>
                         <td><StatusBadge status={q.status} /></td>
@@ -302,8 +306,8 @@ export default function Customer360Page() {
 
           <div className="card">
             <div className="card-head">
-              <h2>Sales Orders</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/sales-orders`}>Open Sales Orders</Link>
+              <h2>{tl("Sales Orders")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/sales-orders`}>{tl("Open Sales Orders")}</Link>
             </div>
             {salesOrders.length === 0 ? (
               <Empty title="No sales orders for this customer." />
@@ -311,12 +315,12 @@ export default function Customer360Page() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Number</th><th>Order Date</th><th>Expected Delivery</th><th>Customer PO</th><th>Status</th><th className="num">Total (₹)</th></tr>
+                    <tr><th>{tl("Number")}</th><th>{tl("Order Date")}</th><th>{tl("Expected Delivery")}</th><th>{tl("Customer PO")}</th><th>{tl("Status")}</th><th className="num">{tl("Total (₹)")}</th></tr>
                   </thead>
                   <tbody>
                     {salesOrders.map((o) => (
                       <tr key={o.id}>
-                        <td className="mono">{o.number ?? "Draft"}</td>
+                        <td className="mono">{o.number ?? tl("Draft")}</td>
                         <td>{date(o.orderDate)}</td>
                         <td>{o.expectedDeliveryDate ? date(o.expectedDeliveryDate) : "—"}</td>
                         <td className="mono">{o.customerPoNumber ?? "—"}</td>
@@ -336,8 +340,8 @@ export default function Customer360Page() {
         <div className="stack">
           <div className="card">
             <div className="card-head">
-              <h2>Sales Invoices</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/sales-invoices`}>Open Sales Invoices</Link>
+              <h2>{tl("Sales Invoices")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/sales-invoices`}>{tl("Open Sales Invoices")}</Link>
             </div>
             {salesInvoices.length === 0 ? (
               <Empty title="No sales invoices yet." />
@@ -346,23 +350,23 @@ export default function Customer360Page() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Invoice #</th>
-                      <th>Date</th>
-                      <th>Due Date</th>
-                      <th>Status</th>
-                      <th className="num">Total (₹)</th>
-                      <th className="num">Allocated (₹)</th>
-                      <th className="num">Balance Due (₹)</th>
+                      <th>{tl("Invoice #")}</th>
+                      <th>{tl("Date")}</th>
+                      <th>{tl("Due Date")}</th>
+                      <th>{tl("Status")}</th>
+                      <th className="num">{tl("Total (₹)")}</th>
+                      <th className="num">{tl("Allocated (₹)")}</th>
+                      <th className="num">{tl("Balance Due (₹)")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {salesInvoices.map((inv) => (
                       <tr key={inv.id}>
-                        <td className="mono">{inv.number ?? "Draft"}</td>
+                        <td className="mono">{inv.number ?? tl("Draft")}</td>
                         <td>{date(inv.invoiceDate)}</td>
                         <td>
                           {date(inv.dueDate)}{" "}
-                          {inv.isOverdue && <Badge tone="bad">Overdue</Badge>}
+                          {inv.isOverdue && <Badge tone="bad">{tl("Overdue")}</Badge>}
                         </td>
                         <td><StatusBadge status={inv.status} /></td>
                         <td className="num">{money(inv.totalAmount)}</td>
@@ -378,8 +382,8 @@ export default function Customer360Page() {
 
           <div className="card">
             <div className="card-head">
-              <h2>Customer Receipts</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/customer-receipts`}>Open Receipts</Link>
+              <h2>{tl("Customer Receipts")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/customer-receipts`}>{tl("Open Receipts")}</Link>
             </div>
             {receipts.length === 0 ? (
               <Empty title="No customer receipts recorded." />
@@ -388,21 +392,21 @@ export default function Customer360Page() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Receipt #</th>
-                      <th>Date</th>
-                      <th>Mode</th>
-                      <th>Reference</th>
-                      <th>Status</th>
-                      <th className="num">Cash / Bank (₹)</th>
-                      <th className="num">TDS (₹)</th>
+                      <th>{tl("Receipt #")}</th>
+                      <th>{tl("Date")}</th>
+                      <th>{tl("Mode")}</th>
+                      <th>{tl("Reference")}</th>
+                      <th>{tl("Status")}</th>
+                      <th className="num">{tl("Cash / Bank (₹)")}</th>
+                      <th className="num">{tl("TDS (₹)")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {receipts.map((r) => (
                       <tr key={r.id}>
-                        <td className="mono">{r.number ?? "Draft"}</td>
+                        <td className="mono">{r.number ?? tl("Draft")}</td>
                         <td>{date(r.receiptDate)}</td>
-                        <td>{MODE_LABEL[r.mode] ?? r.mode}</td>
+                        <td>{tl(MODE_LABEL[r.mode] ?? r.mode)}</td>
                         <td className="mono">{r.reference ?? "—"}</td>
                         <td><StatusBadge status={r.status} /></td>
                         <td className="num">{money(r.amount)}</td>
@@ -421,8 +425,8 @@ export default function Customer360Page() {
         <div className="stack">
           <div className="card">
             <div className="card-head">
-              <h2>Service Contracts &amp; AMC</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/service-contracts`}>Open Contracts</Link>
+              <h2>{tl("Service Contracts & AMC")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/service-contracts`}>{tl("Open Contracts")}</Link>
             </div>
             {serviceContracts.length === 0 ? (
               <Empty title="No service or AMC contracts for this customer." />
@@ -430,15 +434,15 @@ export default function Customer360Page() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Contract #</th><th>Type</th><th>Period</th><th className="num">Visits</th><th className="num">Value (₹)</th><th>Status</th></tr>
+                    <tr><th>{tl("Contract #")}</th><th>{tl("Type")}</th><th>{tl("Period")}</th><th className="num">{tl("Visits")}</th><th className="num">{tl("Value (₹)")}</th><th>{tl("Status")}</th></tr>
                   </thead>
                   <tbody>
                     {serviceContracts.map((sc) => (
                       <tr key={sc.id}>
-                        <td className="mono">{sc.number ?? "Draft"}</td>
-                        <td>{sc.kind}</td>
+                        <td className="mono">{sc.number ?? tl("Draft")}</td>
+                        <td>{tl(CONTRACT_KIND[sc.kind as ServiceContractKind] ?? sc.kind)}</td>
                         <td>{date(sc.startDate)} – {date(sc.endDate)}</td>
-                        <td className="num">{sc.visitsIncluded ?? "Unlimited"}</td>
+                        <td className="num">{sc.visitsIncluded ?? tl("Unlimited")}</td>
                         <td className="num">{money(sc.contractValue)}</td>
                         <td><StatusBadge status={sc.status} /></td>
                       </tr>
@@ -451,8 +455,8 @@ export default function Customer360Page() {
 
           <div className="card">
             <div className="card-head">
-              <h2>Service &amp; Support Tickets</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/service-tickets`}>Open Tickets</Link>
+              <h2>{tl("Service & Support Tickets")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/service-tickets`}>{tl("Open Tickets")}</Link>
             </div>
             {serviceTickets.length === 0 ? (
               <Empty title="No service tickets logged for this customer." />
@@ -460,7 +464,7 @@ export default function Customer360Page() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Ticket #</th><th>Subject</th><th>Priority</th><th>Status</th><th>Opened</th><th>Due</th><th>Resolved</th><th>Contract</th></tr>
+                    <tr><th>{tl("Ticket #")}</th><th>{tl("Subject")}</th><th>{tl("Priority")}</th><th>{tl("Status")}</th><th>{tl("Opened")}</th><th>{tl("Due")}</th><th>{tl("Resolved")}</th><th>{tl("Contract")}</th></tr>
                   </thead>
                   <tbody>
                     {serviceTickets.map((t) => (
@@ -486,8 +490,8 @@ export default function Customer360Page() {
       {tab === "leads" && (
         <div className="card">
           <div className="card-head">
-            <h2>Originating &amp; Linked CRM Leads</h2>
-            <Link className="btn btn-ghost" href={`${c.path}/crm`}>Open CRM Leads</Link>
+            <h2>{tl("Originating & Linked CRM Leads")}</h2>
+            <Link className="btn btn-ghost" href={`${c.path}/crm`}>{tl("Open CRM Leads")}</Link>
           </div>
           {leads.length === 0 ? (
             <Empty title="No CRM leads linked to this customer." />
@@ -495,7 +499,7 @@ export default function Customer360Page() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Code</th><th>Opportunity</th><th>Stage</th><th>Source</th><th>Campaign</th><th className="num">Value (₹)</th><th>Created</th></tr>
+                  <tr><th>{tl("Code")}</th><th>{tl("Opportunity")}</th><th>{tl("Stage")}</th><th>{tl("Source")}</th><th>{tl("Campaign")}</th><th className="num">{tl("Value (₹)")}</th><th>{tl("Created")}</th></tr>
                 </thead>
                 <tbody>
                   {leads.map((l) => (
@@ -519,8 +523,8 @@ export default function Customer360Page() {
       {tab === "documents" && (
         <div className="card">
           <div className="card-head">
-            <h2>Controlled Documents</h2>
-            {c.has("documents.view") && <Link className="btn btn-ghost" href={`${c.path}/documents`}>Open Document Library</Link>}
+            <h2>{tl("Controlled Documents")}</h2>
+            {c.has("documents.view") && <Link className="btn btn-ghost" href={`${c.path}/documents`}>{tl("Open Document Library")}</Link>}
           </div>
           {documents.length === 0 ? (
             <Empty title="No linked customer documents." />
@@ -528,7 +532,7 @@ export default function Customer360Page() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Doc #</th><th>Title</th><th>Category</th><th>Version</th><th>Status</th><th>Expiry</th><th>Created</th></tr>
+                  <tr><th>{tl("Doc #")}</th><th>{tl("Title")}</th><th>{tl("Category")}</th><th>{tl("Version")}</th><th>{tl("Status")}</th><th>{tl("Expiry")}</th><th>{tl("Created")}</th></tr>
                 </thead>
                 <tbody>
                   {documents.map((doc) => (

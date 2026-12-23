@@ -54,7 +54,7 @@ export default function FinanceOverviewPage() {
               <thead><tr><th /><th className="num">{tl("Month")}</th><th className="num">{tl("Year to date")}</th></tr></thead>
               <PnlRows m={data.month} y={data.yearToDate} />
             </table>
-            <div className="card-body small muted">{tl("Year to date from")}{" "}{date(data.yearFrom)}{tl(". Revenue and cost of goods sold follow the financial ratios report.")}</div>
+            <div className="card-body small muted">{tl("Year to date from {date}. Revenue and cost of goods sold follow the financial ratios report.", { date: date(data.yearFrom) })}</div>
           </Panel>
         </div>
 
@@ -79,7 +79,7 @@ export default function FinanceOverviewPage() {
               <tr><td>{tl("Bank balances")}</td><td className="num">{money(data.bankBalance)}</td></tr>
               <tr><td>{tl("Cash in hand")}</td><td className="num">{money(data.cashBalance)}</td></tr>
             </tbody><tfoot><tr><td>{tl("Total")}</td><td className="num">{money(data.bankBalance + data.cashBalance)}</td></tr></tfoot></table>
-            <div className="card-body small muted">{tl("Ledger balances as at")}{" "}{date(data.period.to)}.</div>
+            <div className="card-body small muted">{tl("Ledger balances as at {date}.", { date: date(data.period.to) })}</div>
           </Panel>
         </div>
 

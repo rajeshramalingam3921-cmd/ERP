@@ -9,8 +9,10 @@ import { useReportParams } from "@/lib/useReportParams";
 import type { PoVariance } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 function Variance() {
+  const tl = useT();
   const c = useCompany();
   const p = useReportParams();
   const { data, error, loading } = useApi<PoVariance>(`${c.base}/reports/purchasing/po-variance${qs({ from: p.from, to: p.to })}`);
@@ -21,14 +23,14 @@ function Variance() {
         <Field label="Orders from"><input type="date" value={p.from} onChange={(e) => p.set({ from: e.target.value })} /></Field>
         <Field label="To"><input type="date" value={p.to} onChange={(e) => p.set({ to: e.target.value })} /></Field>
         <ExportButtons path={`${c.base}/reports/purchasing/po-variance${qs({ from: p.from, to: p.to })}`} name="po-variance" />
-        <Button onClick={() => window.print()}>Print / PDF</Button>
+        <Button onClick={() => window.print()}>{tl("Print / PDF")}</Button>
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && (
         <div className="card">
           {data.rows.length === 0 ? <Empty title="No approved purchase orders in this period." /> : <div className="table-wrap"><table>
-            <thead><tr><th>PO</th><th>Supplier</th><th>Item</th><th className="num">Ordered</th><th className="num">Received</th><th className="num">Invoiced</th>
-              <th className="num">To receive</th><th className="num">To invoice</th><th className="num">PO rate</th><th className="num">Billed value</th><th className="num">Price variance</th></tr></thead>
+            <thead><tr><th>{tl("PO")}</th><th>{tl("Supplier")}</th><th>{tl("Item")}</th><th className="num">{tl("Ordered")}</th><th className="num">{tl("Received")}</th><th className="num">{tl("Invoiced")}</th>
+              <th className="num">{tl("To receive")}</th><th className="num">{tl("To invoice")}</th><th className="num">{tl("PO rate")}</th><th className="num">{tl("Billed value")}</th><th className="num">{tl("Price variance")}</th></tr></thead>
             <tbody>{data.rows.map((r) => (
               <tr key={`${r.purchaseOrderId}-${r.lineNo}`}>
                 <td style={{ whiteSpace: "nowrap" }}><Link className="mono" href={`${c.path}/purchase-orders/${r.purchaseOrderId}`}>{r.poNumber}</Link><div className="muted small">{date(r.orderDate)} <StatusBadge status={r.status} /></div></td>
@@ -39,7 +41,7 @@ function Variance() {
                 <td className={`num ${r.priceVariance > 0 ? "neg" : r.priceVariance < 0 ? "pos" : ""}`}>{moneyOrBlank(r.priceVariance)}</td>
               </tr>
             ))}</tbody>
-            <tfoot><tr><td colSpan={10}>Total price variance (positive = paid above PO)</td><td className="num">{money(data.totalPriceVariance)}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={10}>{tl("Total price variance (positive = paid above PO)")}</td><td className="num">{money(data.totalPriceVariance)}</td></tr></tfoot>
           </table></div>}
         </div>
       )}

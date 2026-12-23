@@ -58,20 +58,20 @@ function NewInvoice() {
   const accounts = purchaseAccounts(c.accounts);
 
   const save = (post: boolean) => {
-    if (!supplierId) return act.setError("Choose a supplier.");
-    if (!number.trim()) return act.setError("Enter the supplier's invoice number.");
-    if (chosen.length + direct.length === 0) return act.setError("Select received goods to invoice, or add a direct expense line.");
+    if (!supplierId) return act.setError(tl("Choose a supplier."));
+    if (!number.trim()) return act.setError(tl("Enter the supplier's invoice number."));
+    if (chosen.length + direct.length === 0) return act.setError(tl("Select received goods to invoice, or add a direct expense line."));
     for (const { x, v } of chosen) {
       const q = parseDecimal(v.qty, 3);
-      if (!q || q > x.open) return act.setError(`${x.g.number} line ${x.l.lineNo}: quantity must be between 0 and ${qtyFmt(x.open)}.`);
-      if (parseDecimal(v.rate, 4) === null) return act.setError(`${x.g.number} line ${x.l.lineNo}: invalid rate.`);
+      if (!q || q > x.open) return act.setError(tl("{number} line {n}: quantity must be between 0 and {open}.", { number: x.g.number, n: x.l.lineNo, open: qtyFmt(x.open) }));
+      if (parseDecimal(v.rate, 4) === null) return act.setError(tl("{number} line {n}: invalid rate.", { number: x.g.number, n: x.l.lineNo }));
     }
     for (const [i, d] of direct.entries()) {
-      if (!d.accountId || !d.description.trim()) return act.setError(`Direct line ${i + 1}: account and description are required.`);
-      if (!parseDecimal(d.qty, 3) || parseDecimal(d.rate, 4) === null) return act.setError(`Direct line ${i + 1}: invalid quantity or rate.`);
+      if (!d.accountId || !d.description.trim()) return act.setError(tl("Direct line {n}: account and description are required.", { n: i + 1 }));
+      if (!parseDecimal(d.qty, 3) || parseDecimal(d.rate, 4) === null) return act.setError(tl("Direct line {n}: invalid quantity or rate.", { n: i + 1 }));
     }
     const defaultSection = supplier?.tdsSectionId ?? null;
-    if (tds === "none" && defaultSection && !waiver.trim()) return act.setError("Give the reason TDS is not deducted (for example a lower-deduction certificate).");
+    if (tds === "none" && defaultSection && !waiver.trim()) return act.setError(tl("Give the reason TDS is not deducted (for example a lower-deduction certificate)."));
     const body = {
       branchId, supplierId, supplierInvoiceNumber: number.trim(), invoiceDate, postingDate, dueDate: dueDate || null, notes: notes || null,
       tdsSectionId: tds && tds !== "none" ? tds : null, deductTds: tds === "none" ? false : tds ? true : null, tdsWaiverReason: tds === "none" && waiver.trim() ? waiver.trim() : null,
@@ -97,10 +97,10 @@ function NewInvoice() {
         <Field label="Supplier invoice number"><input value={number} onChange={(e) => setNumber(e.target.value)} maxLength={50} /></Field>
         <Field label="Invoice date"><input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></Field>
         <Field label="Posting date"><input type="date" value={postingDate} min={invoiceDate} onChange={(e) => setPostingDate(e.target.value)} /></Field>
-        <Field label="Due date" hint={supplier ? `Default: invoice date + ${supplier.paymentTermsDays} days` : undefined}><input type="date" value={dueDate} min={invoiceDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
+        <Field label="Due date" hint={supplier ? tl("Default: invoice date + {paymentTermsDays} days", { paymentTermsDays: supplier.paymentTermsDays }) : undefined}><input type="date" value={dueDate} min={invoiceDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
         <Field label="TDS" hint="The amount is worked out when saved, from the section's rate and thresholds on the posting date.">
           <select aria-label={tl("TDS section")} value={tds} onChange={(e) => setTds(e.target.value)}>
-            <option value="">{supplier?.tdsSectionId ? `Supplier default (${sections.find((x) => x.id === supplier.tdsSectionId)?.code ?? "section"})` : tl("No TDS (supplier has no section)")}</option>
+            <option value="">{supplier?.tdsSectionId ? tl("Supplier default ({code})", { code: sections.find((x) => x.id === supplier.tdsSectionId)?.code ?? "TDS" }) : tl("No TDS (supplier has no section)")}</option>
             {sections.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
             <option value="none">{tl("Do not deduct TDS")}</option>
           </select>
@@ -122,15 +122,15 @@ function NewInvoice() {
               const diff = r !== null && r !== x.l.rate;
               return (
                 <tr key={x.l.id}>
-                  <td><input type="checkbox" aria-label={`Invoice ${x.g.number} line ${x.l.lineNo}`} checked={v.selected} onChange={(e) => setM(x.l.id, v, { selected: e.target.checked })} /></td>
+                  <td><input type="checkbox" aria-label={tl("Invoice {number} line {n}", { number: x.g.number, n: x.l.lineNo })} checked={v.selected} onChange={(e) => setM(x.l.id, v, { selected: e.target.checked })} /></td>
                   <td className="mono">{x.g.number}<div className="muted small">{fmtDate(x.g.receiptDate)}</div></td>
                   <td>{x.l.description}</td>
                   <td className="num">{qtyFmt(x.open)} {x.l.uom}</td>
                   <td className="num">{money(x.l.rate)}</td>
-                  <td className="amount"><input aria-label={`Quantity ${x.g.number} line ${x.l.lineNo}`} inputMode="decimal" disabled={!v.selected} value={v.qty} aria-invalid={v.selected && (!q || q > x.open)} onChange={(e) => setM(x.l.id, v, { qty: e.target.value })} /></td>
-                  <td className="amount"><input aria-label={`Rate ${x.g.number} line ${x.l.lineNo}`} inputMode="decimal" disabled={!v.selected} value={v.rate} aria-invalid={v.selected && r === null} onChange={(e) => setM(x.l.id, v, { rate: e.target.value })} />
+                  <td className="amount"><input aria-label={tl("Quantity {number} line {n}", { number: x.g.number, n: x.l.lineNo })} inputMode="decimal" disabled={!v.selected} value={v.qty} aria-invalid={v.selected && (!q || q > x.open)} onChange={(e) => setM(x.l.id, v, { qty: e.target.value })} /></td>
+                  <td className="amount"><input aria-label={tl("Rate {number} line {n}", { number: x.g.number, n: x.l.lineNo })} inputMode="decimal" disabled={!v.selected} value={v.rate} aria-invalid={v.selected && r === null} onChange={(e) => setM(x.l.id, v, { rate: e.target.value })} />
                     {v.selected && diff && <div className="small" style={{ color: "var(--warn)" }}>{tl("≠ PO rate")}</div>}</td>
-                  <td><select aria-label={`GST ${x.g.number} line ${x.l.lineNo}`} disabled={!v.selected} value={v.gst} onChange={(e) => setM(x.l.id, v, { gst: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
+                  <td><select aria-label={tl("GST {number} line {n}", { number: x.g.number, n: x.l.lineNo })} disabled={!v.selected} value={v.gst} onChange={(e) => setM(x.l.id, v, { gst: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
                   <td className="num">{v.selected && q && r !== null ? money(lineAmount(q, r)) : ""}</td>
                 </tr>
               );
@@ -148,13 +148,13 @@ function NewInvoice() {
             const up = (p: Partial<Direct>) => setDirect(direct.map((x) => (x.key === d.key ? { ...x, ...p } : x)));
             return (
               <tr key={d.key}>
-                <td><AccountSelect ariaLabel={`Direct line ${i + 1} account`} value={d.accountId} onChange={(v) => up({ accountId: v })} accounts={accounts} /></td>
-                <td><input aria-label={`Direct line ${i + 1} description`} value={d.description} onChange={(e) => up({ description: e.target.value })} maxLength={500} /></td>
-                <td className="amount"><input aria-label={`Direct line ${i + 1} quantity`} inputMode="decimal" value={d.qty} onChange={(e) => up({ qty: e.target.value })} /></td>
-                <td className="amount"><input aria-label={`Direct line ${i + 1} rate`} inputMode="decimal" value={d.rate} onChange={(e) => up({ rate: e.target.value })} /></td>
-                <td style={{ width: 90 }}><select aria-label={`Direct line ${i + 1} GST`} value={d.gst} onChange={(e) => up({ gst: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
+                <td><AccountSelect ariaLabel={tl("Direct line {n} account", { n: i + 1 })} value={d.accountId} onChange={(v) => up({ accountId: v })} accounts={accounts} /></td>
+                <td><input aria-label={tl("Direct line {n} description", { n: i + 1 })} value={d.description} onChange={(e) => up({ description: e.target.value })} maxLength={500} /></td>
+                <td className="amount"><input aria-label={tl("Direct line {n} quantity", { n: i + 1 })} inputMode="decimal" value={d.qty} onChange={(e) => up({ qty: e.target.value })} /></td>
+                <td className="amount"><input aria-label={tl("Direct line {n} rate", { n: i + 1 })} inputMode="decimal" value={d.rate} onChange={(e) => up({ rate: e.target.value })} /></td>
+                <td style={{ width: 90 }}><select aria-label={tl("Direct line {n} GST", { n: i + 1 })} value={d.gst} onChange={(e) => up({ gst: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
                 <td className="num">{q && r !== null ? money(lineAmount(q, r)) : ""}</td>
-                <td><button className="icon-btn" aria-label={`Remove direct line ${i + 1}`} onClick={() => setDirect(direct.filter((x) => x.key !== d.key))}>✕</button></td>
+                <td><button className="icon-btn" aria-label={tl("Remove direct line {n}", { n: i + 1 })} onClick={() => setDirect(direct.filter((x) => x.key !== d.key))}>✕</button></td>
               </tr>
             );
           })}</tbody>

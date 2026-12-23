@@ -18,8 +18,8 @@ export function InternalOrderForm({ existing, onSaved, onCancel }: { existing?: 
   const act = useAction();
   const save = () => {
     const budget = parseAmount(f.budget || "0");
-    if (!f.code.trim() || !f.name.trim()) return act.setError("Code and name are required.");
-    if (budget === null) return act.setError("Budget must be a positive amount with at most 2 decimals.");
+    if (!f.code.trim() || !f.name.trim()) return act.setError(tl("Code and name are required."));
+    if (budget === null) return act.setError(tl("Budget must be a positive amount with at most 2 decimals."));
     void act.run(async () => {
       const body = { ...f, budget, costCentreId: f.costCentreId || null, startDate: f.startDate || null, endDate: f.endDate || null, description: f.description || null };
       onSaved(await api<InternalOrder>(existing ? `${c.base}/internal-orders/${existing.id}` : `${c.base}/internal-orders`, { method: existing ? "PUT" : "POST", body }));

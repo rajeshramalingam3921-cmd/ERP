@@ -6,6 +6,7 @@ import { date, money, qtyFmt, SOURCE_LABEL } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { Item, ItemCategory, MovementRow, Paged, SerialNumber, Unit, Warehouse } from "@/lib/types";
 import { Badge, Field } from "./ui";
+import { useT } from "@/lib/i18n";
 
 const canLookUp = (has: (p: string) => boolean) => has("inventory.view") || has("purchase.view") || has("sales.view");
 
@@ -41,11 +42,12 @@ export const defaultWarehouseId = (warehouses: Warehouse[], branchId?: string) =
 export function WarehouseSelect({ value, onChange, warehouses, label = "Warehouse", branchId, allowAll, disabled }: {
   value: string; onChange: (id: string) => void; warehouses: Warehouse[]; label?: string; branchId?: string; allowAll?: boolean; disabled?: boolean;
 }) {
+  const tl = useT();
   const list = warehouses.filter((w) => (w.isActive || w.id === value) && (!branchId || w.branchId === branchId));
   return (
     <Field label={label}>
       <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
-        <option value="">{allowAll ? "All warehouses" : "Select warehouse…"}</option>
+        <option value="">{allowAll ? tl("All warehouses") : tl("Select warehouse…")}</option>
         {list.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name} ({w.branchCode})</option>)}
       </select>
     </Field>
@@ -53,14 +55,15 @@ export function WarehouseSelect({ value, onChange, warehouses, label = "Warehous
 }
 
 /** Bare item select for line tables; "" means a free-text (non-item) line when allowNone is set. */
-export function ItemSelect({ value, onChange, items, ariaLabel, allowNone, noneLabel = "— No item —", filter }: {
+export function ItemSelect({ value, onChange, items, ariaLabel, allowNone, noneLabel, filter }: {
   value: string; onChange: (item: Item | null) => void; items: Item[]; ariaLabel: string; allowNone?: boolean; noneLabel?: string; filter?: (i: Item) => boolean;
 }) {
+  const tl = useT();
   const list = items.filter((i) => i.id === value || !filter || filter(i));
   return (
     <select aria-label={ariaLabel} value={value} onChange={(e) => onChange(items.find((i) => i.id === e.target.value) ?? null)}>
-      <option value="">{allowNone ? noneLabel : "Select item…"}</option>
-      {list.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}{i.type === "Service" ? " (service)" : ""}</option>)}
+      <option value="">{allowNone ? noneLabel ?? tl("— No item —") : tl("Select item…")}</option>
+      {list.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}{i.type === "Service" ? tl(" (service)") : ""}</option>)}
     </select>
   );
 }
@@ -71,25 +74,27 @@ export const itemTypeBadge = (i: { type: string }) => i.type === "Stock" ? <Badg
 export function SourceLink({ type, id, number }: { type: string; id: string; number: string | null }) {
   const c = useCompany();
   const path = { GoodsReceipt: "goods-receipts", Delivery: "deliveries", CustomerNote: "customer-notes", StockAdjustment: "stock-adjustments", StockTransfer: "stock-transfers", SupplierDebitNote: "supplier-debit-notes", LandedCost: "landed-costs" }[type];
-  const label = number ?? SOURCE_LABEL[type] ?? type;
+  const tl = useT();
+  const label = number ?? tl(SOURCE_LABEL[type] ?? type);
   return path ? <Link href={`${c.path}/${path}/${id}`}>{label}</Link> : <>{label}</>;
 }
 
 /** Stock movements a document created (and any reversals), for its detail page. Shown only to inventory viewers. */
 export function DocumentMovements({ sourceType, sourceId, refreshKey }: { sourceType: string; sourceId: string; refreshKey?: string }) {
+  const tl = useT();
   const c = useCompany();
   const allowed = c.has("inventory.view");
   const { data } = useApi<MovementRow[]>(allowed ? `${c.base}/inventory/document-movements${qs({ sourceType, sourceId, v: refreshKey })}` : null);
   if (!allowed || !data || data.length === 0) return null;
   return (
     <div className="card">
-      <div className="card-body"><h2>Stock movements</h2><p className="muted small">Every movement is append-only; a cancellation adds an opposite entry.</p></div>
+      <div className="card-body"><h2>{tl("Stock movements")}</h2><p className="muted small">{tl("Every movement is append-only; a cancellation adds an opposite entry.")}</p></div>
       <div className="table-wrap"><table>
-        <thead><tr><th>Date</th><th>Warehouse</th><th>Batch</th><th className="num">In</th><th className="num">Out</th><th className="num">Unit cost</th><th className="num">Value</th><th /></tr></thead>
+        <thead><tr><th>{tl("Date")}</th><th>{tl("Warehouse")}</th><th>{tl("Batch")}</th><th className="num">{tl("In")}</th><th className="num">{tl("Out")}</th><th className="num">{tl("Unit cost")}</th><th className="num">{tl("Value")}</th><th /></tr></thead>
         <tbody>{data.map((m) => (
           <tr key={m.id}><td>{date(m.date)}</td><td className="mono">{m.warehouseCode}</td><td className="mono">{m.batchNo}</td>
             <td className="num">{m.inQuantity ? qtyFmt(m.inQuantity) : ""}</td><td className="num">{m.outQuantity ? qtyFmt(m.outQuantity) : ""}</td>
-            <td className="num">{money(m.unitCost)}</td><td className="num">{money(m.value)}</td><td>{m.isReversal && <Badge tone="warn">Reversal</Badge>}</td></tr>
+            <td className="num">{money(m.unitCost)}</td><td className="num">{money(m.value)}</td><td>{m.isReversal && <Badge tone="warn">{tl("Reversal")}</Badge>}</td></tr>
         ))}</tbody>
       </table></div>
     </div>
@@ -132,14 +137,15 @@ export function useInStockSerials(itemId: string | null | undefined, warehouseId
 export function SerialInput({ value, onChange, needed, ariaLabel, available }: {
   value: string; onChange: (v: string) => void; needed: number | null; ariaLabel: string; available?: SerialNumber[];
 }) {
+  const tl = useT();
   const list = parseSerials(value);
   const add = (sn: string) => { if (!list.includes(sn)) onChange([...list, sn].join("\n")); };
   return (
     <div className="serials">
-      <textarea aria-label={ariaLabel} rows={2} value={value} onChange={(e) => onChange(e.target.value)} placeholder="One serial per unit" />
-      <div className={`small ${needed !== null && list.length !== needed ? "text-bad" : "muted"}`}>{list.length}{needed !== null ? ` of ${qtyFmt(needed)}` : ""} serial(s)</div>
+      <textarea aria-label={ariaLabel} rows={2} value={value} onChange={(e) => onChange(e.target.value)} placeholder={tl("One serial per unit")} />
+      <div className={`small ${needed !== null && list.length !== needed ? "text-bad" : "muted"}`}>{needed !== null ? tl("{count} of {needed} serial(s)", { count: list.length, needed: qtyFmt(needed) }) : tl("{count} serial(s)", { count: list.length })}</div>
       {available && available.length > 0 && (
-        <div className="small">In stock: {available.filter((s) => !list.includes(s.serialNo)).slice(0, 50).map((s) => (
+        <div className="small">{tl("In stock:")}{" "}{available.filter((s) => !list.includes(s.serialNo)).slice(0, 50).map((s) => (
           <button key={s.id} type="button" className="link-button" onClick={() => add(s.serialNo)}>{s.serialNo}</button>
         ))}</div>
       )}

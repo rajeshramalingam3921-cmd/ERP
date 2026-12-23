@@ -34,7 +34,7 @@ export default function CustomerCollectionPage() {
   });
   return (
     <>
-      <PageHeader title={`Collections · ${data.name}`} subtitle={`${data.code}${data.phone ? ` · ${data.phone}` : ""}${data.email ? ` · ${data.email}` : ""} · overdue ${money(data.overdue)} as of ${date(data.asOf)}`} />
+      <PageHeader title={tl("Collections · {name}", { name: data.name })} subtitle={`${data.code}${data.phone ? ` · ${data.phone}` : ""}${data.email ? ` · ${data.email}` : ""}${tl(" · overdue {amount} as of {date}", { amount: money(data.overdue), date: date(data.asOf) })}`} />
       <Alert>{act.error}</Alert>
       <div className="grid grid-2">
         <div className="card">
@@ -72,7 +72,7 @@ export default function CustomerCollectionPage() {
             <thead><tr><th>{tl("Date")}</th><th>{tl("Type")}</th><th>{tl("Note")}</th><th>{tl("Invoice")}</th><th>{tl("Promise")}</th></tr></thead>
             <tbody>{data.notes.map((n) => (
               <tr key={n.id}><td>{date(n.noteDate)}</td><td>{tl(n.kind)}</td><td>{n.note}</td><td className="mono">{n.invoiceNumber ?? ""}</td>
-                <td>{n.promiseDate && <>{money(n.promiseAmount ?? 0)}{" "}{tl("by")}{" "}{date(n.promiseDate)} {n.promiseBroken && <Badge tone="bad">{tl("Broken")}</Badge>}</>}</td></tr>
+                <td>{n.promiseDate && <>{tl("{amount} by {date}", { amount: money(n.promiseAmount ?? 0), date: date(n.promiseDate) })} {n.promiseBroken && <Badge tone="bad">{tl("Broken")}</Badge>}</>}</td></tr>
             ))}</tbody>
           </table></div>
         )}

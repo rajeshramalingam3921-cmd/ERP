@@ -4,29 +4,41 @@
  "_labels": {
   "src/lib/format.ts": [
    "MATCH_LABEL",
-   "MODE_LABEL"
+   "MODE_LABEL",
+   "NOTE_REASON_LABEL",
+   "SOURCE_LABEL",
+   "ADJUSTMENT_KIND_LABEL",
+   "JOURNAL_SOURCE_LABEL"
   ],
   "src/lib/types.ts": [
    "DUNNING_LEVEL_LABEL",
-   "ACCOUNT_TYPES"
+   "ACCOUNT_TYPES",
+   "LANDED_COST_KINDS",
+   "ACCOUNT_SUBTYPE_LABEL"
   ],
   "src/lib/hrTypes.ts": [
    "METHOD_LABEL"
   ],
   "src/lib/p9AccountingTypes.ts": [
    "DEBIT_NOTE_REASON_LABEL",
-   "CONTRA_KIND_LABEL"
+   "CONTRA_KIND_LABEL",
+   "QUOTATION_STATUS"
   ],
   "src/lib/enterpriseP3Types.ts": [
    "ORDER_STATUS",
-   "ORDER_TYPES"
+   "ORDER_TYPES",
+   "CONTRACT_STATUS",
+   "COUNT_STATUS"
   ],
   "src/components/assets.tsx": [
    "TX_LABEL"
   ],
   "src/components/tax.tsx": [
    "DEDUCTEE_LABEL",
-   "THRESHOLD_MODE_LABEL"
+   "THRESHOLD_MODE_LABEL",
+   "SUPPLIER_TREATMENT_LABEL",
+   "CUSTOMER_TREATMENT_LABEL",
+   "PORTAL_OPERATION_LABEL"
   ],
   "src/app/c/[companyId]/finance/page.tsx": [
    "TYPE_LABEL"
@@ -47,6 +59,32 @@
   ],
   "src/app/c/[companyId]/reports/financial-ratios/page.tsx": [
    "GROUPS"
+  ],
+  "src/lib/enterpriseP5Types.ts": [
+   "CONTRACT_KIND"
+  ],
+  "src/lib/phase2DocTypes.ts": [
+   "ENQUIRY_SOURCES"
+  ],
+  "src/app/c/[companyId]/rfqs/[id]/page.tsx": [
+   "STANDING"
+  ],
+  "src/app/c/[companyId]/service-entry-sheets/page.tsx": [
+   "LABEL"
+  ],
+  "src/app/c/[companyId]/reports/sales-register/page.tsx": [
+   "DOC",
+   "BY_LABEL"
+  ],
+  "src/components/StockAdjustmentForm.tsx": [
+   "HELP"
+  ],
+  "src/components/EInvoicePanel.tsx": [
+   "OUTCOME_LABEL",
+   "MODES"
+  ],
+  "src/app/c/[companyId]/collections/notices/[id]/page.tsx": [
+   "OPENING"
   ]
  },
  "_server_note": "Fixed texts that the API sends with its figures (labels, formulas, notes), shown through tl(). Keep the wording equal to the C# source named here; if it differs, the page shows the English text.",
@@ -147,7 +185,8 @@
    "No banking connection is configured for this installation. Import the statement file downloaded from the bank, and make payments in the bank's own channel."
   ],
   "ControllingService.cs": [
-   "Each posted income or expense line is assigned to the profit centre of its cost centre, using the cost centre's current assignment. Lines with no cost centre, or a cost centre without a profit centre, are shown as Unassigned so the totals still agree with the profit and loss statement."
+   "Each posted income or expense line is assigned to the profit centre of its cost centre, using the cost centre's current assignment. Lines with no cost centre, or a cost centre without a profit centre, are shown as Unassigned so the totals still agree with the profit and loss statement.",
+   "Unassigned"
   ],
   "enum values shown as they are": [
    "Manual",
@@ -167,7 +206,96 @@
    "Matched",
    "ValueMismatch",
    "MissingIn2B",
-   "MissingInBooks"
+   "MissingInBooks",
+   "In",
+   "Out",
+   "Value",
+   "Quantity",
+   "Sales",
+   "Non-moving",
+   "Slow-moving",
+   "Moving",
+   "Overdue",
+   "Partly received",
+   "Open",
+   "Low",
+   "Medium",
+   "High",
+   "Urgent",
+   "New",
+   "Contacted",
+   "Qualified",
+   "Proposal",
+   "Won",
+   "Lost",
+   "Quoted",
+   "Received"
+  ],
+  "ProcurementOverviewService.cs": [
+   "Requisition value",
+   "Submitted, approved or closed requisitions at estimated rates",
+   "RFQs issued",
+   "PO value",
+   "Approved orders, before tax",
+   "GRN value",
+   "Posted goods receipts",
+   "Total spend",
+   "Posted supplier bills, before tax",
+   "Services and other (no item)",
+   "Uncategorised"
+  ],
+  "InventoryOverviewService.cs": [
+   "Total stock value",
+   "Total stock quantity",
+   "All units added together",
+   "Warehouses",
+   "Active stock items",
+   "Low stock items",
+   "At or below the reorder level",
+   "Quality hold and blocked",
+   "{count} item(s), now",
+   "Bin utilisation needs stock kept per bin; stock is kept per warehouse today, so no bin heat map is shown."
+  ],
+  "SalesOverviewService.cs": [
+   "Sales enquiries",
+   "Expected value of CRM leads created",
+   "CRM is switched off",
+   "Quotations",
+   "Sent, accepted or lost; before tax",
+   "Sales orders",
+   "Dispatch value",
+   "Dispatched quantity at order rates",
+   "Invoice value",
+   "Posted invoices, before tax"
+  ],
+  "CycleCountService.cs": [
+   "Items are ranked by the value issued from this warehouse in the 12 months up to the date shown (sales, production issues, transfers out and the like; reversed issues and stock adjustments are left out, so count corrections do not move an item up the ranking). Class A is the first 80% of that value, class B the next 15%, class C the rest (including items with no issues). An item is due when its last posted count in this warehouse is older than the plan's interval for its class, or it has never been counted."
+  ],
+  "PurchaseReportService.cs": [
+   "Score = 50% on-time delivery (receipts on or before the PO expected date) + 30% of (100% − returned value ÷ received value) + 20% of (100% − price/shortage debit notes ÷ receipts). Receipts without an expected date count for lead time but not for on-time delivery. A supplier needs at least one posted receipt in the period to be scored. Grades: A ≥ 90, B ≥ 75, C ≥ 60, otherwise D.",
+   "Not rated"
+  ],
+  "SupplyChainService.cs": [
+   "Lead time = days from the purchase order date to the posted goods receipt date, per receipt line. On time = received on or before the order's expected date (orders without an expected date are not counted). Slower than planned = average above the item's planned lead time."
+  ],
+  "EInvoiceService.cs": [
+   "The company or branch has no valid GSTIN.",
+   "E-invoices are for supplies to registered buyers, SEZ units and exports; this buyer is unregistered.",
+   "The buyer's GSTIN is missing or invalid on the invoice.",
+   "The place of supply is missing.",
+   "An IRN is already registered for this invoice.",
+   "No authorised e-invoice / e-way bill provider is configured."
+  ],
+  "CostCentreReportService.cs": [
+   "Unallocated (no cost centre)"
+  ],
+  "Status names shown as sent (StatusBadge)": [
+   "Completed",
+   "Issued",
+   "Awarded",
+   "System",
+   "Found",
+   "Lost"
   ]
  },
  "finance": [
@@ -260,5 +388,103 @@
   "src/components/tax.tsx",
   "src/components/purchasing.tsx",
   "src/components/sales.tsx"
+ ],
+ "purchase": [
+  "src/app/c/[companyId]/goods-receipts/[id]/page.tsx",
+  "src/app/c/[companyId]/goods-receipts/new/page.tsx",
+  "src/app/c/[companyId]/goods-receipts/page.tsx",
+  "src/app/c/[companyId]/items/page.tsx",
+  "src/app/c/[companyId]/landed-costs/[id]/page.tsx",
+  "src/app/c/[companyId]/landed-costs/new/page.tsx",
+  "src/app/c/[companyId]/landed-costs/page.tsx",
+  "src/app/c/[companyId]/lead-times/page.tsx",
+  "src/app/c/[companyId]/procurement/page.tsx",
+  "src/app/c/[companyId]/purchase-contracts/[id]/page.tsx",
+  "src/app/c/[companyId]/purchase-contracts/new/page.tsx",
+  "src/app/c/[companyId]/purchase-contracts/page.tsx",
+  "src/app/c/[companyId]/purchase-orders/[id]/page.tsx",
+  "src/app/c/[companyId]/purchase-orders/new/page.tsx",
+  "src/app/c/[companyId]/purchase-orders/page.tsx",
+  "src/app/c/[companyId]/purchase-requisitions/[id]/page.tsx",
+  "src/app/c/[companyId]/purchase-requisitions/new/page.tsx",
+  "src/app/c/[companyId]/purchase-requisitions/page.tsx",
+  "src/app/c/[companyId]/reports/po-variance/page.tsx",
+  "src/app/c/[companyId]/reports/supplier-scorecard/page.tsx",
+  "src/app/c/[companyId]/rfqs/[id]/page.tsx",
+  "src/app/c/[companyId]/rfqs/page.tsx",
+  "src/app/c/[companyId]/service-entry-sheets/page.tsx",
+  "src/app/c/[companyId]/supplier-debit-notes/[id]/page.tsx",
+  "src/app/c/[companyId]/supplier-debit-notes/new/page.tsx",
+  "src/app/c/[companyId]/supplier-debit-notes/page.tsx",
+  "src/app/c/[companyId]/supplier-quotations/[id]/page.tsx",
+  "src/app/c/[companyId]/supplier-quotations/compare/[requisitionId]/page.tsx",
+  "src/app/c/[companyId]/supplier-quotations/new/page.tsx",
+  "src/app/c/[companyId]/supplier-quotations/page.tsx",
+  "src/app/c/[companyId]/suppliers/page.tsx",
+  "src/components/LandedCostForm.tsx",
+  "src/components/PoAmendments.tsx",
+  "src/components/PurchaseContractForm.tsx",
+  "src/components/PurchaseOrderForm.tsx",
+  "src/components/RequisitionForm.tsx",
+  "src/components/SupplierBankModal.tsx",
+  "src/components/inventory.tsx"
+ ],
+ "inventory": [
+  "src/app/c/[companyId]/cycle-counts/[id]/page.tsx",
+  "src/app/c/[companyId]/cycle-counts/page.tsx",
+  "src/app/c/[companyId]/inventory/availability/page.tsx",
+  "src/app/c/[companyId]/inventory/batch-expiry/page.tsx",
+  "src/app/c/[companyId]/inventory/in-transit/page.tsx",
+  "src/app/c/[companyId]/inventory/movements/page.tsx",
+  "src/app/c/[companyId]/inventory/page.tsx",
+  "src/app/c/[companyId]/inventory/serials/page.tsx",
+  "src/app/c/[companyId]/inventory/slow-moving/page.tsx",
+  "src/app/c/[companyId]/inventory/stock-summary/page.tsx",
+  "src/app/c/[companyId]/stock-adjustments/[id]/page.tsx",
+  "src/app/c/[companyId]/stock-adjustments/new/page.tsx",
+  "src/app/c/[companyId]/stock-adjustments/page.tsx",
+  "src/app/c/[companyId]/stock-transfers/[id]/page.tsx",
+  "src/app/c/[companyId]/stock-transfers/new/page.tsx",
+  "src/app/c/[companyId]/stock-transfers/page.tsx",
+  "src/app/c/[companyId]/warehouse-bins/page.tsx",
+  "src/components/StockAdjustmentForm.tsx",
+  "src/components/StockTransferForm.tsx"
+ ],
+ "sales": [
+  "src/app/c/[companyId]/customer-notes/[id]/page.tsx",
+  "src/app/c/[companyId]/customer-notes/new/page.tsx",
+  "src/app/c/[companyId]/customer-notes/page.tsx",
+  "src/app/c/[companyId]/customers/[id]/page.tsx",
+  "src/app/c/[companyId]/customers/page.tsx",
+  "src/app/c/[companyId]/deliveries/[id]/page.tsx",
+  "src/app/c/[companyId]/deliveries/new/page.tsx",
+  "src/app/c/[companyId]/deliveries/page.tsx",
+  "src/app/c/[companyId]/pick-lists/page.tsx",
+  "src/app/c/[companyId]/pos/page.tsx",
+  "src/app/c/[companyId]/price-lists/page.tsx",
+  "src/app/c/[companyId]/quotations/[id]/page.tsx",
+  "src/app/c/[companyId]/quotations/new/page.tsx",
+  "src/app/c/[companyId]/quotations/page.tsx",
+  "src/app/c/[companyId]/reports/pending-orders/page.tsx",
+  "src/app/c/[companyId]/reports/sales-margin/page.tsx",
+  "src/app/c/[companyId]/reports/sales-register/page.tsx",
+  "src/app/c/[companyId]/sales-contracts/[id]/page.tsx",
+  "src/app/c/[companyId]/sales-contracts/new/page.tsx",
+  "src/app/c/[companyId]/sales-contracts/page.tsx",
+  "src/app/c/[companyId]/sales-enquiries/page.tsx",
+  "src/app/c/[companyId]/sales-invoices/[id]/page.tsx",
+  "src/app/c/[companyId]/sales-invoices/new/page.tsx",
+  "src/app/c/[companyId]/sales-invoices/page.tsx",
+  "src/app/c/[companyId]/sales-orders/[id]/page.tsx",
+  "src/app/c/[companyId]/sales-orders/new/page.tsx",
+  "src/app/c/[companyId]/sales-orders/page.tsx",
+  "src/app/c/[companyId]/sales-returns/page.tsx",
+  "src/app/c/[companyId]/sales/page.tsx",
+  "src/components/CustomerNoteForm.tsx",
+  "src/components/DeliveryForm.tsx",
+  "src/components/DeliveryPacking.tsx",
+  "src/components/EInvoicePanel.tsx",
+  "src/components/SalesDocForm.tsx",
+  "src/components/SalesInvoiceForm.tsx"
  ]
 }

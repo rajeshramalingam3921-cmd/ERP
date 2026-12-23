@@ -125,7 +125,7 @@ function Tax({ path }: { path: string }) {
                 <td className="num">{money(r.opening)}</td><td className="num">{money(r.additions)}</td><td className="num">{money(r.additionsHalfRate)}</td><td className="num">{money(r.deletions)}</td>
                 <td className="num">{money(r.base)}</td><td className="num">{money(r.depreciation)}</td><td className="num">{money(r.closing)}</td></tr>
             ))}</tbody>
-            <tfoot><tr><td colSpan={7}>{tl("Total for")}{" "}{date(data.yearStart)} – {date(data.yearEnd)}</td><td className="num"><strong>{money(data.depreciation)}</strong></td><td /></tr></tfoot>
+            <tfoot><tr><td colSpan={7}>{tl("Total for {from} – {to}", { from: date(data.yearStart), to: date(data.yearEnd) })}</td><td className="num"><strong>{money(data.depreciation)}</strong></td><td /></tr></tfoot>
           </table></div>
         )}
       </div>

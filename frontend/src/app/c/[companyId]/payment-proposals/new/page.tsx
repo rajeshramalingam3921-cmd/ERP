@@ -58,12 +58,12 @@ export default function NewProposal() {
               const on = d.supplierInvoiceId in pick;
               return (
                 <tr key={d.supplierInvoiceId}>
-                  <td><input type="checkbox" aria-label={`Pay ${d.supplierInvoiceNumber}`} checked={on} disabled={!!d.inProposal}
+                  <td><input type="checkbox" aria-label={tl("Pay {supplierInvoiceNumber}", { supplierInvoiceNumber: d.supplierInvoiceNumber })} checked={on} disabled={!!d.inProposal}
                     onChange={(e) => setPick((p) => { const n = { ...p }; if (e.target.checked) n[d.supplierInvoiceId] = d.outstanding.toFixed(2); else delete n[d.supplierInvoiceId]; return n; })} /></td>
                   <td>{d.supplierName}</td><td className="mono">{d.number}</td><td className="mono">{d.supplierInvoiceNumber}</td><td>{date(d.dueDate)}</td>
                   <td className="num">{d.daysOverdue || ""}</td><td className="num">{money(d.outstanding)}</td>
                   <td className="num">{d.inProposal ? <span className="muted small">{tl("On")}{" "}{d.inProposal}</span> : on &&
-                    <input inputMode="decimal" aria-label={`Amount for ${d.supplierInvoiceNumber}`} style={{ width: 120 }} value={pick[d.supplierInvoiceId]}
+                    <input inputMode="decimal" aria-label={tl("Amount for {supplierInvoiceNumber}", { supplierInvoiceNumber: d.supplierInvoiceNumber })} style={{ width: 120 }} value={pick[d.supplierInvoiceId]}
                       aria-invalid={parseAmount(pick[d.supplierInvoiceId]) === null} onChange={(e) => setPick((p) => ({ ...p, [d.supplierInvoiceId]: e.target.value }))} />}</td>
                 </tr>
               );

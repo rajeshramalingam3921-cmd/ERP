@@ -53,7 +53,7 @@ test("accrual auto-reversal", async ({ page }) => {
   await expect(page.getByTestId("accruals")).toContainText(posted.number);
   await expect(page.getByTestId("accruals")).toContainText("Due");
   await page.getByRole("button", { name: /Post due reversals \(1\)/ }).click();
-  await expect(page.getByTestId("run-result")).toContainText("1 reversal posted");
+  await expect(page.getByTestId("run-result")).toContainText("1 reversal(s) posted");
   await expect(page.getByTestId("accruals")).toContainText("No posted accruals awaiting reversal");
   const after = await call("GET", `/journals/${j.id}`);
   expect(after.status).toBe("Reversed");

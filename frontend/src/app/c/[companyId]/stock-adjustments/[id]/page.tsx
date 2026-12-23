@@ -11,8 +11,10 @@ import { CancelModal, docAction, JournalLink, ReasonModal } from "@/components/p
 import { DocumentMovements } from "@/components/inventory";
 import { StockAdjustmentForm } from "@/components/StockAdjustmentForm";
 import { Attachments } from "@/components/Attachments";
+import { useT } from "@/lib/i18n";
 
 export default function StockAdjustmentDetail() {
+  const tl = useT();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const { data: a, error, loading, setData } = useApi<StockAdjustment>(`${c.base}/stock-adjustments/${id}`);
@@ -21,59 +23,59 @@ export default function StockAdjustmentDetail() {
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
   if (loading && !a) return <Loading />;
-  if (error || !a) return <Alert>{error ?? "Stock adjustment not found."}</Alert>;
+  if (error || !a) return <Alert>{error ?? tl("Stock adjustment not found.")}</Alert>;
   const call = (action: string, body?: unknown, msg?: string) => act.run(async () => {
     const r = await docAction<StockAdjustment>(`${c.base}/stock-adjustments/${a.id}/${action}`, body);
-    setData(r); setDialog(null); setNotice(msg ?? (r.status === "Posted" ? "Posted." : r.status === "PendingApproval" ? "Submitted for approval." : null));
+    setData(r); setDialog(null); setNotice(msg ?? (r.status === "Posted" ? "Posted." : r.status === "PendingApproval" ? tl("Submitted for approval.") : null));
   });
   if (editing) return <>
-    <PageHeader title={`Edit ${a.number}`} actions={<Button onClick={() => setEditing(false)}>Cancel</Button>} />
-    <StockAdjustmentForm existing={a} onSaved={(x) => { setData(x); setEditing(false); setNotice("Saved."); }} />
+    <PageHeader title={tl("Edit {number}", { number: a.number })} actions={<Button onClick={() => setEditing(false)}>{tl("Cancel")}</Button>} />
+    <StockAdjustmentForm existing={a} onSaved={(x) => { setData(x); setEditing(false); setNotice(tl("Saved.")); }} />
   </>;
   const canAdjust = c.has("inventory.adjust");
   const posted = a.status === "Posted";
   const done = posted || a.status === "Cancelled";
   return (
     <>
-      <PageHeader title={a.number ?? "Stock adjustment"} subtitle={<><StatusBadge status={a.status} /> &nbsp;{ADJUSTMENT_KIND_LABEL[a.kind]} · {a.warehouseCode} · {date(a.adjustmentDate)}</>}
+      <PageHeader title={a.number ?? tl("Stock adjustment")} subtitle={<><StatusBadge status={a.status} /> &nbsp;{tl(ADJUSTMENT_KIND_LABEL[a.kind])} · {a.warehouseCode} · {date(a.adjustmentDate)}</>}
         actions={<>
           {a.status === "Draft" && canAdjust && <>
-            <Button onClick={() => setEditing(true)}>Edit</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("submit")}>{c.company.requireStockAdjustmentApproval ? "Submit for approval" : "Post"}</Button>
+            <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("submit")}>{c.company.requireStockAdjustmentApproval ? tl("Submit for approval") : tl("Post")}</Button>
           </>}
           {a.status === "PendingApproval" && c.has("inventory.approve") && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, "Approved and posted.")}>Approve &amp; post</Button>
-            <Button onClick={() => setDialog("reject")}>Reject</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, tl("Approved and posted."))}>{tl("Approve & post")}</Button>
+            <Button onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {((a.status === "Draft" || a.status === "PendingApproval") && canAdjust || (posted && c.has("inventory.approve"))) &&
-            <Button variant="ghost" onClick={() => setDialog("cancel")}>{posted ? "Reverse" : "Cancel"}</Button>}
+            <Button variant="ghost" onClick={() => setDialog("cancel")}>{posted ? tl("Reverse") : tl("Cancel")}</Button>}
         </>} />
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error}</Alert>
-      {a.rejectionReason && a.status === "Draft" && <Alert kind="warning">Returned by the approver: {a.rejectionReason}</Alert>}
+      {a.rejectionReason && a.status === "Draft" && <Alert kind="warning">{tl("Returned by the approver:")}{" "}{a.rejectionReason}</Alert>}
       <div className="card">
-        <div className="card-body row wrap gap"><span><strong>Reason:</strong> {a.reason}</span>
-          {a.maintenanceWorkOrderId && <span><strong>Work order:</strong> <Link href={`${c.path}/maintenance-orders/${a.maintenanceWorkOrderId}`}>{a.maintenanceWorkOrderNumber}</Link></span>}
+        <div className="card-body row wrap gap"><span><strong>{tl("Reason:")}</strong> {a.reason}</span>
+          {a.maintenanceWorkOrderId && <span><strong>{tl("Work order:")}</strong> <Link href={`${c.path}/maintenance-orders/${a.maintenanceWorkOrderId}`}>{a.maintenanceWorkOrderNumber}</Link></span>}
           <JournalLink id={a.journalId} /></div>
         <div className="table-wrap"><table>
-          <thead><tr><th>#</th><th>Item</th><th className="num">{a.kind === "Count" ? "Counted" : "Quantity"}</th>{a.kind === "Count" && <th className="num">Book</th>}
-            <th className="num">Unit cost</th><th>Batch</th><th>Expiry</th>{done && <><th className="num">Moved</th><th className="num">Value</th></>}</tr></thead>
+          <thead><tr><th>#</th><th>{tl("Item")}</th><th className="num">{a.kind === "Count" ? tl("Counted") : tl("Quantity")}</th>{a.kind === "Count" && <th className="num">{tl("Book")}</th>}
+            <th className="num">{tl("Unit cost")}</th><th>{tl("Batch")}</th><th>{tl("Expiry")}</th>{done && <><th className="num">{tl("Moved")}</th><th className="num">{tl("Value")}</th></>}</tr></thead>
           <tbody>{a.lines.map((l) => (
             <tr key={l.id}><td className="muted">{l.lineNo}</td><td><span className="mono">{l.itemCode}</span> {l.itemName}</td>
               <td className="num">{qtyFmt(l.quantity)} {l.unit}</td>{a.kind === "Count" && <td className="num">{l.bookQuantity === null ? "—" : qtyFmt(l.bookQuantity)}</td>}
-              <td className="num">{l.unitCost === null ? "" : money(l.unitCost)}</td><td className="mono">{l.batchNo}{l.fromBlocked && <span className="muted small"> (blocked stock)</span>}</td><td>{date(l.expiryDate)}</td>
+              <td className="num">{l.unitCost === null ? "" : money(l.unitCost)}</td><td className="mono">{l.batchNo}{l.fromBlocked && <span className="muted small">{" "}{tl("(blocked stock)")}</span>}</td><td>{date(l.expiryDate)}</td>
               {done && <><td className="num">{qtyFmt(l.postedQuantity)}</td><td className="num">{money(l.postedValue)}</td></>}</tr>
           ))}</tbody>
-          {done && <tfoot><tr><td colSpan={a.kind === "Count" ? 8 : 7}>Net value posted</td><td className="num"><strong>{money(a.totalValue)}</strong></td></tr></tfoot>}
+          {done && <tfoot><tr><td colSpan={a.kind === "Count" ? 8 : 7}>{tl("Net value posted")}</td><td className="num"><strong>{money(a.totalValue)}</strong></td></tr></tfoot>}
         </table></div>
-        {a.notes && <div className="card-body"><strong>Notes:</strong> {a.notes}</div>}
-        <div className="card-body muted small">Created {dateTime(a.createdAt)}{a.approvedAt && <> · approved {dateTime(a.approvedAt)}</>}</div>
+        {a.notes && <div className="card-body"><strong>{tl("Notes:")}</strong> {a.notes}</div>}
+        <div className="card-body muted small">{tl("Created {date}", { date: dateTime(a.createdAt) })}{a.approvedAt && <>{" "}{tl("· approved {date}", { date: dateTime(a.approvedAt) })}</>}</div>
       </div>
       <DocumentMovements sourceType="StockAdjustment" sourceId={a.id} refreshKey={a.status} />
-      <ReasonModal title="Reject adjustment" open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy}
-        note="The adjustment returns to draft with your reason." onConfirm={(reason) => void call("reject", { reason }, "Rejected; returned to draft.")} />
+      <ReasonModal title={tl("Reject adjustment")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy}
+        note={tl("The adjustment returns to draft with your reason.")} onConfirm={(reason) => void call("reject", { reason }, tl("Rejected; returned to draft."))} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={a.adjustmentDate} what="adjustment"
-        onConfirm={(body) => void call("cancel", body, posted ? "Reversed: stock and journal restored." : "Cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, posted ? tl("Reversed: stock and journal restored.") : "Cancelled.")} />
       <div className="no-print"><Attachments entityType="StockAdjustment" entityId={id} /></div>
     </>
   );

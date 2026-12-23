@@ -27,8 +27,8 @@ function Aging() {
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>
         {data.isReconciled
-          ? <Alert kind="success">{tl("Customer balances agree with the receivables control account (")}{rupees(data.controlAccountBalance)}).</Alert>
-          : <Alert kind="warning">{tl("Receivables control account (")}{rupees(data.controlAccountBalance)}{tl(") differs from the sum of customer balances (")}{rupees(data.totalLedgerBalance)}{tl("): some receivables entries have no customer.")}</Alert>}
+          ? <Alert kind="success">{tl("Customer balances agree with the receivables control account ({amount}).", { amount: rupees(data.controlAccountBalance) })}</Alert>
+          : <Alert kind="warning">{tl("Receivables control account ({control}) differs from the sum of customer balances ({total}): some receivables entries have no customer.", { control: rupees(data.controlAccountBalance), total: rupees(data.totalLedgerBalance) })}</Alert>}
         <div className="card">
           {data.rows.length === 0 ? <Empty title="No customer balances." /> : <div className="table-wrap"><table>
             <thead><tr><th>{tl("Customer")}</th><th className="num">{tl("Not due")}</th><th className="num">1–30</th><th className="num">31–60</th><th className="num">61–90</th><th className="num">{tl("Over 90")}</th>

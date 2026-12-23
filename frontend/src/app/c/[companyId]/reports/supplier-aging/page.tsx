@@ -27,8 +27,8 @@ function Aging() {
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <>
         {data.isReconciled
-          ? <Alert kind="success">{tl("Supplier balances agree with the payables control account (")}{rupees(data.controlAccountBalance)}).</Alert>
-          : <Alert kind="warning">{tl("Payables control account (")}{rupees(data.controlAccountBalance)}{tl(") differs from the sum of supplier balances (")}{rupees(data.totalLedgerBalance)}{tl("): some payables entries have no supplier.")}</Alert>}
+          ? <Alert kind="success">{tl("Supplier balances agree with the payables control account ({amount}).", { amount: rupees(data.controlAccountBalance) })}</Alert>
+          : <Alert kind="warning">{tl("Payables control account ({control}) differs from the sum of supplier balances ({total}): some payables entries have no supplier.", { control: rupees(data.controlAccountBalance), total: rupees(data.totalLedgerBalance) })}</Alert>}
         <div className="card">
           {data.rows.length === 0 ? <Empty title="No supplier balances." /> : <div className="table-wrap"><table>
             <thead><tr><th>{tl("Supplier")}</th><th className="num">{tl("Not due")}</th><th className="num">1–30</th><th className="num">31–60</th><th className="num">61–90</th><th className="num">{tl("Over 90")}</th>

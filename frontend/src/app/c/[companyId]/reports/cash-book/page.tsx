@@ -37,7 +37,7 @@ function Book() {
       <p className="muted small no-print">{tl("Up to a year at a time. Receipts are debits to the account, payments are credits; particulars name the other accounts of each voucher.")}</p>
       <Alert>{error}</Alert>
       {data && data.negativeDays.length > 0 && (
-        <Alert kind="warning">{tl("Cash went negative at the end of")}{" "}{data.negativeDays.length === 1 ? tl("one day") : tl("{days} days", { days: data.negativeDays.length })}: {data.negativeDays.map(date).join(", ")}{tl(". Cash in hand cannot be below zero; check for missing receipts or wrongly posted payments.")}</Alert>
+        <Alert kind="warning">{tl("Cash went negative at the end of {count} day(s): {dates}. Cash in hand cannot be below zero; check for missing receipts or wrongly posted payments.", { count: data.negativeDays.length, dates: data.negativeDays.map(date).join(", ") })}</Alert>
       )}
       <div className="card">
         {!account ? <Empty title="Select a cash or bank account to see its book." /> : loading && !data ? <Loading /> : data && (

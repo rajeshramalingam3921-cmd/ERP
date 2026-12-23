@@ -42,16 +42,16 @@ function NewReceipt() {
   const amt = amount === "" ? sumPaise([allocated, -(tdsAmt ?? 0)]) : parseAmount(amount);
 
   const save = (post: boolean) => {
-    if (!customerId) return act.setError("Choose a customer.");
-    if (!depositTo) return act.setError("Choose the bank or cash account.");
-    if (!amt || amt <= 0) return act.setError("Enter a positive amount (max 2 decimals).");
-    if (tdsAmt === null) return act.setError("TDS deducted must be an amount with at most 2 decimals.");
-    if (tdsAmt > 0 && !tdsSection.trim()) return act.setError("Enter the section the customer deducted TDS under.");
+    if (!customerId) return act.setError(tl("Choose a customer."));
+    if (!depositTo) return act.setError(tl("Choose the bank or cash account."));
+    if (!amt || amt <= 0) return act.setError(tl("Enter a positive amount (max 2 decimals)."));
+    if (tdsAmt === null) return act.setError(tl("TDS deducted must be an amount with at most 2 decimals."));
+    if (tdsAmt > 0 && !tdsSection.trim()) return act.setError(tl("Enter the section the customer deducted TDS under."));
     for (const { i, v } of allocParsed) {
-      if (v === null) return act.setError(`${i.number}: invalid allocation.`);
-      if (v > i.outstanding) return act.setError(`${i.number}: allocation exceeds the outstanding ${money(i.outstanding)}.`);
+      if (v === null) return act.setError(tl("{number}: invalid allocation.", { number: i.number }));
+      if (v > i.outstanding) return act.setError(tl("{number}: allocation exceeds the outstanding {outstanding}.", { number: i.number, outstanding: money(i.outstanding) }));
     }
-    if (allocated > sumPaise([amt, tdsAmt])) return act.setError("Allocations exceed the amount received plus TDS deducted.");
+    if (allocated > sumPaise([amt, tdsAmt])) return act.setError(tl("Allocations exceed the amount received plus TDS deducted."));
     const body = { branchId, customerId, receiptDate, depositAccountId: depositTo, amount: amt, mode, reference: reference || null, notes: notes || null,
       tdsAmount: tdsAmt, tdsSection: tdsAmt > 0 ? tdsSection.trim() : null,
       allocations: allocParsed.filter((x) => (x.v ?? 0) > 0).map((x) => ({ salesInvoiceId: x.i.id, amount: x.v })) };
@@ -90,8 +90,8 @@ function NewReceipt() {
                 <td className="mono">{i.number}</td><td>{date(i.invoiceDate)}</td><td>{date(i.dueDate)}</td>
                 <td className="num">{money(i.totalAmount)}</td><td className="num">{money(i.outstanding)}</td>
                 <td className="amount"><div className="row gap-sm">
-                  <input aria-label={`Apply to ${i.number}`} inputMode="decimal" value={allocOf(i)} aria-invalid={v === null || (v ?? 0) > i.outstanding} onChange={(e) => setAlloc({ ...alloc, [i.id]: e.target.value })} />
-                  <button className="icon-btn" title={tl("Apply in full")} aria-label={`Apply ${i.number} in full`} onClick={() => setAlloc({ ...alloc, [i.id]: String(i.outstanding) })}>⤓</button>
+                  <input aria-label={tl("Apply to {number}", { number: i.number })} inputMode="decimal" value={allocOf(i)} aria-invalid={v === null || (v ?? 0) > i.outstanding} onChange={(e) => setAlloc({ ...alloc, [i.id]: e.target.value })} />
+                  <button className="icon-btn" title={tl("Apply in full")} aria-label={tl("Apply {number} in full", { number: i.number })} onClick={() => setAlloc({ ...alloc, [i.id]: String(i.outstanding) })}>⤓</button>
                 </div></td>
               </tr>
             ))}</tbody>

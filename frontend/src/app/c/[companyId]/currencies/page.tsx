@@ -7,7 +7,7 @@ import { date, money, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { CompanyCurrency, ExchangeRate, ForexGainLossResult } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, PageHeader } from "@/components/ui";
-import { useT } from "@/lib/i18n";
+import { rich, useT } from "@/lib/i18n";
 
 export default function CurrenciesPage() {
   const tl = useT();
@@ -38,13 +38,13 @@ export default function CurrenciesPage() {
 
   const addCurrency = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await act.run(() => api(`${c.base}/currencies`, { method: "POST", body: { code, name, symbol, decimalPlaces: 2, isActive: true } }), "Currency saved.");
+    const ok = await act.run(() => api(`${c.base}/currencies`, { method: "POST", body: { code, name, symbol, decimalPlaces: 2, isActive: true } }), tl("Currency saved."));
     if (ok) { reload(); setRCode(code.toUpperCase()); }
   };
 
   const addRate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await act.run(() => api(`${c.base}/currencies/rates`, { method: "POST", body: { currencyCode: rCode, effectiveDate: rDate, rateToBase: Number(rVal) } }), "Exchange rate saved.");
+    const ok = await act.run(() => api(`${c.base}/currencies/rates`, { method: "POST", body: { currencyCode: rCode, effectiveDate: rDate, rateToBase: Number(rVal) } }), tl("Exchange rate saved."));
     if (ok) { reload(); reloadRates(); }
   };
 
@@ -53,7 +53,7 @@ export default function CurrenciesPage() {
     const res = await act.run(() => api<ForexGainLossResult>(`${c.base}/currencies/forex-gain-loss`, {
       method: "POST",
       body: { branchId: fxBranch, entryDate: fxDate, currencyCode: fxCode, foreignAmount: Number(fxAmt), originalRate: Number(fxOrig), settlementRate: Number(fxSettle), counterAccountId: fxAccount },
-    }), "Forex journal posted.");
+    }), tl("Forex journal posted."));
     if (res) setFxRes(res);
   };
 
@@ -135,7 +135,7 @@ export default function CurrenciesPage() {
               </Field>
               <div style={{ alignSelf: "flex-end" }}><Button type="submit" variant="primary" busy={act.busy}>{tl("Post to 4310 Forex")}</Button></div>
             </div>
-            {fxRes && <Alert tone="good">{tl("Posted")}{" "}{fxRes.kind}: {money(fxRes.gainLossAmount)}{" "}{tl("in journal")}{" "}<Link href={`${c.path}/journals/${fxRes.journalId}`}>{fxRes.journalNumber}</Link></Alert>}
+            {fxRes && <Alert tone="good">{rich(tl("Posted {kind}: {amount} in journal {journal}", { kind: tl(fxRes.kind), amount: money(fxRes.gainLossAmount) }), { journal: <Link href={`${c.path}/journals/${fxRes.journalId}`}>{fxRes.journalNumber}</Link> })}</Alert>}
           </form>
         </div>
       )}

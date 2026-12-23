@@ -47,7 +47,7 @@ function AssetList() {
   const [f, setF] = useState({ branchId: defaultBranchId(c.branches), categoryId: "", code: "", name: "", serialNumber: "", location: "", acquisitionDate: todayIso(), description: "" });
   const act = useAction();
   const save = () => {
-    if (!f.categoryId || !f.code.trim() || !f.name.trim()) { act.setError("Category, code and name are required."); return; }
+    if (!f.categoryId || !f.code.trim() || !f.name.trim()) { act.setError(tl("Category, code and name are required.")); return; }
     void act.run(async () => {
       const a = await api<FixedAsset>(`${c.base}/assets`, { method: "POST", body: {
         ...f, code: f.code.trim(), name: f.name.trim(), serialNumber: f.serialNumber.trim() || null, location: f.location.trim() || null,
@@ -141,7 +141,7 @@ function Categories() {
       taxRates: f.taxRates.map((r) => ({ effectiveFrom: r.effectiveFrom, rate: Number(r.rate) })),
     };
     if ([body.defaultUsefulLifeMonths, body.defaultWdvRate, body.defaultResidualPercent, body.taxHalfRateDaysThreshold, body.taxOpeningWdv, ...body.taxRates.map((r) => r.rate)]
-      .some((v) => v !== null && !Number.isFinite(v))) { act.setError("Numbers only in the depreciation and tax fields."); return; }
+      .some((v) => v !== null && !Number.isFinite(v))) { act.setError(tl("Numbers only in the depreciation and tax fields.")); return; }
     void act.run(async () => {
       if (editing === "new") await api(`${c.base}/asset-categories`, { method: "POST", body });
       else if (editing) await api(`${c.base}/asset-categories/${editing.id}`, { method: "PUT", body });
@@ -160,7 +160,7 @@ function Categories() {
               const tax = x.taxRates[x.taxRates.length - 1];
               return <tr key={x.id}><td className="mono">{x.code}</td><td>{x.name}</td>
                 <td>{tl(METHOD_LABEL[x.defaultMethod])} · {x.defaultMethod === "StraightLine" ? tl("{months} months", { months: x.defaultUsefulLifeMonths ?? 0 }) : tl("{rate}% a year", { rate: x.defaultWdvRate ?? 0 })}</td>
-                <td>{x.defaultResidualPercent}%</td><td>{tax ? `${tax.rate}% from ${date(tax.effectiveFrom)}` : <span className="muted">{tl("Not set")}</span>}</td>
+                <td>{x.defaultResidualPercent}%</td><td>{tax ? tl("{rate}% from {effectiveFrom}", { rate: tax.rate, effectiveFrom: date(tax.effectiveFrom) }) : <span className="muted">{tl("Not set")}</span>}</td>
                 <td>{x.isActive ? <Badge tone="good">{tl("Active")}</Badge> : <Badge>{tl("Inactive")}</Badge>}</td>
                 <td>{canManage && <Button variant="ghost" onClick={() => open(x)}>{tl("Edit")}</Button>}</td></tr>;
             })}</tbody>
@@ -196,8 +196,8 @@ function Categories() {
         <div className="table-wrap"><table>
           <thead><tr><th>{tl("Tax year from")}</th><th>{tl("Rate %")}</th><th /></tr></thead>
           <tbody>{f.taxRates.map((r, i) => (
-            <tr key={i}><td><input type="date" aria-label={`Tax rate ${i + 1} from`} value={r.effectiveFrom} onChange={(e) => setF({ ...f, taxRates: f.taxRates.map((x, j) => j === i ? { ...x, effectiveFrom: e.target.value } : x) })} /></td>
-              <td><input aria-label={`Tax rate ${i + 1} percent`} value={r.rate} onChange={(e) => setF({ ...f, taxRates: f.taxRates.map((x, j) => j === i ? { ...x, rate: e.target.value } : x) })} inputMode="decimal" /></td>
+            <tr key={i}><td><input type="date" aria-label={tl("Tax rate {n} from", { n: i + 1 })} value={r.effectiveFrom} onChange={(e) => setF({ ...f, taxRates: f.taxRates.map((x, j) => j === i ? { ...x, effectiveFrom: e.target.value } : x) })} /></td>
+              <td><input aria-label={tl("Tax rate {n} percent", { n: i + 1 })} value={r.rate} onChange={(e) => setF({ ...f, taxRates: f.taxRates.map((x, j) => j === i ? { ...x, rate: e.target.value } : x) })} inputMode="decimal" /></td>
               <td><Button variant="ghost" onClick={() => setF({ ...f, taxRates: f.taxRates.filter((_, j) => j !== i) })}>{tl("Remove")}</Button></td></tr>
           ))}</tbody>
         </table></div>
@@ -217,7 +217,7 @@ function Pending({ canApprove }: { canApprove: boolean }) {
   const act = useAction();
   const decide = (t: AssetTransaction, action: string, note?: string) => void act.run(async () => {
     await api(`${c.base}/asset-transactions/${t.id}/${action}`, { method: "POST", body: { note: note ?? null } });
-    setRejecting(null); setNotice(action === "approve" ? "Approved and posted." : "Rejected."); await reload();
+    setRejecting(null); setNotice(action === "approve" ? tl("Approved and posted.") : "Rejected."); await reload();
   });
   return (
     <>
@@ -229,7 +229,7 @@ function Pending({ canApprove }: { canApprove: boolean }) {
             <thead><tr><th>{tl("Asset")}</th><th>{tl("Transaction")}</th><th>{tl("Date")}</th><th>{tl("Details")}</th><th /></tr></thead>
             <tbody>{data.map((t) => (
               <tr key={t.id}><td><Link href={`${c.path}/assets/${t.assetId}`}>{t.assetCode}</Link> · {t.assetName}</td><td>{tl(TX_LABEL[t.type])}</td><td>{date(t.date)}</td>
-                <td>{txSummary(t, c)}{t.notes && <div className="muted small">{t.notes}</div>}</td>
+                <td>{txSummary(t, c, tl)}{t.notes && <div className="muted small">{t.notes}</div>}</td>
                 <td className="row gap-sm">{canApprove && t.createdBy !== me?.user.id ? <>
                   <Button variant="primary" busy={act.busy} onClick={() => decide(t, "approve")}>{tl("Approve & post")}</Button>
                   <Button variant="danger" onClick={() => setRejecting(t)}>{tl("Reject")}</Button></> : <span className="muted small">{tl("Awaiting another approver")}</span>}</td></tr>

@@ -10,6 +10,7 @@ import { AccountSelect, BranchSelect, defaultBranchId } from "./purchasing";
 import { GST_RATES } from "./PurchaseOrderForm";
 import { priceLine } from "./SalesDocForm";
 import { CustomerSelect, incomeAccounts, SalespersonSelect, useCustomers, useSalespersons } from "./sales";
+import { useT } from "@/lib/i18n";
 
 type Direct = { key: number; description: string; hsnCode: string; accountId: string; quantity: string; uom: string; rate: string; discount: string; gstRate: string; incl: boolean };
 let k = 0;
@@ -28,6 +29,7 @@ type Source = { id: string; kind: "delivery" | "order"; ref: string; date: strin
 export function SalesInvoiceForm({ existing, initial, onSaved }: {
   existing?: SalesInvoice; initial?: { customerId?: string; orderId?: string; deliveryId?: string }; onSaved: (id: string) => void;
 }) {
+  const tl = useT();
   const c = useCompany();
   const { customers } = useCustomers();
   const { salespersons } = useSalespersons();
@@ -108,18 +110,18 @@ export function SalesInvoiceForm({ existing, initial, onSaved }: {
   const chooseCustomer = (id: string) => { setCustomerId(id); setQty(null); setSalespersonId(""); };
 
   const save = () => {
-    if (!customerId) return act.setError("Choose a customer.");
-    if (pos && !/^\d{2}$/.test(pos)) return act.setError("Place of supply must be a two-digit state code.");
+    if (!customerId) return act.setError(tl("Choose a customer."));
+    if (pos && !/^\d{2}$/.test(pos)) return act.setError(tl("Place of supply must be a two-digit state code."));
     for (const { s, v } of linked) {
-      if (v === null) return act.setError(`${s.ref} · ${s.description}: invalid quantity.`);
-      if (v > s.remaining) return act.setError(`${s.ref} · ${s.description}: only ${qtyFmt(s.remaining)} ${s.uom} can be billed.`);
+      if (v === null) return act.setError(tl("{ref} · {description}: invalid quantity.", { ref: s.ref, description: s.description }));
+      if (v > s.remaining) return act.setError(tl("{ref} · {description}: only {remaining} {uom} can be billed.", { ref: s.ref, description: s.description, remaining: qtyFmt(s.remaining), uom: s.uom }));
     }
     for (const [i, r] of direct.entries()) {
-      if (!r.description.trim()) return act.setError(`Other charge ${i + 1}: description is required.`);
-      if (!r.accountId) return act.setError(`Other charge ${i + 1}: choose the income account.`);
-      if (!directParsed[i].q) return act.setError(`Other charge ${i + 1}: quantity must be positive.`);
-      if (directParsed[i].rate === null) return act.setError(`Other charge ${i + 1}: rate is required.`);
-      if (directParsed[i].disc === null || (directParsed[i].disc ?? 0) > 100) return act.setError(`Other charge ${i + 1}: discount must be 0–100%.`);
+      if (!r.description.trim()) return act.setError(tl("Other charge {n}: description is required.", { n: i + 1 }));
+      if (!r.accountId) return act.setError(tl("Other charge {n}: choose the income account.", { n: i + 1 }));
+      if (!directParsed[i].q) return act.setError(tl("Other charge {n}: quantity must be positive.", { n: i + 1 }));
+      if (directParsed[i].rate === null) return act.setError(tl("Other charge {n}: rate is required.", { n: i + 1 }));
+      if (directParsed[i].disc === null || (directParsed[i].disc ?? 0) > 100) return act.setError(tl("Other charge {n}: discount must be 0–100%.", { n: i + 1 }));
     }
     const lines = [
       ...linked.filter((x) => (x.v ?? 0) > 0).map(({ s, v }) => ({
@@ -128,7 +130,7 @@ export function SalesInvoiceForm({ existing, initial, onSaved }: {
       ...direct.map((r, i) => ({ deliveryLineId: null, salesOrderLineId: null, accountId: r.accountId, description: r.description.trim(), hsnCode: r.hsnCode.trim() || null,
         quantity: directParsed[i].q, uom: r.uom || "NOS", rate: directParsed[i].rate, discountPercent: directParsed[i].disc ?? 0, gstRate: directParsed[i].gst, priceIncludesTax: r.incl })),
     ];
-    if (lines.length === 0) return act.setError("Bill at least one delivered or ordered line, or add another charge.");
+    if (lines.length === 0) return act.setError(tl("Bill at least one delivered or ordered line, or add another charge."));
     void act.run(async () => {
       const body = { branchId, customerId, salespersonId: salespersonId || null, placeOfSupply: pos || null, invoiceDate, dueDate: dueDate || null,
         customerPoNumber: poNumber || null, billingAddress: billing || null, shippingAddress: shipping || null, notes: notes || null, lines };
@@ -150,64 +152,64 @@ export function SalesInvoiceForm({ existing, initial, onSaved }: {
           <input value={pos} onChange={(e) => setPos(e.target.value.replace(/\D/g, ""))} maxLength={2} inputMode="numeric" placeholder={customer?.stateCode ?? ""} />
         </Field>
         <Field label="Invoice date"><input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></Field>
-        <Field label="Due date" hint={customer ? `Blank = ${customer.paymentTermsDays} days' terms.` : undefined}><input type="date" value={dueDate} min={invoiceDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
+        <Field label="Due date" hint={customer ? tl("Blank = {paymentTermsDays} days' terms.", { paymentTermsDays: customer.paymentTermsDays }) : undefined}><input type="date" value={dueDate} min={invoiceDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
         <Field label="Customer PO number"><input value={poNumber} onChange={(e) => setPoNumber(e.target.value)} maxLength={50} /></Field>
-        <Field label="Billing address" wide><textarea value={billing} onChange={(e) => setBilling(e.target.value)} maxLength={1000} placeholder={customer?.billingAddress ?? "Blank = customer's billing address"} /></Field>
-        <Field label="Shipping address" wide><textarea value={shipping} onChange={(e) => setShipping(e.target.value)} maxLength={1000} placeholder={customer?.shippingAddress ?? "Blank = customer's shipping address"} /></Field>
+        <Field label="Billing address" wide><textarea value={billing} onChange={(e) => setBilling(e.target.value)} maxLength={1000} placeholder={customer?.billingAddress ?? tl("Blank = customer's billing address")} /></Field>
+        <Field label="Shipping address" wide><textarea value={shipping} onChange={(e) => setShipping(e.target.value)} maxLength={1000} placeholder={customer?.shippingAddress ?? tl("Blank = customer's shipping address")} /></Field>
         <Field label="Notes" wide><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} /></Field>
       </div>
-        {customer && <p className="muted small">GST: {inter ? `inter-state supply to state ${supply} (IGST)` : "intra-state supply (CGST + SGST)"}.</p>}
+        {customer && <p className="muted small">{tl("GST:")}{" "}{inter ? tl("inter-state supply to state {supply} (IGST)", { supply }) : tl("intra-state supply (CGST + SGST)")}.</p>}
       </div></div>
       {customerId && <div className="card">
-        <div className="card-head"><h2>Delivered and ordered items</h2></div>
-        {loadingSources ? <Loading /> : visible.length === 0 ? <div className="card-body muted">Nothing awaiting billing for this customer at this branch.</div> : (
+        <div className="card-head"><h2>{tl("Delivered and ordered items")}</h2></div>
+        {loadingSources ? <Loading /> : visible.length === 0 ? <div className="card-body muted">{tl("Nothing awaiting billing for this customer at this branch.")}</div> : (
           <div className="table-wrap"><table className="lines-table">
-            <thead><tr><th>Source</th><th>Date</th><th>Description</th><th className="num">Rate</th><th className="num">Disc %</th><th className="num">GST %</th><th className="num">Billable</th><th className="num" style={{ width: 140 }}>Bill now</th></tr></thead>
+            <thead><tr><th>{tl("Source")}</th><th>{tl("Date")}</th><th>{tl("Description")}</th><th className="num">{tl("Rate")}</th><th className="num">{tl("Disc %")}</th><th className="num">{tl("GST %")}</th><th className="num">{tl("Billable")}</th><th className="num" style={{ width: 140 }}>{tl("Bill now")}</th></tr></thead>
             <tbody>{linked.map(({ s, v }) => (
               <tr key={s.id}>
-                <td className="mono">{s.kind === "delivery" ? `Challan ${s.ref}` : `Order ${s.ref}`}</td><td>{date(s.date)}</td><td>{s.description}</td>
-                <td className="num">{money(s.rate)}{s.incl && <div className="muted small">incl. GST</div>}</td><td className="num">{s.discount || ""}</td><td className="num">{s.gst}</td>
+                <td className="mono">{s.kind === "delivery" ? tl("Challan {ref}", { ref: s.ref }) : tl("Order {ref}", { ref: s.ref })}</td><td>{date(s.date)}</td><td>{s.description}</td>
+                <td className="num">{money(s.rate)}{s.incl && <div className="muted small">{tl("incl. GST")}</div>}</td><td className="num">{s.discount || ""}</td><td className="num">{s.gst}</td>
                 <td className="num">{qtyFmt(s.remaining)} {s.uom}</td>
                 <td className="amount"><div className="row gap-sm">
-                  <input aria-label={`Bill ${s.ref} ${s.description}`} inputMode="decimal" value={q[s.id] ?? ""} aria-invalid={v === null || (v ?? 0) > s.remaining}
+                  <input aria-label={tl("Bill {ref} {description}", { ref: s.ref, description: s.description })} inputMode="decimal" value={q[s.id] ?? ""} aria-invalid={v === null || (v ?? 0) > s.remaining}
                     onChange={(e) => setQty({ ...q, [s.id]: e.target.value })} />
-                  <button className="icon-btn" title="Bill all" aria-label={`Bill all of ${s.ref} ${s.description}`} onClick={() => setQty({ ...q, [s.id]: String(s.remaining) })}>⤓</button>
+                  <button className="icon-btn" title={tl("Bill all")} aria-label={tl("Bill all of {ref} {description}", { ref: s.ref, description: s.description })} onClick={() => setQty({ ...q, [s.id]: String(s.remaining) })}>⤓</button>
                 </div></td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
-        <div className="card-body muted small">Price, discount and GST rate come from the sales order. Delivered goods are billed from their challans.</div>
+        <div className="card-body muted small">{tl("Price, discount and GST rate come from the sales order. Delivered goods are billed from their challans.")}</div>
       </div>}
       <div className="card">
-        <div className="card-head"><h2>Other charges</h2></div>
+        <div className="card-head"><h2>{tl("Other charges")}</h2></div>
         {direct.length > 0 && <div className="table-wrap"><table className="lines-table">
-          <thead><tr><th>#</th><th style={{ minWidth: 170 }}>Description</th><th style={{ width: 90 }}>HSN/SAC</th><th style={{ minWidth: 170 }}>Income account</th><th className="num">Qty</th><th>UoM</th><th className="num">Rate</th><th title="Rate includes GST">Incl.</th><th className="num" style={{ width: 80 }}>Disc %</th><th>GST %</th><th /></tr></thead>
+          <thead><tr><th>#</th><th style={{ minWidth: 170 }}>{tl("Description")}</th><th style={{ width: 90 }}>{tl("HSN/SAC")}</th><th style={{ minWidth: 170 }}>{tl("Income account")}</th><th className="num">{tl("Qty")}</th><th>{tl("UoM")}</th><th className="num">{tl("Rate")}</th><th title={tl("Rate includes GST")}>{tl("Incl.")}</th><th className="num" style={{ width: 80 }}>{tl("Disc %")}</th><th>{tl("GST %")}</th><th /></tr></thead>
           <tbody>{direct.map((r, i) => (
             <tr key={r.key}><td className="muted">{i + 1}</td>
-              <td><input aria-label={`Charge ${i + 1} description`} value={r.description} onChange={(e) => upd(r.key, { description: e.target.value })} maxLength={500} /></td>
-              <td><input aria-label={`Charge ${i + 1} HSN`} value={r.hsnCode} onChange={(e) => upd(r.key, { hsnCode: e.target.value })} maxLength={10} /></td>
-              <td><AccountSelect ariaLabel={`Charge ${i + 1} account`} value={r.accountId} onChange={(v) => upd(r.key, { accountId: v })} accounts={accounts} /></td>
-              <td className="amount"><input aria-label={`Charge ${i + 1} quantity`} inputMode="decimal" value={r.quantity} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
-              <td style={{ width: 80 }}><input aria-label={`Charge ${i + 1} unit`} value={r.uom} onChange={(e) => upd(r.key, { uom: e.target.value.toUpperCase() })} maxLength={20} /></td>
-              <td className="amount"><input aria-label={`Charge ${i + 1} rate`} inputMode="decimal" value={r.rate} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
-              <td><input type="checkbox" aria-label={`Charge ${i + 1} price includes GST`} checked={r.incl} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
-              <td className="amount"><input aria-label={`Charge ${i + 1} discount`} inputMode="decimal" value={r.discount} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
-              <td style={{ width: 90 }}><select aria-label={`Charge ${i + 1} GST rate`} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
-              <td><button className="icon-btn" aria-label={`Remove charge ${i + 1}`} onClick={() => setDirect(direct.filter((x) => x.key !== r.key))}>✕</button></td></tr>
+              <td><input aria-label={tl("Charge {n} description", { n: i + 1 })} value={r.description} onChange={(e) => upd(r.key, { description: e.target.value })} maxLength={500} /></td>
+              <td><input aria-label={tl("Charge {n} HSN", { n: i + 1 })} value={r.hsnCode} onChange={(e) => upd(r.key, { hsnCode: e.target.value })} maxLength={10} /></td>
+              <td><AccountSelect ariaLabel={tl("Charge {n} account", { n: i + 1 })} value={r.accountId} onChange={(v) => upd(r.key, { accountId: v })} accounts={accounts} /></td>
+              <td className="amount"><input aria-label={tl("Charge {n} quantity", { n: i + 1 })} inputMode="decimal" value={r.quantity} onChange={(e) => upd(r.key, { quantity: e.target.value })} /></td>
+              <td style={{ width: 80 }}><input aria-label={tl("Charge {n} unit", { n: i + 1 })} value={r.uom} onChange={(e) => upd(r.key, { uom: e.target.value.toUpperCase() })} maxLength={20} /></td>
+              <td className="amount"><input aria-label={tl("Charge {n} rate", { n: i + 1 })} inputMode="decimal" value={r.rate} onChange={(e) => upd(r.key, { rate: e.target.value })} /></td>
+              <td><input type="checkbox" aria-label={tl("Charge {n} price includes GST", { n: i + 1 })} checked={r.incl} onChange={(e) => upd(r.key, { incl: e.target.checked })} /></td>
+              <td className="amount"><input aria-label={tl("Charge {n} discount", { n: i + 1 })} inputMode="decimal" value={r.discount} onChange={(e) => upd(r.key, { discount: e.target.value })} /></td>
+              <td style={{ width: 90 }}><select aria-label={tl("Charge {n} GST rate", { n: i + 1 })} value={r.gstRate} onChange={(e) => upd(r.key, { gstRate: e.target.value })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
+              <td><button className="icon-btn" aria-label={tl("Remove charge {n}", { n: i + 1 })} onClick={() => setDirect(direct.filter((x) => x.key !== r.key))}>✕</button></td></tr>
           ))}</tbody>
         </table></div>}
-        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setDirect([...direct, blank(accounts[0]?.id ?? "")])}>+ Add charge</Button></div>
+        <div style={{ padding: "10px 16px" }}><Button variant="ghost" onClick={() => setDirect([...direct, blank(accounts[0]?.id ?? "")])}>{tl("+ Add charge")}</Button></div>
       </div>
       <div className="card"><div className="card-body">
         <dl className="meta-list">
-          <dt>Taxable value</dt><dd>{money(taxable)}</dd>
-          <dt>GST (estimate)</dt><dd>{money(tax)}</dd>
-          <dt>Invoice total</dt><dd><strong>{money(sumPaise([taxable, tax]))}</strong></dd>
+          <dt>{tl("Taxable value")}</dt><dd>{money(taxable)}</dd>
+          <dt>{tl("GST (estimate)")}</dt><dd>{money(tax)}</dd>
+          <dt>{tl("Invoice total")}</dt><dd><strong>{money(sumPaise([taxable, tax]))}</strong></dd>
         </dl>
       </div></div>
-      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? "Save changes" : "Save draft"}</Button>
-        <span className="muted small">The invoice number is assigned when it is posted.</span></div>
+      <div className="row gap-sm"><Button variant="primary" busy={act.busy} onClick={save}>{existing ? tl("Save changes") : tl("Save draft")}</Button>
+        <span className="muted small">{tl("The invoice number is assigned when it is posted.")}</span></div>
     </div>
   );
 }

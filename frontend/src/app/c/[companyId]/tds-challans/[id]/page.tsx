@@ -42,12 +42,12 @@ export default function TdsChallanDetail() {
       <PageHeader title={x.number ?? tl("TDS challan")} subtitle={<><StatusBadge status={x.status} />{" "}{tl(" For")}{" "}{x.periodMonth.slice(0, 7)} · {date(x.challanDate)} · {money(x.amount)}</>}
         actions={<>
           {x.status === "Draft" && c.has("tds.deposit") && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (r) => (r.status === "Posted" ? "Challan posted." : "Submitted for approval."))}>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (r) => (r.status === "Posted" ? tl("Challan posted.") : tl("Submitted for approval.")))}>
               {c.company.requirePaymentApproval ? tl("Submit for approval") : tl("Post challan")}</Button>
             <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>
           </>}
           {x.status === "PendingApproval" && c.has("payments.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Approved and posted.")}>{tl("Approve & post")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Approved and posted."))}>{tl("Approve & post")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {((!posted && x.status !== "Cancelled" && c.has("tds.deposit")) || (posted && c.has("payments.approve"))) &&
@@ -80,9 +80,9 @@ export default function TdsChallanDetail() {
           <p><JournalLink id={x.journalId} /></p>
         </div></div>
       </div>
-      <ReasonModal title={tl("Reject challan")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+      <ReasonModal title={tl("Reject challan")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => tl("Returned to the maker as a draft."))} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={x.challanDate} what="challan"
-        onConfirm={(body) => void call("cancel", body, () => "Challan cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, () => tl("Challan cancelled."))} />
       <div className="no-print"><Attachments entityType="TdsChallan" entityId={id} /></div>
     </>
   );

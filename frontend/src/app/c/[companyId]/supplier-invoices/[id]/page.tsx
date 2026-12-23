@@ -34,12 +34,12 @@ export default function SupplierInvoiceDetail() {
   return (
     <>
       <PageHeader title={inv.number ?? tl("Supplier invoice")}
-        subtitle={<><StatusBadge status={inv.status} /> <MatchBadge status={inv.matchStatus} /> &nbsp;{inv.supplierName}{" "}{tl("· bill")}{" "}{inv.supplierInvoiceNumber}{" "}{tl("dated")}{" "}{date(inv.invoiceDate)}</>}
+        subtitle={<><StatusBadge status={inv.status} /> <MatchBadge status={inv.matchStatus} /> &nbsp;{tl("{supplier} · bill {number} dated {date}", { supplier: inv.supplierName, number: inv.supplierInvoiceNumber, date: date(inv.invoiceDate) })}</>}
         actions={<>
           {inv.status === "Draft" && c.has("purchase.invoice") && <Button variant="primary" busy={act.busy}
-            onClick={() => void call("post", undefined, (x) => (x.status === "Posted" ? "Invoice posted." : "Match exception: sent for approval."))}>{tl("Post invoice")}</Button>}
+            onClick={() => void call("post", undefined, (x) => (x.status === "Posted" ? tl("Invoice posted.") : tl("Match exception: sent for approval.")))}>{tl("Post invoice")}</Button>}
           {inv.status === "PendingApproval" && c.has("purchase.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => "Exception approved; invoice posted.")}>{tl("Approve & post")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Exception approved; invoice posted."))}>{tl("Approve & post")}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {posted && inv.outstanding > 0 && c.has("payments.create") && <Button onClick={() => router.push(`${c.path}/supplier-payments/new?supplier=${inv.supplierId}&invoice=${inv.id}`)}>{tl("Pay")}</Button>}
@@ -69,7 +69,7 @@ export default function SupplierInvoiceDetail() {
                 <tr><td colSpan={7}>{tl("SGST")}</td><td className="num">{money(inv.sgst)}</td></tr></>}
               <tr><td colSpan={7}>{tl("Invoice total")}</td><td className="num"><strong>{money(inv.totalAmount)}</strong></td></tr>
               {inv.tdsAmount > 0 && <>
-                <tr><td colSpan={7}>{tl("Less TDS")}{" "}{inv.tdsSectionCode} @ {inv.tdsRate}{tl("% on")}{" "}{money(inv.tdsBase)}</td><td className="num">−{money(inv.tdsAmount)}</td></tr>
+                <tr><td colSpan={7}>{tl("Less TDS {section} @ {rate}% on {base}", { section: inv.tdsSectionCode, rate: inv.tdsRate, base: money(inv.tdsBase) })}</td><td className="num">−{money(inv.tdsAmount)}</td></tr>
                 <tr><td colSpan={7}>{tl("Payable to supplier")}</td><td className="num"><strong>{money(inv.payableAmount)}</strong></td></tr>
               </>}
             </tfoot>
@@ -96,9 +96,9 @@ export default function SupplierInvoiceDetail() {
           <p><Link href={`${c.path}/reports/supplier-ledger?supplier=${inv.supplierId}`}>{tl("Supplier ledger")}</Link></p>
         </div></div>
       </div>
-      <ReasonModal title={tl("Reject invoice")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => "Returned to the maker as a draft.")} />
+      <ReasonModal title={tl("Reject invoice")} open={dialog === "reject"} onClose={() => setDialog(null)} busy={act.busy} onConfirm={(reason) => void call("reject", { reason }, () => tl("Returned to the maker as a draft."))} />
       <CancelModal open={dialog === "cancel"} onClose={() => setDialog(null)} busy={act.busy} posted={posted} minDate={inv.postingDate} what="invoice"
-        onConfirm={(body) => void call("cancel", body, () => "Invoice cancelled.")} />
+        onConfirm={(body) => void call("cancel", body, () => tl("Invoice cancelled."))} />
       <div className="no-print"><Attachments entityType="SupplierInvoice" entityId={id} /></div>
     </>
   );

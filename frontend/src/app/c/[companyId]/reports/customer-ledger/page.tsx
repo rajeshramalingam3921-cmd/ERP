@@ -11,12 +11,13 @@ import type { CustomerLedger } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { CustomerSelect, useCustomers } from "@/components/sales";
 import { ExportButtons } from "@/components/ExportButtons";
-import { useT } from "@/lib/i18n";
+import { usePrintInEnglish, useT } from "@/lib/i18n";
 
 const SOURCE_PATH: Record<string, string> = { SalesInvoice: "sales-invoices", CustomerReceipt: "customer-receipts", CustomerNote: "customer-notes", CustomerRefund: "customer-refunds" };
 
 function Ledger() {
   const tl = useT();
+  usePrintInEnglish();
   const c = useCompany();
   const p = useReportParams();
   const { customers } = useCustomers(true);

@@ -59,7 +59,7 @@ test("cash book: day totals, running balance, negative cash warning and bank boo
   await expect(page.getByTestId("day-2026-04-02")).toContainText("8,500.00 Dr");
   await expect(page.getByTestId("day-2026-04-03")).toContainText("3,500.00 Cr");
   await expect(book.getByText("Primary Bank Account")).toBeVisible();
-  await expect(page.getByText(/Cash went negative at the end of one day/)).toBeVisible();
+  await expect(page.getByText(/Cash went negative at the end of 1 day\(s\)/)).toBeVisible();
   await expect(page.getByTestId("closing")).toHaveText("3,500.00 Cr");
   if (shots) await page.screenshot({ path: `${shots}/cash-book.png`, fullPage: true });
 

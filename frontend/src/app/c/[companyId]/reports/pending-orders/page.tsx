@@ -9,8 +9,10 @@ import type { PendingOrders } from "@/lib/types";
 import { Alert, Button, Empty, Loading, PageHeader } from "@/components/ui";
 import { CustomerSelect, useCustomers } from "@/components/sales";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useT } from "@/lib/i18n";
 
 export default function PendingOrdersPage() {
+  const tl = useT();
   const c = useCompany();
   const { customers } = useCustomers(true);
   const [customerId, setCustomerId] = useState("");
@@ -22,13 +24,13 @@ export default function PendingOrdersPage() {
       <div className="filters no-print">
         <CustomerSelect value={customerId} onChange={setCustomerId} customers={customers} allowAll />
         <ExportButtons path={`${c.base}/reports/sales/pending-orders${qs({ customerId })}`} name="pending-sales-orders" />
-        <Button onClick={() => window.print()}>Print / PDF</Button>
+        <Button onClick={() => window.print()}>{tl("Print / PDF")}</Button>
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <div className="card">
         {data.rows.length === 0 ? <Empty title="Nothing pending." /> : <div className="table-wrap"><table>
-          <thead><tr><th>Order</th><th>Date</th><th>Expected</th><th>Customer</th><th>#</th><th>Item</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Invoiced</th>
-            <th className="num">To deliver</th><th className="num">Delivered, not billed</th><th className="num">Value to deliver</th><th className="num">Value to bill</th></tr></thead>
+          <thead><tr><th>{tl("Order")}</th><th>{tl("Date")}</th><th>{tl("Expected")}</th><th>{tl("Customer")}</th><th>#</th><th>{tl("Item")}</th><th className="num">{tl("Ordered")}</th><th className="num">{tl("Delivered")}</th><th className="num">{tl("Invoiced")}</th>
+            <th className="num">{tl("To deliver")}</th><th className="num">{tl("Delivered, not billed")}</th><th className="num">{tl("Value to deliver")}</th><th className="num">{tl("Value to bill")}</th></tr></thead>
           <tbody>{data.rows.map((r) => (
             <tr key={`${r.salesOrderId}-${r.lineNo}`}>
               <td className="mono"><Link href={`${c.path}/sales-orders/${r.salesOrderId}`}>{r.orderNumber}</Link></td><td>{date(r.orderDate)}</td>
@@ -39,9 +41,9 @@ export default function PendingOrdersPage() {
               <td className="num">{money(r.pendingDeliveryValue)}</td><td className="num">{money(r.pendingInvoiceValue)}</td>
             </tr>
           ))}</tbody>
-          <tfoot><tr><td colSpan={11}>Total</td><td className="num">{money(data.totalPendingDeliveryValue)}</td><td className="num">{money(data.totalPendingInvoiceValue)}</td></tr></tfoot>
+          <tfoot><tr><td colSpan={11}>{tl("Total")}</td><td className="num">{money(data.totalPendingDeliveryValue)}</td><td className="num">{money(data.totalPendingInvoiceValue)}</td></tr></tfoot>
         </table></div>}
-        <div className="card-body muted small">Values are at the order price including GST. “Value to bill” covers all quantity not yet invoiced, delivered or not.</div>
+        <div className="card-body muted small">{tl("Values are at the order price including GST. “Value to bill” covers all quantity not yet invoiced, delivered or not.")}</div>
       </div>}
     </>
   );

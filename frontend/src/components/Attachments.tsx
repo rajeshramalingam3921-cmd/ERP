@@ -33,7 +33,7 @@ export function Attachments({ entityType, entityId }: { entityType: AttachmentEn
 
   const upload = async (file: File) => {
     setNotice(null);
-    if (data && file.size > data.maxBytes) { act.setError(`The file is larger than the limit of ${fileSize(data.maxBytes)}.`); return; }
+    if (data && file.size > data.maxBytes) { act.setError(tl("The file is larger than the limit of {maxBytes}.", { maxBytes: fileSize(data.maxBytes) })); return; }
     const form = new FormData();
     form.append("entityType", entityType);
     form.append("entityId", entityId);
@@ -41,7 +41,7 @@ export function Attachments({ entityType, entityId }: { entityType: AttachmentEn
     form.append("file", file);
     const r = await act.run(() => api(`${base}/attachments`, { method: "POST", body: form }));
     if (fileInput.current) fileInput.current.value = "";
-    if (r) { setDescription(""); setNotice(`Attached ${file.name}.`); await reload(); }
+    if (r) { setDescription(""); setNotice(tl("Attached {name}.", { name: file.name })); await reload(); }
   };
 
   const remove = async (reason: string) => {
@@ -76,7 +76,7 @@ export function Attachments({ entityType, entityId }: { entityType: AttachmentEn
                       ? <span className="muted"><s>{a.fileName}</s> <Badge tone="bad">{tl("Removed")}</Badge></span>
                       : <Button variant="ghost" onClick={() => download(`${base}/attachments/${a.id}/download`, a.fileName).catch((e) => act.setError(e.message))}>{a.fileName}</Button>}
                     {a.description && <div className="muted">{a.description}</div>}
-                    {a.removedAt && <div className="muted">{tl("Removed by")}{" "}{a.removedByName ?? tl("a user")}{" "}{tl("on")}{" "}{dateTime(a.removedAt)}: {a.removalReason}</div>}
+                    {a.removedAt && <div className="muted">{tl("Removed by {name} on {date}: {reason}", { name: a.removedByName ?? tl("a user"), date: dateTime(a.removedAt), reason: a.removalReason })}</div>}
                   </td>
                   <td className="num">{fileSize(a.sizeBytes)}</td>
                   <td>{a.uploadedByName ?? tl("A user")}<div className="muted">{dateTime(a.uploadedAt)}</div></td>
@@ -92,7 +92,7 @@ export function Attachments({ entityType, entityId }: { entityType: AttachmentEn
             onChange={(e) => setDescription(e.target.value)} />
           <input ref={fileInput} type="file" aria-label={tl("Attach file")} accept={data.allowedExtensions.join(",")} disabled={act.busy}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-          <span className="muted">{data.allowedExtensions.join(", ")}{" "}{tl("up to")}{" "}{fileSize(data.maxBytes)}</span>
+          <span className="muted">{tl("{types} up to {size}", { types: data.allowedExtensions.join(", "), size: fileSize(data.maxBytes) })}</span>
         </div>
       )}
       </div>
