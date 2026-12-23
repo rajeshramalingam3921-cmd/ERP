@@ -159,8 +159,14 @@ jobs:
             sha="$(cat "${f}" 2>/dev/null || true)"
             if [ -n "${sha}" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then echo "${sha}"; else echo "${PREV_SHA}"; fi
           }
+          # changed_since <commit> <path>...: true when any of the paths differs between that commit and the target.
+          # No pipe on purpose: with "git diff | grep -q" under pipefail, grep stops at the first match, git can then fail
+          # with a broken pipe (141), and a real change was reported as "no changes", so the rebuild was skipped.
+          # Any other git failure also counts as changed: an extra rebuild is safer than a silently skipped one.
           changed_since() {
-            [ "$1" != "${TARGET_SHA}" ] && git diff --name-only "$1" "${TARGET_SHA}" | grep -qE "$2"
+            local base="$1"
+            shift
+            ! git diff --quiet "${base}" "${TARGET_SHA}" -- "$@"
           }
           mark_deployed() {
             echo "${TARGET_SHA}" > "${STATE_DIR}/$1.sha"
@@ -191,10 +197,10 @@ jobs:
                 # Manual dispatch or re-run when everything is already on the latest commit: rebuild web.
                 BUILD_WEB=true
               else
-                if changed_since "${WEB_BASE}" '^(frontend/|docker-compose\.yml$)'; then
+                if changed_since "${WEB_BASE}" frontend docker-compose.yml; then
                   BUILD_WEB=true
                 fi
-                if changed_since "${API_BASE}" '^(backend/|docker-compose\.yml$)'; then
+                if changed_since "${API_BASE}" backend docker-compose.yml; then
                   BUILD_API=true
                 fi
               fi
