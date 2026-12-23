@@ -9,22 +9,25 @@ export function useApi<T>(path: string | null) {
   const [loading, setLoading] = useState(!!path);
   const seq = useRef(0);
 
-  const load = useCallback(async () => {
-    if (!path) { setLoading(false); return; }
+  const load = useCallback(async (target: string | null) => {
+    if (!target) { setLoading(false); return; }
     const id = ++seq.current;
     setLoading(true); setError(null);
     try {
-      const d = await api<T>(path);
+      const d = await api<T>(target);
       if (id === seq.current) setData(d);
     } catch (e) {
       if (id === seq.current) setError(e instanceof ApiError ? e.message : "Could not reach the server.");
     } finally {
       if (id === seq.current) setLoading(false);
     }
-  }, [path]);
+  }, []);
 
-  useEffect(() => { void load(); }, [load]);
-  return { data, error, loading, reload: load, setData };
+  const current = useRef(path);
+  useEffect(() => { current.current = path; void load(path); }, [path, load]);
+  // Reloads what is on screen now: an action that was started before the user changed a tab or filter ends with this call too.
+  const reload = useCallback(() => load(current.current), [load]);
+  return { data, error, loading, reload, setData };
 }
 
 /** Runs a mutation, tracking busy/error state. Prevents double submission while busy. */

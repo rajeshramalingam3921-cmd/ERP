@@ -41,6 +41,8 @@ test("my tasks: raise, complete, reopen and cancel", async ({ page }) => {
   await row.getByRole("button", { name: "Mark done: Chase the steel supplier" }).click();
   await expect(page.getByText("No open tasks.")).toBeVisible();
   await page.getByRole("tab", { name: "Done and cancelled" }).click();
+  // The save is slow and the tab is changed before it ends: the Open tab must still end up with the open tasks.
+  await page.route("**/reopen", async (route) => { await new Promise((done) => setTimeout(done, 500)); await route.continue(); });
   await page.getByRole("button", { name: "Reopen: Chase the steel supplier" }).click();
   await page.getByRole("tab", { name: "Open", exact: true }).click();
 
