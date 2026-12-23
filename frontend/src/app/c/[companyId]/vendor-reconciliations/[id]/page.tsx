@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";

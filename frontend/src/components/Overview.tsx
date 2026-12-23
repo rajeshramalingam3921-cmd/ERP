@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { money, qtyFmt, rupees } from "@/lib/format";
 import type { Kpi, OverviewPeriod } from "@/lib/overviewTypes";

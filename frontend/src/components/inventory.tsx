@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, money, qtyFmt, SOURCE_LABEL } from "@/lib/format";

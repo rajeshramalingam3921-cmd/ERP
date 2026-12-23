@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { useCompany } from "@/lib/company";
 import { date, MODE_LABEL, money } from "@/lib/format";

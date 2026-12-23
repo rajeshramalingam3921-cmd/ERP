@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { money, qtyFmt, todayIso } from "@/lib/format";

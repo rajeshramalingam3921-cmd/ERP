@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useMemo, useState } from "react";
 import { useCompany } from "@/lib/company";
 import { MODULES, allowed, disabledSet, switchedOn, type ModuleItem } from "@/lib/modules";
