@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Rajex.Domain.Common;
+using Rajex.Infrastructure.Localization;
 
 namespace Rajex.Api.Infrastructure;
 
@@ -38,6 +39,30 @@ public class SecurityHeadersMiddleware(RequestDelegate next)
     }
 }
 
+/// <summary>
+/// The language the caller asks for (Accept-Language). The web app sends the user's own choice, or "*" when they have none and the
+/// company's default applies. Anything else, and a caller that sends nothing, is answered in English.
+/// </summary>
+public class LanguageMiddleware(RequestDelegate next)
+{
+    public async Task Invoke(HttpContext ctx)
+    {
+        ReplyLanguage.Begin(Preferred(ctx.Request.GetTypedHeaders().AcceptLanguage));
+        await next(ctx);
+    }
+
+    internal static string? Preferred(IEnumerable<Microsoft.Net.Http.Headers.StringWithQualityHeaderValue> accepted)
+    {
+        foreach (var l in accepted.OrderByDescending(x => x.Quality ?? 1))
+        {
+            if (l.Value == "*") return null;
+            var code = l.Value.ToString().Split('-')[0].ToLowerInvariant();
+            if (ServerText.Languages.Contains(code)) return code;
+        }
+        return ServerText.English;
+    }
+}
+
 /// <summary>Maps domain and database exceptions to RFC 7807 problem responses. Internal details are never returned.</summary>
 public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandlingMiddleware> logger)
 {
@@ -50,7 +75,7 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             if (status >= 500) logger.LogError(ex, "Unhandled error");
             else logger.LogInformation("Request failed with {Status} {Code}: {Message}", status, code, ex.Message);
 
-            var problem = new ProblemDetails { Status = status, Title = title };
+            var problem = new ProblemDetails { Status = status, Title = ServerText.ForReader(title) };
             problem.Extensions["code"] = code;
             problem.Extensions["correlationId"] = ctx.Items[HttpContextExtensions.CorrelationKey];
             ctx.Response.StatusCode = status;
@@ -86,7 +111,7 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         PostgresErrorCodes.UniqueViolation => (409, "duplicate", "A record with the same unique value already exists."),
         PostgresErrorCodes.ForeignKeyViolation => (422, "reference", "The record is referenced by, or refers to, data that does not allow this change."),
         PostgresErrorCodes.CheckViolation => (422, "constraint", "The data violates an integrity rule."),
-        PostgresErrorCodes.RaiseException when pg.MessageText.StartsWith("ledger_integrity") => (422, "ledger_integrity", pg.MessageText["ledger_integrity: ".Length..]),
+        PostgresErrorCodes.RaiseException when pg.MessageText.StartsWith("ledger_integrity") => (422, "ledger_integrity", $"The books are protected against this change: {pg.MessageText["ledger_integrity: ".Length..]}."),
         _ => (500, "database_error", "A database error occurred."),
     };
 }

@@ -6,7 +6,7 @@ using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Infrastructure.Services.Notifications;
 
-public record NotificationView(Guid Id, NotificationKind Kind, string Event, string Title, string? Body, string? Link, DateTimeOffset CreatedAt,
+public record NotificationView(Guid Id, NotificationKind Kind, string Event, [property: ServerText(Notice = true)] string Title, [property: ServerText(Notice = true)] string? Body, string? Link, DateTimeOffset CreatedAt,
     DateTimeOffset? ReadAt, DateTimeOffset? ResolvedAt);
 public record NotificationList(Paged<NotificationView> Page, int Unread);
 public record NotificationSummary(int Unread, int OpenRequests, IReadOnlyList<NotificationView> Latest);

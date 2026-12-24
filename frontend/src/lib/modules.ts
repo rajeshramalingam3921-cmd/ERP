@@ -400,7 +400,6 @@ export const MODULES: ErpModule[] = [
     planned: [
       { label: "Scheduled e-mail reports", note: "needs an e-mail (SMTP) provider configured on the server" },
       { label: "Outgoing webhooks" },
-      { label: "Translation of server messages" },
     ],
   }),
   mod({

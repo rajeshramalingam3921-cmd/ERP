@@ -2,9 +2,9 @@
 import { useEffect, useState } from "react";
 import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { money } from "@/lib/format";
+import { money, monthLabel } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { monthLabel, type EcrReturn, type EsiReturn, type PayComponent, type PayrollRunListItem, type ReturnException, type StatutoryReturnSettings } from "@/lib/hrTypes";
+import { type EcrReturn, type EsiReturn, type PayComponent, type PayrollRunListItem, type ReturnException, type StatutoryReturnSettings } from "@/lib/hrTypes";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 import { useT, rich } from "@/lib/i18n";
 
@@ -75,8 +75,8 @@ export default function StatutoryReturnsPage() {
   const [version, setVersion] = useState(0);
   useEffect(() => { if (!runId && approved.length) setRunId(approved[0].id); }, [approved, runId]);
   const personal = c.has("hr.personal");
-  const ecr = useApi<EcrReturn>(personal && runId ? `${c.base}/payroll-runs/${runId}/pf-ecr?v=${version}` : null);
-  const esi = useApi<EsiReturn>(personal && runId ? `${c.base}/payroll-runs/${runId}/esi-return?v=${version}` : null);
+  const ecr = useApi<EcrReturn>(personal && runId ? `${c.base}/payroll-runs/${runId}/pf-ecr?v=${version}` : null, { written: true });
+  const esi = useApi<EsiReturn>(personal && runId ? `${c.base}/payroll-runs/${runId}/esi-return?v=${version}` : null, { written: true });
   const dl = useAction();
 
   return (

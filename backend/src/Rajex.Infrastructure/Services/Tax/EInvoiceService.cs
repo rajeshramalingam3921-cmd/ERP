@@ -10,7 +10,7 @@ using Rajex.Infrastructure.Services.Purchasing;
 
 namespace Rajex.Infrastructure.Services.Tax;
 
-public record EInvoiceReadiness(Guid InvoiceId, bool Ready, IReadOnlyList<string> Issues, string Provider, bool ProviderConfigured,
+public record EInvoiceReadiness(Guid InvoiceId, bool Ready, [property: ServerText] IReadOnlyList<string> Issues, string Provider, bool ProviderConfigured,
     EInvoiceStatus EInvoiceStatus, EwayBillStatus EwayBillStatus, EInvoiceDocument? Document);
 public record EInvoiceState(Guid InvoiceId, EInvoiceStatus EInvoiceStatus, string? Irn, string? IrnAckNumber, DateTimeOffset? IrnAckDate, string? SignedQrCode,
     DateTimeOffset? IrnCancelledAt, EwayBillStatus EwayBillStatus, string? EwayBillNumber, DateTimeOffset? EwayBillDate, DateTimeOffset? EwayBillValidUntil);
@@ -18,7 +18,7 @@ public record PortalCancelInput([Required, MaxLength(10)] string ReasonCode, [Re
 public record EwayBillInput(TransportMode Mode, int DistanceKm, [MaxLength(15)] string? TransporterId, [MaxLength(100)] string? TransporterName,
     [MaxLength(20)] string? VehicleNumber, [MaxLength(30)] string? TransportDocumentNumber, DateOnly? TransportDocumentDate);
 public record GstPortalLogView(Guid Id, DateTimeOffset At, GstPortalOperation Operation, GstPortalOutcome Outcome, string Provider, string? Reference,
-    string? ErrorCode, string? Message, int DurationMs, Guid? By);
+    string? ErrorCode, [property: ServerText] string? Message, int DurationMs, Guid? By);
 
 /// <summary>
 /// E-invoice (IRN) and e-way bill for posted sales invoices through the configured <see cref="IGstPortalProvider"/>. Numbers are only

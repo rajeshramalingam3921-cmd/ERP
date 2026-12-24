@@ -20,7 +20,7 @@ const tone = (s: string) => (s === "Healthy" ? "good" : s === "Degraded" || s ==
 export default function SystemHealthPage() {
   const tl = useT();
   const c = useCompany();
-  const { data: h, error, loading, reload } = useApi<Health>(`${c.base}/system/health`);
+  const { data: h, error, loading, reload } = useApi<Health>(`${c.base}/system/health`, { written: true });
   return (
     <>
       <PageHeader title="System health" subtitle="Live checks of this server, its database and backups. Values the server cannot see are shown as unknown."

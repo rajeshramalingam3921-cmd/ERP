@@ -22,6 +22,7 @@
  *   submittedAt: string (ISO-8601)
  * }
  */
+import { say } from "./language";
 
 export type DemoRequestPayload = {
   fullName: string;
@@ -95,7 +96,7 @@ export async function submitDemoRequest(payload: DemoRequestPayload): Promise<De
       body: JSON.stringify({ ...normalized, submittedAt: new Date().toISOString() }),
     });
     if (!res.ok) {
-      let detail = `Request failed (${res.status}).`;
+      let detail = say("Request failed ({status}).", { status: res.status });
       try {
         const body = (await res.json()) as { title?: string; message?: string };
         detail = body.title ?? body.message ?? detail;

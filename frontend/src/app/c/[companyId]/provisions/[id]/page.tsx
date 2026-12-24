@@ -21,7 +21,7 @@ export default function ProvisionRunPage() {
   const router = useRouter();
   const { me } = useAuth();
   const path = `${c.base}/provision-runs/${id}`;
-  const { data: r, error, loading, setData } = useApi<ProvisionRun>(path);
+  const { data: r, error, loading, setData } = useApi<ProvisionRun>(path, { written: true });
   const [reversing, setReversing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();

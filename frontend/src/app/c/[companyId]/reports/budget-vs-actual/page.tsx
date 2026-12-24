@@ -7,7 +7,7 @@ import { useCompany } from "@/lib/company";
 import { money, rupees } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { BudgetVarianceRow, BudgetVsActual } from "@/lib/types";
-import { shortMonth, useYears, YearSelect } from "@/components/budgets";
+import { useYears, YearSelect } from "@/components/budgets";
 import { MonthField } from "@/components/hr";
 import { Alert, Button, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { TrendChart } from "@/components/TrendChart";
@@ -26,7 +26,7 @@ function Report() {
   const year = years.find((y) => y.id === fy);
   useEffect(() => { if (year) setRange({ from: year.startDate.slice(0, 8) + "01", to: year.endDate.slice(0, 8) + "01" }); }, [year]);
   const query = fy && range ? qs({ financialYearId: fy, from: range.from, to: range.to, branchId }) : null;
-  const { data, error, loading } = useApi<BudgetVsActual>(query ? `${c.base}/reports/budget-vs-actual${query}` : null);
+  const { data, error, loading } = useApi<BudgetVsActual>(query ? `${c.base}/reports/budget-vs-actual${query}` : null, { written: true });
 
   const section = (title: string, rows: BudgetVarianceRow[], budget: number, actual: number, income: boolean) => (
     <>
@@ -79,7 +79,7 @@ function Report() {
           <div className="card">
             <div className="card-head"><h2>{tl("Net profit by month: budget and actual")}</h2></div>
             <div className="card-body">
-              <TrendChart data={data.months.map((m) => ({ month: shortMonth(m.month), income: m.incomeBudget - m.expenseBudget, expenses: m.incomeActual - m.expenseActual }))}
+              <TrendChart data={data.months.map((m) => ({ month: m.month, income: m.incomeBudget - m.expenseBudget, expenses: m.incomeActual - m.expenseActual }))}
                 labels={[tl("Budget"), tl("Actual")]} net={null} title={tl("Monthly net profit, budget and actual")} />
             </div>
           </div>

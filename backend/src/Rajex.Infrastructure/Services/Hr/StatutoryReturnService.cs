@@ -15,7 +15,7 @@ public record StatutoryReturnSettingsView(IReadOnlyList<Guid> EpfWageComponentId
     Guid? EpfEmployerComponentId, decimal? PensionWageCeiling, IReadOnlyList<Guid> EsiWageComponentIds, Guid? EsiEmployeeComponentId,
     Guid? EsiEmployerComponentId, bool PfConfigured, bool EsiConfigured);
 
-public record ReturnException(string EmployeeCode, string EmployeeName, string Code, string Message);
+public record ReturnException(string EmployeeCode, string EmployeeName, string Code, [property: ServerText] string Message);
 public record EcrRow(Guid EmployeeId, string EmployeeCode, string Uan, string Name, long GrossWages, long EpfWages, long EpsWages, long EdliWages,
     long EpfContribution, long EpsContribution, long EpfEpsDifference, long NcpDays, long RefundOfAdvances);
 public record EcrReturn(Guid PayrollRunId, DateOnly Month, IReadOnlyList<EcrRow> Rows, IReadOnlyList<ReturnException> Exceptions, long TotalEpfWages,

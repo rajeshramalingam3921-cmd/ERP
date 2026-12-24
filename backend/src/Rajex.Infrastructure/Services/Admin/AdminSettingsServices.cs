@@ -21,7 +21,7 @@ public record LocalizationView(string TimeZone, DateDisplayFormat DateFormat, Nu
 /// How dates, times and numbers are shown to the company's users (12). Display only: amounts, tax, posting dates and the books are not
 /// changed by it. The company's default screen language is kept here too; each user may pick another on their own device.
 /// </summary>
-public class LocalizationService(RajexDbContext db, AuditWriter audit)
+public class LocalizationService(RajexDbContext db, AuditWriter audit, CompanyLanguages companyLanguages)
 {
     /// <summary>Time zones offered. A fixed list, so the setting never depends on the server's time-zone database.</summary>
     public static readonly string[] TimeZones =
@@ -29,8 +29,8 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit)
         "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Colombo", "Asia/Dhaka", "Asia/Kathmandu",
         "Europe/London", "Europe/Berlin", "America/New_York", "America/Chicago", "America/Los_Angeles", "Australia/Sydney", "UTC",
     ];
-    /// <summary>Screen languages the web app has catalogues for (codes). Must match the web app's list.</summary>
-    public static readonly string[] Languages = ["en", "hi", "ta", "te", "kn", "ml", "mr", "gu", "bn", "ar", "es", "fr", "de", "zh"];
+    /// <summary>Languages the web app and the server's own messages have catalogues for (codes).</summary>
+    public static readonly string[] Languages = ServerText.Languages;
 
     public async Task<LocalizationView> GetAsync(Actor actor, CancellationToken ct = default)
     {
@@ -63,6 +63,7 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit)
         {
             throw new ConflictException("localization.concurrent", "Someone else saved these settings at the same time; reload and try again.");
         }
+        companyLanguages.Changed(actor.CompanyId);
         return View(row);
     }
 
@@ -73,7 +74,7 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit)
 
 // ───────────────────────────── Master data quality ─────────────────────────────
 
-public record DataIssue(string Area, Guid Id, string Code, string Name, string Problem, string Rule);
+public record DataIssue(string Area, Guid Id, string Code, string Name, [property: ServerText] string Problem, string Rule);
 public record DataQualityView(DateTimeOffset CheckedAt, int Customers, int Suppliers, int Items, int IssueCount,
     IReadOnlyDictionary<string, int> ByRule, IReadOnlyList<DataIssue> Issues);
 

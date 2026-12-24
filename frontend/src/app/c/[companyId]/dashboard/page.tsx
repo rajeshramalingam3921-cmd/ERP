@@ -75,7 +75,7 @@ export default function DashboardPage() {
   const [from, setFrom] = useState(fy.from);
   const [to, setTo] = useState(fy.to);
   const [branchId, setBranchId] = useState("");
-  const { data, error, loading } = useApi<ExecutiveDashboard>(`${c.base}/reports/executive${qs({ from, to, branchId })}`);
+  const { data, error, loading } = useApi<ExecutiveDashboard>(`${c.base}/reports/executive${qs({ from, to, branchId })}`, { written: true });
   const range = `from=${from}&to=${to}${branchId ? `&branchId=${branchId}` : ""}`;
   const ledger = (id: string) => `${c.path}/reports/ledger?account=${id}&${range}`;
   const f = data?.finance, s = data?.sales, p = data?.purchases, inv = data?.inventory, tax = data?.tax;

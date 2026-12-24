@@ -11,7 +11,7 @@ export default function BankPage() {
   const tl = useT();
   const c = useCompany();
   const { data, error, loading } = useApi<BankAccountSummary[]>(`${c.base}/bank/accounts`);
-  const provider = useApi<BankingProviderStatus>(`${c.base}/bank/provider`);
+  const provider = useApi<BankingProviderStatus>(`${c.base}/bank/provider`, { written: true });
   return (
     <>
       <PageHeader title="Bank reconciliation" subtitle="Import statements from the bank, match them with the bank ledgers and reconcile the balances." />

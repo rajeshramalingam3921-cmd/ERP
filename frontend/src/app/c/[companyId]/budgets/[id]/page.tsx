@@ -5,10 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { dateTime, money, parseAmount } from "@/lib/format";
+import { dateTime, money, monthShort, parseAmount } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { BudgetView } from "@/lib/types";
-import { shortMonth } from "@/components/budgets";
 import { ReasonModal } from "@/components/purchasing";
 import { Alert, Button, Empty, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -112,7 +111,7 @@ export default function BudgetPage() {
         <div className="card-head"><h2>{tl("Monthly amounts")}</h2><span className="muted small">{tl("Income and expenses both as positive expected amounts")}</span></div>
         {rows.length === 0 && !editable ? <Empty title="No amounts." /> : (
           <div className="table-wrap"><table className="budget-grid">
-            <thead><tr><th>{tl("Ledger")}</th>{months.map((m) => <th key={m} className="num">{shortMonth(m)}</th>)}<th className="num">{tl("Year")}</th>{editable && <th>{tl("Spread a yearly amount")}</th>}</tr></thead>
+            <thead><tr><th>{tl("Ledger")}</th>{months.map((m) => <th key={m} className="num">{monthShort(m)}</th>)}<th className="num">{tl("Year")}</th>{editable && <th>{tl("Spread a yearly amount")}</th>}</tr></thead>
             <tbody>
               {sorted.map((ri) => {
                 const r = rows[ri]; const a = acc(r.accountId);
@@ -121,7 +120,7 @@ export default function BudgetPage() {
                     <td>{a?.code} · {a?.name}<div className="muted small">{a && tl(a.type)}</div></td>
                     {r.values.map((v, mi) => (
                       <td key={mi} className="num">{editable
-                        ? <input aria-label={`${a?.code} ${shortMonth(months[mi])}`} value={v} inputMode="decimal" style={{ width: 92, textAlign: "right" }}
+                        ? <input aria-label={`${a?.code} ${monthShort(months[mi])}`} value={v} inputMode="decimal" style={{ width: 92, textAlign: "right" }}
                             onChange={(e) => setCell(ri, mi, e.target.value)} aria-invalid={parseAmount(v) === null} />
                         : v ? money(num(v)) : ""}</td>
                     ))}

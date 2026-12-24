@@ -28,7 +28,7 @@ public record PayrollRunInput(DateOnly Month);
 public record PayslipSummaryView(Guid Id, Guid EmployeeId, string EmployeeCode, string EmployeeName, Guid BranchId, decimal PayableDays, decimal LopDays,
     decimal Gross, decimal Deductions, decimal AdvanceRecovery, decimal Reimbursements, decimal Net, decimal EmployerContributions, bool Paid);
 public record ComponentTotalView(PayslipLineKind Kind, string Code, string Name, decimal Amount);
-public record SkippedEmployeeView(Guid EmployeeId, string Code, string Name, string Reason);
+public record SkippedEmployeeView(Guid EmployeeId, string Code, string Name, [property: ServerText] string Reason);
 public record SalaryPaymentView(Guid Id, DateOnly PaymentDate, Guid PaidFromAccountId, decimal Amount, int Employees, string? Reference,
     SalaryPaymentStatus Status, IReadOnlyList<Guid> JournalIds, string? CancelReason, DateTimeOffset CreatedAt);
 public record PayrollRunView(Guid Id, DateOnly Month, PayrollRunStatus Status, decimal Gross, decimal Deductions, decimal AdvanceRecovery,
@@ -38,7 +38,7 @@ public record PayrollRunView(Guid Id, DateOnly Month, PayrollRunStatus Status, d
     IReadOnlyList<SalaryPaymentView> Payments);
 public record PayrollRunListItem(Guid Id, DateOnly Month, PayrollRunStatus Status, int Employees, decimal Gross, decimal Net, DateTimeOffset CreatedAt);
 
-public record PayslipLineView(PayslipLineKind Kind, string Code, string Name, decimal FullAmount, decimal Amount, string? Basis);
+public record PayslipLineView(PayslipLineKind Kind, string Code, [property: ServerText] string Name, decimal FullAmount, decimal Amount, [property: ServerText] string? Basis);
 /// <summary>Pan, Uan and the masked bank account are filled only for callers with hr.personal.</summary>
 public record PayslipView(Guid Id, Guid PayrollRunId, DateOnly Month, PayrollRunStatus RunStatus, Guid EmployeeId, string EmployeeCode, string EmployeeName,
     string? Designation, string? Department, string BranchName, DateOnly DateOfJoining, string? Pan, string? Uan, string? BankAccount, int DaysInMonth,

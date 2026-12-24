@@ -795,7 +795,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
 - **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
   in **English** until it is translated module by module (since done for all pages of the app, see phases L2 to L4 below). Messages from the server
-  (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
+  (validation and error text) stay in English (since done, see phase L5 below). The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
   language — only words on screen change.
 - **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a
   native-speaker review before relying on them. Acronyms (GST, TDS, BOM, MRP, PO, GRN, CAPA …) are kept in Latin letters on purpose.
@@ -914,7 +914,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   vendor's product. "Open" on a button (open a page) and "Open" as a status are now two texts, because many languages use different words.
   The menu entry "Route & trip sheets" had been translated as production routings in nine languages; it now means trips.
 - **Dates in Arabic**: a date such as "24 Dec 2026" was shown as "Dec 2026 24" on right-to-left pages, in every module. A left-to-right mark
-  in front (`frontend/src/lib/format.ts`) keeps its parts in order. Month names themselves stay in English in every language.
+  in front (`frontend/src/lib/format.ts`) keeps its parts in order. Month names themselves stay in English in every language (since done, see
+  phase L5 below).
 - **Quality**: machine-assisted, as before. Safety wording (permits, hazards, incident severity) also needs a native speaker's check before
   anyone relies on it.
 - **Tests**: E2E `i18n.spec.ts` also opens six of the new pages (projects, shipments, equipment, permits, users, my tasks) in Tamil, checks
@@ -948,7 +949,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   what stands above them. The rules apply to the screen only; printed documents do not change.
 - **What stays in English**: error messages from the server, files the server makes (PDF, Excel), the slogan, sample values in empty
   fields, the browser tab title, and the mobile app. The planned entry in the menu now reads
-  "Translation of server messages". The demo request itself goes to the sales team with its choices in English.
+  "Translation of server messages" (since done, see phase L5 below). The demo request itself goes to the sales team with its choices in English.
 - **Removed at the owner's request**: the strip "Trusted by Manufacturers" with five company names. They came with the page design and the
   page should not name companies as customers without their consent. With its two texts gone there are 7,713 texts per language.
   Full E2E run on the production build after the removal: 86 passed, 1 skipped (password reset by e-mail needs an SMTP server), 0 failed.
@@ -964,6 +965,54 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   (no backend file changed). The home page header measured in 14 languages at 32 widths, signed in and signed out (896 measurements), and
   the nine module tabs in 14 languages at five widths (630): nothing wider than the screen. Box spacing measured on all 258 routes of the
   app (342 page views, once at 1360 px and once at 390 px): no text on a border and no boxes without a gap.
+
+### Screen languages, phase L5: messages from the server, notifications, e-mails and month names (built 2026-12-24)
+- **What is translated now**, in the 13 languages: what the server answers when it refuses something (missing or wrong values, permissions,
+  business rules, locked periods); the lines it writes on pages (steps of the year-end closing, reasons in data quality, approvals, the
+  answers of the assistant …); notifications; the e-mails for notifications, payslips and password reset; month names in dates and under
+  charts; the title of the browser tab; and some small words that were still English. 2,697 texts per language on the server (2,230
+  sentences, 47 notification and e-mail texts, 53 templates, 367 words) and 7,721 in the web app.
+- **Which language**: pages and messages are in the reader's language (own choice → company default → English), older notifications too.
+  Notification and payslip e-mails go out in the company's default language (17.9 Localization), because the user who causes the e-mail is
+  not the one who reads it. A password-reset e-mail is in the language of the page it was asked from.
+- **English stays the source.** Code, logs, audit log and database keep the English sentence; it is translated when it is shown to someone.
+  A sentence without a translation is shown in English. No database change, no migration; rollback is the previous version of the app.
+- **How it works**: the web app sends the language of the screen in `Accept-Language` (`*`: the user has not chosen, the company decides).
+  `ServerText` (`backend/src/Rajex.Infrastructure/Localization`) recognises the English sentence, takes the numbers, codes and names out of
+  it and puts them unchanged into the translation from `Messages/<code>.json`. `[ServerText]` marks the fields of an answer that hold such
+  a sentence. **Callers that send no `Accept-Language` (mobile app, integrations) get English, as before**; the `code` of an error is the
+  same in every language, so programs should read `code` and not `title`.
+- **Adding a message**: write the English sentence in the code and its 13 translations in the catalogues. `ServerTextTests` reads the
+  source code and fails when a sentence is missing in the catalogues or a translation has lost one of its values; it names the place in
+  the code and what to do. A language nobody can translate at that moment may hold the English text. An entry the code no longer needs does
+  no harm.
+- **Dates**: "24 Dec 2026" shows the month in the reader's language, in German as "24. Dez. 2026" and in Chinese as "2026年12月24日". Other
+  date formats (with "/" or "-") are not affected. A date is no longer broken over two lines in a narrow table. Under a chart with
+  twelve months only every second name is shown when all of them would overlap.
+- **What stays in English**: files the server makes (PDF, Excel, CSV) and papers printed for a customer or supplier, with their dates;
+  texts stored with a document (narrations, "Drafted by the assistant …") and whatever people typed themselves, notification wording
+  changed under 17.8 included; the technical part of about 200 checks inside the database (`ledger_integrity: …`); errors reported by the
+  mail server; amounts in words on invoices; and the mobile app.
+- **Wrong words corrected**: words with two meanings in English had been translated with the wrong one in some or all languages, for example
+  "Open documents" (a list, not a command), "On" (switched on, not a date), "Due" (a deadline, not an amount to pay), "Record", "Count",
+  "Match" and "Dispatch" as headings, "Withdraw" (a request, not money) and "Lead time".
+- **Unreadable values**: a request with a value that cannot be read is answered with the field, "equipmentId: the value is missing or not in the
+  right format." (in English too), instead of the framework's sentence with the name of a .NET class.
+- **Fixed along the way**: "New maintenance work order", "Assign shift" and "Record training" showed the first equipment, employee, shift or
+  course as chosen but sent an empty value when the form was opened before the list had arrived. They now send what they show, and the
+  button waits for the list.
+- **Quality**: machine-assisted, as before. Messages about tax, payroll and safety also need a native speaker's check before anyone relies on
+  their exact wording.
+- **Tests**: `ServerTextTests` (every language has every text with the same values; every refusal, explanation, notification, template and word
+  in the source code is known; recognition of a sentence with its values; every marked field of an answer is translated); `ServerLanguageTests`
+  (refusals, the company's default language, unreadable and empty requests, what people typed is not translated, notifications are kept in
+  English and shown and mailed translated, password-reset e-mail); E2E `i18n.spec.ts` (same placeholders in every catalogue, title of the
+  browser tab, refused sign-in, "code already exists", a year-end line from Tamil to Hindi and back, Tamil and Arabic dates) and
+  `enterprise-p4.spec.ts` (the maintenance form with a slow list).
+- **Verified locally on 2026-12-24** (production build, fresh databases): backend 509 tests passed; Playwright 86 passed, 1 skipped
+  (password reset by e-mail, needs a mail server); the maintenance and workforce specs nine times in a row without a failure;
+  `dotnet build -warnaserror`, `tsc` and `eslint` without errors. 342 pages of a company with data (208 lists and forms, 134 details) were
+  opened in Tamil without an error; what was still English there is company data, codes and the texts listed above.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

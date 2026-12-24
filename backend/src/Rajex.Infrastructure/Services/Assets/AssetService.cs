@@ -340,7 +340,7 @@ public class AssetService(RajexDbContext db, JournalService journals, AuditWrite
         if (!Enum.IsDefined(input.Type)) throw new BusinessRuleException("asset_tx.type", "Unknown transaction type.");
         var cat = await db.AssetCategories.AsNoTracking().FirstAsync(c => c.Id == a.CategoryId, ct);
         if (input.Type != AssetTransactionType.Capitalisation && a.Status != AssetStatus.Capitalised)
-            throw new BusinessRuleException("asset_tx.state", $"The asset is {a.Status}; only capitalised assets can be {input.Type.ToString().ToLowerInvariant()}d.");
+            throw new BusinessRuleException("asset_tx.state", $"The asset is {a.Status}; this transaction needs a capitalised asset: {input.Type}.");
         if (input.Type != AssetTransactionType.Capitalisation && input.Type != AssetTransactionType.Revision && input.Date < a.CapitalisationDate)
             throw new BusinessRuleException("asset_tx.date", "The date is before the asset was put to use.");
         switch (input.Type)

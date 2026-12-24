@@ -24,7 +24,7 @@ export default function SalesInvoiceDetail() {
   const c = useCompany();
   const router = useRouter();
   const { me } = useAuth();
-  const { data: inv, error, loading, setData, reload } = useApi<SalesInvoice>(`${c.base}/sales-invoices/${id}`);
+  const { data: inv, error, loading, setData, reload } = useApi<SalesInvoice>(`${c.base}/sales-invoices/${id}`, { written: true });
   const { data: customer } = useApi<Customer>(inv && c.has("customers.view") ? `${c.base}/customers/${inv.customerId}` : null);
   const { data: notes } = useApi<Paged<CustomerNote>>(`${c.base}/customer-notes${qs({ invoiceId: id, pageSize: 100 })}`);
   const [editing, setEditing] = useState(false);

@@ -67,7 +67,7 @@ export function OrderShopFloor({ orderId, bomId, status }: { orderId: string; bo
   const c = useCompany();
   const base = `${c.base}/manufacturing`;
   const conf = useApi<Confirmation[]>(`${base}/orders/${orderId}/confirmations`);
-  const variance = useApi<VarianceReport>(`${base}/orders/${orderId}/variance`);
+  const variance = useApi<VarianceReport>(`${base}/orders/${orderId}/variance`, { written: true });
   const routing = useApi<Routing>(`${base}/boms/${bomId}/routing`);
   const wcs = useApi<WorkCentre[]>(`${base}/work-centres`);
   const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);

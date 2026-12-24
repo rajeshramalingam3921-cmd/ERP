@@ -1,3 +1,5 @@
+import { shownLanguage } from "./language";
+
 /** Company display settings (Administration → Localization). Display only: the API stores and posts the same values whatever is chosen. */
 export type DateDisplayFormat = "DayMonthNameYear" | "DayMonthYearSlash" | "MonthDayYearSlash" | "IsoDate";
 export type NumberGrouping = "Indian" | "International";
@@ -23,8 +25,37 @@ export function setDisplaySettings(s: DisplaySettings | null | undefined) {
 }
 export const displaySettings = () => display;
 
-/** In a right-to-left page "24 Dec 2026" would read "Dec 2026 24"; a left-to-right mark in front keeps the parts in order. */
-const ltr = (s: string) => (typeof document !== "undefined" && document.documentElement.dir === "rtl" ? `\u200e${s}` : s);
+/**
+ * In a right-to-left page "24 Dec 2026" would read "Dec 2026 24"; a left-to-right mark in front keeps the parts in order.
+ * A date with an Arabic month reads in the page's own direction.
+ */
+const ltr = (s: string) => (typeof document !== "undefined" && document.documentElement.dir === "rtl" && !/\p{Script=Arabic}/u.test(s) ? `\u200e${s}` : s);
+
+/** The browser's names for the reader's language, with the digits 0–9 used everywhere in the app. */
+const dateLocale = () => (shownLanguage() === "en" ? "en-IN" : `${shownLanguage()}-u-nu-latn`);
+
+/** Names of the twelve months as they stand in a date of a language: "24 டிச. 2026", "24 dic 2026". */
+const monthNames = new Map<string, string[]>();
+function monthName(month: string, style: "short" | "long"): string {
+  const locale = dateLocale(), key = `${locale} ${style}`;
+  let names = monthNames.get(key);
+  if (!names) {
+    const f = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: style, year: "numeric" });
+    names = Array.from({ length: 12 }, (_, i) => f.formatToParts(Date.UTC(2026, i, 1)).find((x) => x.type === "month")?.value ?? "");
+    monthNames.set(key, names);
+  }
+  return names[Number(month) - 1];
+}
+/**
+ * A date with the month in words. The order of the parts is set here, not by the browser, so that a date looks like the ones in the
+ * texts the server writes: "24 டிச. 2026", "24. Dez. 2026", "2026年12月24日". Its parts stay on one line in a narrow table; English keeps
+ * plain spaces, because Excel reads "24 Dec 2026" as a date when a table is copied.
+ */
+function inWords(day: string, month: string, year: string, style: "short" | "long" = "short"): string {
+  const code = shownLanguage();
+  const parts = code === "zh" ? [year, "年", month, "月", day, day && "日"] : [day && code === "de" ? `${day}.` : day, monthName(month, style), year];
+  return parts.filter(Boolean).join(code === "en" ? " " : code === "zh" ? "\u2060" : "\u00a0");
+}
 
 /** Day, month and year in the chosen order. `zone` is UTC for plain dates (they are calendar days, not instants). */
 function formatDay(d: Date, zone: string): string {
@@ -34,7 +65,7 @@ function formatDay(d: Date, zone: string): string {
     case "DayMonthYearSlash": return `${p("day")}/${p("month")}/${p("year")}`;
     case "MonthDayYearSlash": return `${p("month")}/${p("day")}/${p("year")}`;
     case "IsoDate": return `${p("year")}-${p("month")}-${p("day")}`;
-    default: return d.toLocaleDateString("en-IN", { timeZone: zone, day: "2-digit", month: "short", year: "numeric" });
+    default: return inWords(p("day"), p("month"), p("year"));
   }
 }
 
@@ -52,11 +83,21 @@ export const date = (iso: string | null | undefined) => {
 export const dateTime = (iso: string | null | undefined) => {
   if (!iso) return "";
   const d = new Date(iso);
-  const time = d.toLocaleTimeString("en-IN", { timeZone: display.timeZone, hour: "2-digit", minute: "2-digit" });
-  return ltr(display.dateFormat === "DayMonthNameYear"
-    ? d.toLocaleString("en-IN", { timeZone: display.timeZone, dateStyle: "medium", timeStyle: "short" })
-    : `${formatDay(d, display.timeZone)}, ${time}`);
+  if (shownLanguage() === "en" && display.dateFormat === "DayMonthNameYear")
+    return ltr(d.toLocaleString("en-IN", { timeZone: display.timeZone, dateStyle: "medium", timeStyle: "short" }));
+  const time = d.toLocaleTimeString(dateLocale(), { timeZone: display.timeZone, hour: "2-digit", minute: "2-digit" });
+  return ltr([formatDay(d, display.timeZone), time].join({ zh: " ", ar: "، " }[shownLanguage()] ?? ", "));
 };
+/** The month of a yyyy-mm… value: "December 2026". */
+export const monthLabel = (iso: string) => inWords("", iso.slice(5, 7), iso.slice(0, 4), "long");
+/** The same where there is little room: "Dec 26". The API names the months of its charts in this way, in English. */
+export const monthShort = (month: string) => {
+  const named = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month.slice(0, 3)) / 3;
+  if (named >= 0 && shownLanguage() === "en") return month;
+  return named >= 0 ? inWords("", String(named + 1).padStart(2, "0"), month.slice(4)) : inWords("", month.slice(5, 7), month.slice(2, 4));
+};
+/** A day of a week that is already known: "Thu, 24 Dec". */
+export const weekDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export const todayIso = () => {
   const d = new Date();
@@ -127,6 +168,7 @@ export const JOURNAL_SOURCE_LABEL: Record<string, string> = {
   CustomerRefund: "Customer refund", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer", ProductionIssue: "Production issue", ProductionReceipt: "Production receipt",
   JobWorkDispatch: "Job work dispatch", JobWorkReceipt: "Job work receipt", PayrollRun: "Payroll run", SalaryPayment: "Salary payment", EmployeeAdvance: "Employee advance",
   ProvisionRun: "Provision run", FinalSettlement: "Final settlement", FinalSettlementPayment: "Final settlement payment",
+  ForexGainLoss: "Forex gain / loss",
 };
 export const ADJUSTMENT_KIND_LABEL: Record<string, string> = { Opening: "Opening stock", Receipt: "Stock receipt", Issue: "Stock issue", Count: "Physical count" };
 

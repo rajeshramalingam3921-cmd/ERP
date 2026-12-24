@@ -11,7 +11,7 @@ using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure.Services;
 
-public record ImportRowError(int RowNumber, string Code, string Message);
+public record ImportRowError(int RowNumber, string Code, [property: ServerText] string Message);
 public record BulkImportResult(string Entity, bool DryRun, int TotalRows, int ValidRows, int ImportedCount, int SkippedDuplicates, IReadOnlyList<ImportRowError> Errors);
 
 /// <summary>

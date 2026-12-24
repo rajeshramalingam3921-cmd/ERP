@@ -3,7 +3,7 @@ using Rajex.Domain.Hr;
 
 namespace Rajex.Infrastructure.Services.Hr;
 
-public record PayLine(Guid ComponentId, string Code, string Name, PayComponentKind Kind, PayCalculation Calculation, decimal FullAmount, decimal Amount, string? Basis);
+public record PayLine(Guid ComponentId, string Code, string Name, PayComponentKind Kind, PayCalculation Calculation, decimal FullAmount, decimal Amount, [property: ServerText] string? Basis);
 
 public record PayResult(IReadOnlyList<PayLine> Lines, decimal FullGross, decimal Gross, decimal Deductions, decimal Net, decimal EmployerContributions)
 {

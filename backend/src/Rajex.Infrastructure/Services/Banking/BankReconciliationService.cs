@@ -15,7 +15,7 @@ public record StatementImportInput(Guid BankAccountId, string? FileName, string 
 public record StatementPreviewInput(Guid BankAccountId, string Csv, StatementMapping? Mapping, decimal? OpeningBalance, decimal? ClosingBalance);
 public record StatementPreview(List<string[]> Sample, int TotalRows, List<ParsedStatementLine> Lines, int LineCount, DateOnly? From, DateOnly? To,
     decimal? OpeningBalance, decimal? ClosingBalance, decimal Deposits, decimal Withdrawals, decimal? PreviousClosing, DateOnly? PreviousTo,
-    List<string> Errors, int SkippedRows, bool Reversed, string[] DateFormats);
+    [property: ServerText] List<string> Errors, int SkippedRows, bool Reversed, string[] DateFormats);
 public record StatementSummary(Guid Id, Guid BankAccountId, DateOnly FromDate, DateOnly ToDate, decimal OpeningBalance, decimal ClosingBalance, string? FileName,
     int Lines, int MatchedLines, DateTimeOffset CreatedAt, string? CreatedByName, bool CanDelete);
 public record StatementLineView(Guid Id, Guid StatementId, int LineNo, DateOnly Date, string Description, string? Reference, decimal Amount, decimal? Balance, Guid? MatchId);
@@ -23,15 +23,15 @@ public record BookLineView(Guid JournalLineId, Guid JournalId, string? Number, D
     string BranchCode, string SourceType, decimal Amount, Guid? MatchId);
 public record MatchView(Guid Id, decimal Amount, bool Suggested, DateTimeOffset CreatedAt, string? CreatedByName, List<StatementLineView> StatementLines, List<BookLineView> BookLines);
 public record ReconciliationWorkspace(Guid BankAccountId, DateOnly From, DateOnly To, List<StatementLineView> StatementLines, List<BookLineView> BookLines, List<MatchView> Matches);
-public record MatchSuggestion(Guid StatementLineId, Guid JournalLineId, int Score, string Reason);
+public record MatchSuggestion(Guid StatementLineId, Guid JournalLineId, int Score, [property: ServerText] string Reason);
 public record MatchInput(Guid BankAccountId, List<Guid>? StatementLineIds, List<Guid>? JournalLineIds, bool Suggested = false);
 public record SuggestionPair(Guid StatementLineId, Guid JournalLineId);
 public record AcceptSuggestionsInput(Guid BankAccountId, List<SuggestionPair> Pairs);
 public record ReconItem(DateOnly Date, string Description, string? Reference, decimal Amount, Guid? JournalId, Guid? StatementLineId);
 public record BankReconciliationStatement(Guid BankAccountId, string Code, string Name, DateOnly AsOf, DateOnly? ReconciliationStart, DateOnly? StatementsTo,
     decimal BookBalance, List<ReconItem> DepositsNotCredited, List<ReconItem> PaymentsNotPresented, List<ReconItem> BankCreditsNotInBooks,
-    List<ReconItem> BankDebitsNotInBooks, decimal OpeningDifference, decimal CalculatedBankBalance, decimal? StatementBalance, decimal? Difference, string Basis);
-public record BankingProviderStatus(string Name, bool IsConfigured, string Message);
+    List<ReconItem> BankDebitsNotInBooks, decimal OpeningDifference, decimal CalculatedBankBalance, decimal? StatementBalance, decimal? Difference, [property: ServerText] string Basis);
+public record BankingProviderStatus(string Name, bool IsConfigured, [property: ServerText] string Message);
 public record FetchStatementInput(Guid BankAccountId, DateOnly From, DateOnly To);
 
 /// <summary>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, parseDecimal, todayIso } from "@/lib/format";
+import { date, parseDecimal, todayIso, weekDay } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Employee } from "@/lib/hrTypes";
 import type { Paged } from "@/lib/types";
@@ -85,7 +85,7 @@ export default function TimesheetsPage() {
               return (
                 <tr key={i}>
                   <td><select aria-label={tl("Day {n}", { n: i + 1 })} value={l.workDate} onChange={(e) => setLine(i, { workDate: e.target.value })}>
-                    {days.map((d) => <option key={d} value={d}>{new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</option>)}</select></td>
+                    {days.map((d) => <option key={d} value={d}>{weekDay(d)}</option>)}</select></td>
                   <td><select aria-label={tl("Project {n}", { n: i + 1 })} value={l.projectId} onChange={(e) => setLine(i, { projectId: e.target.value, wbsElementId: "" })}>
                     <option value="">{tl("General (no project)")}</option>{(projects.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></td>
                   <td><select aria-label={tl("WBS {n}", { n: i + 1 })} value={l.wbsElementId} disabled={!p} onChange={(e) => setLine(i, { wbsElementId: e.target.value })}>

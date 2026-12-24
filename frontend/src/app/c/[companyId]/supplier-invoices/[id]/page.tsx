@@ -18,7 +18,7 @@ export default function SupplierInvoiceDetail() {
   const c = useCompany();
   const router = useRouter();
   const { me } = useAuth();
-  const { data: inv, error, loading, setData } = useApi<SupplierInvoice>(`${c.base}/supplier-invoices/${id}`);
+  const { data: inv, error, loading, setData } = useApi<SupplierInvoice>(`${c.base}/supplier-invoices/${id}`, { written: true });
   const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();

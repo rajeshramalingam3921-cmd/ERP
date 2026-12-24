@@ -24,7 +24,7 @@ public record BudgetVarianceRow(Guid AccountId, string Code, string Name, Accoun
     decimal? VariancePercent, bool Favourable);
 public record BudgetMonth(DateOnly Month, decimal IncomeBudget, decimal IncomeActual, decimal ExpenseBudget, decimal ExpenseActual);
 public record BudgetVsActual(Guid FinancialYearId, string FinancialYear, DateOnly From, DateOnly To, Guid? BranchId, IReadOnlyList<BudgetRef> Budgets,
-    string Basis, IReadOnlyList<BudgetVarianceRow> Rows, IReadOnlyList<BudgetMonth> Months,
+    [property: ServerText] string Basis, IReadOnlyList<BudgetVarianceRow> Rows, IReadOnlyList<BudgetMonth> Months,
     decimal IncomeBudget, decimal IncomeActual, decimal ExpenseBudget, decimal ExpenseActual, decimal NetBudget, decimal NetActual);
 
 /// <summary>

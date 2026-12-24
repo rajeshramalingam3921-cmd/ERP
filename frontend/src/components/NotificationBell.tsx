@@ -1,6 +1,6 @@
 "use client";
 import Link from "@/components/Link";
-import { useT } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
@@ -15,7 +15,7 @@ export const NOTIFICATIONS_CHANGED = "rajex:notifications-changed";
 /** Top-bar bell: unread count (polled every minute and on navigation) and the five latest unread notifications. */
 export function NotificationBell() {
   const c = useCompany();
-  const t = useT();
+  const { t, reader } = useI18n();
   const pathname = usePathname();
   const [data, setData] = useState<NotificationSummary | null>(null);
   const [open, setOpen] = useState(false);
@@ -28,7 +28,7 @@ export function NotificationBell() {
     const t = window.setInterval(load, POLL_MS);
     window.addEventListener(NOTIFICATIONS_CHANGED, load);
     return () => { live = false; window.clearInterval(t); window.removeEventListener(NOTIFICATIONS_CHANGED, load); };
-  }, [c.base, pathname]);
+  }, [c.base, pathname, reader]);
 
   useEffect(() => {
     if (!open) return;

@@ -4,12 +4,11 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, parseAmount, todayIso } from "@/lib/format";
+import { date, dateTime, money, monthLabel, parseAmount, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import {
-  EXIT_REASONS, monthLabel, type Employee, type EmployeePayslipItem, type EmploymentEvent, type LeaveBalance, type LeaveType, type PayComponent,
-  type SalaryPreview, type SalaryRevision,
-} from "@/lib/hrTypes";
+  EXIT_REASONS, type Employee, type EmployeePayslipItem, type EmploymentEvent, type LeaveBalance, type LeaveType, type PayComponent,
+  type SalaryPreview, type SalaryRevision } from "@/lib/hrTypes";
 import type { Paged } from "@/lib/types";
 import { EmployeeFields, employeeBody, type EmployeeForm } from "@/components/EmployeeForm";
 import { CALC_LABEL, EXIT_REASON_LABEL, KIND_LABEL, MonthField, thisMonthStart } from "@/components/hr";
@@ -270,7 +269,7 @@ function SalaryTab({ e }: { e: Employee }) {
   const { data, error, reload } = useApi<SalaryRevision[]>(`${c.base}/employees/${e.id}/salary`);
   const { data: components } = useApi<PayComponent[]>(`${c.base}/pay-components`);
   const [month, setMonth] = useState(thisMonthStart());
-  const { data: preview, error: previewError } = useApi<SalaryPreview>(data && data.length ? `${c.base}/employees/${e.id}/salary/preview${qs({ month })}` : null);
+  const { data: preview, error: previewError } = useApi<SalaryPreview>(data && data.length ? `${c.base}/employees/${e.id}/salary/preview${qs({ month })}` : null, { written: true });
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();

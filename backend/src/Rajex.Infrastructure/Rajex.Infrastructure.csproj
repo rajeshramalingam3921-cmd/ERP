@@ -24,5 +24,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Documents/Fonts/*.ttf" LogicalName="Rajex.Fonts.%(Filename)%(Extension)" />
+    <Using Include="Rajex.Infrastructure.Localization" />
+    <InternalsVisibleTo Include="Rajex.Tests" />
+    <EmbeddedResource Include="Localization/Messages/*.json" LogicalName="Rajex.Messages.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>

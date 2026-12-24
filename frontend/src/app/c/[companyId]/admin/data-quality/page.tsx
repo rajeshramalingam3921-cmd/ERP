@@ -19,7 +19,7 @@ const LINK: Record<string, string> = { Customer: "customers", Supplier: "supplie
 export default function DataQualityPage() {
   const tl = useT();
   const c = useCompany();
-  const { data, error, loading, reload } = useApi<Report>(`${c.base}/admin/data-quality`);
+  const { data, error, loading, reload } = useApi<Report>(`${c.base}/admin/data-quality`, { written: true });
   const [rule, setRule] = useState("");
   const ruleLabel = (r: string) => ruleParts(r).map((x) => tl(x)).join(": ");
   const rows = useMemo(() => (data?.issues ?? []).filter((i) => !rule || i.rule === rule), [data, rule]);

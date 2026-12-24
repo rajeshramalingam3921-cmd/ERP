@@ -212,7 +212,8 @@ function DocumentsView() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data: detail, error: detailError, loading: detailLoading, reload: reloadDetail } = useApi<ControlledDocumentDetail>(
-    selectedId ? `${c.base}/documents/${selectedId}` : null
+    selectedId ? `${c.base}/documents/${selectedId}` : null,
+    { written: true }
   );
   const [detailTab, setDetailTab] = useState<DetailTab>("versions");
 

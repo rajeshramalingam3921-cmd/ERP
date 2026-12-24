@@ -13,8 +13,8 @@ namespace Rajex.Infrastructure.Services.Hr;
 public record SettlementOtherLineInput(SettlementLineKind Kind, [Required, MaxLength(200)] string Description, decimal Amount, Guid AccountId);
 public record SettlementInput(Guid EmployeeId, DateOnly SettlementDate, decimal SalaryDays, decimal? GratuityOverride, decimal? LeaveEncashmentOverride,
     [MaxLength(500)] string? OverrideNote, [MaxLength(500)] string? Notes, IReadOnlyList<SettlementOtherLineInput>? OtherLines);
-public record SettlementLineView(int LineNo, SettlementLineKind Kind, string Description, decimal Amount, Guid AccountId, Guid? ProvisionAccountId,
-    decimal ProvisionUsed, string? Basis);
+public record SettlementLineView(int LineNo, SettlementLineKind Kind, [property: ServerText] string Description, decimal Amount, Guid AccountId, Guid? ProvisionAccountId,
+    decimal ProvisionUsed, [property: ServerText] string? Basis);
 public record SettlementView(Guid Id, Guid EmployeeId, string EmployeeCode, string EmployeeName, Guid BranchId, string BranchName, DateOnly DateOfJoining,
     DateOnly ExitDate, string? ExitReason, DateOnly SettlementDate, decimal SalaryDays, decimal ServiceYears, decimal LeaveDays, decimal? GratuityOverride,
     decimal? LeaveEncashmentOverride, string? OverrideNote, IReadOnlyList<SettlementLineView> Lines, decimal TotalEarnings, decimal TotalDeductions, decimal Net,
@@ -24,7 +24,7 @@ public record SettlementView(Guid Id, Guid EmployeeId, string EmployeeCode, stri
 public record SettlementListItem(Guid Id, Guid EmployeeId, string EmployeeCode, string EmployeeName, DateOnly ExitDate, DateOnly SettlementDate, decimal Net,
     SettlementStatus Status, DateTimeOffset CreatedAt);
 public record SettlementSuggestion(Guid EmployeeId, DateOnly ExitDate, decimal EmployedDaysInExitMonth, bool PayrollCoversExitMonth, decimal SuggestedSalaryDays,
-    bool HasGratuityRule, bool HasLeaveRule, string Note);
+    bool HasGratuityRule, bool HasLeaveRule, [property: ServerText] string Note);
 public record SettlementPaymentInput(DateOnly PaymentDate, Guid PaidFromAccountId, [MaxLength(100)] string? Reference);
 public record SettlementReasonInput([Required, MaxLength(500)] string Reason);
 

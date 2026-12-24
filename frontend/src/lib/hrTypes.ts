@@ -149,13 +149,17 @@ export type TaxDepreciation = {
     base: number; depreciation: number; closing: number; note: string | null }[];
 };
 
-export const monthLabel = (iso: string) => new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 /** First day of the month of an ISO date or a yyyy-mm value. */
 export const monthStart = (s: string) => `${s.slice(0, 7)}-01`;
 
 // ---- provisions, full-and-final settlements, payroll distribution (Phase 9)
 export type ProvisionKind = "Gratuity" | "LeaveEncashment";
 export const PROVISION_KIND_LABEL: Record<ProvisionKind, string> = { Gratuity: "Gratuity", LeaveEncashment: "Leave encashment" };
+export type CandidateStage = "Applied" | "Screening" | "Interview" | "Offer" | "Hired" | "Rejected" | "Withdrawn";
+/** "Applied" alone would be translated as an applied amendment or an allocated receipt. */
+export const CANDIDATE_STAGE_LABEL: Record<CandidateStage, string> = {
+  Applied: "Application received", Screening: "Screening", Interview: "Interview", Offer: "Offer", Hired: "Hired", Rejected: "Rejected", Withdrawn: "Withdrawn",
+};
 export type ServiceYearsBasis = "Exact" | "Completed" | "RoundUpFromMonths";
 export const YEARS_BASIS_LABEL: Record<ServiceYearsBasis, string> = {
   Exact: "Exact (years and months as a fraction)", Completed: "Completed years only", RoundUpFromMonths: "Completed years, rounded up from N months",

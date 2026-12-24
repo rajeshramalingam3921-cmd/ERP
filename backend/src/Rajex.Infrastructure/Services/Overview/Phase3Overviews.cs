@@ -7,7 +7,7 @@ using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Infrastructure.Services.Overview;
 
-public record NamedCount(string Name, int Count);
+public record NamedCount([property: ServerText] string Name, int Count);
 public record HrToday(DateOnly Date, int Present, int OnLeave, int Absent, int NotMarked);
 public record HrJoinerRow(Guid Id, string Code, string Name, string? Department, DateOnly Date, string Kind);
 public record HrOverview(OverviewPeriod Period, IReadOnlyList<Kpi> Kpis, HrToday Today, IReadOnlyList<NamedCount> Departments,

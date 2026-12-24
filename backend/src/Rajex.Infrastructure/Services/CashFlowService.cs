@@ -31,6 +31,7 @@ public class CashFlowService(RajexDbContext db)
         ["SupplierPayment"] = "Payments to suppliers",
         ["SalaryPayment"] = "Salary payments",
         ["EmployeeAdvance"] = "Salary advances",
+        ["FinalSettlementPayment"] = "Final settlement payments",
         ["TdsChallan"] = "TDS deposited",
         ["AssetTransaction"] = "Fixed asset purchases and sales",
         ["SalesInvoice"] = "Cash sales",

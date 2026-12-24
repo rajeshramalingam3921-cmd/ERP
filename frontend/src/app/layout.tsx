@@ -3,8 +3,8 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { I18nProvider } from "@/lib/i18n";
 
+// The title is in I18nProvider, so that it follows the reader's language.
 export const metadata: Metadata = {
-  title: "VORNLO | Manufacturing ERP & AI",
   description: "VORNLO Manufacturing Technologies — AI-powered manufacturing ERP for production, inventory, quality, supply chain and finance.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#06172a" };

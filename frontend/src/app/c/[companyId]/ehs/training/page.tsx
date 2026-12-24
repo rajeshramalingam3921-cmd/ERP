@@ -34,7 +34,7 @@ export default function SafetyTrainingPage() {
           <div className="card"><div className="card-head"><h2>{tl("Gaps ({count})", { count: data.gaps.length })}</h2></div>
             {data.gaps.length === 0 ? <p className="muted card-body">{tl("Everyone is trained.")}</p> : (
               <div className="table-wrap"><table data-testid="safety-gaps">
-                <thead><tr><th>{tl("Employee")}</th><th>{tl("Course")}</th><th>{tl("State")}</th><th>{tl("Expires")}</th></tr></thead>
+                <thead><tr><th>{tl("Employee")}</th><th>{tl("Course")}</th><th>{tl("Status")}</th><th>{tl("Expires")}</th></tr></thead>
                 <tbody>{data.gaps.map((g) => (
                   <tr key={`${g.employeeId}-${g.courseId}`}><td>{g.employeeCode} · {g.employeeName}</td><td className="mono">{g.courseCode}</td>
                     <td><Badge tone={STATE[g.state].tone}>{STATE[g.state].label}</Badge></td><td>{date(g.expiresOn)}</td></tr>))}</tbody>

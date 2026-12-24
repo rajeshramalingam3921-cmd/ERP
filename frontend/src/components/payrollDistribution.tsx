@@ -14,7 +14,7 @@ export function BankTransferPanel({ runId, month }: { runId: string; month: stri
   const c = useCompany();
   const [unpaidOnly, setUnpaidOnly] = useState(true);
   const path = `${c.base}/payroll-runs/${runId}/bank-transfer?unpaidOnly=${unpaidOnly}`;
-  const { data, error } = useApi<BankTransfer>(path);
+  const { data, error } = useApi<BankTransfer>(path, { written: true });
   const act = useAction();
   return (
     <div className="card" style={{ marginTop: 16 }} data-testid="bank-transfer">

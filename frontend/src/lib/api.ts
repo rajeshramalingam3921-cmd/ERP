@@ -1,5 +1,7 @@
 // API client. The access token lives only in memory (never localStorage); the refresh token is an
 // httpOnly cookie the browser sends to /api/v1/auth only. On a 401 the client refreshes once and retries.
+// Every request says which language the screen is in; the server writes its errors and explanations in it.
+import { requestLanguage, say } from "./language";
 
 export type Problem = { title?: string; status?: number; code?: string; errors?: Record<string, string[]>; correlationId?: string };
 
@@ -9,13 +11,16 @@ export class ApiError extends Error {
   }
   static describe(p: Problem, status: number): string {
     if (p.errors) {
-      const first = Object.entries(p.errors).flatMap(([k, v]) => v.map((m) => (k && !m.includes(k) ? `${k}: ${m}` : m)));
+      const first = Object.entries(p.errors).flatMap(([path, v]) => {
+        const k = path.replace(/^\$\.?/, ""); // "$.lines[0].itemId" is the place in the request
+        return v.map((m) => (k && !m.includes(k) ? `${k}: ${m}` : m));
+      });
       if (first.length) return first.slice(0, 3).join(" ");
     }
-    if (status === 429) return "Too many requests. Please wait a moment and try again.";
-    const text = p.title ?? `Request failed (${status}).`;
+    if (status === 429) return say("Too many requests. Please wait a moment and try again.");
+    const text = p.title ?? say("Request failed ({status}).", { status });
     // Server faults carry the correlation id so a support report can be matched to the log line.
-    return status >= 500 && p.correlationId ? `${text} Reference: ${p.correlationId}.` : text;
+    return status >= 500 && p.correlationId ? say("{text} Reference: {id}.", { text, id: p.correlationId }) : text;
   }
 }
 
@@ -41,7 +46,7 @@ export async function refreshSession(): Promise<boolean> {
 type Opts = { method?: string; body?: unknown; headers?: Record<string, string>; raw?: boolean };
 
 export async function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
-  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  const headers: Record<string, string> = { "accept-language": requestLanguage(), ...(opts.headers ?? {}) };
   // FormData (file uploads) is sent as-is so the browser sets the multipart boundary; everything else is JSON.
   const form = typeof FormData !== "undefined" && opts.body instanceof FormData;
   if (opts.body !== undefined && !form) headers["content-type"] = "application/json";

@@ -21,7 +21,7 @@ function Book() {
   const books = c.accounts.filter((a) => !a.isGroup && (a.subtype === "Cash" || a.subtype === "Bank"));
   const [account, setAccount] = useState(useSearchParams().get("account") ?? "");
   const query = qs({ from: p.from, to: p.to, branchId: p.branchId });
-  const { data, error, loading } = useApi<CashBook>(account ? `${c.base}/reports/cash-book/${account}${query}` : null);
+  const { data, error, loading } = useApi<CashBook>(account ? `${c.base}/reports/cash-book/${account}${query}` : null, { written: true });
   const kind = data?.subtype === "Bank" ? "Bank" : "Cash";
   return (
     <>

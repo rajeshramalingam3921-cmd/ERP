@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCompany } from "@/lib/company";
 import { date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
+import { CANDIDATE_STAGE_LABEL, type CandidateStage } from "@/lib/hrTypes";
 import type { HrOverview } from "@/lib/phase3Types";
 import { Alert, Badge, Empty, Loading, PageHeader } from "@/components/ui";
 import { KpiRow, MonthPicker, Panel, ShareBars, thisMonth } from "@/components/Overview";
@@ -13,7 +14,7 @@ export default function HrOverviewPage() {
   const tl = useT();
   const c = useCompany();
   const [month, setMonth] = useState(thisMonth());
-  const { data, error, loading } = useApi<HrOverview>(`${c.base}/overview/hr?month=${month}`);
+  const { data, error, loading } = useApi<HrOverview>(`${c.base}/overview/hr?month=${month}`, { written: true });
   const p = c.path;
   const fmt = (n: number) => n.toLocaleString("en-IN");
   return (
@@ -48,7 +49,7 @@ export default function HrOverviewPage() {
           <Panel title={tl("Hiring")} link={`${p}/recruitment`}>
             <table><tbody>
               <tr><td>{tl("Open job requisitions")}</td><td className="num">{data.openRequisitions}</td></tr>
-              {data.candidates.map((s) => <tr key={s.name}><td>{tl("Candidates: {name}", { name: s.name })}</td><td className="num">{s.count}</td></tr>)}
+              {data.candidates.map((s) => <tr key={s.name}><td>{tl("Candidates: {name}", { name: tl(CANDIDATE_STAGE_LABEL[s.name as CandidateStage]) })}</td><td className="num">{s.count}</td></tr>)}
             </tbody></table>
             <div className="card-body">
               <h3 className="small">{tl("Employment type (month end)")}</h3>

@@ -46,7 +46,7 @@ export function WarehouseSelect({ value, onChange, warehouses, label = "Warehous
   const list = warehouses.filter((w) => (w.isActive || w.id === value) && (!branchId || w.branchId === branchId));
   return (
     <Field label={label}>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+      <select aria-label={tl(label)} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
         <option value="">{allowAll ? tl("All warehouses") : tl("Select warehouse…")}</option>
         {list.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name} ({w.branchCode})</option>)}
       </select>

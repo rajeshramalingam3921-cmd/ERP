@@ -15,18 +15,18 @@ public record ProvisionRuleInput(bool IsActive, decimal DaysPerYear, decimal Div
     Guid ProvisionAccountId, IReadOnlyList<Guid> ComponentIds, [MaxLength(1000)] string? Notes);
 public record ProvisionRuleView(Guid Id, ProvisionKind Kind, bool IsActive, decimal DaysPerYear, decimal Divisor, decimal EligibilityYears,
     bool ProvideBeforeEligibility, ServiceYearsBasis YearsBasis, int RoundUpMonths, decimal? MaxAmount, Guid? LeaveTypeId, decimal? MaxDays,
-    Guid ExpenseAccountId, Guid ProvisionAccountId, IReadOnlyList<Guid> ComponentIds, string? Notes, string Summary, string ReviewNotice);
+    Guid ExpenseAccountId, Guid ProvisionAccountId, IReadOnlyList<Guid> ComponentIds, string? Notes, [property: ServerText] string Summary, string ReviewNotice);
 
 public record ProvisionLineView(Guid EmployeeId, string EmployeeCode, string EmployeeName, Guid BranchId, decimal Wage, decimal ServiceYears, decimal Days,
-    bool Eligible, decimal Required, decimal Previous, decimal Change, string? Basis);
+    bool Eligible, decimal Required, decimal Previous, decimal Change, [property: ServerText] string? Basis);
 public record ProvisionRunInput(ProvisionKind Kind, DateOnly AsOf);
 public record ProvisionReverseInput([Required, MaxLength(500)] string Reason);
-public record ProvisionRunView(Guid Id, ProvisionKind Kind, DateOnly AsOf, ProvisionRunStatus Status, string RuleSummary, decimal Required, decimal Previous,
+public record ProvisionRunView(Guid Id, ProvisionKind Kind, DateOnly AsOf, ProvisionRunStatus Status, [property: ServerText] string RuleSummary, decimal Required, decimal Previous,
     decimal Change, IReadOnlyList<Guid> JournalIds, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? PostedBy, DateTimeOffset? PostedAt, string? ReverseReason,
     IReadOnlyList<ProvisionLineView> Lines, string ReviewNotice);
 public record ProvisionRunListItem(Guid Id, ProvisionKind Kind, DateOnly AsOf, ProvisionRunStatus Status, int Employees, decimal Required, decimal Change,
     DateTimeOffset CreatedAt);
-public record ProvisionReportView(ProvisionKind Kind, DateOnly AsOf, string RuleSummary, IReadOnlyList<ProvisionLineView> Lines, decimal Required,
+public record ProvisionReportView(ProvisionKind Kind, DateOnly AsOf, [property: ServerText] string RuleSummary, IReadOnlyList<ProvisionLineView> Lines, decimal Required,
     decimal Previous, decimal Change, string ReviewNotice);
 
 /// <summary>

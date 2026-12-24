@@ -25,7 +25,7 @@ public record SalesInvoiceInput(Guid BranchId, Guid CustomerId, Guid? Salesperso
 public record SalesInvoiceView(Guid Id, string? Number, Guid BranchId, Guid CustomerId, string CustomerName, Guid? SalespersonId, DateOnly InvoiceDate,
     DateOnly DueDate, string? CustomerPoNumber, string? BillingAddress, string? ShippingAddress, SalesInvoiceStatus Status, string? PlaceOfSupply,
     bool IsInterState, decimal DiscountAmount, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string AmountInWords,
-    decimal ReceivedAmount, decimal CreditedAmount, decimal DebitedAmount, decimal Outstanding, string? CreditHoldNote, Guid? JournalId, string? Notes,
+    decimal ReceivedAmount, decimal CreditedAmount, decimal DebitedAmount, decimal Outstanding, [property: ServerText] string? CreditHoldNote, Guid? JournalId, string? Notes,
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<SalesLineView> Lines,
     string? TcsSection = null, decimal TcsRate = 0m, decimal TcsAmount = 0m, string? CurrencyCode = null, decimal ExchangeRate = 1m);
 

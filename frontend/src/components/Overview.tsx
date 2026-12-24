@@ -1,7 +1,7 @@
 "use client";
 import Link from "@/components/Link";
 import { useState } from "react";
-import { money, qtyFmt, rupees } from "@/lib/format";
+import { money, monthShort, qtyFmt, rupees } from "@/lib/format";
 import type { Kpi, OverviewPeriod } from "@/lib/overviewTypes";
 import { Field } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -35,7 +35,7 @@ function Sparkline({ kpi, months }: { kpi: Kpi; months: string[] }) {
   pts.forEach((v, i) => { if (v === null) return; d += `${d && pts[i - 1] !== null ? "L" : "M"}${x(i)},${y(v)} `; });
   return (
     <div className="spark">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={`${tl("{name}, last {count} months:", { name: tl(kpi.label), count: pts.length })} ${pts.map((v, i) => `${months[i]} ${fmtKpi(kpi.unit, v)}`).join(", ")}`}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={`${tl("{name}, last {count} months:", { name: tl(kpi.label), count: pts.length })} ${pts.map((v, i) => `${monthShort(months[i])} ${fmtKpi(kpi.unit, v)}`).join(", ")}`}
         onMouseLeave={() => setHover(null)}>
         <path d={d} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((v, i) => v === null ? null : (
@@ -45,7 +45,7 @@ function Sparkline({ kpi, months }: { kpi: Kpi; months: string[] }) {
           </g>
         ))}
       </svg>
-      {hover !== null && <div className="spark-tip">{months[hover]}: {fmtKpi(kpi.unit, pts[hover])}</div>}
+      {hover !== null && <div className="spark-tip">{monthShort(months[hover])}: {fmtKpi(kpi.unit, pts[hover])}</div>}
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function MonthPicker({ month, setMonth, period }: { month: string; setMon
   return (
     <div className="filters">
       <Field label="Month"><input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Field>
-      {period && <p className="muted small" style={{ alignSelf: "end" }}>{tl("Compared with {previous}; trends cover {from} to {to}.", { previous: period.months[period.months.length - 2], from: period.months[0], to: period.months[period.months.length - 1] })}</p>}
+      {period && <p className="muted small" style={{ alignSelf: "end" }}>{tl("Compared with {previous}; trends cover {from} to {to}.", { previous: monthShort(period.months[period.months.length - 2]), from: monthShort(period.months[0]), to: monthShort(period.months[period.months.length - 1]) })}</p>}
     </div>
   );
 }

@@ -22,7 +22,7 @@ function Register() {
   const c = useCompany();
   const p = useReportParams();
   const [groupBy, setGroupBy] = useState<string>("customer");
-  const { data, error, loading } = useApi<SalesRegister>(`${c.base}/reports/sales/register${qs({ from: p.from, to: p.to, groupBy })}`);
+  const { data, error, loading } = useApi<SalesRegister>(`${c.base}/reports/sales/register${qs({ from: p.from, to: p.to, groupBy })}`, { written: true });
   const groupLabel = GROUPS.find(([v]) => v === groupBy)?.[1] ?? "";
   return (
     <>

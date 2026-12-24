@@ -42,7 +42,7 @@ public sealed record DocumentVersionDto(
     string ContentType,
     long SizeBytes,
     string Sha256,
-    string? RevisionNotes,
+    [property: ServerText] string? RevisionNotes,
     DocumentVersionStatus Status,
     Guid UploadedBy,
     string? UploadedByName,
@@ -54,7 +54,7 @@ public sealed record DocumentAuditEventDto(
     string Action,
     Guid ActorUserId,
     string? ActorUserName,
-    string? Detail,
+    [property: ServerText] string? Detail,
     DateTimeOffset OccurredAt);
 
 public sealed record ControlledDocumentSummaryDto(

@@ -23,7 +23,7 @@ export default function NotificationsPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"unread" | "all">("unread");
   const [page, setPage] = useState(1);
-  const { data, error, loading, reload } = useApi<NotificationList>(`${c.base}/notifications?unreadOnly=${tab === "unread"}&page=${page}&pageSize=50`);
+  const { data, error, loading, reload } = useApi<NotificationList>(`${c.base}/notifications?unreadOnly=${tab === "unread"}&page=${page}&pageSize=50`, { written: true });
   const act = useAction();
 
   const open = async (n: AppNotification) => {

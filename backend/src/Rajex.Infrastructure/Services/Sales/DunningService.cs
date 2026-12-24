@@ -8,7 +8,7 @@ using Rajex.Infrastructure.Persistence;
 namespace Rajex.Infrastructure.Services.Sales;
 
 public record DunningCandidate(Guid CustomerId, string CustomerCode, string CustomerName, string? Email, string? Phone, int Invoices, decimal Overdue,
-    int OldestDaysOverdue, int? LastLevel, DateOnly? LastNoticeDate, int NextLevel, string? Blocked, DateOnly? PromiseDate);
+    int OldestDaysOverdue, int? LastLevel, DateOnly? LastNoticeDate, int NextLevel, [property: ServerText] string? Blocked, DateOnly? PromiseDate);
 public record DunningRunInput(Guid BranchId, DateOnly NoticeDate, [MaxLength(DunningService.MaxCustomers)] List<Guid> CustomerIds, int MinDaysOverdue = 1,
     int IntervalDays = 7);
 public record DunningNoticeLineView(Guid SalesInvoiceId, string InvoiceNumber, DateOnly InvoiceDate, DateOnly DueDate, int DaysOverdue, decimal Outstanding,
@@ -16,7 +16,7 @@ public record DunningNoticeLineView(Guid SalesInvoiceId, string InvoiceNumber, D
 public record DunningNoticeView(Guid Id, string Number, Guid BranchId, Guid CustomerId, string CustomerName, string? CustomerAddress, string? CustomerEmail,
     DateOnly NoticeDate, int Level, decimal TotalOverdue, decimal OutstandingNow, DunningNoticeStatus Status, DateTimeOffset CreatedAt, Guid? CreatedBy,
     DateTimeOffset? CancelledAt, string? CancelReason, IReadOnlyList<DunningNoticeLineView> Lines);
-public record DunningRunResult(IReadOnlyList<DunningNoticeView> Issued, IReadOnlyList<string> Skipped);
+public record DunningRunResult(IReadOnlyList<DunningNoticeView> Issued, [property: ServerText] IReadOnlyList<string> Skipped);
 public record CollectionNoteInput(DateOnly NoteDate, CollectionNoteKind Kind, [MaxLength(1000)] string Note, Guid? SalesInvoiceId = null,
     DateOnly? PromiseDate = null, decimal? PromiseAmount = null);
 public record CollectionNoteView(Guid Id, DateOnly NoteDate, CollectionNoteKind Kind, string Note, Guid? SalesInvoiceId, string? InvoiceNumber,

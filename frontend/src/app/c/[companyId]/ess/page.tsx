@@ -2,9 +2,9 @@
 import { useMemo, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, rupees, todayIso, words } from "@/lib/format";
+import { date, dateTime, monthLabel, rupees, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { monthLabel, type EmploymentType, type LeaveApplication, type LeaveBalance, type Reimbursement } from "@/lib/hrTypes";
+import { type EmploymentType, type LeaveApplication, type LeaveBalance, type Reimbursement } from "@/lib/hrTypes";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { KIND_LABEL } from "@/components/hr";
@@ -216,7 +216,7 @@ export default function EssPage() {
   const linked = profileApi.data?.linked === true;
   const emp = profileApi.data?.employee ?? null;
 
-  const payslipsApi = useApi<EssPayslipView[]>(linked ? `${c.base}/ess/payslips` : null);
+  const payslipsApi = useApi<EssPayslipView[]>(linked ? `${c.base}/ess/payslips` : null, { written: true });
   const leaveApi = useApi<EssLeaveOverview>(linked ? `${c.base}/ess/leave` : null);
   const attApi = useApi<EssAttendanceView>(linked ? `${c.base}/ess/attendance${qs({ month: `${attMonth}-01` })}` : null);
   const reimbApi = useApi<EssReimbursementsView>(linked ? `${c.base}/ess/reimbursements` : null);

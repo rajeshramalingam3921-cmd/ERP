@@ -26,7 +26,7 @@ export default function StockAdjustmentDetail() {
   if (error || !a) return <Alert>{error ?? tl("Stock adjustment not found.")}</Alert>;
   const call = (action: string, body?: unknown, msg?: string) => act.run(async () => {
     const r = await docAction<StockAdjustment>(`${c.base}/stock-adjustments/${a.id}/${action}`, body);
-    setData(r); setDialog(null); setNotice(msg ?? (r.status === "Posted" ? "Posted." : r.status === "PendingApproval" ? tl("Submitted for approval.") : null));
+    setData(r); setDialog(null); setNotice(msg ?? (r.status === "Posted" ? tl("Posted.") : r.status === "PendingApproval" ? tl("Submitted for approval.") : null));
   });
   if (editing) return <>
     <PageHeader title={tl("Edit {number}", { number: a.number })} actions={<Button onClick={() => setEditing(false)}>{tl("Cancel")}</Button>} />

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Notifications;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Security;
 using Rajex.Infrastructure.Services;
@@ -28,7 +29,7 @@ public record PasswordResetRequested(string Message, bool EmailConfigured);
 /// policy as everywhere), ends every session and refresh token of the user and is audited.
 /// </summary>
 public class PasswordResetService(RajexDbContext db, PasswordService passwords, AuditWriter audit, UserAdminService users, IEmailSender email,
-    IOptions<PasswordResetOptions> options, IOptions<NotificationOptions> notifications)
+    IOptions<PasswordResetOptions> options, IOptions<NotificationOptions> notifications, CompanyLanguages companyLanguages)
 {
     public const string SameAnswer = "If an account exists for that address, an e-mail with a reset link is on its way. The link works once and expires soon.";
 
@@ -57,10 +58,11 @@ public class PasswordResetService(RajexDbContext db, PasswordService passwords, 
         {
             UserId = user.Id, TokenHash = AuthService.Hash(raw), CreatedAt = now, ExpiresAt = now.AddMinutes(Minutes), RequestedIp = ip,
         };
+        var language = await LanguageAsync(user.Id, ct);
         var message = new EmailMessage
         {
             UserId = user.Id, ToAddress = user.Email, Status = EmailStatus.Pending, CreatedAt = now, NextAttemptAt = now,
-            Subject = "Reset your Vornlo password", Body = Body(user, raw, token.ExpiresAt),
+            Subject = ServerText.SayIn(language, "Reset your Vornlo password"), Body = Body(language, user, raw, token.ExpiresAt),
         };
         token.EmailMessageId = message.Id;
         db.PasswordResetTokens.Add(token);
@@ -73,19 +75,28 @@ public class PasswordResetService(RajexDbContext db, PasswordService passwords, 
         return answer;
     }
 
-    private string Body(User user, string raw, DateTimeOffset expires)
+    /// <summary>The language the reader has chosen; when they leave it to the company, the default of the company they work in.</summary>
+    private async Task<string> LanguageAsync(Guid userId, CancellationToken ct)
+    {
+        if (!ReplyLanguage.Current.CompanyDecides) return ReplyLanguage.Current.Code;
+        var company = await db.UserCompanyRoles.AsNoTracking().Where(r => r.UserId == userId).OrderBy(r => r.CompanyId).Select(r => (Guid?)r.CompanyId).FirstOrDefaultAsync(ct);
+        return company is { } id ? await companyLanguages.GetAsync(id, ct) : ServerText.English;
+    }
+
+    private string Body(string language, User user, string raw, DateTimeOffset expires)
     {
         var baseUrl = notifications.Value.AppBaseUrl?.TrimEnd('/');
+        string Say(string template, params object[] values) => ServerText.SayIn(language, template, values);
         return string.Join("\n", new[]
         {
-            $"Hello {user.FullName},", "",
-            $"Someone asked to reset the password of the Vornlo account {user.Email}.", "",
+            Say("Hello {0},", user.FullName), "",
+            Say("Someone asked to reset the password of the Vornlo account {0}.", user.Email), "",
             baseUrl is not null
-                ? $"Choose a new password here: {baseUrl}/reset-password#token={raw}"
-                : $"Open the Vornlo sign-in page, choose \"Forgot password?\", then \"I have a reset code\", and enter this code:\n{raw}",
+                ? Say("Choose a new password here: {0}", $"{baseUrl}/reset-password#token={raw}")
+                : Say("Open the Vornlo sign-in page, choose \"Forgot password?\", then \"I have a reset code\", and enter this code:") + $"\n{raw}",
             "",
-            $"The link works once and expires at {expires:yyyy-MM-dd HH:mm} UTC ({Minutes} minutes). Setting a new password signs the account out on every device.",
-            "If you did not ask for this, ignore this e-mail: your password stays the same.",
+            Say("The link works once and expires at {0} UTC ({1} minutes). Setting a new password signs the account out on every device.", $"{expires:yyyy-MM-dd HH:mm}", Minutes),
+            Say("If you did not ask for this, ignore this e-mail: your password stays the same."),
         });
     }
 

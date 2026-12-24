@@ -1,5 +1,5 @@
 // Collects the English source texts that the web app translates and writes src/locales/_keys.json.
-// Sources: the menu catalogue (lib/modules.ts), status labels (lib/format.ts), every literal passed to t("…") / tt("…") / tl("…"),
+// Sources: the menu catalogue (lib/modules.ts), status labels (lib/format.ts), every literal passed to t("…") / tt("…") / tl("…") / say("…"),
 // and, for the files listed in scripts/i18n-scope.json, the texts the shared components translate themselves (PageHeader title and
 // subtitle, Field label and hint, Empty / Modal title, Loading label, Tabs labels) and the words passed to the shared cancel and
 // reason dialogs. The same file names the label maps to collect (_labels), the constants made of texts (_texts) and the fixed texts
@@ -29,7 +29,7 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
 const lit = String.raw`"((?:[^"\\]|\\.)+)"`;
 for (const file of walk(root)) {
   const src = readFileSync(file, "utf8");
-  for (const m of src.matchAll(new RegExp(String.raw`\bt[tl]?\(\s*` + lit, "g"))) add(unescape(m[1]));
+  for (const m of src.matchAll(new RegExp(String.raw`\b(?:t[tl]?|say)\(\s*` + lit, "g"))) add(unescape(m[1]));
   for (const m of src.matchAll(new RegExp(String.raw`\bt[tl]?\([^()"]*\?\s*` + lit + String.raw`\s*:\s*` + lit + String.raw`\s*[,)]`, "g"))) { add(unescape(m[1])); add(unescape(m[2])); }
 }
 const scope = JSON.parse(readFileSync(new URL("./i18n-scope.json", import.meta.url), "utf8"));
