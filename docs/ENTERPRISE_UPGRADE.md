@@ -920,9 +920,9 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Tests**: E2E `i18n.spec.ts` also opens six of the new pages (projects, shipments, equipment, permits, users, my tasks) in Tamil, checks
   that a suggested question of the assistant is sent in English, and that a date in Arabic keeps its order.
 - Verified locally on 2026-12-24: full backend suite 481/481; full Playwright 84 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at
-  its existing 8 warnings. The new pages were opened in Tamil for 11 test companies (590 page views) and the detail pages once more directly
-  (60 page views): no page error, and the English left on them was read through. Eleven pages and the sign-in page were also opened in
-  Arabic: no page error and no sideways overflow. No API, database or permission change.
+  its existing 8 warnings. The new pages were opened in Tamil for 11 test companies (590 page views) and then, for 8 of them, 12 detail
+  pages and six list pages each directly (60 page views): no page error, and the English left on them was read through. Eleven pages and the
+  sign-in page were also opened in Arabic: no page error and no sideways overflow. No API, database or permission change.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
