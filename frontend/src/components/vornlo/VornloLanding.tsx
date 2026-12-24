@@ -1,11 +1,12 @@
 "use client";
 import Image from "next/image";
 import Link from "@/components/Link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import vornloHeroFactory from "@/assets/vornlo-hero-factory.jpg";
 import vornloLogo from "@/assets/vornlo-logo.png";
 import { useAuth } from "@/lib/auth";
 import { submitDemoRequest, type DemoRequestOutcome } from "@/lib/demoRequest";
+import { LanguageSelect, useI18n } from "@/lib/i18n";
 import s from "./vornlo.module.css";
 
 type SuiteModuleId =
@@ -41,7 +42,7 @@ const SUITE_MODULES: SuiteModule[] = [
     highlights: [
       "Multi-level Bills of Materials (BOM) & revision control",
       "Production orders, raw material issue & finished goods receipt",
-      "Real-time WIP valuation, scrap & byproduct accounting",
+      "Real-time WIP valuation & scrap accounting",
       "Subcontracting & job-work challans with ITC-04 tracking",
     ],
     metricLabel: "Line Visibility",
@@ -53,11 +54,11 @@ const SUITE_MODULES: SuiteModule[] = [
     eyebrow: "MRP ENGINE",
     headline: "Demand-driven MRP that prevents line stoppages",
     description:
-      "Explode open sales orders, safety stock levels, and multi-level BOMs into actionable purchase requisitions and work orders before material shortages hit the floor.",
+      "Explode open sales orders, reorder levels, and multi-level BOMs into clear buy-or-make suggestions before material shortages hit the floor.",
     highlights: [
       "Automated net-requirement MRP explosion across BOM levels",
-      "Reorder-level & lead-time shortage alerts",
-      "One-click conversion from MRP run to Purchase Requisitions",
+      "Reorder-level alerts & supplier lead-time reports",
+      "Buy-or-make suggestion with the exact shortage for every item",
       "Capacity-aware production scheduling across plants & branches",
     ],
     metricLabel: "Planning Cycle",
@@ -67,11 +68,11 @@ const SUITE_MODULES: SuiteModule[] = [
     id: "inventory",
     title: "Inventory & Materials",
     eyebrow: "MULTI-WAREHOUSE CONTROL",
-    headline: "Bin-level stock accuracy with batch, expiry & serial tracking",
+    headline: "Multi-warehouse stock accuracy with batch, expiry & serial tracking",
     description:
-      "Control raw materials, spares, and finished goods across warehouses and bins with FIFO or weighted-average valuation, inter-branch transfers, and complete lot traceability.",
+      "Control raw materials, spares, and finished goods across warehouses with FIFO or weighted-average valuation, inter-branch transfers, and complete lot traceability.",
     highlights: [
-      "Multi-warehouse & bin-location stock ledgers",
+      "Stock ledgers per warehouse, with storage bin locations",
       "Batch / lot, expiry (FEFO) & serialized asset tracking",
       "Inter-warehouse transfers with in-transit accounting",
       "FIFO / Weighted-Average costing & landed cost allocation",
@@ -120,7 +121,7 @@ const SUITE_MODULES: SuiteModule[] = [
       "Every stock movement, production receipt, and invoice posts automatically into an auditable double-entry ledger with Indian GST/TDS, multi-currency forex, and multi-company consolidation.",
     highlights: [
       "Real-time Trial Balance, P&L, Balance Sheet & Cash Flow",
-      "GST compliance (GSTR-1/2B/3B), e-Invoice & TDS challans",
+      "GST compliance (GSTR-1/2B/3B), e-invoice readiness checks & TDS challans",
       "Cost-centre, project P&L, budgets & bank reconciliation",
       "Multi-company financial consolidation & Tally XML bridge",
     ],
@@ -168,7 +169,7 @@ const SUITE_MODULES: SuiteModule[] = [
       "Surface bottlenecks, cash-flow gaps, aging overdue receivables, and material shortages before they escalate — powered by automated workflows and intelligent notifications.",
     highlights: [
       "Executive dashboards across plants, branches & companies",
-      "Proactive MRP shortage, budget variance & credit alerts",
+      "Low-stock, credit-hold & invoice-mismatch alerts",
       "Configurable multi-level approval workflows & audit logs",
       "Exportable financial, inventory & compliance intelligence",
     ],
@@ -186,7 +187,7 @@ const INDUSTRIES = [
   {
     tag: "COMPONENTS",
     title: "Automotive & Precision Parts",
-    copy: "Subcontracting / job-work challans, bin-level inventory control and 3-way matched supplier billing.",
+    copy: "Subcontracting / job-work challans, batch and serial control and 3-way matched supplier billing.",
   },
   {
     tag: "PROCESS",
@@ -209,6 +210,39 @@ const FOCUS_OPTIONS = [
   "Finance, GST & Costing",
   "AI & Operational Automation",
 ];
+
+/** Two short lines kept in one text, so each language can decide what goes on which line. */
+const lines = (text: string) => text.split("|");
+
+/** A translated heading: "|" starts a new line and the words between two asterisks are gold. */
+function heading(text: string) {
+  return lines(text).map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && <br />}
+      {line.split("*").map((part, n) => (n % 2 ? <span key={n}>{part}</span> : part))}
+    </Fragment>
+  ));
+}
+
+/** Points forward in the reading direction (mirrored on right-to-left pages). */
+function Arrow() {
+  return <span className={s.arrow} aria-hidden="true">→</span>;
+}
+
+/** Language choice for visitors: a globe and the current language, with the real drop-down laid over it. */
+function LanguagePick({ id, className }: { id: string; className: string }) {
+  const { lang } = useI18n();
+  return (
+    <span className={`${s.languagePick} ${className}`}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" />
+      </svg>
+      <span className={s.languageName} aria-hidden="true">{lang.native}</span>
+      <LanguageSelect id={id} className={s.languageSelect} includeDefault={false} />
+    </span>
+  );
+}
 
 function ChevronDown() {
   return (
@@ -299,6 +333,7 @@ function ModuleIcon({ id }: { id: SuiteModuleId }) {
 
 export function VornloLanding() {
   const { me, ready } = useAuth();
+  const { t: tl } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeModuleId, setActiveModuleId] = useState<SuiteModuleId>("production");
 
@@ -348,7 +383,7 @@ export function VornloLanding() {
     <div className={s.page}>
       {/* Sticky Top Header */}
       <header className={s.siteHeader}>
-        <Link className={s.brand} href="/" aria-label="VORNLO Manufacturing Technologies home">
+        <Link className={s.brand} href="/" aria-label={tl("VORNLO Manufacturing Technologies home")}>
           <span className={s.brandLogoWrap}>
             <Image src={vornloLogo} alt="VORNLO logo" className={s.brandLogoImg} unoptimized priority />
           </span>
@@ -363,31 +398,31 @@ export function VornloLanding() {
         <button
           type="button"
           className={s.menuToggle}
-          aria-label="Toggle navigation"
+          aria-label={tl("Toggle navigation")}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((o) => !o)}
         >
           {menuOpen ? "✕" : "☰"}
         </button>
 
-        <nav className={`${s.navLinks} ${menuOpen ? s.navLinksOpen : ""}`} aria-label="Main navigation">
+        <nav className={`${s.navLinks} ${menuOpen ? s.navLinksOpen : ""}`} aria-label={tl("Main navigation")}>
           <a href="#suite" onClick={() => setMenuOpen(false)}>
-            Solutions <ChevronDown />
+            {tl("Solutions")} <ChevronDown />
           </a>
           <a href="#industries" onClick={() => setMenuOpen(false)}>
-            Industries <ChevronDown />
+            {tl("Industries")} <ChevronDown />
           </a>
           <a href="#suite" onClick={() => setMenuOpen(false)}>
-            Products <ChevronDown />
+            {tl("Products")} <ChevronDown />
           </a>
           <a href="#ai-automation" onClick={() => setMenuOpen(false)}>
-            AI &amp; Automation <ChevronDown />
+            {tl("AI & Automation")} <ChevronDown />
           </a>
           <a href="#request-demo" onClick={() => setMenuOpen(false)}>
-            Resources <ChevronDown />
+            {tl("Resources")} <ChevronDown />
           </a>
           <a href="#company" onClick={() => setMenuOpen(false)}>
-            Company <ChevronDown />
+            {tl("Company")} <ChevronDown />
           </a>
           <div className={s.mobileNavActions}>
             {workspaceHref ? (
@@ -396,7 +431,7 @@ export function VornloLanding() {
                 href={workspaceHref}
                 onClick={() => setMenuOpen(false)}
               >
-                Open workspace →
+                {tl("Open workspace")} <Arrow />
               </Link>
             ) : (
               <Link
@@ -404,24 +439,26 @@ export function VornloLanding() {
                 href="/login"
                 onClick={() => setMenuOpen(false)}
               >
-                Sign in
+                {tl("Sign in")}
               </Link>
             )}
+            <LanguagePick id="language-select-menu" className={s.languagePickMenu} />
           </div>
         </nav>
 
         <div className={s.headerActions}>
+          <LanguagePick id="language-select" className={s.languagePickHeader} />
           {workspaceHref ? (
             <Link className={`${s.button} ${s.buttonOutline} ${s.buttonSmall}`} href={workspaceHref}>
-              Open workspace
+              {tl("Open workspace")}
             </Link>
           ) : (
             <Link className={`${s.button} ${s.buttonOutline} ${s.buttonSmall}`} href="/login">
-              Sign in
+              {tl("Sign in")}
             </Link>
           )}
           <a className={`${s.button} ${s.buttonGold} ${s.buttonSmall}`} href="#request-demo">
-            Request a Demo <span aria-hidden="true">→</span>
+            {tl("Request a Demo")} <Arrow />
           </a>
         </div>
       </header>
@@ -443,24 +480,20 @@ export function VornloLanding() {
           <div className={s.heroInner}>
             <div className={s.heroContent}>
               <div className={s.eyebrow}>
-                <span className={s.eyebrowLine} /> MANUFACTURING ERP PLATFORM
+                <span className={s.eyebrowLine} /> {tl("MANUFACTURING ERP PLATFORM")}
               </div>
-              <h1>
-                Next-Gen ERP for<br />
-                Modern <span>Manufacturing</span>
-              </h1>
+              <h1>{heading(tl("Next-Gen ERP for|Modern *Manufacturing*"))}</h1>
               <p className={s.heroCopy}>
-                Unify your operations, production, supply chain, quality, and finance with an AI-powered ERP built for
-                manufacturing excellence.
+                {tl("Unify your operations, production, supply chain, quality, and finance with an AI-powered ERP built for manufacturing excellence.")}
               </p>
 
               <div className={s.heroActions}>
                 <a className={`${s.button} ${s.buttonGold}`} href="#request-demo">
-                  Request a Demo <span aria-hidden="true">→</span>
+                  {tl("Request a Demo")} <Arrow />
                 </a>
                 <Link className={`${s.button} ${s.buttonGlass}`} href={workspaceHref ?? "/login"}>
                   <span className={s.play} aria-hidden="true">▶</span>{" "}
-                  {workspaceHref ? "Open ERP Workspace" : "Sign in to Workspace"}
+                  {tl(workspaceHref ? "Open ERP Workspace" : "Sign in to Workspace")}
                 </Link>
               </div>
 
@@ -473,8 +506,8 @@ export function VornloLanding() {
                     </svg>
                   </span>
                   <span>
-                    <b>AI-Powered</b>
-                    <small>Operations</small>
+                    <b>{lines(tl("AI-Powered|Operations"))[0]}</b>
+                    <small>{lines(tl("AI-Powered|Operations"))[1]}</small>
                   </span>
                 </div>
 
@@ -487,8 +520,8 @@ export function VornloLanding() {
                     </svg>
                   </span>
                   <span>
-                    <b>Higher</b>
-                    <small>Productivity</small>
+                    <b>{lines(tl("Higher|Productivity"))[0]}</b>
+                    <small>{lines(tl("Higher|Productivity"))[1]}</small>
                   </span>
                 </div>
 
@@ -500,8 +533,8 @@ export function VornloLanding() {
                     </svg>
                   </span>
                   <span>
-                    <b>Lower</b>
-                    <small>Operating Cost</small>
+                    <b>{lines(tl("Lower|Operating Cost"))[0]}</b>
+                    <small>{lines(tl("Lower|Operating Cost"))[1]}</small>
                   </span>
                 </div>
               </div>
@@ -511,7 +544,7 @@ export function VornloLanding() {
             <div className={s.heroMediaMobile}>
               <Image
                 src={vornloHeroFactory}
-                alt="VORNLO smart manufacturing engineer inspecting real-time holographic ERP production metrics"
+                alt={tl("Engineer in a factory looking at production figures on a screen")}
                 className={s.heroMobileImg}
                 unoptimized
                 priority
@@ -521,14 +554,13 @@ export function VornloLanding() {
         </section>
 
         {/* Dark Navy Trust Band */}
-        <section className={s.trustBar} aria-label="Built for industrial manufacturers">
+        <section className={s.trustBar} aria-label={tl("Built for industrial manufacturers")}>
           <div className={s.trustInner}>
             <div className={s.trustLabel}>
-              <span>Trusted by</span>
-              <span>Manufacturers</span>
+              {lines(tl("Trusted by|Manufacturers")).map((line) => <span key={line}>{line}</span>)}
             </div>
 
-            <div className={s.trustLogos}>
+            <div className={s.trustLogos} translate="no">
               <div className={s.trustLogoItem}>
                 <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <circle cx="14" cy="14" r="5" />
@@ -629,14 +661,14 @@ export function VornloLanding() {
             <div className={s.suiteHeader}>
               <div className={s.suiteTitleRow}>
                 <span className={s.goldRule} aria-hidden="true" />
-                <h2>A Complete Manufacturing ERP Suite</h2>
+                <h2>{tl("A Complete Manufacturing ERP Suite")}</h2>
                 <span className={s.goldRule} aria-hidden="true" />
               </div>
-              <p>End-to-end business management for manufacturing companies of any size.</p>
+              <p>{tl("End-to-end business management for manufacturing companies of any size.")}</p>
             </div>
 
             {/* 9 Module Tiles matching the reference grid */}
-            <div className={s.moduleGrid} role="tablist" aria-label="Manufacturing ERP modules">
+            <div className={s.moduleGrid} role="tablist" aria-label={tl("Manufacturing ERP modules")}>
               {SUITE_MODULES.map((mod) => {
                 const isActive = mod.id === activeModule.id;
                 return (
@@ -651,40 +683,40 @@ export function VornloLanding() {
                     <span className={s.moduleIconWrap}>
                       <ModuleIcon id={mod.id} />
                     </span>
-                    <span className={s.moduleTileTitle}>{mod.title}</span>
+                    <span className={s.moduleTileTitle}>{tl(mod.title)}</span>
                   </button>
                 );
               })}
             </div>
 
             {/* Interactive Module Detail Spotlight */}
-            <div className={s.moduleSpotlight} role="tabpanel" aria-label={activeModule.title}>
+            <div className={s.moduleSpotlight} role="tabpanel" aria-label={tl(activeModule.title)}>
               <div className={s.spotlightMain}>
                 <div className={`${s.eyebrow} ${s.eyebrowLight}`}>
-                  <span className={s.eyebrowLine} /> {activeModule.eyebrow}
+                  <span className={s.eyebrowLine} /> {tl(activeModule.eyebrow)}
                 </div>
-                <h3>{activeModule.headline}</h3>
-                <p>{activeModule.description}</p>
+                <h3>{tl(activeModule.headline)}</h3>
+                <p>{tl(activeModule.description)}</p>
                 <div className={s.spotlightActions}>
                   <a className={`${s.button} ${s.buttonGold} ${s.buttonSmall}`} href="#request-demo">
-                    See {activeModule.title} live <span aria-hidden="true">→</span>
+                    {tl("See {module} live", { module: tl(activeModule.title) })} <Arrow />
                   </a>
                   <Link className={s.spotlightLink} href={workspaceHref ?? "/login"}>
-                    {workspaceHref ? "Open in ERP workspace →" : "Sign in to workspace →"}
+                    {tl(workspaceHref ? "Open in ERP workspace" : "Sign in to workspace")} <Arrow />
                   </Link>
                 </div>
               </div>
 
               <div className={s.spotlightPanel}>
                 <div className={s.spotlightBadge}>
-                  <small>{activeModule.metricLabel}</small>
-                  <strong>{activeModule.metricValue}</strong>
+                  <small>{tl(activeModule.metricLabel)}</small>
+                  <strong>{tl(activeModule.metricValue)}</strong>
                 </div>
                 <ul className={s.spotlightList}>
                   {activeModule.highlights.map((item) => (
                     <li key={item}>
                       <span className={s.checkMark} aria-hidden="true">✓</span>
-                      <span>{item}</span>
+                      <span>{tl(item)}</span>
                     </li>
                   ))}
                 </ul>
@@ -697,21 +729,18 @@ export function VornloLanding() {
         <section className={s.industriesSection} id="industries">
           <div className={s.sectionContainer}>
             <div className={`${s.eyebrow} ${s.eyebrowLight}`}>
-              <span className={s.eyebrowLine} /> BUILT FOR REAL PLANTS
+              <span className={s.eyebrowLine} /> {tl("BUILT FOR REAL PLANTS")}
             </div>
-            <h2>
-              Tailored for modern <span>manufacturing sectors.</span>
-            </h2>
+            <h2>{heading(tl("Tailored for modern *manufacturing sectors.*"))}</h2>
             <p className={s.sectionLead}>
-              Whether you run discrete assembly lines, subcontracted job work, or batch-controlled warehouses, VORNLO
-              scales across plants, branches, and legal entities.
+              {tl("Whether you run discrete assembly lines, subcontracted job work, or batch-controlled warehouses, VORNLO scales across plants, branches, and legal entities.")}
             </p>
             <div className={s.industryGrid}>
               {INDUSTRIES.map((ind) => (
                 <article key={ind.title} className={s.industryCard}>
-                  <span className={s.industryTag}>{ind.tag}</span>
-                  <h3>{ind.title}</h3>
-                  <p>{ind.copy}</p>
+                  <span className={s.industryTag}>{tl(ind.tag)}</span>
+                  <h3>{tl(ind.title)}</h3>
+                  <p>{tl(ind.copy)}</p>
                 </article>
               ))}
             </div>
@@ -723,38 +752,33 @@ export function VornloLanding() {
           <div className={s.aiInner}>
             <div className={s.aiLead}>
               <div className={s.eyebrow}>
-                <span className={s.eyebrowLine} /> AI &amp; AUTOMATION
+                <span className={s.eyebrowLine} /> {tl("AI & AUTOMATION")}
               </div>
-              <h2>
-                Less guesswork.<br />
-                <span>More forward motion.</span>
-              </h2>
+              <h2>{heading(tl("Less guesswork.|*More forward motion.*"))}</h2>
               <p>
-                Turn shop-floor production, multi-warehouse stock, and general ledger data into actionable signals for
-                plant heads and finance teams — with automated MRP shortages, approval workflows, and reconciliation
-                controls.
+                {tl("Turn shop-floor production, multi-warehouse stock, and general ledger data into actionable signals for plant heads and finance teams — with automated MRP shortages, approval workflows, and reconciliation controls.")}
               </p>
             </div>
             <div className={s.aiPoints}>
               <div className={s.aiPoint}>
                 <b>01</b>
                 <div>
-                  <strong>Spot production &amp; material bottlenecks sooner</strong>
-                  <span>Catch BOM raw-material gaps and reorder shortfalls before lines stall.</span>
+                  <strong>{tl("Spot production & material bottlenecks sooner")}</strong>
+                  <span>{tl("Catch BOM raw-material gaps and reorder shortfalls before lines stall.")}</span>
                 </div>
               </div>
               <div className={s.aiPoint}>
                 <b>02</b>
                 <div>
-                  <strong>Automate MRP planning, costing &amp; tax compliance</strong>
-                  <span>Eliminate manual spreadsheets across WIP valuation, 3-way match, GST &amp; TDS.</span>
+                  <strong>{tl("Automate MRP planning, costing & tax compliance")}</strong>
+                  <span>{tl("Eliminate manual spreadsheets across WIP valuation, 3-way match, GST & TDS.")}</span>
                 </div>
               </div>
               <div className={s.aiPoint}>
                 <b>03</b>
                 <div>
-                  <strong>Command plant, branch &amp; group performance in one view</strong>
-                  <span>Drill from consolidated group financials down to individual work orders and lots.</span>
+                  <strong>{tl("Command plant, branch & group performance in one view")}</strong>
+                  <span>{tl("See consolidated group financials, and drill from the trial balance down to every ledger entry and journal.")}</span>
                 </div>
               </div>
             </div>
@@ -766,24 +790,21 @@ export function VornloLanding() {
           <div className={s.demoInner}>
             <div className={s.demoCopy}>
               <div className={`${s.eyebrow} ${s.eyebrowLight}`}>
-                <span className={s.eyebrowLine} /> REQUEST A DEMO
+                <span className={s.eyebrowLine} /> {tl("REQUEST A DEMO")}
               </div>
-              <h2>
-                Build a more connected <span>manufacturing business.</span>
-              </h2>
+              <h2>{heading(tl("Build a more connected *manufacturing business.*"))}</h2>
               <p>
-                See how VORNLO Manufacturing ERP fits your BOMs, warehouses, quality gates, GST/finance compliance, and
-                multi-plant growth plans.
+                {tl("See how VORNLO Manufacturing ERP fits your BOMs, warehouses, quality gates, GST/finance compliance, and multi-plant growth plans.")}
               </p>
               <ul className={s.demoBullets}>
                 <li>
-                  <span aria-hidden="true">✓</span> Live walkthrough of Production, MRP, Inventory &amp; Finance
+                  <span aria-hidden="true">✓</span> {tl("Live walkthrough of Production, MRP, Inventory & Finance")}
                 </li>
                 <li>
-                  <span aria-hidden="true">✓</span> Tailored to your industry, plants &amp; Tally / ERP migration path
+                  <span aria-hidden="true">✓</span> {tl("Tailored to your industry, plants & Tally / ERP migration path")}
                 </li>
                 <li>
-                  <span aria-hidden="true">✓</span> Cloud or private self-hosted enterprise deployment
+                  <span aria-hidden="true">✓</span> {tl("Cloud or private self-hosted enterprise deployment")}
                 </li>
               </ul>
             </div>
@@ -791,7 +812,7 @@ export function VornloLanding() {
             <form className={s.demoCard} onSubmit={onSubmitDemo} noValidate>
               <div className={s.demoFormGrid}>
                 <div>
-                  <label htmlFor="demo-name" className={s.demoLabel}>Full name *</label>
+                  <label htmlFor="demo-name" className={s.demoLabel}>{tl("Full name")} *</label>
                   <input
                     id="demo-name"
                     className={s.demoInput}
@@ -803,7 +824,7 @@ export function VornloLanding() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="demo-email" className={s.demoLabel}>Work email *</label>
+                  <label htmlFor="demo-email" className={s.demoLabel}>{tl("Work email")} *</label>
                   <input
                     id="demo-email"
                     className={s.demoInput}
@@ -815,7 +836,7 @@ export function VornloLanding() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="demo-company" className={s.demoLabel}>Company name *</label>
+                  <label htmlFor="demo-company" className={s.demoLabel}>{tl("Company name")} *</label>
                   <input
                     id="demo-company"
                     className={s.demoInput}
@@ -827,7 +848,7 @@ export function VornloLanding() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="demo-focus" className={s.demoLabel}>Primary focus</label>
+                  <label htmlFor="demo-focus" className={s.demoLabel}>{tl("Primary focus")}</label>
                   <select
                     id="demo-focus"
                     className={s.demoSelect}
@@ -835,16 +856,16 @@ export function VornloLanding() {
                     onChange={(e) => setFocusArea(e.target.value)}
                   >
                     {FOCUS_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{tl(opt)}</option>
                     ))}
                   </select>
                 </div>
                 <div className={s.demoFieldFull}>
-                  <label htmlFor="demo-notes" className={s.demoLabel}>Operational priorities (optional)</label>
+                  <label htmlFor="demo-notes" className={s.demoLabel}>{tl("Operational priorities (optional)")}</label>
                   <textarea
                     id="demo-notes"
                     className={s.demoTextarea}
-                    placeholder="Number of plants, current ERP/Tally setup, or target go-live window…"
+                    placeholder={tl("Number of plants, current ERP/Tally setup, or target go-live window…")}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                   />
@@ -863,10 +884,10 @@ export function VornloLanding() {
                         : s.demoStatusInfo
                   }`}
                 >
-                  <div>{outcome.message}</div>
+                  <div>{tl(outcome.message)}</div>
                   {outcome.status === "unconfigured" && (
                     <a href={outcome.mailtoHref} className={s.demoMailLink}>
-                      Send request via email →
+                      {tl("Send request via email")} <Arrow />
                     </a>
                   )}
                 </div>
@@ -874,10 +895,10 @@ export function VornloLanding() {
 
               <div className={s.demoSubmitRow}>
                 <button type="submit" className={`${s.button} ${s.buttonGold}`} disabled={submitting}>
-                  {submitting ? "Sending…" : "Request a demo"} <span aria-hidden="true">→</span>
+                  {tl(submitting ? "Sending…" : "Request a demo")} <Arrow />
                 </button>
                 <span className={s.demoFootnote}>
-                  Already have an account? <Link href="/login" className={s.forgotLink}>Sign in</Link>
+                  {tl("Already have an account?")} <Link href="/login" className={s.forgotLink}>{tl("Sign in")}</Link>
                 </span>
               </div>
             </form>
@@ -895,15 +916,15 @@ export function VornloLanding() {
               VORNLO<span className={s.reg}>®</span>
             </span>
           </Link>
-          <p>Next-gen ERP &amp; AI for modern manufacturing excellence.</p>
+          <p>{tl("Next-gen ERP & AI for modern manufacturing excellence.")}</p>
           <div className={s.footerLinks}>
-            <a href="#suite">ERP Suite</a>
-            <a href="#industries">Industries</a>
-            <a href="#ai-automation">AI &amp; Automation</a>
-            <Link href="/login">Sign in</Link>
-            <a href="#request-demo">Request a demo</a>
+            <a href="#suite">{tl("ERP Suite")}</a>
+            <a href="#industries">{tl("Industries")}</a>
+            <a href="#ai-automation">{tl("AI & Automation")}</a>
+            <Link href="/login">{tl("Sign in")}</Link>
+            <a href="#request-demo">{tl("Request a demo")}</a>
           </div>
-          <small>© {year} VORNLO Manufacturing Technologies. All rights reserved.</small>
+          <small>{tl("© {year} VORNLO Manufacturing Technologies. All rights reserved.", { year })}</small>
         </div>
       </footer>
     </div>

@@ -15,6 +15,13 @@ import s from "@/components/vornlo/vornlo.module.css";
 
 type AuthBody = { accessToken: string };
 
+/** Why this browser was signed out, shown once above the form. */
+const SIGNED_OUT_NOTICE: Record<string, string> = {
+  password: "Your password was changed. Sign in again with the new password.",
+  session: "You signed out this device.",
+  reset: "Your password was reset. Sign in with the new password.",
+};
+
 function LoginContent() {
   const { login, finishLogin, me, ready } = useAuth();
   const t = useT();
@@ -44,9 +51,7 @@ function LoginContent() {
   useEffect(() => {
     const reason = sessionStorage.getItem(SIGNED_OUT_KEY);
     sessionStorage.removeItem(SIGNED_OUT_KEY);
-    setNotice(reason === "password" ? "Your password was changed. Sign in again with the new password."
-      : reason === "session" ? "You signed out this device."
-      : reason === "reset" ? "Your password was reset. Sign in with the new password." : null);
+    setNotice(SIGNED_OUT_NOTICE[reason ?? ""] ?? null);
   }, []);
 
   useEffect(() => {
@@ -126,7 +131,7 @@ function LoginContent() {
   return (
     <div className={s.loginBody}>
       <main className={s.loginLayout}>
-        <section className={s.loginVisual} aria-label="VORNLO platform overview">
+        <section className={s.loginVisual} aria-label={t("VORNLO platform overview")}>
           <div className={s.loginVisualGrid} aria-hidden="true" />
           <Link className={s.brand} href="/">
             <span className={s.brandLogoWrap}>
@@ -142,7 +147,7 @@ function LoginContent() {
 
           <div className={s.loginVisualCopy}>
             <div className={s.eyebrow}>
-              <span className={s.eyebrowLine} /> MANUFACTURING. REIMAGINED.
+              <span className={s.eyebrowLine} /> <span dir="ltr">MANUFACTURING. REIMAGINED.</span>
             </div>
             <h1>
               {rich(t("Clarity for every {operation}"), { operation: <span>{t("operation.")}</span> })}
@@ -173,7 +178,7 @@ function LoginContent() {
             {enrolled ? (
               <div className="stack">
                 <div className={s.loginHeading}>
-                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>TWO-FACTOR ENABLED</span>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>{t("TWO-FACTOR ENABLED")}</span>
                   <h1>{t("Two-factor sign-in is on")}</h1>
                 </div>
                 <RecoveryCodes codes={enrolled.codes} />
@@ -183,13 +188,13 @@ function LoginContent() {
                   style={{ width: "100%" }}
                   onClick={() => void run(async () => { await finishLogin(enrolled.accessToken); setEnrolled(null); })}
                 >
-                  I have saved my recovery codes — continue
+                  {t("I have saved my recovery codes — continue")}
                 </Button>
               </div>
             ) : challenge?.enrolmentRequired ? (
               <form onSubmit={enrol} className="stack" noValidate>
                 <div className={s.loginHeading}>
-                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>SECURITY SETUP</span>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>{t("SECURITY SETUP")}</span>
                   <h1>{t("Set up two-factor sign-in")}</h1>
                   <p>{t("Your company requires two-factor sign-in. Set it up now to continue.")}</p>
                 </div>
@@ -197,23 +202,23 @@ function LoginContent() {
                 {setup && <SetupInstructions setup={setup} />}
                 <CodeInput value={code} onChange={setCode} autoFocus />
                 <Button variant="primary" type="submit" busy={busy} disabled={!setup || code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>
-                  Turn on and sign in
+                  {t("Turn on and sign in")}
                 </Button>
                 <Button variant="ghost" type="button" onClick={() => restart()} style={{ width: "100%" }}>Cancel</Button>
               </form>
             ) : challenge ? (
               <form onSubmit={verify} className="stack" noValidate>
                 <div className={s.loginHeading}>
-                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>VERIFICATION</span>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>{t("VERIFICATION")}</span>
                   <h1>{t("Two-factor sign-in")}</h1>
                   <p>{t(useRecovery ? "Enter one of your recovery codes. Each works once." : "Enter the code from your authenticator app.")}</p>
                 </div>
                 <Alert>{error}</Alert>
                 {useRecovery
-                  ? <Field label="Recovery code"><input autoComplete="off" autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} /></Field>
+                  ? <Field label={t("Recovery code")}><input autoComplete="off" autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} /></Field>
                   : <CodeInput value={code} onChange={setCode} label={t("Authentication code")} autoFocus />}
                 <Button variant="primary" type="submit" busy={busy} disabled={useRecovery ? !recovery.trim() : code.replace(/ /g, "").length !== 6} style={{ width: "100%" }}>
-                  Verify
+                  {t("Verify")}
                 </Button>
                 <div className="row gap-sm" style={{ justifyContent: "space-between" }}>
                   <Button variant="ghost" type="button" onClick={() => { setUseRecovery(!useRecovery); setError(null); }}>
@@ -225,21 +230,21 @@ function LoginContent() {
             ) : isDemoMode ? (
               <>
                 <div className={s.loginHeading}>
-                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>PRODUCT WALKTHROUGH</span>
-                  <h1>Request a demo</h1>
-                  <p>Share your details and our manufacturing specialists will follow up.</p>
+                  <span className={`${s.eyebrow} ${s.eyebrowLight}`}>{t("PRODUCT WALKTHROUGH")}</span>
+                  <h1>{t("Request a demo")}</h1>
+                  <p>{t("Share your details and our manufacturing specialists will follow up.")}</p>
                 </div>
                 <form onSubmit={submitDemo} className={s.loginForm} noValidate>
                   <div>
-                    <label htmlFor="demo-login-name" className={s.loginFieldLabel}>Full name</label>
+                    <label htmlFor="demo-login-name" className={s.loginFieldLabel}>{t("Full name")}</label>
                     <input id="demo-login-name" className={s.loginInput} type="text" required placeholder="Anitha Krishnan" value={demoName} onChange={(e) => setDemoName(e.target.value)} />
                   </div>
                   <div>
-                    <label htmlFor="demo-login-company" className={s.loginFieldLabel}>Company name</label>
+                    <label htmlFor="demo-login-company" className={s.loginFieldLabel}>{t("Company name")}</label>
                     <input id="demo-login-company" className={s.loginInput} type="text" required placeholder="Apex Precision Manufacturing" value={demoCompany} onChange={(e) => setDemoCompany(e.target.value)} />
                   </div>
                   <div>
-                    <label htmlFor="demo-login-email" className={s.loginFieldLabel}>Work email</label>
+                    <label htmlFor="demo-login-email" className={s.loginFieldLabel}>{t("Work email")}</label>
                     <input id="demo-login-email" className={s.loginInput} type="email" required placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                   </div>
                   {demoOutcome && (
@@ -254,18 +259,18 @@ function LoginContent() {
                             : s.demoStatusInfo
                       }`}
                     >
-                      <div>{demoOutcome.message}</div>
+                      <div>{t(demoOutcome.message)}</div>
                       {demoOutcome.status === "unconfigured" && (
-                        <a href={demoOutcome.mailtoHref} className={s.demoMailLink}>Send request via email →</a>
+                        <a href={demoOutcome.mailtoHref} className={s.demoMailLink}>{t("Send request via email")} <span className={s.arrow} aria-hidden="true">→</span></a>
                       )}
                     </div>
                   )}
                   <button className={`${s.button} ${s.buttonGold} ${s.loginSubmit}`} type="submit" disabled={demoBusy}>
-                    {demoBusy ? "Sending…" : "Request a demo"} <span aria-hidden="true">→</span>
+                    {t(demoBusy ? "Sending…" : "Request a demo")} <span className={s.arrow} aria-hidden="true">→</span>
                   </button>
                 </form>
-                <div className={s.loginDivider}><span /><small>ALREADY A CUSTOMER?</small><span /></div>
-                <p className={s.loginHelp}>Have an account? <Link href="/login">Sign in to workspace</Link></p>
+                <div className={s.loginDivider}><span /><small>{t("ALREADY A CUSTOMER?")}</small><span /></div>
+                <p className={s.loginHelp}>{t("Have an account?")} <Link href="/login">{t("Sign in to workspace")}</Link></p>
               </>
             ) : (
               <>
@@ -326,7 +331,7 @@ function LoginContent() {
                     disabled={busy || !email || !password}
                     aria-busy={busy || undefined}
                   >
-                    {t(busy ? "Signing in…" : "Sign in")} <span aria-hidden="true">→</span>
+                    {t(busy ? "Signing in…" : "Sign in")} <span className={s.arrow} aria-hidden="true">→</span>
                   </button>
                 </form>
 

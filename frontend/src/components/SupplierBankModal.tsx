@@ -55,7 +55,7 @@ export function SupplierBankModal({ supplier, onClose }: { supplier: Supplier; o
   };
 
   const card = (b: SupplierBankAccount) => (
-    <div className="card" key={b.id} aria-label={tl("{status} bank account", { status: tl(b.status) })}>
+    <div className="card card-body stack" key={b.id} aria-label={tl("{status} bank account", { status: tl(b.status) })}>
       <div className="row gap-sm"><Badge tone={TONE[b.status]}>{b.status}</Badge><strong>{b.accountName}</strong></div>
       <dl className="meta-list">
         <dt>{tl("Account")}</dt><dd className="mono">{b.accountNumber}{b.masked && <span className="muted small">{" "}{tl("(masked)")}</span>}</dd>
@@ -87,7 +87,7 @@ export function SupplierBankModal({ supplier, onClose }: { supplier: Supplier; o
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error ?? error}</Alert>
       {loading && !data ? <Loading /> : (
-        <>
+        <div className="stack">
           {active ? card(active) : <Empty title="No approved bank account." />}
           {pending && card(pending)}
           {canRequest && !pending && (requesting ? (
@@ -105,9 +105,9 @@ export function SupplierBankModal({ supplier, onClose }: { supplier: Supplier; o
             </div>
           ) : <Button onClick={() => { setRequesting(true); act.setError(null); }}>{active ? tl("Request change") : tl("Add bank account")}</Button>)}
           {history.length > 0 && (
-            <details><summary>{tl("History ({count})", { count: history.length })}</summary>{history.map(card)}</details>
+            <details><summary>{tl("History ({count})", { count: history.length })}</summary><div className="stack" style={{ marginTop: 12 }}>{history.map(card)}</div></details>
           )}
-        </>
+        </div>
       )}
     </Modal>
   );

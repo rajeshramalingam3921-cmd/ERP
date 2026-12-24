@@ -49,7 +49,7 @@ export default function ModulesPage() {
         </div>
         <label className="check"><input type="checkbox" checked={showPlanned} onChange={(e) => setShowPlanned(e.target.checked)} /> {t("Show planned capabilities")}</label>
       </div>
-      {modules.length === 0 ? <Empty title="No modules match your search." /> : (
+      {modules.length === 0 ? <Empty title={t("No modules match your search.")} /> : (
         <div className="module-grid">
           {modules.map((m) => {
             const anchor = m.code.replace(/\W/g, "");
@@ -82,7 +82,7 @@ export default function ModulesPage() {
                     )}
                   </div>
                 ))}
-                {m.hiddenByPermission > 0 && <p className="muted small" style={{ margin: "0 16px 8px" }}>{m.hiddenByPermission} more page(s) need permissions your role does not have.</p>}
+                {m.hiddenByPermission > 0 && <p className="muted small" style={{ margin: "0 16px 8px" }}>{t("{count} more page(s) need permissions your role does not have.", { count: m.hiddenByPermission })}</p>}
                 {m.planned.length > 0 && (
                   <ul className="module-planned" aria-label={`${t(m.name)}: ${t("Planned")}`}>
                     {m.planned.map((p) => <li key={p.label}>{t(p.label)}{p.note ? <span> — {t(p.note)}</span> : null} <Badge>Planned</Badge></li>)}

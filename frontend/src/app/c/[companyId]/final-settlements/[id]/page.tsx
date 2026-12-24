@@ -104,7 +104,7 @@ export default function SettlementPage() {
             <tr><td colSpan={5}><strong>{tl("Net payable")}</strong></td><td className="num" data-testid="settlement-net"><strong>{money(s.net)}</strong></td></tr>
           </tfoot>
         </table></div>
-        {employer.length > 0 && <p className="muted small" style={{ padding: "0 16px" }}>{tl("Employer contributions (not paid to the employee):")}{" "}
+        {employer.length > 0 && <p className="muted small">{tl("Employer contributions (not paid to the employee):")}{" "}
           {employer.map((l) => `${l.description} ${money(l.amount)}`).join(", ")}</p>}
       </div>
 

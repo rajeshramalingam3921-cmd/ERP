@@ -12,7 +12,8 @@ const codes = ["hi", "ta", "te", "kn", "ml", "mr", "gu", "bn", "ar", "es", "fr",
 
 test("every language catalogue has every text with the same placeholders", () => {
   const keys = JSON.parse(readFileSync(join(locales, "_keys.json"), "utf8")) as string[];
-  const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(",");
+  // {placeholders}, and the marks in the home page headings: "|" starts a new line, *words* are gold.
+  const ph = (s: string) => (s.match(/\{\w+\}|[|*]/g) ?? []).sort().join(",");
   for (const code of codes) {
     const cat = JSON.parse(readFileSync(join(locales, `${code}.json`), "utf8")) as Record<string, string>;
     const missing = keys.filter((k) => !cat[k]?.trim());

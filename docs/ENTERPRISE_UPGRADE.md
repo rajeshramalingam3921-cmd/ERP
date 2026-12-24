@@ -906,8 +906,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   password) in the 13 languages. With this **every page of the app** is translated: 7,495 texts per language.
 - **What stays in English**: the public home page; error messages from the server and server texts that contain values (for example "Same
   name as …" in data quality); files the server makes (PDF, Excel); action codes and stored values in the audit log; names of roles; sample
-  names and codes in empty fields; and the company's own data. The mobile app is not covered. The planned entry in the menu now reads
-  "Translation of the public home page and server messages".
+  names and codes in empty fields; and the company's own data. The mobile app is not covered. (The public home page and some texts
+  missed here followed; see the next section.)
 - **The assistant understands English questions only.** Its suggested questions are shown in the reader's language, but a click still sends
   the English question.
 - **Wording**: the subtitles of approval workflows, warehouse bins, cost-centre reports and consolidation no longer refer to another
@@ -923,6 +923,45 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   its existing 8 warnings. The new pages were opened in Tamil for 11 test companies (590 page views) and then, for 8 of them, 12 detail
   pages and six list pages each directly (60 page views): no page error, and the English left on them was read through. Eleven pages and the
   sign-in page were also opened in Arabic: no page error and no sideways overflow. No API, database or permission change.
+
+### Screen languages: public home page and the texts missed before (built 2026-12-24)
+- **What is translated now**: the public home page (`/`) in the 13 languages: header, headline, the nine modules with their descriptions,
+  industries, automation, the demo form with its answers, and the footer. A visitor picks the language from the globe in the header (on
+  phones: in the ☰ menu); the choice is kept in the browser and also applies to the sign-in page. Without a choice the page is in English.
+- **Texts missed in phases L1 to L4**: a second search found 57 texts of the app that only appear in special situations and were still in
+  English: the steps of two-factor sign-in, the demo form on the sign-in page, the keyboard-shortcut window, column names of the bank
+  statement import, headings of the bank reconciliation, titles of the asset dialogs, "(no access)" tiles on the dashboard, and two network
+  messages. They are translated too. Now 7,715 texts per language.
+- **Sentences corrected, in English first**: eleven sentences on the home page promised more than the product does, so they were changed
+  before being translated. MRP gives buy-or-make suggestions with the shortage per item (it does not create requisitions with one click, and
+  works from reorder levels, not safety stock); stock is kept per warehouse with storage bins as locations (not per-bin stock ledgers);
+  production accounts for scrap (not by-products); e-invoice is a readiness check (nothing is sent to the government portal); alerts cover
+  low stock, credit hold and invoice mismatch (not budgets); drill-down starts from the trial balance (not from the consolidated
+  statements). A note for developers that visitors saw after sending the demo form was replaced by a plain sentence.
+- **Layout**: the header keeps to one line in every language. The ☰ menu now starts at 1240 px instead of 1080 (at 1120 px the English
+  header was 71 px too wide). Buttons may take two lines on phones. In Arabic the page is mirrored: text on the right, the picture on the
+  left (not mirrored, because it shows figures), waves and arrows turned.
+- **Spacing of the boxes**: in the Business assistant the answer touched the border of its box, two answers stood on each other without a
+  gap, and on a phone the button covered the branch list. A measurement of every page (258 routes) found text on the border or boxes
+  without a gap on more than 50 others, for example system health, cycle counting, inspection lots and non-conformances. Two rules in `globals.css`
+  cover all of them: text, fields and messages that stand directly in a box get the margin of `.card-body`, and boxes keep 16 px from
+  what stands above them. The rules apply to the screen only; printed documents do not change.
+- **What stays in English**: error messages from the server, files the server makes (PDF, Excel), the slogan and the company names in the
+  logo strip, sample values in empty fields, the browser tab title, and the mobile app. The planned entry in the menu now reads
+  "Translation of server messages". The demo request itself goes to the sales team with its choices in English.
+- **For the owner to check**: the strip "Trusted by Manufacturers" shows five company names that came with the page design; replace or remove
+  them if they are not customers. The demo form does not send anything by itself while `NEXT_PUBLIC_DEMO_API_URL` is not set: it opens an
+  email to `NEXT_PUBLIC_DEMO_EMAIL` (default `sales@vornloerp.com`), so that mailbox has to exist.
+- **Quality**: machine-assisted, as before; a native speaker should read the home page before it is used for advertising.
+- **Tests**: E2E `vornlo-landing.spec.ts` opens the home page in all 13 languages (headline, each module tab, no text left in English, no
+  sideways scrolling at 390 px), sends the form in Tamil, checks the sign-in page and its demo form, and Arabic with the menu on a phone;
+  `i18n.spec.ts` also compares the heading marks in every catalogue; `enterprise-p6.spec.ts` checks the margins and gaps on twelve pages
+  and in the assistant's answers, on a phone too.
+- Verified locally on 2026-12-24: production build, `tsc` and lint clean; all 7,715 texts present in 13 catalogues with matching
+  placeholders and heading marks; Playwright 86 passed, 1 skipped (password reset by e-mail, needs an SMTP server); backend suite 481/481
+  (no backend file changed). The home page header measured in 14 languages at 32 widths, signed in and signed out (896 measurements), and
+  the nine module tabs in 14 languages at five widths (630): nothing wider than the screen. Box spacing measured on all 258 routes of the
+  app (342 page views, once at 1360 px and once at 390 px): no text on a border and no boxes without a gap.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

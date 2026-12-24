@@ -50,24 +50,26 @@ export default function AssistantPage() {
       </div>
       <Alert>{act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
-      {answers.map(({ q, a }, n) => (
-        <div className="card" key={answers.length - n}>
-          <p className="small muted">{tl("You asked: {q}", { q: (topics.data ?? []).some((t) => t.example === q) ? tl(q) : q })}</p>
-          <h3>{tl(a.title)} {a.denied && <Badge>{tl("Not available")}</Badge>}</h3>
-          <p>{tl(a.summary)}</p>
-          {a.facts.length > 0 && <dl className="form-grid">{a.facts.map((f) => <div key={f.label}><dt>{tl(f.label)}</dt><dd>{f.value}</dd></div>)}</dl>}
-          {a.rows.length > 0 && <div className="table-wrap"><table><tbody>{a.rows.map((r, i) => (
-            <tr key={i}><td>{r.link ? <Link href={`${c.path}/${r.link}`}>{r.label}</Link> : r.label}</td><td className="small muted">{r.detail ?? ""}</td><td className="num">{r.value ?? ""}</td></tr>
-          ))}</tbody></table></div>}
-          {a.actions.map((x) => (
-            <div className="stack" key={x.id}>
-              <p className="small">{tl(x.explanation)}</p>
-              {x.id === "draft-requisition" && <div className="row gap-sm"><BranchSelect value={branchId} onChange={setBranchId} />
-                <Button busy={act.busy} onClick={() => void draftRequisition()}>{x.label}</Button></div>}
-            </div>))}
-          <p className="small muted">{tl("Source: {source}", { source: tl(a.source) })}{a.link && <> · <Link href={`${c.path}/${a.link}`}>{tl("Open the full report")}</Link></>}</p>
-        </div>
-      ))}
+      <div className="stack" style={{ marginTop: 16 }}>
+        {answers.map(({ q, a }, n) => (
+          <div className="card card-body stack" key={answers.length - n}>
+            <p className="small muted">{tl("You asked: {q}", { q: (topics.data ?? []).some((t) => t.example === q) ? tl(q) : q })}</p>
+            <h3>{tl(a.title)} {a.denied && <Badge>{tl("Not available")}</Badge>}</h3>
+            <p>{tl(a.summary)}</p>
+            {a.facts.length > 0 && <dl className="form-grid">{a.facts.map((f) => <div key={f.label}><dt>{tl(f.label)}</dt><dd>{f.value}</dd></div>)}</dl>}
+            {a.rows.length > 0 && <div className="table-wrap"><table><tbody>{a.rows.map((r, i) => (
+              <tr key={i}><td>{r.link ? <Link href={`${c.path}/${r.link}`}>{r.label}</Link> : r.label}</td><td className="small muted">{r.detail ?? ""}</td><td className="num">{r.value ?? ""}</td></tr>
+            ))}</tbody></table></div>}
+            {a.actions.map((x) => (
+              <div className="stack" key={x.id}>
+                <p className="small">{tl(x.explanation)}</p>
+                {x.id === "draft-requisition" && <div className="row gap-sm wrap" style={{ alignItems: "flex-end" }}><BranchSelect value={branchId} onChange={setBranchId} />
+                  <Button busy={act.busy} onClick={() => void draftRequisition()}>{x.label}</Button></div>}
+              </div>))}
+            <p className="small muted">{tl("Source: {source}", { source: tl(a.source) })}{a.link && <> · <Link href={`${c.path}/${a.link}`}>{tl("Open the full report")}</Link></>}</p>
+          </div>
+        ))}
+      </div>
       {!answers.length && <Field label="Tip"><span className="muted">{tl("Pick a suggested question above, or type your own in English.")}</span></Field>}
     </>
   );

@@ -146,12 +146,12 @@ export function usePrintInEnglish() {
 }
 
 /** Language picker: the user's own choice on this device, or "company default". */
-export function LanguageSelect({ className, includeDefault = true }: { className?: string; includeDefault?: boolean }) {
+export function LanguageSelect({ id = "language-select", className, includeDefault = true }: { id?: string; className?: string; includeDefault?: boolean }) {
   const { lang, userChoice, setUserLanguage, t } = useI18n();
   return (
     <>
-      <label className="sr-only" htmlFor="language-select">{t("Language")}</label>
-      <select id="language-select" className={className} style={{ width: "auto" }} value={includeDefault ? userChoice ?? "" : lang.code}
+      <label className="sr-only" htmlFor={id}>{t("Language")}</label>
+      <select id={id} className={className} style={{ width: "auto" }} value={includeDefault ? userChoice ?? "" : lang.code}
         onChange={(e) => setUserLanguage(e.target.value || null)}>
         {includeDefault && <option value="">{t("Company default")}</option>}
         {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code} title={l.english}>{l.native}</option>)}

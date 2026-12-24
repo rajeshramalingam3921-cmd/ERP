@@ -2,7 +2,8 @@
 // Sources: the menu catalogue (lib/modules.ts), status labels (lib/format.ts), every literal passed to t("…") / tt("…") / tl("…"),
 // and, for the files listed in scripts/i18n-scope.json, the texts the shared components translate themselves (PageHeader title and
 // subtitle, Field label and hint, Empty / Modal title, Loading label, Tabs labels) and the words passed to the shared cancel and
-// reason dialogs. The same file names the label maps to collect (_labels) and the fixed texts the API sends (_server).
+// reason dialogs. The same file names the label maps to collect (_labels), the constants made of texts (_texts) and the fixed texts
+// the API sends (_server).
 // Run: node scripts/i18n-extract.mjs   (then add the new texts to each src/locales/<code>.json)
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,19 +46,26 @@ for (const [area, files] of Object.entries(scope)) {
     for (const m of src.matchAll(new RegExp(String.raw`\blabel:\s*` + lit + String.raw`,\s*sub:\s*` + lit, "g"))) { add(unescape(m[1])); add(unescape(m[2])); }
   }
 }
+// From "const NAME … =" to the line that ends the constant.
+const constant = (f, name) => {
+  const body = new RegExp(String.raw`\bconst ${name}\b[^=]*=\s*([\s\S]*?[\]}])(?: as const)?;\r?\n`).exec(readFileSync(join(app, f), "utf8"))?.[1];
+  if (!body) throw new Error(`${f}: constant ${name} not found`);
+  return body;
+};
 for (const [f, names] of Object.entries(scope._labels)) {
-  const src = readFileSync(join(app, f), "utf8");
   for (const name of names) {
-    // From "const NAME … =" to the line that ends the constant; string values follow ":" in a map, or stand alone in a list.
-    const body = new RegExp(String.raw`\bconst ${name}\b[^=]*=\s*([\s\S]*?[\]}])(?: as const)?;\r?\n`).exec(src)?.[1];
-    if (!body) throw new Error(`${f}: constant ${name} not found`);
-    const values = body.startsWith("[") && !body.includes("{") ? body.matchAll(new RegExp(lit, "g")) : body.matchAll(new RegExp(String.raw`(?<!\b(?:tone|id|path|key|perm)): ` + lit, "g"));
+    // String values follow ":" in a map, or stand alone in a list.
+    const body = constant(f, name);
+    const values = body.startsWith("[") && !body.includes("{") ? body.matchAll(new RegExp(lit, "g")) : body.matchAll(new RegExp(String.raw`(?<!\b(?:tone|id|path|key|perm|href|keywords|shortcut)): ` + lit, "g"));
     for (const m of values) add(unescape(m[1]));
   }
 }
+// Constants in which every text is shown, wherever it stands (all but the ids).
+for (const [f, names] of Object.entries(scope._texts)) for (const name of names) for (const m of constant(f, name).matchAll(new RegExp(String.raw`(\bid: )?` + lit, "g"))) if (!m[1]) add(unescape(m[2]));
 Object.values(scope._server).flat().forEach(add);
 // Fixed texts used by shared components.
-["Loading…", "View all", "Download PDF", "Reject", "Income", "Expenses", "Net", "Monthly income and expenses", "Customer", "Supplier", "Close", "Planned", "Live", "Partial", "No access", "Language", "Company default"].forEach(add);
+["Loading…", "View all", "Download PDF", "Reject", "Income", "Expenses", "Net", "Monthly income and expenses", "Customer", "Supplier", "Close", "Planned", "Live", "Partial", "No access", "Language", "Company default",
+  "Could not reach the server.", "Too many requests. Please wait a moment and try again."].forEach(add);
 
 const sorted = [...keys].sort((a, b) => a.localeCompare(b, "en"));
 writeFileSync(join(root, "locales/_keys.json"), JSON.stringify(sorted, null, 1) + "\n");

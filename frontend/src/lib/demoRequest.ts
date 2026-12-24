@@ -37,6 +37,15 @@ export type DemoRequestOutcome =
   | { status: "unconfigured"; message: string; mailtoHref: string }
   | { status: "error"; message: string };
 
+/** Every fixed text a visitor can get back; the page translates them. */
+const DEMO_MESSAGES = {
+  email: "Please enter a valid work email address.",
+  name: "Please enter your name.",
+  byEmail: "Your request has not been sent yet. The link below opens an email with your details, ready to send to us.",
+  received: "Thank you. Your VORNLO Manufacturing ERP demo request has been received and our team will follow up shortly.",
+  offline: "Could not reach the demo request service. Please try again shortly.",
+};
+
 const DEMO_ENDPOINT = process.env.NEXT_PUBLIC_DEMO_API_URL?.trim() || null;
 const DEMO_CONTACT_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() || "sales@vornloerp.com";
 
@@ -56,10 +65,10 @@ export function buildDemoMailto(payload: DemoRequestPayload): string {
 export async function submitDemoRequest(payload: DemoRequestPayload): Promise<DemoRequestOutcome> {
   const email = payload.workEmail.trim();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { status: "error", message: "Please enter a valid work email address." };
+    return { status: "error", message: DEMO_MESSAGES.email };
   }
   if (!payload.fullName.trim()) {
-    return { status: "error", message: "Please enter your name." };
+    return { status: "error", message: DEMO_MESSAGES.name };
   }
 
   const normalized: DemoRequestPayload = {
@@ -74,8 +83,7 @@ export async function submitDemoRequest(payload: DemoRequestPayload): Promise<De
   if (!DEMO_ENDPOINT) {
     return {
       status: "unconfigured",
-      message:
-        "No public demo-intake API endpoint is configured yet (set NEXT_PUBLIC_DEMO_API_URL to connect POST /api/v1/public/demo-requests). You can send your details directly via email below.",
+      message: DEMO_MESSAGES.byEmail,
       mailtoHref: buildDemoMailto(normalized),
     };
   }
@@ -98,9 +106,9 @@ export async function submitDemoRequest(payload: DemoRequestPayload): Promise<De
     }
     return {
       status: "submitted",
-      message: "Thank you. Your VORNLO Manufacturing ERP demo request has been received and our team will follow up shortly.",
+      message: DEMO_MESSAGES.received,
     };
   } catch {
-    return { status: "error", message: "Could not reach the demo request service. Please try again shortly." };
+    return { status: "error", message: DEMO_MESSAGES.offline };
   }
 }

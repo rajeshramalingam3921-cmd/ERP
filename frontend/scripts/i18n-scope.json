@@ -245,9 +245,28 @@
   ],
   "src/app/companies/page.tsx": [
    "MONTHS"
+  ],
+  "src/components/CommandPalette.tsx": [
+   "QUICK_VOUCHERS"
+  ],
+  "src/app/login/page.tsx": [
+   "SIGNED_OUT_NOTICE"
+  ],
+  "src/app/c/[companyId]/assets/[id]/page.tsx": [
+   "TX_TITLE"
   ]
  },
  "_server_note": "Fixed texts that the API sends with its figures (labels, formulas, notes), shown through tl(). Keep the wording equal to the C# source named here; if it differs, the page shows the English text.",
+ "_texts": {
+  "src/components/vornlo/VornloLanding.tsx": [
+   "SUITE_MODULES",
+   "INDUSTRIES",
+   "FOCUS_OPTIONS"
+  ],
+  "src/lib/demoRequest.ts": [
+   "DEMO_MESSAGES"
+  ]
+ },
  "_server": {
   "FinanceOverviewService.cs": [
    "Total assets",
