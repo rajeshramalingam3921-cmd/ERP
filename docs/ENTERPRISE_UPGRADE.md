@@ -946,11 +946,13 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   without a gap on more than 50 others, for example system health, cycle counting, inspection lots and non-conformances. Two rules in `globals.css`
   cover all of them: text, fields and messages that stand directly in a box get the margin of `.card-body`, and boxes keep 16 px from
   what stands above them. The rules apply to the screen only; printed documents do not change.
-- **What stays in English**: error messages from the server, files the server makes (PDF, Excel), the slogan and the company names in the
-  logo strip, sample values in empty fields, the browser tab title, and the mobile app. The planned entry in the menu now reads
+- **What stays in English**: error messages from the server, files the server makes (PDF, Excel), the slogan, sample values in empty
+  fields, the browser tab title, and the mobile app. The planned entry in the menu now reads
   "Translation of server messages". The demo request itself goes to the sales team with its choices in English.
-- **For the owner to check**: the strip "Trusted by Manufacturers" shows five company names that came with the page design; replace or remove
-  them if they are not customers. The demo form does not send anything by itself while `NEXT_PUBLIC_DEMO_API_URL` is not set: it opens an
+- **Removed at the owner's request**: the strip "Trusted by Manufacturers" with five company names. They came with the page design and the
+  page should not name companies as customers without their consent. With its two texts gone there are 7,713 texts per language.
+  Full E2E run on the production build after the removal: 86 passed, 1 skipped (password reset by e-mail needs an SMTP server), 0 failed.
+- **For the owner to check**: the demo form does not send anything by itself while `NEXT_PUBLIC_DEMO_API_URL` is not set: it opens an
   email to `NEXT_PUBLIC_DEMO_EMAIL` (default `sales@vornloerp.com`), so that mailbox has to exist.
 - **Quality**: machine-assisted, as before; a native speaker should read the home page before it is used for advertising.
 - **Tests**: E2E `vornlo-landing.spec.ts` opens the home page in all 13 languages (headline, each module tab, no text left in English, no

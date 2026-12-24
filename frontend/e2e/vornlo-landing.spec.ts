@@ -9,12 +9,12 @@ const password = process.env.E2E_ADMIN_PASSWORD!;
 const shots = process.env.E2E_SCREENSHOTS;
 const catalogue = (code: string) => JSON.parse(readFileSync(join(__dirname, "..", "src", "locales", `${code}.json`), "utf8")) as Record<string, string>;
 
-/** Texts, labels and hints still shown in English although the language has its own words for them (company names in the logo strip aside). */
+/** Texts, labels and hints still shown in English although the language has its own words for them. */
 async function leftInEnglish(page: Page, words: Record<string, string>) {
   const shown = await page.evaluate(() => {
     const out: string[] = [];
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement!.closest("script, style, noscript, [translate=no]")) out.push(n.textContent!.trim());
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement!.closest("script, style, noscript")) out.push(n.textContent!.trim());
     for (const e of document.querySelectorAll("[aria-label], [placeholder], [alt], [title]")) for (const a of ["aria-label", "placeholder", "alt", "title"]) out.push(e.getAttribute(a)?.trim() ?? "");
     return [...new Set(out)];
   });
@@ -25,9 +25,10 @@ async function leftInEnglish(page: Page, words: Record<string, string>) {
 test("VORNLO landing page sections, 9-module suite, Request a Demo, Sign In flow, and mobile responsiveness", async ({ page }) => {
   test.setTimeout(120_000);
 
-  // 1. Desktop landing page renders the Next-Gen hero, trust band, 9-module ERP suite, and sections.
+  // 1. Desktop landing page renders the Next-Gen hero, 9-module ERP suite, and sections, and names no customers.
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Next-Gen ERP for\s+Modern Manufacturing/i })).toBeVisible();
+  await expect(page.getByText(/Trusted by/i)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /A Complete Manufacturing ERP Suite/i })).toBeVisible();
 
   for (const modName of [
