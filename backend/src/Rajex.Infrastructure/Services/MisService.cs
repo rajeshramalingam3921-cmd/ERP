@@ -60,17 +60,19 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
 {
     private const int MaxDays = 732;
 
-    public async Task<ExecutiveDashboard> ExecutiveAsync(Actor actor, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct = default)
+    public async Task<ExecutiveDashboard> ExecutiveAsync(Actor actor, DateOnly? fromDate, DateOnly? toDate, Guid? branchId, CancellationToken ct = default)
     {
         actor.Require(Permissions.CompanyView);
+        var (from, to) = await ResolvePeriodAsync(actor.CompanyId, fromDate, toDate, ct);
         if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
         if (to.DayNumber - from.DayNumber > MaxDays) throw new BusinessRuleException("report.dates", "Choose a period of at most two years.");
+        var days = to.DayNumber - from.DayNumber + 1;
+        if (from.DayNumber <= days) throw new BusinessRuleException("report.dates", "Choose a valid reporting period.");
         if (branchId is { } b)
         {
             actor.RequireBranch(b);
             if (!await db.Branches.AnyAsync(x => x.Id == b && x.CompanyId == actor.CompanyId, ct)) throw new NotFoundException("Branch not found.");
         }
-        var days = to.DayNumber - from.DayNumber + 1;
         var prevTo = from.AddDays(-1);
         var prevFrom = prevTo.AddDays(1 - days);
         var notes = new List<string>();
@@ -417,5 +419,28 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
                 db.DepreciationRuns.CountAsync(x => x.CompanyId == c && x.Status == DepreciationRunStatus.Draft, ct));
         }
         return list;
+    }
+
+    /// <summary>Fills an omitted (or default 0001-01-01) from/to with the company's current financial year, falling back to the latest
+    /// financial year and then to an April–March year containing today.</summary>
+    private async Task<(DateOnly From, DateOnly To)> ResolvePeriodAsync(Guid companyId, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        var hasFrom = from is { } f && f != default;
+        var hasTo = to is { } t && t != default;
+        if (hasFrom && hasTo) return (from!.Value, to!.Value);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var fy = await db.FinancialYears.AsNoTracking()
+                     .Where(y => y.CompanyId == companyId && y.StartDate <= today && today <= y.EndDate)
+                     .OrderByDescending(y => y.StartDate)
+                     .Select(y => new { y.StartDate, y.EndDate })
+                     .FirstOrDefaultAsync(ct)
+                 ?? await db.FinancialYears.AsNoTracking()
+                     .Where(y => y.CompanyId == companyId)
+                     .OrderByDescending(y => y.StartDate)
+                     .Select(y => new { y.StartDate, y.EndDate })
+                     .FirstOrDefaultAsync(ct);
+        var defaultFrom = fy?.StartDate ?? new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
+        var defaultTo = fy?.EndDate ?? defaultFrom.AddYears(1).AddDays(-1);
+        return (hasFrom ? from!.Value : defaultFrom, hasTo ? to!.Value : defaultTo);
     }
 }

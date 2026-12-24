@@ -15,6 +15,26 @@ public class ExecutiveOperationsTests(ApiFixture fx)
     private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");
 
     [PgFact]
+    public async Task Executive_without_dates_defaults_to_active_financial_year_and_rejects_underflow()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var fyStart = new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
+        var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: Iso(fyStart));
+
+        var dash = Ok(await co.Admin.GetAsync($"{co.Base}/reports/executive"));
+        Assert.Equal(Iso(fyStart), S(dash, "from"));
+        Assert.Equal(Iso(fyStart.AddYears(1).AddDays(-1)), S(dash, "to"));
+        Assert.NotNull(dash["generatedAtUtc"]);
+
+        var onlyTo = Ok(await co.Admin.GetAsync($"{co.Base}/reports/executive?to={Iso(today)}"));
+        Assert.Equal(Iso(fyStart), S(onlyTo, "from"));
+        Assert.Equal(Iso(today), S(onlyTo, "to"));
+
+        var underflow = await co.Admin.GetAsync($"{co.Base}/reports/executive?from=0001-01-02&to=0001-01-05");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, underflow.Status);
+    }
+
+    [PgFact]
     public async Task Administrator_sees_manufacturing_quality_maintenance_and_freshness_from_live_records()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
