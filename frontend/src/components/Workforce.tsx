@@ -50,11 +50,13 @@ export function TrainingRecords({ employeeId, expiringBy }: { employeeId?: strin
   const courses = useApi<Course[]>(`${c.base}/workforce/courses`);
   const [form, setForm] = useState<{ employeeId: string; courseId: string; date: string; passed: string; trainer: string; cert: string } | null>(null);
   const [voiding, setVoiding] = useState<{ rec: TrainingRecord; reason: string } | null>(null);
+  // The first one unless another is chosen: the courses can arrive after the form opens, and what the form shows is what it saves.
+  const courseId = form?.courseId || courses.data?.find((x) => x.isActive)?.id || "";
   const act = useAction();
   const can = c.has("hr.manage");
   const add = () => act.run(async () => {
     if (!form) return;
-    await api(`${c.base}/workforce/training`, { method: "POST", body: { employeeId: form.employeeId, courseId: form.courseId, completedOn: form.date,
+    await api(`${c.base}/workforce/training`, { method: "POST", body: { employeeId: form.employeeId, courseId, completedOn: form.date,
       passed: form.passed === "true", trainer: form.trainer || null, certificateNo: form.cert || null } });
     setForm(null); await reload();
   }, tl("Training recorded."));
@@ -66,7 +68,7 @@ export function TrainingRecords({ employeeId, expiringBy }: { employeeId?: strin
   return (
     <div className="card">
       <div className="card-head"><h2>{expiringBy ? tl("Expired or expiring certificates") : tl("Training records")}</h2>
-        {can && employeeId && <Button onClick={() => setForm({ employeeId, courseId: courses.data?.find((x) => x.isActive)?.id ?? "", date: todayIso(), passed: "true", trainer: "", cert: "" })}>{tl("Record training")}</Button>}</div>
+        {can && employeeId && <Button onClick={() => setForm({ employeeId, courseId: "", date: todayIso(), passed: "true", trainer: "", cert: "" })}>{tl("Record training")}</Button>}</div>
       <Alert>{error}</Alert><Alert kind="success">{act.notice}</Alert>
       {loading && !data ? <Loading /> : !data?.length ? <Empty title={expiringBy ? tl("Nothing expires in the next 30 days.") : tl("No training recorded.")} /> : <div className="table-wrap"><table>
         <thead><tr>{!employeeId && <th>{tl("Employee")}</th>}<th>{tl("Course")}</th><th>{tl("Completed")}</th><th>{tl("Result")}</th><th>{tl("Expires")}</th><th>{tl("Certificate")}</th><th>{tl("Status")}</th><th /></tr></thead>
@@ -78,9 +80,9 @@ export function TrainingRecords({ employeeId, expiringBy }: { employeeId?: strin
         ))}</tbody>
       </table></div>}
       <Modal title="Record training" open={form !== null} onClose={() => setForm(null)}
-        footer={<><Button onClick={() => setForm(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void add()}>{tl("Save")}</Button></>}>
+        footer={<><Button onClick={() => setForm(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} disabled={!courseId} onClick={() => void add()}>{tl("Save")}</Button></>}>
         {form && <div className="stack"><Alert>{act.error}</Alert>
-          <Field label="Course" required><select aria-label={tl("Course")} value={form.courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value })}>
+          <Field label="Course" required><select aria-label={tl("Course")} value={courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value })}>
             {(courses.data ?? []).filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></Field>
           <Field label="Completed on"><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
           <Field label="Result"><select aria-label={tl("Result")} value={form.passed} onChange={(e) => setForm({ ...form, passed: e.target.value })}><option value="true">{tl("Passed")}</option><option value="false">{tl("Failed")}</option></select></Field>

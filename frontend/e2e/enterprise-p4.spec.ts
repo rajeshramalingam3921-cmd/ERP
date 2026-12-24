@@ -230,9 +230,11 @@ test("maintenance: equipment, preventive plan to work order, breakdown, MTTR", a
   await expect(page.getByText("Work order completed.")).toBeVisible();
   await expect(page.locator(".badge", { hasText: "Completed" })).toBeVisible();
 
-  // Breakdown reported through the UI.
+  // Breakdown reported through the UI. The equipment arrives after the form has opened; what the form shows then is what it saves.
+  await page.route("**/maintenance/equipment", async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue(); });
   await page.goto(`/c/${companyId}/maintenance-orders`);
   await page.getByRole("button", { name: "Report breakdown / new work order" }).click();
+  await expect(dlg.getByLabel("Equipment")).toContainText("Power press 100T");
   await dlg.getByLabel(/Problem/).fill("Ram stuck at bottom");
   await dlg.getByRole("textbox", { name: "Assigned to" }).fill("Ravi");
   await dlg.getByRole("button", { name: "Create" }).click();

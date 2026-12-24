@@ -20,6 +20,9 @@ export default function ShiftsPage() {
   const { data, error, loading, reload } = useApi<Roster>(`${c.base}/workforce/roster?from=${from}&to=${to}`);
   const [shift, setShift] = useState<ShiftForm | null>(null);
   const [assign, setAssign] = useState<AssignForm | null>(null);
+  // The first ones unless others are chosen: the roster can arrive after the form opens, and what the form shows is what it saves.
+  const employeeId = assign?.employeeId || data?.employees[0]?.employeeId || "";
+  const shiftId = assign?.shiftId || data?.shifts.find((s) => s.isActive)?.id || "";
   const act = useAction();
   const can = c.has("hr.manage");
   const saveShift = () => act.run(async () => {
@@ -30,7 +33,7 @@ export default function ShiftsPage() {
   }, tl("Shift saved."));
   const saveAssign = () => act.run(async () => {
     if (!assign) return;
-    await api(`${c.base}/workforce/shift-assignments`, { method: "POST", body: { employeeId: assign.employeeId, shiftId: assign.shiftId, fromDate: assign.from, toDate: assign.to || null } });
+    await api(`${c.base}/workforce/shift-assignments`, { method: "POST", body: { employeeId, shiftId, fromDate: assign.from, toDate: assign.to || null } });
     setAssign(null); await reload();
   }, tl("Shift assigned."));
   return (
@@ -38,7 +41,7 @@ export default function ShiftsPage() {
       <PageHeader title="Shifts and roster" subtitle="Shift timings and who works which shift. A new assignment ends the employee's open assignment the day before."
         actions={can && <div className="row gap-sm">
           <Button onClick={() => setShift({ id: null, code: "", name: "", start: "09:00", end: "18:00", breakMin: "60", isActive: true })}>{tl("New shift")}</Button>
-          <Button variant="primary" onClick={() => setAssign({ employeeId: data?.employees[0]?.employeeId ?? "", shiftId: data?.shifts.find((s) => s.isActive)?.id ?? "", from: todayIso(), to: "" })}>{tl("Assign shift")}</Button>
+          <Button variant="primary" onClick={() => setAssign({ employeeId: "", shiftId: "", from: todayIso(), to: "" })}>{tl("Assign shift")}</Button>
         </div>} />
       <Alert>{error}</Alert><Alert kind="success">{act.notice}</Alert>
       {loading && !data ? <Loading /> : data && <>
@@ -77,11 +80,11 @@ export default function ShiftsPage() {
         </div>}
       </Modal>
       <Modal title="Assign shift" open={assign !== null} onClose={() => setAssign(null)}
-        footer={<><Button onClick={() => setAssign(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void saveAssign()}>{tl("Assign")}</Button></>}>
+        footer={<><Button onClick={() => setAssign(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} disabled={!employeeId || !shiftId} onClick={() => void saveAssign()}>{tl("Assign")}</Button></>}>
         {assign && data && <div className="stack"><Alert>{act.error}</Alert>
-          <Field label="Employee" required><select aria-label={tl("Employee")} value={assign.employeeId} onChange={(e) => setAssign({ ...assign, employeeId: e.target.value })}>
+          <Field label="Employee" required><select aria-label={tl("Employee")} value={employeeId} onChange={(e) => setAssign({ ...assign, employeeId: e.target.value })}>
             {data.employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.code} · {e.name}</option>)}</select></Field>
-          <Field label="Shift" required><select aria-label={tl("Shift")} value={assign.shiftId} onChange={(e) => setAssign({ ...assign, shiftId: e.target.value })}>
+          <Field label="Shift" required><select aria-label={tl("Shift")} value={shiftId} onChange={(e) => setAssign({ ...assign, shiftId: e.target.value })}>
             {data.shifts.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></Field>
           <Field label="From"><input type="date" value={assign.from} onChange={(e) => setAssign({ ...assign, from: e.target.value })} /></Field>
           <Field label="To" hint="Blank: until changed."><input type="date" value={assign.to} onChange={(e) => setAssign({ ...assign, to: e.target.value })} /></Field>

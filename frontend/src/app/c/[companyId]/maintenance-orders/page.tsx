@@ -23,20 +23,22 @@ export default function MaintenanceOrdersPage() {
   const { data, error, loading } = useApi<Paged<MaintenanceWorkOrder>>(`${c.base}/maintenance/work-orders${qs({ status: status || undefined, page, pageSize: 50 })}`);
   const eqs = useApi<Equipment[]>(`${c.base}/maintenance/equipment`);
   const [form, setForm] = useState<Form | null>(null);
+  // The first one unless another is chosen: the list can arrive after the form opens, and what the form shows is what it saves.
+  const equipmentId = form?.equipmentId || eqs.data?.find((e) => e.isActive)?.id || "";
   const act = useAction();
   const can = c.has("maintenance.manage");
   const set = (p: Partial<Form>) => form && setForm({ ...form, ...p });
   const create = () => act.run(async () => {
     if (!form) return;
     const wo = await api<MaintenanceWorkOrder>(`${c.base}/maintenance/work-orders`, { method: "POST", headers: { "Idempotency-Key": form.key }, body: {
-      equipmentId: form.equipmentId, type: form.type, priority: form.priority, description: form.description, plannedDate: form.plannedDate,
+      equipmentId, type: form.type, priority: form.priority, description: form.description, plannedDate: form.plannedDate,
       breakdownAt: form.type === "Breakdown" && form.breakdownAt ? new Date(form.breakdownAt).toISOString() : null, assignedTo: form.assignedTo || null } });
     router.push(`${c.path}/maintenance-orders/${wo.id}`);
   });
   return (
     <>
       <PageHeader title="Maintenance work orders" subtitle="Breakdown, corrective and preventive work. Preventive work orders are generated from maintenance plans."
-        actions={can && <Button variant="primary" onClick={() => setForm({ equipmentId: eqs.data?.find((e) => e.isActive)?.id ?? "", type: "Breakdown", priority: "High",
+        actions={can && <Button variant="primary" onClick={() => setForm({ equipmentId: "", type: "Breakdown", priority: "High",
           description: "", plannedDate: todayIso(), breakdownAt: localNow(), assignedTo: "", key: newIdempotencyKey() })}>{tl("Report breakdown / new work order")}</Button>} />
       <div className="filters">
         <Field label="Status"><select aria-label={tl("Status")} value={status} onChange={(e) => { setStatus(e.target.value as MaintenanceStatus | ""); setPage(1); }}>
@@ -58,9 +60,9 @@ export default function MaintenanceOrdersPage() {
         </>}
       </div>
       <Modal title="New maintenance work order" open={form !== null} onClose={() => setForm(null)}
-        footer={<><Button onClick={() => setForm(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void create()}>{tl("Create")}</Button></>}>
+        footer={<><Button onClick={() => setForm(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} disabled={!equipmentId} onClick={() => void create()}>{tl("Create")}</Button></>}>
         {form && <div className="stack"><Alert>{act.error}</Alert>
-          <Field label="Equipment" required><select aria-label={tl("Equipment")} value={form.equipmentId} onChange={(e) => set({ equipmentId: e.target.value })}>
+          <Field label="Equipment" required><select aria-label={tl("Equipment")} value={equipmentId} onChange={(e) => set({ equipmentId: e.target.value })}>
             {(eqs.data ?? []).filter((e) => e.isActive).map((e) => <option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></Field>
           <div className="form-grid">
             <Field label="Type"><select aria-label={tl("Type")} value={form.type} onChange={(e) => set({ type: e.target.value as Form["type"] })}>
