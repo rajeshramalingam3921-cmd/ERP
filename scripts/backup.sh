@@ -21,6 +21,7 @@ manifest="$set_dir/manifest.txt"
 # Hold one read-only transaction open for the whole dump: pg_dump reads the exported snapshot, and the manifest
 # queries run inside the same transaction, so counts and totals describe exactly what is in the dump.
 coproc PSQL { psql -d "$db" -X -q -At -v ON_ERROR_STOP=1 2>&1; }
+psql_pid=$PSQL_PID   # bash unsets PSQL_PID as soon as psql has ended, which can be before the wait below
 exec {to_psql}>&"${PSQL[1]}" {from_psql}<&"${PSQL[0]}"
 eval "exec ${PSQL[1]}>&- ${PSQL[0]}<&-"   # keep only our copies, so closing to_psql ends psql
 ask() {   # runs SQL in the snapshot transaction and prints its rows
@@ -51,7 +52,7 @@ pg_dump --snapshot="$snapshot" --format=custom --compress=9 --no-owner --no-priv
 } > "$manifest"
 ask "COMMIT;" > /dev/null
 exec {to_psql}>&-
-wait "$PSQL_PID" 2>/dev/null || true
+wait "$psql_pid" 2>/dev/null || true
 
 # Attachment files are written before their rows and never changed or deleted, so archiving after the snapshot
 # includes every file the dump refers to (and possibly a few newer ones, which is harmless).

@@ -35,6 +35,9 @@ set_dir="$(ls -d "$work/sets/${src}_"*)"
 expect_output "backup reports the set" "Backup set written"
 [[ -f "$set_dir/database.dump" && -f "$set_dir/files.tar.gz" && -f "$set_dir/manifest.txt" && -f "$set_dir/SHA256SUMS" ]] \
   && { echo "PASS  set has dump, files, manifest and checksums"; passed=$((passed + 1)); } || { echo "FAIL  set is incomplete"; failed=$((failed + 1)); }
+# psql may have ended long before the script waits for it: hold every wait back a little.
+echo 'trap '"'"'[[ "$BASH_COMMAND" == wait\ * ]] && sleep 0.5'"'"' DEBUG' > "$work/late-wait.sh"
+expect "backup when psql ends early" 0 env BASH_ENV="$work/late-wait.sh" "$scripts/backup.sh" "$src" "$work/late-sets"
 expect "drill passes" 0 "$scripts/backup-drill.sh" "$src" "$work/drill-sets"
 expect_output "drill reports success" "DRILL PASSED"
 
