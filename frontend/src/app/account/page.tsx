@@ -83,7 +83,7 @@ function ChangePassword() {
         <Field label="Confirm new password" error={mismatch ? tl("The passwords do not match.") : undefined}>
           <input type="password" autoComplete="new-password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
       </div>
-      <div className="row gap-sm" style={{ marginTop: 12 }}>
+      <div className="card-body row gap-sm" style={{ paddingTop: 0 }}>
         <Button variant="primary" busy={act.busy} disabled={!f.current || !f.next || f.next !== f.confirm} onClick={submit}>{tl("Change password")}</Button>
       </div>
     </div>

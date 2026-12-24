@@ -81,7 +81,7 @@ function RuleCard({ kind, rule, onSaved }: { kind: ProvisionKind; rule: Provisio
   };
 
   return (
-    <div className="card" style={{ marginTop: 16 }}><div className="card-body">
+    <div className="card" style={{ marginTop: 16 }}><div className="card-body stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 style={{ margin: 0 }}>{tl("{kind} rule", { kind: tl(PROVISION_KIND_LABEL[kind]) })}{" "}{rule && !rule.isActive && <Badge tone="warn">{tl("Inactive")}</Badge>}</h2>
         {rule && canManage && !editing && <Button onClick={() => { setF(init()); setEditing(true); setNotice(null); }}>{tl("Edit rule")}</Button>}
@@ -155,7 +155,7 @@ function Report({ kind }: { kind: ProvisionKind }) {
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <ProvisionTable lines={data.lines} required={data.required} previous={data.previous} change={data.change} />}
-      {data && <p className="muted small" style={{ padding: "0 16px" }}>{tl("{ruleSummary}. “Provision held” is the provision ledger balance for the employee; “Change” is what a run would post.", { ruleSummary: data.ruleSummary })}</p>}
+      {data && <p className="muted small">{tl("{ruleSummary}. “Provision held” is the provision ledger balance for the employee; “Change” is what a run would post.", { ruleSummary: data.ruleSummary })}</p>}
     </div>
   );
 }

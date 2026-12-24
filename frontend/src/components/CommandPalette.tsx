@@ -171,25 +171,20 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
       )}
 
       {helpOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={() => setHelpOpen(false)}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("Keyboard shortcuts")} onClick={() => setHelpOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="card-head">
-              <h2>Tally-style Keyboard Shortcuts</h2>
-              <button className="icon-btn" onClick={() => setHelpOpen(false)} aria-label="Close">✕</button>
+              <h2>{t("Tally-style Keyboard Shortcuts")}</h2>
+              <button className="icon-btn" onClick={() => setHelpOpen(false)} aria-label={t("Close")}>✕</button>
             </div>
             <div className="card-body">
-              <p className="muted small" style={{ marginTop: 0 }}>Function keys work anywhere outside text inputs.</p>
+              <p className="muted small" style={{ marginTop: 0 }}>{t("Function keys work anywhere outside text inputs.")}</p>
               <table className="table">
-                <thead><tr><th>Key</th><th>Action</th></tr></thead>
+                <thead><tr><th>{t("Key")}</th><th>{t("Action")}</th></tr></thead>
                 <tbody>
-                  <tr><td><kbd>Alt+G</kbd> / <kbd>Ctrl+K</kbd></td><td>Open Go To global search</td></tr>
-                  <tr><td><kbd>F4</kbd></td><td>New Contra Voucher</td></tr>
-                  <tr><td><kbd>F5</kbd></td><td>New Supplier Payment</td></tr>
-                  <tr><td><kbd>F6</kbd></td><td>New Customer Receipt</td></tr>
-                  <tr><td><kbd>F7</kbd></td><td>New Journal Voucher</td></tr>
-                  <tr><td><kbd>F8</kbd></td><td>New Sales Invoice</td></tr>
-                  <tr><td><kbd>F9</kbd></td><td>New Supplier Invoice</td></tr>
-                  <tr><td><kbd>?</kbd></td><td>Show this shortcuts reference</td></tr>
+                  <tr><td><kbd>Alt+G</kbd> / <kbd>Ctrl+K</kbd></td><td>{t("Open Go To global search")}</td></tr>
+                  {QUICK_VOUCHERS.filter((v) => v.shortcut).map((v) => <tr key={v.id}><td><kbd>{v.shortcut}</kbd></td><td>{t(v.label)}</td></tr>)}
+                  <tr><td><kbd>?</kbd></td><td>{t("Show this shortcuts reference")}</td></tr>
                 </tbody>
               </table>
             </div>

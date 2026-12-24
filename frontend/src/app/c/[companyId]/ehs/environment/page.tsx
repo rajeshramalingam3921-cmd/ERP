@@ -62,7 +62,7 @@ export default function EnvironmentPage() {
             <Field label="Parameter"><select aria-label={tl("Parameter")} value={r.parameterId} onChange={(e) => setR({ ...r, parameterId: e.target.value })}>
               <option value="">{tl("Choose…")}</option>{active.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name} ({x.unit})</option>)}</select></Field>
             <Field label="Date"><input aria-label={tl("Reading date")} type="date" value={r.readingDate} onChange={(e) => setR({ ...r, readingDate: e.target.value })} /></Field>
-            <Field label="Value" error={badValue ? "Up to 4 decimals" : undefined}><input aria-label={tl("Value")} inputMode="decimal" value={r.value} onChange={(e) => setR({ ...r, value: e.target.value })} /></Field>
+            <Field label="Value" error={badValue ? tl("Up to 4 decimals") : undefined}><input aria-label={tl("Value")} inputMode="decimal" value={r.value} onChange={(e) => setR({ ...r, value: e.target.value })} /></Field>
             <Field label="Sampling point"><input aria-label={tl("Sampling point")} value={r.location} maxLength={200} onChange={(e) => setR({ ...r, location: e.target.value })} /></Field>
             <Field label="Report / reference"><input aria-label={tl("Reference")} value={r.reference} maxLength={100} onChange={(e) => setR({ ...r, reference: e.target.value })} /></Field>
             <Field label="Notes"><input aria-label={tl("Notes")} value={r.notes} maxLength={1000} onChange={(e) => setR({ ...r, notes: e.target.value })} /></Field>

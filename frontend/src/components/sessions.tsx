@@ -4,7 +4,7 @@ import type { UserSession } from "@/lib/types";
 import { Badge, Button, Empty } from "./ui";
 import { useT } from "@/lib/i18n";
 
-const PLATFORM: Record<string, string> = { android: "Android app", ios: "iOS app" };
+const PLATFORM: Record<string, string> = { android: "Android app", ios: "iOS app", other: "Mobile app" };
 
 /** Signed-in browsers and devices. `onEnd` is omitted where the viewer may not end individual sessions. */
 export function SessionTable({ sessions, onEnd, busy }: { sessions: UserSession[]; onEnd?: (s: UserSession) => void; busy?: boolean }) {
@@ -16,7 +16,7 @@ export function SessionTable({ sessions, onEnd, busy }: { sessions: UserSession[
       <tbody>{sessions.map((s) => (
         <tr key={s.id}>
           <td>{s.deviceName} {s.current && <Badge tone="good">{tl("This device")}</Badge>}</td>
-          <td className="muted">{s.client === "mobile" ? `${tl(PLATFORM[s.platform ?? ""] ?? "Mobile app")}${s.appVersion ? ` ${s.appVersion}` : ""}` : tl("Browser")}</td>
+          <td className="muted">{s.client === "mobile" ? `${tl(PLATFORM[s.platform ?? ""] ?? PLATFORM.other)}${s.appVersion ? ` ${s.appVersion}` : ""}` : tl("Browser")}</td>
           <td className="muted small">{dateTime(s.createdAt)}</td>
           <td className="muted small">{dateTime(s.lastSeenAt)}</td>
           <td className="muted small mono">{s.lastIp ?? ""}</td>

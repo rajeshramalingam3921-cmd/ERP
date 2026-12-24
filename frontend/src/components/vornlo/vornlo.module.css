@@ -12,8 +12,17 @@
   --v-cyan: #38c7f4;
   --v-white: #ffffff;
   --v-line: #dbe4ef;
-  --v-font: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --v-display: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* --font-script (set by the language library) names the font of a script that DM Sans and Manrope do not cover. */
+  --v-font: "DM Sans", var(--font-script,) ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --v-display: "Manrope", var(--font-script,) ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --v-track: 1; /* multiplies the letter-spacing of headings and tags */
+  --v-lead: 0; /* added to the line height of headings */
+}
+
+/* Scripts whose letters join, or carry signs above and below, or are square: no letter-spacing, taller lines. */
+:is(.page, .loginBody):is(:lang(hi), :lang(mr), :lang(bn), :lang(gu), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(ar), :lang(zh)) {
+  --v-track: 0;
+  --v-lead: 0.2;
 }
 
 .page {
@@ -78,6 +87,8 @@
 }
 
 .brandWord {
+  direction: ltr;
+  unicode-bidi: isolate;
   font-family: var(--v-display);
   font-weight: 800;
   font-size: 22px;
@@ -145,6 +156,70 @@
 
 .mobileNavActions {
   display: none;
+}
+
+.languagePick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: #e4ecf6;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+
+.languagePick svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.languagePick:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.languagePick:focus-within {
+  outline: 2px solid var(--v-gold);
+  outline-offset: 1px;
+}
+
+.languageSelect {
+  position: absolute;
+  inset: 0;
+  width: 100% !important; /* the shared control sets its own width */
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px; /* phones zoom in on smaller controls */
+}
+
+.languageSelect option {
+  color: #0b1a30;
+  background: #ffffff;
+}
+
+.languagePickMenu {
+  display: none;
+  height: auto;
+  border: 1px solid rgba(196, 212, 232, 0.55);
+}
+
+.arrow {
+  display: inline-block;
+}
+
+[dir="rtl"] .arrow {
+  transform: scaleX(-1);
 }
 
 .menuToggle {
@@ -290,6 +365,31 @@
     );
 }
 
+[dir="rtl"] .heroBgImg {
+  transform: translateX(-42%);
+}
+
+[dir="rtl"] .heroVignette {
+  background:
+    linear-gradient(
+      270deg,
+      #040f1e 0%,
+      #040f1e 42%,
+      rgba(4, 15, 30, 0.86) 47%,
+      rgba(4, 15, 30, 0.5) 56%,
+      rgba(4, 15, 30, 0.16) 67%,
+      rgba(4, 15, 30, 0.06) 85%,
+      rgba(4, 15, 30, 0.22) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(4, 15, 30, 0.45) 0%,
+      rgba(4, 15, 30, 0) 16%,
+      rgba(4, 15, 30, 0) 82%,
+      rgba(5, 18, 35, 0.94) 100%
+    );
+}
+
 .heroInner {
   position: relative;
   z-index: 2;
@@ -309,7 +409,7 @@
   color: #e6eef8;
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 2.2px;
+  letter-spacing: calc(2.2px * var(--v-track));
   text-transform: uppercase;
 }
 
@@ -333,8 +433,8 @@
 .loginVisual h1 {
   font-family: var(--v-display);
   font-size: clamp(34px, 3.85vw, 54px);
-  line-height: 1.08;
-  letter-spacing: -1.3px;
+  line-height: calc(1.08 + var(--v-lead));
+  letter-spacing: calc(-1.3px * var(--v-track));
   margin: 18px 0 18px;
   font-weight: 800;
   color: #ffffff;
@@ -372,13 +472,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-right: 24px;
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  padding-inline-end: 24px;
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .heroProofItem:last-child {
-  border-right: 0;
-  padding-right: 0;
+  border-inline-end: 0;
+  padding-inline-end: 0;
 }
 
 .proofSvg {
@@ -438,8 +538,8 @@
 .trustLabel {
   display: flex;
   flex-direction: column;
-  padding-right: 28px;
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  padding-inline-end: 28px;
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
   font-family: var(--v-display);
   font-size: 14px;
   font-weight: 700;
@@ -463,13 +563,13 @@
   gap: 10px;
   color: #e6eef8;
   opacity: 0.92;
-  padding-right: 20px;
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  padding-inline-end: 20px;
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .trustLogoItem:last-child {
-  border-right: 0;
-  padding-right: 0;
+  border-inline-end: 0;
+  padding-inline-end: 0;
 }
 
 .trustLogoItem svg {
@@ -525,6 +625,18 @@
   z-index: 0;
 }
 
+[dir="rtl"] .waveTopLeft {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .waveBottomRight {
+  right: auto;
+  left: 0;
+  transform: scaleX(-1);
+}
+
 .suiteInner {
   position: relative;
   z-index: 2;
@@ -557,14 +669,18 @@
   background: linear-gradient(90deg, #dfa129, rgba(223, 158, 36, 0.15));
 }
 
+[dir="rtl"] .goldRule {
+  transform: scaleX(-1);
+}
+
 .suiteHeader h2 {
   font-family: var(--v-display);
   font-size: clamp(24px, 2.45vw, 34px);
   font-weight: 800;
-  letter-spacing: -0.6px;
+  letter-spacing: calc(-0.6px * var(--v-track));
   color: #0b192e;
   margin: 0;
-  line-height: 1.18;
+  line-height: calc(1.18 + var(--v-lead));
 }
 
 .suiteHeader p {
@@ -658,10 +774,10 @@
   font-family: var(--v-display);
   font-size: clamp(21px, 2vw, 27px);
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: calc(-0.5px * var(--v-track));
   color: #0b192e;
   margin: 12px 0 12px;
-  line-height: 1.22;
+  line-height: calc(1.22 + var(--v-lead));
 }
 
 .spotlightMain p {
@@ -708,7 +824,7 @@
 .spotlightBadge small {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 1.4px;
+  letter-spacing: calc(1.4px * var(--v-track));
   text-transform: uppercase;
   color: #6b7d93;
 }
@@ -771,8 +887,8 @@
 .industriesSection h2 {
   font-family: var(--v-display);
   font-size: clamp(28px, 3vw, 40px);
-  line-height: 1.15;
-  letter-spacing: -0.9px;
+  line-height: calc(1.15 + var(--v-lead));
+  letter-spacing: calc(-0.9px * var(--v-track));
   margin: 14px 0 12px;
   color: #0b192e;
 }
@@ -813,7 +929,7 @@
   display: inline-block;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 1.7px;
+  letter-spacing: calc(1.7px * var(--v-track));
   color: #9e7018;
   margin-bottom: 10px;
 }
@@ -857,8 +973,8 @@
 .aiLead h2 {
   font-family: var(--v-display);
   font-size: clamp(28px, 3vw, 42px);
-  line-height: 1.13;
-  letter-spacing: -0.9px;
+  line-height: calc(1.13 + var(--v-lead));
+  letter-spacing: calc(-0.9px * var(--v-track));
   margin: 14px 0 16px;
   color: #ffffff;
 }
@@ -932,8 +1048,8 @@
 .demoCopy h2 {
   font-family: var(--v-display);
   font-size: clamp(28px, 3.1vw, 42px);
-  line-height: 1.14;
-  letter-spacing: -0.9px;
+  line-height: calc(1.14 + var(--v-lead));
+  letter-spacing: calc(-0.9px * var(--v-track));
   margin: 14px 0 14px;
   color: #0b192e;
 }
@@ -1221,7 +1337,7 @@
 .backLink {
   position: absolute;
   top: 26px;
-  right: 7%;
+  inset-inline-end: 7%;
   font-size: 12.5px;
   font-weight: 600;
   color: #4f637a;
@@ -1260,7 +1376,7 @@
 .loginHeading h1 {
   font-family: var(--v-display);
   font-size: 27px;
-  letter-spacing: -0.6px;
+  letter-spacing: calc(-0.6px * var(--v-track));
   margin: 10px 0 6px;
   color: #0b1a30;
 }
@@ -1269,6 +1385,10 @@
   font-size: 13px;
   color: #637388;
   margin: 0;
+}
+
+.loginHeading select {
+  margin-top: 12px;
 }
 
 .loginForm {
@@ -1333,12 +1453,12 @@
 }
 
 .passwordInput {
-  padding-right: 64px;
+  padding-inline-end: 64px;
 }
 
 .togglePassword {
   position: absolute;
-  right: 10px;
+  inset-inline-end: 10px;
   top: 50%;
   transform: translateY(-50%);
   border: 0;
@@ -1373,7 +1493,7 @@
 
 .loginDivider small {
   font-size: 9.5px;
-  letter-spacing: 1.6px;
+  letter-spacing: calc(1.6px * var(--v-track));
   font-weight: 700;
 }
 
@@ -1415,17 +1535,60 @@
 
 /* ---------------- Responsive Breakpoints (Desktop, Tablet, Android, iPhone) ---------------- */
 
+/* One line for brand, six links and three buttons in every language: first the language name goes, then the arrows, then the
+   line under the brand name. Below 1240 px the links move into the menu. */
+@media (max-width: 1680px) {
+  .languagePickHeader .languageName,
+  .page:not(:lang(en)) .navLinks a svg {
+    display: none;
+  }
+}
+
+@media (max-width: 1480px) {
+  .page:not(:lang(en)) .navLinks {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 1420px) {
+  .navLinks {
+    gap: 16px;
+  }
+  .navLinks a svg {
+    display: none;
+  }
+}
+
+@media (min-width: 1241px) and (max-width: 1360px) {
+  .siteHeader {
+    gap: 16px;
+  }
+  .page:not(:lang(en)) .siteHeader .brandSub {
+    display: none;
+  }
+}
+
+/* Tamil and Malayalam words are the widest. */
+@media (min-width: 1241px) and (max-width: 1480px) {
+  .page:is(:lang(ta), :lang(ml)) .siteHeader .brandSub {
+    display: none;
+  }
+  .page:is(:lang(ta), :lang(ml)) .navLinks {
+    gap: 12px;
+  }
+  .page:is(:lang(ta), :lang(ml)) .navLinks a {
+    font-size: 12.5px;
+  }
+}
+
 @media (max-width: 1240px) {
   .moduleGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .trustLogoItem {
-    border-right: 0;
-    padding-right: 0;
+    border-inline-end: 0;
+    padding-inline-end: 0;
   }
-}
-
-@media (max-width: 1080px) {
   .navLinks {
     display: none;
     position: absolute;
@@ -1448,7 +1611,7 @@
     order: 3;
   }
   .headerActions {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .mobileNavActions {
     display: flex;
@@ -1456,13 +1619,16 @@
     padding-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
+}
+
+@media (max-width: 1080px) {
   .industryGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .moduleSpotlight,
   .aiInner,
   .demoInner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
 }
@@ -1475,8 +1641,12 @@
   .navLinks {
     top: 68px;
   }
-  .headerActions .buttonOutline {
+  .headerActions .buttonOutline,
+  .languagePickHeader {
     display: none;
+  }
+  .languagePickMenu {
+    display: inline-flex;
   }
   .hero {
     min-height: auto;
@@ -1512,8 +1682,8 @@
   .trustLabel {
     flex-direction: row;
     gap: 6px;
-    border-right: 0;
-    padding-right: 0;
+    border-inline-end: 0;
+    padding-inline-end: 0;
   }
   .trustLogos {
     justify-content: flex-start;
@@ -1548,6 +1718,19 @@
 }
 
 @media (max-width: 560px) {
+  .button {
+    white-space: normal;
+  }
+  .brand,
+  .menuToggle {
+    flex-shrink: 0;
+  }
+  .page:not(:lang(en)) .headerActions .buttonGold .arrow {
+    display: none;
+  }
+  .page:not(:lang(en)) .demoTextarea {
+    min-height: 106px;
+  }
   .brandWord {
     font-size: 19px;
   }
@@ -1557,6 +1740,8 @@
   .headerActions .buttonGold {
     padding: 9px 13px;
     font-size: 11.5px;
+    line-height: 1.25;
+    text-align: center;
   }
   .heroActions .button {
     width: 100%;
@@ -1565,8 +1750,8 @@
     gap: 14px 20px;
   }
   .heroProofItem {
-    border-right: 0;
-    padding-right: 0;
+    border-inline-end: 0;
+    padding-inline-end: 0;
   }
   .moduleGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1590,5 +1775,20 @@
   .loginLogo {
     width: 165px;
     height: 94px;
+  }
+}
+
+@media (max-width: 380px) {
+  .headerActions .buttonGold .arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 352px) {
+  .headerActions .buttonGold {
+    display: none; /* the same button stands right below, in the hero */
+  }
+  .hero h1 {
+    font-size: 28px;
   }
 }

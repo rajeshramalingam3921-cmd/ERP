@@ -72,6 +72,35 @@ test("system health: live database, guards and an honest backup status", async (
   if (shots) await page.screenshot({ path: `${shots}/p6-system-health.png`, fullPage: true });
 });
 
+/** Texts that touch the border of their box, and boxes that stand directly on what is above them. */
+const crowded = (page: Page) => page.evaluate(() => {
+  const out: string[] = [];
+  const shown = (e: Element) => e.getBoundingClientRect().height > 1 && !e.closest("dialog, details:not([open])");
+  document.querySelectorAll("main .card").forEach((card) => {
+    if (!shown(card)) return;
+    const box = card.getBoundingClientRect(), text = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), range = document.createRange();
+    while (text.nextNode()) {
+      range.selectNodeContents(text.currentNode);
+      const r = range.getClientRects()[0], words = text.currentNode.textContent!.trim();
+      if (words && r?.width && shown(text.currentNode.parentElement!) && (r.left - box.left < 6 || r.top - box.top < 4)) out.push(`at the border: ${words.slice(0, 60)}`);
+    }
+    const above = card.previousElementSibling;
+    if (above && card.parentElement!.matches("main") && shown(above) && box.top - above.getBoundingClientRect().bottom < 8) out.push(`no gap above: ${card.textContent!.slice(0, 60)}`);
+  });
+  return out;
+});
+
+test("boxes: text keeps its distance from the border and boxes stand apart", async ({ page }) => {
+  const companyId = await newCompany(page, `BX${Date.now().toString(36).toUpperCase()}`, "E2E Boxes");
+  for (const path of ["system-health", "cycle-counts", "provisions", "lead-times", "maintenance", "maintenance-history", "training", "vehicles", "transport-report", "freight-cost", "reports/production-yield", "/account"]) {
+    await page.goto(path.startsWith("/") ? path : `/c/${companyId}/${path}`);
+    await expect(page.locator("main h1")).toBeVisible();
+    await expect(page.locator("main .loading")).toHaveCount(0);
+    await expect(page.locator("main .card").first()).toBeVisible();
+    expect(await crowded(page), path).toEqual([]);
+  }
+});
+
 test("assistant: answers from company data and only drafts a requisition", async ({ page }) => {
   const code = `AS${Date.now().toString(36).toUpperCase()}`;
   const companyId = await newCompany(page, code, "E2E Assistant");
@@ -82,10 +111,20 @@ test("assistant: answers from company data and only drafts a requisition", async
   await expect(page.getByRole("heading", { name: "Business assistant" })).toBeVisible();
   await page.getByLabel("Question").fill("write me a poem");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByText("You asked: write me a poem")).toBeVisible();
+  const question = page.getByText("You asked: write me a poem");
+  await expect(question).toBeVisible();
+  // The answer stands inside its box, not against the border.
+  const box = (await question.locator("..").boundingBox())!, text = (await question.boundingBox())!;
+  expect(Math.min(text.x - box.x, text.y - box.y)).toBeGreaterThanOrEqual(12);
   await page.getByLabel("Question").fill("Which items are low on stock?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("cell", { name: /BRG/ }).first()).toBeVisible();
+  // A gap between two answers; on a phone the branch list keeps its width (the button used to squeeze it to nothing).
+  const latest = (await page.getByText("You asked: Which items are low on stock?").locator("..").boundingBox())!, older = (await question.locator("..").boundingBox())!;
+  expect(older.y - (latest.y + latest.height)).toBeGreaterThanOrEqual(12);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.locator("main select").boundingBox())!.width).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 1360, height: 900 });
   if (shots) await page.screenshot({ path: `${shots}/p6-assistant.png`, fullPage: true });
   await page.getByRole("button", { name: /Draft a purchase requisition/ }).click();
   await page.waitForURL(/purchase-requisitions\/[0-9a-f-]{36}/);

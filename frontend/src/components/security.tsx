@@ -15,9 +15,10 @@ export type MemberTwoFactor = { userId: string; enabled: boolean; enabledAt: str
 export type SecurityPolicy = { requireTwoFactor: boolean; membersWithoutTwoFactor: number; twoFactorAvailable: boolean; updatedAt: string | null };
 
 /** Six-digit code input: digits only, numeric keyboard, one-time-code autofill. */
-export function CodeInput({ value, onChange, label = "Code from your authenticator app", autoFocus }: { value: string; onChange: (v: string) => void; label?: string; autoFocus?: boolean }) {
+export function CodeInput({ value, onChange, label, autoFocus }: { value: string; onChange: (v: string) => void; label?: string; autoFocus?: boolean }) {
+  const tl = useT();
   return (
-    <Field label={label} hint="6 digits. A new code appears every 30 seconds.">
+    <Field label={label ?? tl("Code from your authenticator app")} hint="6 digits. A new code appears every 30 seconds.">
       <input inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus={autoFocus} value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9 ]/g, ""))} />
     </Field>
@@ -102,9 +103,9 @@ export function TwoFactorCard() {
       <p className="muted small">{tl("After your password, sign-in also asks for a code from an authenticator app on your phone, so a stolen password alone is not enough.")}</p>
       <Alert>{status.error ?? act.error}</Alert>
       {done && <Alert kind="success">{done}</Alert>}
-      {codes && <RecoveryCodes codes={codes} />}
+      {codes && <div className="card-body"><RecoveryCodes codes={codes} /></div>}
       {!s ? <Loading /> : (
-        <div className="stack">
+        <div className="card-body stack">
           {s.requiredBy.length > 0 && <Alert kind="info">{tl("Required by {requiredBy}.", { requiredBy: s.requiredBy.join(", ") })}</Alert>}
           {!s.available && !s.enabled && <Alert kind="warning">{tl("Two-factor sign-in is not available on this server yet (no key store is configured). Ask your administrator.")}</Alert>}
           {s.enabled && <p className="small" style={{ margin: 0 }}>{rich(tl("On since {enabledAt}. Recovery codes left: {recoveryCodesLeft}", { enabledAt: dateTime(s.enabledAt) }), { recoveryCodesLeft: <strong>{s.recoveryCodesLeft}</strong> })}{s.recoveryCodesLeft <= 2 && tl(" — create new ones soon.")}</p>}
@@ -205,7 +206,7 @@ export function CompanySecurityTab() {
       <Alert>{policy.error ?? act.error}</Alert>
       {done && <Alert kind="success">{done}</Alert>}
       {!p ? <Loading /> : (
-        <div className="stack">
+        <div className="card-body stack">
           <p style={{ margin: 0 }}>{rich(tl("Require two-factor sign-in for all users: {value}"), { value: <strong>{p.requireTwoFactor ? tl("Yes") : tl("No")}</strong> })}
             {p.updatedAt && <span className="muted small">{" "}{tl("(changed {updatedAt})", { updatedAt: dateTime(p.updatedAt) })}</span>}</p>
           <p className="muted small" style={{ margin: 0 }}>{rich(tl("When required, every member of {name} must use an authenticator app. Members without one are signed out and set it up right after their password at the next sign-in (in the web app). Members without two-factor now: {membersWithoutTwoFactor}.", { name: c.company.name }), { membersWithoutTwoFactor: <strong>{p.membersWithoutTwoFactor}</strong> })}</p>

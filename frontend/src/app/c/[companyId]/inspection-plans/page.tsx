@@ -48,7 +48,7 @@ export default function InspectionPlansPage() {
             </tr>))}</tbody>
         </table></div>
         {rows.length === 0 && <p className="muted">{tl("No characteristics yet.")}</p>}
-        {can && <div className="row gap-sm"><Button onClick={() => setRows([...rows, { name: "", kind: "Measured", lower: "", upper: "", unit: "" }])}>{tl("Add characteristic")}</Button>
+        {can && <div className="card-body row gap-sm"><Button onClick={() => setRows([...rows, { name: "", kind: "Measured", lower: "", upper: "", unit: "" }])}>{tl("Add characteristic")}</Button>
           <Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save plan")}</Button></div>}
       </div>)}
     </>

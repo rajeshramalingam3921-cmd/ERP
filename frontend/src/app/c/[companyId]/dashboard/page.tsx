@@ -234,7 +234,7 @@ export default function DashboardPage() {
                   <div className="card-body">
                     {data.trade.every((t) => !t.sales && !t.purchases) ? <Empty title="No sales or purchases in this period." /> : (
                       <TrendChart data={data.trade.map((t) => ({ month: t.month, income: t.sales ?? 0, expenses: t.purchases ?? 0 }))}
-                        labels={[s ? "Sales" : "Sales (no access)", p ? "Purchases" : "Purchases (no access)"]} net={null} title={tl("Monthly sales and purchases before tax")} />
+                        labels={[s ? tl("Sales") : tl("Sales (no access)"), p ? tl("Purchases") : tl("Purchases (no access)")]} net={null} title={tl("Monthly sales and purchases before tax")} />
                     )}
                   </div>
                 </div>

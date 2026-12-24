@@ -36,7 +36,7 @@ export default function LocalizationPage() {
       <PageHeader title="Localization" subtitle="How dates, times and amounts are shown to everyone in this company." />
       <Alert kind="info">
         {t("Display only: amounts, tax, posting dates and the books are stored and calculated the same way whatever is chosen here.")}{" "}
-        {t("All pages of the app are translated. The public home page, messages from the server and the files it makes (PDF, Excel) are in English. Translations are machine-assisted; have a native speaker review them.")}
+        {t("All pages of the app and the public home page are translated. Messages from the server and the files it makes (PDF, Excel) are in English. Translations are machine-assisted; have a native speaker review them.")}
       </Alert>
       <Alert>{error ?? act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>

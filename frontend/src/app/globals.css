@@ -181,6 +181,13 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .card-head h2 { margin: 0; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .card-head .row-actions { margin-top: 0; }
+@media screen {
+  /* Text, fields and messages written straight into a box keep the distance from its border that .card-body gives. */
+  .card:not(.card-body, .stat) > :is(p, h3, .form-grid, .meta-list, .filters, .alert):not(.card-body) { margin: 14px 18px; }
+  /* Boxes keep a gap from what stands above them, also on pages without a .stack. */
+  :is(.content, .content > .no-print) > :is(* + .card, .row + .grid, .toolbar + .grid),
+  .content > :is(.card, .grid) + :is(.grid, .filters, .row, .toolbar, .alert, .no-print) { margin-top: 16px; }
+}
 .grid { display: grid; gap: 16px; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -198,6 +205,8 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 
 /* ---------- Forms ---------- */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 16px; }
+.form-grid dt { color: var(--text-2); }
+.form-grid dd { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field.wide { grid-column: 1 / -1; }
 .field-label { font-size: 12.5px; font-weight: 600; color: var(--text-2); }

@@ -72,20 +72,20 @@ export function StatementImport({ accountId, onImported }: { accountId: string; 
             <div className="form-grid">
               <Field label="Rows to skip before the header"><input type="number" min={0} max={50} value={m.skipRows} onChange={(e) => { setM({ ...m, skipRows: Number(e.target.value) || 0 }); setPreview(null); }} /></Field>
               <label className="check"><input type="checkbox" checked={m.hasHeader} onChange={(e) => { setM({ ...m, hasHeader: e.target.checked }); setPreview(null); }} />{" "}{tl("First row is a header")}</label>
-              {col("Date column", m.dateColumn, (v) => setM({ ...m, dateColumn: v ?? 0 }), false)}
+              {col(tl("Date column"), m.dateColumn, (v) => setM({ ...m, dateColumn: v ?? 0 }), false)}
               <Field label="Date format">
                 <select value={m.dateFormat} onChange={(e) => { setM({ ...m, dateFormat: e.target.value }); setPreview(null); }}>
                   {sample.dateFormats.map((f) => <option key={f}>{f}</option>)}
                 </select>
               </Field>
-              {col("Description column", m.descriptionColumn, (v) => setM({ ...m, descriptionColumn: v ?? 0 }), false)}
-              {col("Reference column", m.referenceColumn, (v) => setM({ ...m, referenceColumn: v }))}
+              {col(tl("Description column"), m.descriptionColumn, (v) => setM({ ...m, descriptionColumn: v ?? 0 }), false)}
+              {col(tl("Reference column"), m.referenceColumn, (v) => setM({ ...m, referenceColumn: v }))}
               <label className="check"><input type="checkbox" checked={split} onChange={(e) => { setSplit(e.target.checked); setPreview(null); }} />{" "}{tl("Separate withdrawal and deposit columns")}</label>
               {split ? <>
-                {col("Withdrawal column", m.withdrawalColumn, (v) => setM({ ...m, withdrawalColumn: v }))}
-                {col("Deposit column", m.depositColumn, (v) => setM({ ...m, depositColumn: v }))}
-              </> : col("Amount column (negative = withdrawal)", m.amountColumn, (v) => setM({ ...m, amountColumn: v }))}
-              {col("Balance column", m.balanceColumn, (v) => setM({ ...m, balanceColumn: v }))}
+                {col(tl("Withdrawal column"), m.withdrawalColumn, (v) => setM({ ...m, withdrawalColumn: v }))}
+                {col(tl("Deposit column"), m.depositColumn, (v) => setM({ ...m, depositColumn: v }))}
+              </> : col(tl("Amount column (negative = withdrawal)"), m.amountColumn, (v) => setM({ ...m, amountColumn: v }))}
+              {col(tl("Balance column"), m.balanceColumn, (v) => setM({ ...m, balanceColumn: v }))}
               {m.balanceColumn === null && <>
                 <Field label="Opening balance"><input inputMode="decimal" value={opening} onChange={(e) => { setOpening(e.target.value); setPreview(null); }} /></Field>
                 <Field label="Closing balance"><input inputMode="decimal" value={closing} onChange={(e) => { setClosing(e.target.value); setPreview(null); }} /></Field>
@@ -299,10 +299,10 @@ export function ReconciliationReport({ accountId, tick }: { accountId: string; t
             <thead><tr><th>{tl("Date")}</th><th>{tl("{account} · as of {date}", { account: `${data.code} · ${data.name}`, date: date(data.asOf) })}</th><th className="num">{tl("Amount")}</th></tr></thead>
             <tbody>
               <tr><td /><td><strong>{tl("Balance per books")}</strong></td><td className="num"><strong>{money(data.bookBalance)}</strong></td></tr>
-              {section("payments not yet presented to the bank", data.paymentsNotPresented, "add")}
-              {section("deposits not yet credited by the bank", data.depositsNotCredited, "less")}
-              {section("bank credits not yet in the books", data.bankCreditsNotInBooks, "add")}
-              {section("bank debits not yet in the books", data.bankDebitsNotInBooks, "less")}
+              {section(tl("payments not yet presented to the bank"), data.paymentsNotPresented, "add")}
+              {section(tl("deposits not yet credited by the bank"), data.depositsNotCredited, "less")}
+              {section(tl("bank credits not yet in the books"), data.bankCreditsNotInBooks, "add")}
+              {section(tl("bank debits not yet in the books"), data.bankDebitsNotInBooks, "less")}
               {data.openingDifference !== 0 && <tr><td /><td>{tl("Less: difference at the first statement not yet cleared")}</td><td className="num">{money(data.openingDifference)}</td></tr>}
             </tbody>
             <tfoot>

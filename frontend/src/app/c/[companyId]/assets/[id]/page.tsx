@@ -17,6 +17,9 @@ import { Attachments } from "@/components/Attachments";
 import { useT } from "@/lib/i18n";
 
 type Tab = "transactions" | "schedule" | "history";
+const TX_TITLE: Record<AssetTxType, string> = {
+  Capitalisation: "Capitalise asset", Transfer: "Transfer asset", Impairment: "Record impairment", Disposal: "Dispose of or sell asset", Revision: "Revise depreciation",
+};
 
 export default function AssetDetail() {
   const tl = useT();
@@ -185,7 +188,7 @@ function RequestModal({ a, type, onClose, onDone }: { a: FixedAsset; type: Asset
       onDone();
     });
   };
-  const title = { Capitalisation: "Capitalise asset", Transfer: "Transfer asset", Impairment: "Record impairment", Disposal: "Dispose of or sell asset", Revision: "Revise depreciation" }[type];
+  const title = tl(TX_TITLE[type]);
   return (
     <Modal title={title} open onClose={onClose} size="lg"
       footer={<><Button onClick={onClose}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={submit}>{tl("Submit for approval")}</Button></>}>
