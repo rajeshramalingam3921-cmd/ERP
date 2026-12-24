@@ -103,6 +103,12 @@ branch access, maker-checker (for example `403` when the person who prepared a j
 posting all behave the same. A repeated approval (a retry after a lost answer) does not post twice. An unknown kind, or an id
 that is not a document of that kind in this company, answers 404.
 
+## Language of messages
+The texts the server writes (the `title` of an error, reasons, notifications) are in English unless the request names another language:
+`Accept-Language: ta` (one of `hi ta te kn ml mr gu bn ar es fr de zh`), or `*` for the default language of the company. The app does
+not send this header yet, so it gets English. The `code` of an error is the same in every language: decide by `code`, show `title`.
+PDF and Excel files are always in English.
+
 ## What else the app uses
 The web app's API, with the same permissions: `GET /api/v1/auth/me` (companies and permissions), `GET /companies/{id}`
 (financial-year start), the executive dashboard `GET /companies/{id}/reports/executive?from=&to=`, notifications

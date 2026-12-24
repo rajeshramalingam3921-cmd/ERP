@@ -13,7 +13,7 @@ namespace Rajex.Infrastructure.Services.Hr;
 
 public record BankTransferRow(Guid EmployeeId, string EmployeeCode, string EmployeeName, string? BankName, string AccountNumber, string Ifsc, decimal Amount,
     string Reference, bool PaymentRecorded);
-public record BankTransferMissing(Guid EmployeeId, string EmployeeCode, string EmployeeName, decimal Amount, string Reason);
+public record BankTransferMissing(Guid EmployeeId, string EmployeeCode, string EmployeeName, decimal Amount, [property: ServerText] string Reason);
 public record BankTransferView(Guid RunId, DateOnly Month, bool UnpaidOnly, IReadOnlyList<BankTransferRow> Rows, IReadOnlyList<BankTransferMissing> Missing,
     decimal Total, string Notice);
 
@@ -29,7 +29,7 @@ public record PayslipEmailInput(IReadOnlyList<Guid>? EmployeeIds);
 /// payslip PDFs by e-mail through the outbox. E-mails are queued once per payslip, so a retried request never sends twice; with no
 /// e-mail provider configured they stay queued and are never reported as delivered.
 /// </summary>
-public class PayrollDistributionService(RajexDbContext db, DocumentPdfService pdfs, IEmailSender sender, AuditWriter audit)
+public class PayrollDistributionService(RajexDbContext db, DocumentPdfService pdfs, IEmailSender sender, AuditWriter audit, CompanyLanguages languages)
 {
     public const string BankFileNotice =
         "Generic CSV for review or for re-keying into a bank's bulk-payment upload. Banks each publish their own file layout; converting to " +
@@ -162,6 +162,8 @@ public class PayrollDistributionService(RajexDbContext db, DocumentPdfService pd
         var company = await db.Companies.AsNoTracking().Where(x => x.Id == actor.CompanyId).Select(x => x.LegalName ?? x.Name).FirstAsync(ct);
         var plain = actor with { Permissions = actor.Permissions.Where(p => p != Permissions.HrPersonal).ToHashSet() };
         var month = run.Month.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        var language = await languages.GetAsync(actor.CompanyId, ct);
+        string Say(string template, params object[] values) => ServerText.SayIn(language, template, values);
         var queued = 0;
         foreach (var slip in slips)
         {
@@ -171,9 +173,9 @@ public class PayrollDistributionService(RajexDbContext db, DocumentPdfService pd
             var now = DateTimeOffset.UtcNow;
             var msg = new EmailMessage
             {
-                CompanyId = actor.CompanyId, UserId = null, ToAddress = to, Subject = $"Payslip for {month} - {company}".Truncate(250),
-                Body = $"Dear {e.Name},\n\nYour payslip for {month} is attached as a PDF.\n\nThis message was sent by {company}'s payroll system. " +
-                       "If you were not expecting it, please tell your payroll team.",
+                CompanyId = actor.CompanyId, UserId = null, ToAddress = to, Subject = Say("Payslip for {0:date} - {1}", month, company).Truncate(250),
+                Body = string.Join("\n\n", Say("Dear {0},", e.Name), Say("Your payslip for {0:date} is attached as a PDF.", month),
+                    Say("This message was sent by {0}'s payroll system. If you were not expecting it, please tell your payroll team.", company)),
                 Status = EmailStatus.Pending, NextAttemptAt = now, CreatedAt = now,
                 AttachmentFileName = name, AttachmentContentType = "application/pdf", AttachmentContent = pdf,
             };

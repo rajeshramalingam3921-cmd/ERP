@@ -18,11 +18,11 @@ public record SupplierInvoiceInput(Guid BranchId, Guid SupplierId, [Required, Ma
 public record SupplierInvoiceLineView(Guid Id, int LineNo, Guid? GoodsReceiptLineId, Guid? PurchaseOrderLineId, Guid AccountId, string Description,
     decimal Quantity, decimal Rate, decimal? PoRate, decimal TaxableAmount, decimal GstRate, decimal Cgst, decimal Sgst, decimal Igst, decimal ClearedAmount);
 public record SupplierInvoiceView(Guid Id, string? Number, Guid BranchId, Guid SupplierId, string SupplierName, string SupplierInvoiceNumber,
-    DateOnly InvoiceDate, DateOnly PostingDate, DateOnly DueDate, SupplierInvoiceStatus Status, MatchStatus MatchStatus, string? MatchNotes,
+    DateOnly InvoiceDate, DateOnly PostingDate, DateOnly DueDate, SupplierInvoiceStatus Status, MatchStatus MatchStatus, [property: ServerText] string? MatchNotes,
     bool IsInterState, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, decimal PaidAmount, decimal Outstanding,
     Guid? JournalId, string? Notes, string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
     IReadOnlyList<SupplierInvoiceLineView> Lines, Guid? TdsSectionId = null, string? TdsSectionCode = null, decimal TdsRate = 0, decimal TdsBase = 0,
-    decimal TdsAmount = 0, string? TdsNote = null, string? TdsWaiverReason = null, decimal PayableAmount = 0, decimal DebitNoteAmount = 0,
+    decimal TdsAmount = 0, [property: ServerText] string? TdsNote = null, string? TdsWaiverReason = null, decimal PayableAmount = 0, decimal DebitNoteAmount = 0,
     bool IsReverseCharge = false, string? CurrencyCode = null, decimal ExchangeRate = 1m);
 
 public record InvoiceFilter(SupplierInvoiceStatus? Status, Guid? SupplierId, MatchStatus? Match, bool? OpenOnly, string? Search);

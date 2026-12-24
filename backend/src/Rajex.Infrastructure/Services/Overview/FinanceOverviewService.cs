@@ -18,7 +18,7 @@ public record DueBill(Guid SupplierInvoiceId, string? Number, string SupplierNam
 public record PnlFigures(decimal Revenue, decimal CostOfGoodsSold, decimal GrossProfit, decimal Other, decimal NetProfit, decimal? NetMarginPercent);
 public record BudgetPoint(string Month, decimal Actual, decimal? Budget);
 /// <summary>State is done, pending or na (not applicable).</summary>
-public record CloseStep(string Key, string Label, string State, string Detail, string? Link);
+public record CloseStep(string Key, string Label, string State, [property: ServerText] string Detail, string? Link);
 public record FinanceOverview(OverviewPeriod Period, IReadOnlyList<Kpi> Kpis, DateOnly TrialBalanceFrom, IReadOnlyList<TrialBalanceGroup> TrialBalance,
     decimal TrialBalanceDebit, decimal TrialBalanceCredit, bool TrialBalanceBalanced, AgingBuckets? Payables, AgingBuckets? Receivables,
     IReadOnlyList<DueBill>? PaymentsDue, decimal PaymentsDueTotal, decimal CashBalance, decimal BankBalance, PnlFigures Month, PnlFigures YearToDate,

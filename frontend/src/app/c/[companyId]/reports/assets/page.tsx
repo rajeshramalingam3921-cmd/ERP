@@ -110,7 +110,7 @@ function Movement({ path }: { path: string }) {
 
 function Tax({ path }: { path: string }) {
   const tl = useT();
-  const { data, error, loading } = useApi<TaxDepreciation>(path);
+  const { data, error, loading } = useApi<TaxDepreciation>(path, { written: true });
   return (
     <>
       <Alert kind="info">{tl("Calculated from the rates, thresholds and opening values entered on each category. Have it checked before using it for a return.")}</Alert>

@@ -11,6 +11,7 @@ import type { Bom } from "@/lib/phase10Types";
 import type { Item, Paged } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
 import { useT, rich } from "@/lib/i18n";
+import { say } from "@/lib/language";
 
 type DocumentAccessScope = "Company" | "RoleRestricted" | "Confidential";
 type ControlledDocumentStatus = "Draft" | "InReview" | "Published" | "Archived";
@@ -121,7 +122,7 @@ function readFileAsBase64(file: File): Promise<string> {
       const idx = result.indexOf(",");
       resolve(idx >= 0 ? result.slice(idx + 1) : result);
     };
-    reader.onerror = () => reject(new Error("Could not read selected file."));
+    reader.onerror = () => reject(new Error(say("Could not read selected file.")));
     reader.readAsDataURL(file);
   });
 }
@@ -189,7 +190,8 @@ function EngineeringDrawingsView() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data: detail, error: detailError, loading: detailLoading, reload: reloadDetail } = useApi<ControlledDocumentDetail>(
-    selectedId ? `${c.base}/documents/${selectedId}` : null
+    selectedId ? `${c.base}/documents/${selectedId}` : null,
+    { written: true }
   );
   const [detailTab, setDetailTab] = useState<"versions" | "audit">("versions");
 

@@ -21,7 +21,7 @@ export default function SettlementPage() {
   const c = useCompany();
   const { me } = useAuth();
   const path = `${c.base}/final-settlements/${id}`;
-  const { data: s, error, loading, setData } = useApi<Settlement>(path);
+  const { data: s, error, loading, setData } = useApi<Settlement>(path, { written: true });
   const [dialog, setDialog] = useState<null | "reject" | "cancel" | "pay" | "cancelPayment" | "edit">(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();

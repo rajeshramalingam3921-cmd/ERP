@@ -30,7 +30,7 @@ public record MovementRow(Guid AssetId, string Code, string Name, string Categor
 public record DepreciationReportView(DateOnly From, DateOnly To, IReadOnlyList<MovementRow> Rows, MovementRow Totals);
 
 public record TaxBlockRow(Guid CategoryId, string Code, string Name, decimal? Rate, decimal Opening, decimal Additions, decimal AdditionsHalfRate,
-    decimal Deletions, decimal Base, decimal Depreciation, decimal Closing, string? Note);
+    decimal Deletions, decimal Base, decimal Depreciation, decimal Closing, [property: ServerText] string? Note);
 public record TaxDepreciationView(DateOnly YearStart, DateOnly YearEnd, IReadOnlyList<TaxBlockRow> Rows, decimal Depreciation);
 
 /// <summary>

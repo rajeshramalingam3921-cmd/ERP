@@ -17,7 +17,7 @@ public record DispatchBoardView(DateOnly Today, IReadOnlyList<BoardDelivery> Awa
 
 public record FreightMonthRow(string Month, decimal Freight, decimal Fuel, decimal TollAndOther, decimal Total, int Shipments, int Trips);
 public record FreightCarrierRow(Guid CarrierId, string CarrierName, TransportMode Mode, int Shipments, decimal Freight, decimal? FreightPerShipment);
-public record FreightVehicleRow(Guid? VehicleId, string Vehicle, int Trips, decimal Fuel, decimal TollAndOther, decimal? DistanceKm, decimal? CostPerKm);
+public record FreightVehicleRow(Guid? VehicleId, [property: ServerText] string Vehicle, int Trips, decimal Fuel, decimal TollAndOther, decimal? DistanceKm, decimal? CostPerKm);
 public record FreightCostView(DateOnly From, DateOnly To, decimal Freight, decimal Fuel, decimal TollAndOther, decimal Total, IReadOnlyList<FreightMonthRow> Months,
     IReadOnlyList<FreightCarrierRow> Carriers, IReadOnlyList<FreightVehicleRow> Vehicles, string Explanation);
 

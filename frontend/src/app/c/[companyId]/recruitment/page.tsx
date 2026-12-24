@@ -5,14 +5,13 @@ import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, rupees, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { EMPLOYMENT_TYPES, type Designation, type EmploymentType } from "@/lib/hrTypes";
+import { CANDIDATE_STAGE_LABEL, EMPLOYMENT_TYPES, type CandidateStage, type Designation, type EmploymentType } from "@/lib/hrTypes";
 import type { Department } from "@/lib/types";
 import { defaultBranchId } from "@/components/purchasing";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 type RequisitionStatus = "Draft" | "Submitted" | "Approved" | "Open" | "Closed" | "Cancelled";
-type CandidateStage = "Applied" | "Screening" | "Interview" | "Offer" | "Hired" | "Rejected" | "Withdrawn";
 type TabId = "requisitions" | "candidates";
 
 type JobRequisitionView = {
@@ -572,7 +571,7 @@ export default function RecruitmentPage() {
               <select value={candStage} onChange={(e) => setCandStage(e.target.value)}>
                 <option value="">{tl("All stages")}</option>
                 {CAND_STAGES.map((s) => (
-                  <option key={s} value={s}>{tl(s)}</option>
+                  <option key={s} value={s}>{tl(CANDIDATE_STAGE_LABEL[s])}</option>
                 ))}
               </select>
             </Field>
@@ -624,7 +623,7 @@ export default function RecruitmentPage() {
                           <div className="muted">{cand.expectedCtc !== null ? rupees(cand.expectedCtc) : ""}</div>
                         </td>
                         <td>
-                          <Badge tone={stageTone(cand.stage)}>{cand.stage}</Badge>
+                          <Badge tone={stageTone(cand.stage)}>{CANDIDATE_STAGE_LABEL[cand.stage]}</Badge>
                           {cand.convertedEmployeeId && (
                             <div className="small" style={{ marginTop: 4 }}>
                               <Link href={`${c.path}/employees/${cand.convertedEmployeeId}`}>
@@ -816,7 +815,7 @@ export default function RecruitmentPage() {
         <div className="form-grid">
           <Field label="Stage" required>
             <select value={stageForm.stage} onChange={(e) => setStageForm({ ...stageForm, stage: e.target.value as CandidateStage })}>
-              {CAND_STAGES.map((s) => <option key={s} value={s}>{tl(s)}</option>)}
+              {CAND_STAGES.map((s) => <option key={s} value={s}>{tl(CANDIDATE_STAGE_LABEL[s])}</option>)}
             </select>
           </Field>
           <Field label="Interview date & time">

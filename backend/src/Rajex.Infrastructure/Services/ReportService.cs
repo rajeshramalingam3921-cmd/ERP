@@ -30,7 +30,7 @@ public record BalanceSheet(DateOnly AsOf, Guid? BranchId, IReadOnlyList<Statemen
     IReadOnlyList<StatementLine> Equity, decimal RetainedProfitPriorYears, decimal ProfitCurrentYear,
     decimal TotalAssets, decimal TotalLiabilities, decimal TotalEquity, bool IsBalanced);
 
-public record CashBookEntry(Guid JournalId, string? Number, string Narration, string Particulars, string SourceType, Guid? SourceId,
+public record CashBookEntry(Guid JournalId, string? Number, string Narration, [property: ServerText] string Particulars, string SourceType, Guid? SourceId,
     decimal Receipt, decimal Payment, decimal Balance);
 public record CashBookDay(DateOnly Date, decimal Opening, decimal Receipts, decimal Payments, decimal Closing, IReadOnlyList<CashBookEntry> Entries);
 /// <summary>Day-wise book of one cash or bank account. For a cash account, days that close below zero are flagged (cash cannot be negative).</summary>

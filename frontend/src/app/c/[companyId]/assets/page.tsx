@@ -217,7 +217,7 @@ function Pending({ canApprove }: { canApprove: boolean }) {
   const act = useAction();
   const decide = (t: AssetTransaction, action: string, note?: string) => void act.run(async () => {
     await api(`${c.base}/asset-transactions/${t.id}/${action}`, { method: "POST", body: { note: note ?? null } });
-    setRejecting(null); setNotice(action === "approve" ? tl("Approved and posted.") : "Rejected."); await reload();
+    setRejecting(null); setNotice(action === "approve" ? tl("Approved and posted.") : tl("Rejected.")); await reload();
   });
   return (
     <>

@@ -16,7 +16,7 @@ export default function NotificationTemplatesPage() {
   const tl = useT();
   const c = useCompany();
   const url = `${c.base}/admin/notification-templates`;
-  const { data, error, loading, reload } = useApi<Template[]>(url);
+  const { data, error, loading, reload } = useApi<Template[]>(url, { written: true });
   const act = useAction();
   const [edit, setEdit] = useState<Template | null>(null);
   const [title, setTitle] = useState("");

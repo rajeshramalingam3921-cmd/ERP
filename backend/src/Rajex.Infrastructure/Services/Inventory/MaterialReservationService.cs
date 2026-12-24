@@ -16,7 +16,7 @@ public record MaterialReservationReleaseBody([Required, MaxLength(500)] string R
 public record MaterialReservationView(Guid Id, Guid BranchId, Guid ItemId, string ItemCode, string ItemName, MaterialReservationSource SourceType, Guid SourceId,
     string? SourceNumber, DateOnly? RequiredDate, decimal Quantity, decimal IssuedQuantity, decimal Remaining, decimal Requested, MaterialReservationStatus Status,
     DateTimeOffset? ClosedAt, string? CloseReason);
-public record MaterialReservationResult(IReadOnlyList<MaterialReservationView> Lines, IReadOnlyList<string> Shortfalls);
+public record MaterialReservationResult(IReadOnlyList<MaterialReservationView> Lines, [property: ServerText] IReadOnlyList<string> Shortfalls);
 
 /// <summary>
 /// Hard reservations of branch stock for production orders and maintenance work orders, under the same company setting and the same

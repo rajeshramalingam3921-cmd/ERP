@@ -17,7 +17,7 @@ export default function Collections() {
   const [asOf, setAsOf] = useState(todayIso());
   const [minDays, setMinDays] = useState(1);
   const [interval, setInterval] = useState(7);
-  const { data, error, loading, reload } = useApi<DunningCandidate[]>(branchId ? `${c.base}/dunning/candidates${qs({ asOf, branchId, minDaysOverdue: minDays, intervalDays: interval })}` : null);
+  const { data, error, loading, reload } = useApi<DunningCandidate[]>(branchId ? `${c.base}/dunning/candidates${qs({ asOf, branchId, minDaysOverdue: minDays, intervalDays: interval })}` : null, { written: true });
   const notices = useApi<Paged<DunningNotice>>(`${c.base}/dunning/notices${qs({ pageSize: 25 })}`);
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<{ issued: DunningNotice[]; skipped: string[] } | null>(null);

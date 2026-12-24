@@ -1,37 +1,14 @@
 "use client";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { fill, languageOf, LANGUAGES, type Language, type Messages, ownLanguage, setCompanyDefault, setOwnLanguage, setShown, type Vars } from "./language";
 
 /**
  * Screen languages. English is the source text: every other language is a catalogue in src/locales/<code>.json that maps the
  * English text to its translation. Anything not in a catalogue is shown in English, so a page is never blank or broken.
  * Translations are machine-assisted and should be reviewed by a native speaker before relying on them for formal documents.
- * The API's own messages (validation errors and the like) are still in English.
+ * What the API writes itself (errors, explanations, notifications) comes in the same language from its own catalogues.
  */
-export type Language = { code: string; english: string; native: string; dir: "ltr" | "rtl"; locale: string; font?: string };
-
-export const LANGUAGES: Language[] = [
-  { code: "en", english: "English", native: "English", dir: "ltr", locale: "en-IN" },
-  { code: "hi", english: "Hindi", native: "हिन्दी", dir: "ltr", locale: "hi-IN", font: "Noto Sans Devanagari" },
-  { code: "ta", english: "Tamil", native: "தமிழ்", dir: "ltr", locale: "ta-IN", font: "Noto Sans Tamil" },
-  { code: "te", english: "Telugu", native: "తెలుగు", dir: "ltr", locale: "te-IN", font: "Noto Sans Telugu" },
-  { code: "kn", english: "Kannada", native: "ಕನ್ನಡ", dir: "ltr", locale: "kn-IN", font: "Noto Sans Kannada" },
-  { code: "ml", english: "Malayalam", native: "മലയാളം", dir: "ltr", locale: "ml-IN", font: "Noto Sans Malayalam" },
-  { code: "mr", english: "Marathi", native: "मराठी", dir: "ltr", locale: "mr-IN", font: "Noto Sans Devanagari" },
-  { code: "gu", english: "Gujarati", native: "ગુજરાતી", dir: "ltr", locale: "gu-IN", font: "Noto Sans Gujarati" },
-  { code: "bn", english: "Bengali", native: "বাংলা", dir: "ltr", locale: "bn-IN", font: "Noto Sans Bengali" },
-  { code: "ar", english: "Arabic", native: "العربية", dir: "rtl", locale: "ar", font: "Noto Sans Arabic" },
-  { code: "es", english: "Spanish", native: "Español", dir: "ltr", locale: "es" },
-  { code: "fr", english: "French", native: "Français", dir: "ltr", locale: "fr" },
-  { code: "de", english: "German", native: "Deutsch", dir: "ltr", locale: "de" },
-  { code: "zh", english: "Chinese (Simplified)", native: "简体中文", dir: "ltr", locale: "zh-CN", font: "Noto Sans SC" },
-];
-export const LANGUAGE_CODES = LANGUAGES.map((l) => l.code);
-const STORAGE_KEY = "vornlo-lang";
-
-export const languageOf = (code: string | null | undefined): Language => LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
-
-type Vars = Record<string, string | number | null | undefined>;
 type Ctx = {
   lang: Language;
   /** Translates English source text; `{name}` placeholders are filled from `vars`. */
@@ -41,20 +18,21 @@ type Ctx = {
   /** The company's default language (Administration → Localization), used when the user has not chosen one. */
   setCompanyLanguage: (code: string | null) => void;
   userChoice: string | null;
+  /** The code of the reader's language, also while a document is printed in English. */
+  reader: string;
   /** Marks the open page as a document for a customer or supplier (see usePrintInEnglish); returns the undo. */
   markOutgoing: () => () => void;
 };
 
-const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k] ?? "") : m)) : s);
-const NO_MESSAGES: Record<string, string> = {};
+const NO_MESSAGES: Messages = {};
 const I18nContext = createContext<Ctx>({
-  lang: LANGUAGES[0], t: fill, setUserLanguage: () => {}, setCompanyLanguage: () => {}, userChoice: null, markOutgoing: () => () => {},
+  lang: LANGUAGES[0], t: fill, setUserLanguage: () => {}, setCompanyLanguage: () => {}, userChoice: null, reader: "en", markOutgoing: () => () => {},
 });
 
-async function loadCatalog(code: string): Promise<Record<string, string>> {
+async function loadCatalog(code: string): Promise<Messages> {
   if (code === "en") return {};
   const m = await import(`../locales/${code}.json`);
-  return (m.default ?? m) as Record<string, string>;
+  return (m.default ?? m) as Messages;
 }
 
 function applyFont(l: Language) {
@@ -70,31 +48,29 @@ function applyFont(l: Language) {
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [userChoice, setUserChoice] = useState<string | null>(null);
   const [companyLang, setCompanyLang] = useState<string | null>(null);
-  const [catalog, setCatalog] = useState<{ code: string; messages: Record<string, string> }>({ code: "en", messages: {} });
+  const [catalog, setCatalog] = useState<{ code: string; messages: Messages }>({ code: "en", messages: NO_MESSAGES });
 
-  useEffect(() => {
-    try { const v = localStorage.getItem(STORAGE_KEY); if (v && LANGUAGE_CODES.includes(v)) setUserChoice(v); } catch { /* storage blocked */ }
-  }, []);
+  useEffect(() => setUserChoice(ownLanguage()), []);
 
   // While a customer or supplier document is being printed the page is in English, whatever the reader's screen language.
   const outgoing = useRef(0);
   const [printing, setPrinting] = useState(false);
   const markOutgoing = useCallback(() => { outgoing.current++; return () => { outgoing.current--; }; }, []);
   useEffect(() => {
-    const before = () => { if (outgoing.current > 0) flushSync(() => setPrinting(true)); };
-    const after = () => setPrinting(false);
+    const before = () => { if (outgoing.current > 0) { setShown("en", NO_MESSAGES); flushSync(() => setPrinting(true)); } };
+    const after = () => { setShown(catalog.code, catalog.messages); setPrinting(false); };
     window.addEventListener("beforeprint", before); window.addEventListener("afterprint", after);
     return () => { window.removeEventListener("beforeprint", before); window.removeEventListener("afterprint", after); };
-  }, []);
+  }, [catalog]);
 
-  const code = printing ? "en" : userChoice ?? companyLang ?? "en";
-  const lang = languageOf(code);
+  const reader = userChoice ?? companyLang ?? "en";
+  const lang = languageOf(printing ? "en" : reader);
 
   useEffect(() => {
     let live = true;
+    const show = (code: string, messages: Messages) => { if (live) { setShown(code, messages); setCatalog({ code, messages }); } };
     // The catalogue stays loaded while printing, so the screen returns to the reader's language at once.
-    if (!printing) loadCatalog(lang.code).then((messages) => { if (live) setCatalog({ code: lang.code, messages }); })
-      .catch(() => { if (live) setCatalog({ code: "en", messages: {} }); });
+    if (!printing) loadCatalog(lang.code).then((messages) => show(lang.code, messages)).catch(() => show("en", NO_MESSAGES));
     document.documentElement.lang = lang.locale;
     document.documentElement.dir = lang.dir;
     document.documentElement.style.setProperty("--font-script", lang.font ? `"${lang.font}", ` : "");
@@ -110,15 +86,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     const lead = text.slice(0, text.indexOf(core)), trail = text.slice(text.indexOf(core) + core.length);
     return lead + fill(messages[core] || core, vars) + trail;
   }, [messages]);
-  const setUserLanguage = useCallback((c: string | null) => {
-    const v = c && LANGUAGE_CODES.includes(c) ? c : null;
-    try { if (v) localStorage.setItem(STORAGE_KEY, v); else localStorage.removeItem(STORAGE_KEY); } catch { /* storage blocked */ }
-    setUserChoice(v);
-  }, []);
-  const setCompanyLanguage = useCallback((c: string | null) => setCompanyLang(c && LANGUAGE_CODES.includes(c) ? c : null), []);
+  const setUserLanguage = useCallback((c: string | null) => setUserChoice(setOwnLanguage(c)), []);
+  const setCompanyLanguage = useCallback((c: string | null) => setCompanyLang(setCompanyDefault(c)), []);
 
-  const value = useMemo(() => ({ lang, t, setUserLanguage, setCompanyLanguage, userChoice, markOutgoing }), [lang, t, setUserLanguage, setCompanyLanguage, userChoice, markOutgoing]);
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  const value = useMemo(() => ({ lang, t, setUserLanguage, setCompanyLanguage, userChoice, reader, markOutgoing }), [lang, t, setUserLanguage, setCompanyLanguage, userChoice, reader, markOutgoing]);
+  return <I18nContext.Provider value={value}><title>{t("VORNLO | Manufacturing ERP & AI")}</title>{children}</I18nContext.Provider>;
 }
 
 /**

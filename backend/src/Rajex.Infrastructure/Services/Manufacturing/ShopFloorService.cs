@@ -26,7 +26,7 @@ public record ConfirmationView(Guid Id, Guid ProductionOrderId, string? OrderNum
     decimal SetupMinutes, decimal RunMinutes, decimal DowntimeMinutes, DowntimeReason? DowntimeReason, string? Notes, bool IsCancelled, string? CancelReason,
     Guid? CreatedBy, DateTimeOffset CreatedAt);
 
-public record OperationVariance(int? Sequence, string Description, string WorkCentreCode, decimal GoodQuantity, decimal ScrapQuantity, decimal ReworkQuantity,
+public record OperationVariance(int? Sequence, [property: ServerText] string Description, string WorkCentreCode, decimal GoodQuantity, decimal ScrapQuantity, decimal ReworkQuantity,
     decimal StandardMinutes, decimal ActualMinutes, decimal VarianceMinutes, decimal StandardCost, decimal ActualCost, decimal DowntimeMinutes);
 public record MaterialVariance(string ItemCode, string ItemName, decimal PlannedQuantity, decimal IssuedQuantity, decimal VarianceQuantity, decimal IssuedCost);
 public record ProductionVarianceReport(Guid ProductionOrderId, string? OrderNumber, string Status, decimal PlannedQuantity, decimal CompletedQuantity,

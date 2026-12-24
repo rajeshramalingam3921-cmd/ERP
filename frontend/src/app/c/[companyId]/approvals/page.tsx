@@ -26,7 +26,7 @@ const WEB_ONLY_PAGE: Record<string, string> = {
 export default function MyApprovalsPage() {
   const tl = useT();
   const c = useCompany();
-  const { data, error, loading, reload } = useApi<ApprovalInbox>(`${c.base}/approvals`);
+  const { data, error, loading, reload } = useApi<ApprovalInbox>(`${c.base}/approvals`, { written: true });
   const [kind, setKind] = useState<string>("all");
   const [open, setOpen] = useState<ApprovalItem | null>(null);
 
@@ -99,7 +99,7 @@ function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () 
   const tl = useT();
   const c = useCompany();
   const url = `${c.base}/approvals/${item.kind}/${item.id}`;
-  const { data, error } = useApi<ApprovalDetail>(url);
+  const { data, error } = useApi<ApprovalDetail>(url, { written: true });
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const act = useAction();

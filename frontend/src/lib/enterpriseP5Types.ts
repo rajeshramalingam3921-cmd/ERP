@@ -47,7 +47,6 @@ export type DemandReport = { asOf: string; historyMonths: number; horizonMonths:
 export type LeadTimeRow = { supplierId: string; supplierName: string; itemId: string; itemCode: string; itemName: string; receipts: number; averageDays: number; minDays: number;
   maxDays: number; lastDays: number; onTimeReceipts: number | null; withExpectedDate: number; onTimePercent: number | null; plannedLeadDays: number | null; slowerThanPlanned: boolean };
 export type LeadTimeReport = { from: string; to: string; rows: LeadTimeRow[]; explanation: string };
-export const monthShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
 
 export type EcoStatus = "Draft" | "Submitted" | "Approved" | "Rejected" | "Implemented" | "Cancelled";
 export const ECO_STATUS: Record<EcoStatus, { label: string; tone: "neutral" | "info" | "good" | "warn" | "bad" }> = {

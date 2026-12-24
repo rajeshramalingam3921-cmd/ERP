@@ -15,7 +15,7 @@ public record SalesOrderInput(Guid BranchId, Guid CustomerId, Guid? SalespersonI
 public record SalesOrderView(Guid Id, string? Number, Guid BranchId, Guid CustomerId, string CustomerName, Guid? SalespersonId, Guid? QuotationId,
     string? QuotationNumber, DateOnly OrderDate, DateOnly? ExpectedDeliveryDate, string? CustomerPoNumber, SalesOrderStatus Status, string? PlaceOfSupply,
     bool IsInterState, decimal DiscountAmount, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string? Terms, string? Notes,
-    string? CreditHoldNote, string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
+    [property: ServerText] string? CreditHoldNote, string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
     bool FullyDelivered, bool FullyInvoiced, IReadOnlyList<SalesLineView> Lines);
 
 public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWriter audit, Inventory.StockReservationService reservations,

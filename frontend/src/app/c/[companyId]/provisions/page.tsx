@@ -19,7 +19,7 @@ import { useT } from "@/lib/i18n";
 export default function ProvisionsPage() {
   const tl = useT();
   const [kind, setKind] = useState<ProvisionKind>("Gratuity");
-  const { data: rules, error, setData } = useApi<ProvisionRule[]>(`${useCompany().base}/provision-rules`);
+  const { data: rules, error, setData } = useApi<ProvisionRule[]>(`${useCompany().base}/provision-rules`, { written: true });
   const rule = rules?.find((r) => r.kind === kind) ?? null;
   return (
     <>
@@ -145,7 +145,7 @@ function Report({ kind }: { kind: ProvisionKind }) {
   const c = useCompany();
   const [asOf, setAsOf] = useState(todayIso());
   const path = `${c.base}/reports/provisions${qs({ kind, asOf })}`;
-  const { data, error, loading } = useApi<ProvisionReport>(asOf ? path : null);
+  const { data, error, loading } = useApi<ProvisionReport>(asOf ? path : null, { written: true });
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <div className="card-head"><h2>{tl("Per-employee liability")}</h2></div>

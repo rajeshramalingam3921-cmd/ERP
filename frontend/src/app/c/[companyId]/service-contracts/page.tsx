@@ -52,7 +52,7 @@ export default function ServiceContractsPage() {
       <div className="card">
         {loading && !data ? <Loading /> : !data?.length ? <Empty title={view === "expiring" ? tl("No active contract expires in the next 60 days.") : tl("No service contracts yet.")} /> :
           <div className="table-wrap"><table>
-            <thead><tr><th>{tl("Number")}</th><th>{tl("Customer")}</th><th>{tl("Kind")}</th><th>{tl("Period")}</th><th className="num">{tl("Value")}</th><th className="num">{tl("Visits used")}</th><th>{tl("State")}</th></tr></thead>
+            <thead><tr><th>{tl("Number")}</th><th>{tl("Customer")}</th><th>{tl("Kind")}</th><th>{tl("Period")}</th><th className="num">{tl("Value")}</th><th className="num">{tl("Visits used")}</th><th>{tl("Status")}</th></tr></thead>
             <tbody>{data.map((x) => (
               <tr key={x.id}><td className="mono"><Link href={`${c.path}/service-contracts/${x.id}`}>{x.number}</Link></td><td>{x.customerName}</td><td>{tl(CONTRACT_KIND[x.kind])}</td>
                 <td>{date(x.startDate)} – {date(x.endDate)}</td><td className="num">{money(x.contractValue)}</td>

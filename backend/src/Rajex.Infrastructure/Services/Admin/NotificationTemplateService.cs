@@ -11,7 +11,7 @@ namespace Rajex.Infrastructure.Services.Admin;
 
 public record NotificationTemplateInput([Required, MaxLength(300)] string TitleTemplate, [MaxLength(1000)] string? BodyTemplate, bool IsActive);
 public record NotificationTemplateView(NotificationTemplateKey Key, string Description, IReadOnlyList<string> Placeholders, string DefaultTitle, string? DefaultBody,
-    bool Customised, bool IsActive, string? TitleTemplate, string? BodyTemplate, string SampleTitle, string? SampleBody);
+    bool Customised, bool IsActive, string? TitleTemplate, string? BodyTemplate, [property: ServerText(Notice = true)] string SampleTitle, [property: ServerText(Notice = true)] string? SampleBody);
 
 /// <summary>
 /// Company wording for notifications (12). Placeholders are written in braces, e.g. {document}; only the placeholders listed for a kind are

@@ -12,7 +12,7 @@ export default function CrmOverviewPage() {
   const tl = useT();
   const c = useCompany();
   const [month, setMonth] = useState(thisMonth());
-  const { data, error, loading } = useApi<CrmOverview>(`${c.base}/crm/overview?month=${month}`);
+  const { data, error, loading } = useApi<CrmOverview>(`${c.base}/crm/overview?month=${month}`, { written: true });
   const p = c.path;
   return (
     <div className="stack">

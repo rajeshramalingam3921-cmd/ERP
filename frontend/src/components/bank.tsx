@@ -268,7 +268,7 @@ export function ReconciliationReport({ accountId, tick }: { accountId: string; t
   const tl = useT();
   const c = useCompany();
   const [asOf, setAsOf] = useState(todayIso());
-  const { data, error, loading } = useApi<BankReconciliationStatement>(`${c.base}/bank/accounts/${accountId}/reconciliation${qs({ asOf, t: tick })}`);
+  const { data, error, loading } = useApi<BankReconciliationStatement>(`${c.base}/bank/accounts/${accountId}/reconciliation${qs({ asOf, t: tick })}`, { written: true });
   const section = (title: string, items: ReconItem[], sign: "add" | "less") => (
     <>
       <tr className="group-row"><td colSpan={3}><strong>{sign === "add" ? tl("Add") : tl("Less")}: {title}</strong></td></tr>

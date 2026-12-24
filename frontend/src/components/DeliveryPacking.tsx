@@ -17,7 +17,7 @@ export function DeliveryPacking({ deliveryId, warehouseId, onChanged }: { delive
   const tl = useT();
   const c = useCompany();
   const base = `${c.base}/deliveries/${deliveryId}`;
-  const { data: p, reload, setData } = useApi<Packing>(`${base}/packing`);
+  const { data: p, reload, setData } = useApi<Packing>(`${base}/packing`, { written: true });
   const { data: bins } = useApi<WarehouseBin[]>(warehouseId && c.has("inventory.view") ? `${c.base}/warehouse-bins?warehouseId=${warehouseId}` : null);
   const [picking, setPicking] = useState<Record<string, { qty: string; bin: string }> | null>(null);
   const [packOpen, setPackOpen] = useState(false);

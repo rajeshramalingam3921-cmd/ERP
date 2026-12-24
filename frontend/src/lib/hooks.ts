@@ -1,9 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
+import { useI18n } from "./i18n";
 
-/** Fetches `path` (skips when null). Ignores stale responses when the path changes quickly. */
-export function useApi<T>(path: string | null) {
+/**
+ * Fetches `path` (skips when null). Ignores stale responses when the path changes quickly.
+ * `written`: the answer holds lines the server wrote (reasons, explanations, notifications), so it is loaded again when the reader
+ * changes the language. Not for data a form is filled from: that would undo what the user has typed.
+ */
+export function useApi<T>(path: string | null, { written = false } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!path);
@@ -24,7 +29,9 @@ export function useApi<T>(path: string | null) {
   }, []);
 
   const current = useRef(path);
-  useEffect(() => { current.current = path; void load(path); }, [path, load]);
+  const { reader } = useI18n();
+  const language = written ? reader : null;
+  useEffect(() => { current.current = path; void load(path); }, [path, load, language]);
   // Reloads what is on screen now: an action that was started before the user changed a tab or filter ends with this call too.
   const reload = useCallback(() => load(current.current), [load]);
   return { data, error, loading, reload, setData };

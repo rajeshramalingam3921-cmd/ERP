@@ -34,7 +34,7 @@ public record LowStockItem(Guid ItemId, string Code, string Name, decimal OnHand
 public record InventorySection(DateOnly AsOf, decimal StockValue, int ItemsInStock, int BelowReorder, IReadOnlyList<LowStockItem> LowStock);
 public record TaxSection(DateOnly AsOf, decimal OutputGst, decimal InputGst, decimal NetGst, decimal TdsPayable, decimal TdsReceivable);
 public record ApprovalCount(string Kind, string Label, int Count);
-public record BudgetSection(Guid FinancialYearId, string FinancialYear, DateOnly From, DateOnly To, string Basis, decimal IncomeBudget, decimal IncomeActual,
+public record BudgetSection(Guid FinancialYearId, string FinancialYear, DateOnly From, DateOnly To, [property: ServerText] string Basis, decimal IncomeBudget, decimal IncomeActual,
     decimal ExpenseBudget, decimal ExpenseActual, decimal NetBudget, decimal NetActual);
 public record BranchPerformance(Guid BranchId, string Code, string Name, decimal Income, decimal Expenses, decimal NetProfit, decimal? NetSales);
 public record ManufacturingOverviewSection(int DraftOrders, int ReleasedOrders, int InProgressOrders, int OnHoldOrders, int CompletedInPeriod,
@@ -45,7 +45,7 @@ public record MaintenanceOverviewSection(int OpenWorkOrders, int OverdueWorkOrde
     decimal DowntimeHoursInPeriod, decimal? PreventiveSharePercent);
 public record ExecutiveDashboard(DateOnly From, DateOnly To, Guid? BranchId, DateOnly PreviousFrom, DateOnly PreviousTo,
     FinanceSection? Finance, SalesSection? Sales, PurchaseSection? Purchases, IReadOnlyList<MonthlyTrade>? Trade, InventorySection? Inventory,
-    TaxSection? Tax, BudgetSection? Budget, IReadOnlyList<ApprovalCount> Approvals, IReadOnlyList<BranchPerformance>? Branches, IReadOnlyList<string> Notes,
+    TaxSection? Tax, BudgetSection? Budget, IReadOnlyList<ApprovalCount> Approvals, IReadOnlyList<BranchPerformance>? Branches, [property: ServerText] IReadOnlyList<string> Notes,
     ManufacturingOverviewSection? Manufacturing, QualityOverviewSection? Quality, MaintenanceOverviewSection? Maintenance, DateTimeOffset GeneratedAtUtc);
 
 /// <summary>

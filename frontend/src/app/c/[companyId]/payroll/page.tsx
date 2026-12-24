@@ -5,12 +5,11 @@ import { useState } from "react";
 import { api, newIdempotencyKey, qs } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { date, fyRange, money, parseAmount, todayIso } from "@/lib/format";
+import { date, fyRange, money, monthLabel, parseAmount, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import {
-  monthLabel, type Advance, type PayCalculation, type PayComponent, type PayComponentKind, type PayrollRun, type PayrollRunListItem,
-  type PayrollSettings, type Reimbursement,
-} from "@/lib/hrTypes";
+  type Advance, type PayCalculation, type PayComponent, type PayComponentKind, type PayrollRun, type PayrollRunListItem,
+  type PayrollSettings, type Reimbursement } from "@/lib/hrTypes";
 import { CALC_LABEL, EmployeeSelect, KIND_LABEL, MonthField, previousMonthStart, useEmployees } from "@/components/hr";
 import { AccountSelect, JournalLink, ReasonModal } from "@/components/purchasing";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";

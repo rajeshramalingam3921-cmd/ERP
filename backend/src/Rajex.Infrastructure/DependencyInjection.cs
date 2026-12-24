@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<SessionService>();
         services.AddScoped<ApprovalInboxService>();
         services.AddMemoryCache();
+        services.AddScoped<CompanyLanguages>();
         services.AddScoped<PurchasingSupport>();
         services.AddScoped<SupplierService>();
         services.AddScoped<Services.Purchasing.SupplierBankService>();

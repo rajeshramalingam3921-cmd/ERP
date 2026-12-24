@@ -2,9 +2,9 @@
 import { useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { parseDecimal, qtyFmt } from "@/lib/format";
+import { monthShort, parseDecimal, qtyFmt } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { monthShort, type DemandReport, type DemandRow, type ForecastMethod } from "@/lib/enterpriseP5Types";
+import { type DemandReport, type DemandRow, type ForecastMethod } from "@/lib/enterpriseP5Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 

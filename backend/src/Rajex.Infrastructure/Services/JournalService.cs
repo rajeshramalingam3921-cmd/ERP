@@ -13,7 +13,7 @@ public record JournalInput(Guid BranchId, DateOnly JournalDate, string Narration
     DateOnly? AutoReverseOn = null);
 public record AutoReversalRow(Guid JournalId, string? Number, Guid BranchId, DateOnly JournalDate, DateOnly AutoReverseOn, string Narration, decimal Amount, bool Due);
 public record AutoReversalDone(Guid JournalId, string? Number, Guid ReversalId, string? ReversalNumber, DateOnly ReversalDate);
-public record AutoReversalFailed(Guid JournalId, string? Number, DateOnly AutoReverseOn, string Code, string Message);
+public record AutoReversalFailed(Guid JournalId, string? Number, DateOnly AutoReverseOn, string Code, [property: ServerText] string Message);
 public record AutoReversalRun(DateOnly AsOf, IReadOnlyList<AutoReversalDone> Reversed, IReadOnlyList<AutoReversalFailed> Failed);
 public record JournalFilter(JournalStatus? Status, Guid? BranchId, DateOnly? From, DateOnly? To, string? Search, Guid? AccountId);
 

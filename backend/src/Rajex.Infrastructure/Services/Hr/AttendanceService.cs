@@ -21,7 +21,7 @@ public record LeaveTypeView(Guid Id, string Code, string Name, bool IsPaid, bool
 /// <summary>Kind: Allocation (days must be positive) or Adjustment (positive or negative, e.g. carry-forward lapse or encashment).</summary>
 public record LeaveCreditInput(Guid EmployeeId, Guid LeaveTypeId, DateOnly Date, LeaveLedgerKind Kind, decimal Days, [MaxLength(500)] string? Notes);
 public record LeaveLedgerView(Guid Id, Guid LeaveTypeId, string LeaveTypeCode, DateOnly Date, LeaveLedgerKind Kind, decimal Days, Guid? LeaveApplicationId,
-    string? Notes, DateTimeOffset At);
+    [property: ServerText] string? Notes, DateTimeOffset At);
 /// <summary>Balance as of a date; Pending is days in pending applications that would draw on it.</summary>
 public record LeaveBalanceView(Guid LeaveTypeId, string Code, string Name, decimal Credited, decimal Taken, decimal Balance, decimal Pending, decimal Available);
 
@@ -491,7 +491,7 @@ public class AttendanceService(RajexDbContext db, AuditWriter audit)
         foreach (var m in input.Marks)
         {
             var e = emps[m.EmployeeId];
-            var label = $"{e.Code} on {m.Date:yyyy-MM-dd}";
+            var label = $"{e.Code}, {m.Date:yyyy-MM-dd}";
             var current = existing.FirstOrDefault(a => a.EmployeeId == e.Id && a.Date == m.Date);
             if (m.Status is not { } status)
             {

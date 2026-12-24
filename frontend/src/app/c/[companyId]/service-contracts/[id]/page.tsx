@@ -45,7 +45,7 @@ export default function ServiceContractPage() {
       {x.status === "Draft" && <Alert kind="info">{tl("Draft: someone with sales approval, other than the person who drafted it, activates the contract.")}</Alert>}
       <div className="card">
         <dl className="form-grid">
-          <div><dt>{tl("State")}</dt><dd><Badge tone={CONTRACT_STATE[x.state]}>{x.state}</Badge>{x.status === "Active" && x.daysToExpiry >= 0 && <span className="small muted">{" "}{tl("{daysToExpiry} days left", { daysToExpiry: x.daysToExpiry })}</span>}</dd></div>
+          <div><dt>{tl("Status")}</dt><dd><Badge tone={CONTRACT_STATE[x.state]}>{x.state}</Badge>{x.status === "Active" && x.daysToExpiry >= 0 && <span className="small muted">{" "}{tl("{daysToExpiry} days left", { daysToExpiry: x.daysToExpiry })}</span>}</dd></div>
           <div><dt>{tl("Period")}</dt><dd>{date(x.startDate)} – {date(x.endDate)}</dd></div>
           <div><dt>{tl("Value")}</dt><dd>{money(x.contractValue)}</dd></div>
           <div><dt>{tl("Visits")}</dt><dd>{tl("{visitsUsed} used", { visitsUsed: x.visitsUsed })}{x.visitsIncluded !== null ? tl(" of {visitsIncluded} ({visitsLeft} left)", { visitsIncluded: x.visitsIncluded, visitsLeft: x.visitsLeft }) : tl(" · unlimited")}</dd></div>

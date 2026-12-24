@@ -26,7 +26,7 @@ export default function YearEndPage() {
   const act = useAction();
   useEffect(() => { if (!fy && current) setFy(current.id); }, [fy, current]);
 
-  const preview = useApi<YearEndPreview>(fy ? `${c.base}/year-end/preview${qs({ financialYearId: fy, retainedEarningsAccountId: reAccount, t: tick })}` : null);
+  const preview = useApi<YearEndPreview>(fy ? `${c.base}/year-end/preview${qs({ financialYearId: fy, retainedEarningsAccountId: reAccount, t: tick })}` : null, { written: true });
   const list = useApi<YearEndClosing[]>(fy ? `${c.base}/year-end/closings${qs({ financialYearId: fy, t: tick })}` : null);
   const canRequest = c.has("fy.manage");
   const canApprove = c.has("journal.approve");

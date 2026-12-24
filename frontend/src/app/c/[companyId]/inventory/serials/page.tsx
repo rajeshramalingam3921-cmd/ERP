@@ -57,7 +57,7 @@ export default function SerialsPage() {
 function History({ serialNo, itemId, onClose }: { serialNo: string; itemId: string; onClose: () => void }) {
   const tl = useT();
   const c = useCompany();
-  const { data, error, loading } = useApi<SerialHistory[]>(`${c.base}/serial-numbers/history${qs({ serialNo, itemId })}`);
+  const { data, error, loading } = useApi<SerialHistory[]>(`${c.base}/serial-numbers/history${qs({ serialNo, itemId })}`, { written: true });
   return (
     <div className="card">
       <div className="card-body row gap-sm"><h2 style={{ margin: 0 }}>{tl("History of {serial}", { serial: serialNo })}</h2><Button variant="ghost" onClick={onClose}>{tl("Close")}</Button></div>

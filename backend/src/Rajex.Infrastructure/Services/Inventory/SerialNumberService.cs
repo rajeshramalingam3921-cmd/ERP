@@ -10,7 +10,7 @@ public record SerialView(Guid Id, Guid ItemId, string ItemCode, string ItemName,
     DateTimeOffset UpdatedAt);
 public record SerialMovementRow(Guid MovementId, long Sequence, DateOnly Date, Guid WarehouseId, string WarehouseCode, string SourceType, Guid SourceId,
     string? SourceNumber, string Direction, bool IsReversal);
-public record SerialHistory(SerialView Serial, IReadOnlyList<SerialMovementRow> Movements, string? Note);
+public record SerialHistory(SerialView Serial, IReadOnlyList<SerialMovementRow> Movements, [property: ServerText] string? Note);
 
 /// <summary>Serial-number lookups: serials in stock (for picking on documents) and where a serial is and how it got there.</summary>
 public class SerialNumberService(RajexDbContext db)

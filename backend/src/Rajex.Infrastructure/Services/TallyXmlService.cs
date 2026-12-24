@@ -13,7 +13,7 @@ using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure.Services;
 
-public record TallyXmlImportError(int Index, string Kind, string Name, string Message);
+public record TallyXmlImportError(int Index, string Kind, string Name, [property: ServerText] string Message);
 public record TallyXmlImportResult(bool DryRun, int AccountsImported, int CustomersImported, int SuppliersImported,
     int ItemsImported, int SkippedDuplicates, IReadOnlyList<TallyXmlImportError> Errors);
 

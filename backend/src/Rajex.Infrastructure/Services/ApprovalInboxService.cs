@@ -211,7 +211,10 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
 
     private static readonly CultureInfo In = CultureInfo.GetCultureInfo("en-IN");
     private static string M(decimal v) => "₹" + v.ToString("#,##,##0.00", In);
-    private static string D(DateOnly d) => d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+    private static string D(DateOnly d) => Date(d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
+    private static string Month(DateOnly d) => Date(d.ToString("MMMM yyyy", CultureInfo.InvariantCulture));
+    private static string Date(string date) => ServerText.Say("{0:date}", date);
+    private static string? Hold(string? note) => note is null ? null : ServerText.ForReader(note);
     private static string Q(decimal v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
     private async Task<string?> UserNameAsync(Guid? id, CancellationToken ct) =>
@@ -227,7 +230,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
         decimal? amount, object status, Guid? branchId, Guid? createdBy, DateTimeOffset createdAt, string? attachmentType, CancellationToken ct)
     {
         var def = Def(kind);
-        return new ApprovalItem(kind, def.Label, id, number ?? "(not numbered yet)", date, title, subtitle, amount, status.ToString()!,
+        return new ApprovalItem(kind, def.Label, id, number ?? ServerText.Say("(not numbered yet)"), date, title, subtitle, amount, status.ToString()!,
             await BranchCodeAsync(branchId, ct), await UserNameAsync(createdBy, ct), createdAt, createdBy == actor.UserId, attachmentType);
     }
 
@@ -249,11 +252,11 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
                 var accIds = j.Lines.Select(l => l.AccountId).Distinct().ToList();
                 var acc = await db.Accounts.Where(a => accIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Code + " · " + a.Name, ct);
                 item = await ItemAsync(actor, kind, j.Id, j.Number, j.JournalDate, j.Narration, j.Reference, j.TotalDebit, j.Status, j.BranchId, j.CreatedBy, j.CreatedAt, "Journal", ct);
-                Add(f, "Type", j.Type.ToString()); Add(f, "Reference", j.Reference); Add(f, "Total debit", M(j.TotalDebit)); Add(f, "Total credit", M(j.TotalCredit));
+                Add(f, "Type", ServerText.Word(j.Type)); Add(f, "Reference", j.Reference); Add(f, "Total debit", M(j.TotalDebit)); Add(f, "Total credit", M(j.TotalCredit));
                 Add(f, "Rejection reason", j.RejectionReason);
                 lines.AddRange(j.Lines.OrderBy(l => l.LineNo).Select(l => new ApprovalLine(acc.GetValueOrDefault(l.AccountId, ""), l.Description,
                     l.Debit != 0 ? l.Debit : -l.Credit)));
-                f.Add(new ApprovalField("Lines", "Debits are positive, credits negative"));
+                f.Add(new ApprovalField("Lines", ServerText.Say("Debits are positive, credits negative")));
                 break;
             }
             case "purchase-requisitions":
@@ -276,39 +279,39 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "supplier-invoices":
             {
                 var v = await supplierInvoices.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.InvoiceDate, v.SupplierName, $"Bill {v.SupplierInvoiceNumber} · {v.MatchStatus}", v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SupplierInvoice", ct);
-                Add(f, "Supplier", v.SupplierName); Add(f, "Supplier's bill no.", v.SupplierInvoiceNumber); Add(f, "Due", D(v.DueDate)); Add(f, "Match", v.MatchStatus.ToString());
-                Add(f, "Match notes", v.MatchNotes); Add(f, "Taxable", M(v.TaxableAmount)); Add(f, "GST", M(v.Cgst + v.Sgst + v.Igst)); Add(f, "Total", M(v.TotalAmount));
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.InvoiceDate, v.SupplierName, ServerText.Say("Bill {0} · {1:word}", v.SupplierInvoiceNumber, v.MatchStatus), v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SupplierInvoice", ct);
+                Add(f, "Supplier", v.SupplierName); Add(f, "Supplier's bill no.", v.SupplierInvoiceNumber); Add(f, "Due", D(v.DueDate)); Add(f, "Match", ServerText.Word(v.MatchStatus));
+                Add(f, "Match notes", v.MatchNotes is { } notes ? ServerText.ForReader(notes) : null); Add(f, "Taxable", M(v.TaxableAmount)); Add(f, "GST", M(v.Cgst + v.Sgst + v.Igst)); Add(f, "Total", M(v.TotalAmount));
                 if (v.TdsAmount != 0) Add(f, "TDS", $"{v.TdsSectionCode} {Q(v.TdsRate)}% = {M(v.TdsAmount)}");
                 Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine(l.Description,
-                    $"{Q(l.Quantity)} × {M(l.Rate)}" + (l.PoRate is { } pr && pr != l.Rate ? $" (PO rate {M(pr)})" : "") + $" + GST {Q(l.GstRate)}%",
+                    $"{Q(l.Quantity)} × {M(l.Rate)}" + (l.PoRate is { } pr && pr != l.Rate ? $" ({ServerText.Say("PO rate {0}", M(pr))})" : "") + $" + GST {Q(l.GstRate)}%",
                     l.TaxableAmount + l.Cgst + l.Sgst + l.Igst)));
                 break;
             }
             case "supplier-payments":
             {
                 var v = await supplierPayments.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.PaymentDate, v.SupplierName, $"{v.Mode}{(v.Reference is null ? "" : " · " + v.Reference)}", v.Amount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SupplierPayment", ct);
-                Add(f, "Supplier", v.SupplierName); Add(f, "Paid from", await AccountAsync(v.PaidFromAccountId, ct)); Add(f, "Mode", v.Mode.ToString()); Add(f, "Reference", v.Reference);
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.PaymentDate, v.SupplierName, ServerText.Word(v.Mode) + (v.Reference is null ? "" : " · " + v.Reference), v.Amount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SupplierPayment", ct);
+                Add(f, "Supplier", v.SupplierName); Add(f, "Paid from", await AccountAsync(v.PaidFromAccountId, ct)); Add(f, "Mode", ServerText.Word(v.Mode)); Add(f, "Reference", v.Reference);
                 Add(f, "Amount", M(v.Amount)); Add(f, "Allocated", M(v.AllocatedAmount)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
-                lines.AddRange(v.Allocations.Select(a => new ApprovalLine($"Bill {a.SupplierInvoiceNumber}", a.InvoiceNumber, a.Amount)));
+                lines.AddRange(v.Allocations.Select(a => new ApprovalLine(ServerText.Say("Bill {0}", a.SupplierInvoiceNumber), a.InvoiceNumber, a.Amount)));
                 break;
             }
             case "tds-challans":
             {
                 var v = await tds.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.ChallanDate, $"TDS for {v.PeriodMonth:MMM yyyy}", v.BsrCode, v.Amount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "TdsChallan", ct);
-                Add(f, "Period", v.PeriodMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)); Add(f, "Paid from", await AccountAsync(v.PaidFromAccountId, ct));
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.ChallanDate, ServerText.Say("TDS for {0:date}", $"{v.PeriodMonth:MMM yyyy}"), v.BsrCode, v.Amount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "TdsChallan", ct);
+                Add(f, "Period", Month(v.PeriodMonth)); Add(f, "Paid from", await AccountAsync(v.PaidFromAccountId, ct));
                 Add(f, "BSR code", v.BsrCode); Add(f, "Challan serial", v.ChallanSerial); Add(f, "Amount", M(v.Amount)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
-                lines.AddRange(v.Lines.Select(l => new ApprovalLine($"Section {l.SectionCode}", null, l.Amount)));
+                lines.AddRange(v.Lines.Select(l => new ApprovalLine(ServerText.Say("Section {0}", l.SectionCode), null, l.Amount)));
                 break;
             }
             case "sales-orders":
             {
                 var v = await salesOrders.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.OrderDate, v.CustomerName, v.CreditHoldNote, v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SalesOrder", ct);
-                Add(f, "Customer", v.CustomerName); Add(f, "Customer PO", v.CustomerPoNumber); Add(f, "Credit check", v.CreditHoldNote); Add(f, "Taxable", M(v.TaxableAmount));
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.OrderDate, v.CustomerName, Hold(v.CreditHoldNote), v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SalesOrder", ct);
+                Add(f, "Customer", v.CustomerName); Add(f, "Customer PO", v.CustomerPoNumber); Add(f, "Credit check", Hold(v.CreditHoldNote)); Add(f, "Taxable", M(v.TaxableAmount));
                 Add(f, "GST", M(v.Cgst + v.Sgst + v.Igst)); Add(f, "Total", M(v.TotalAmount)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine(l.Description, $"{Q(l.Quantity)} {l.Uom} × {M(l.Rate)} + GST {Q(l.GstRate)}%", l.Total)));
                 break;
@@ -316,8 +319,8 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "sales-invoices":
             {
                 var v = await salesInvoices.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.InvoiceDate, v.CustomerName, v.CreditHoldNote, v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SalesInvoice", ct);
-                Add(f, "Customer", v.CustomerName); Add(f, "Due", D(v.DueDate)); Add(f, "Credit check", v.CreditHoldNote); Add(f, "Taxable", M(v.TaxableAmount));
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.InvoiceDate, v.CustomerName, Hold(v.CreditHoldNote), v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "SalesInvoice", ct);
+                Add(f, "Customer", v.CustomerName); Add(f, "Due", D(v.DueDate)); Add(f, "Credit check", Hold(v.CreditHoldNote)); Add(f, "Taxable", M(v.TaxableAmount));
                 Add(f, "GST", M(v.Cgst + v.Sgst + v.Igst)); Add(f, "Total", M(v.TotalAmount)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine(l.Description, $"{Q(l.Quantity)} {l.Uom} × {M(l.Rate)} + GST {Q(l.GstRate)}%", l.Total)));
                 break;
@@ -325,8 +328,8 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "customer-notes":
             {
                 var v = await customerNotes.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.NoteDate, v.CustomerName, $"{v.Kind} note · {v.Reason}", v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "CustomerNote", ct);
-                Add(f, "Customer", v.CustomerName); Add(f, "Note type", v.Kind.ToString()); Add(f, "Against invoice", v.InvoiceNumber); Add(f, "Reason", v.ReasonText ?? v.Reason.ToString());
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.NoteDate, v.CustomerName, ServerText.Say("{0:word} · {1:word}", v.Kind, v.Reason), v.TotalAmount, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "CustomerNote", ct);
+                Add(f, "Customer", v.CustomerName); Add(f, "Note type", ServerText.Word(v.Kind)); Add(f, "Against invoice", v.InvoiceNumber); Add(f, "Reason", v.ReasonText ?? ServerText.Word(v.Reason));
                 Add(f, "Taxable", M(v.TaxableAmount)); Add(f, "GST", M(v.Cgst + v.Sgst + v.Igst)); Add(f, "Total", M(v.TotalAmount)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine(l.Description, $"{Q(l.Quantity)} × {M(l.Rate)} + GST {Q(l.GstRate)}%", l.TaxableAmount + l.Cgst + l.Sgst + l.Igst)));
                 break;
@@ -334,10 +337,10 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "stock-adjustments":
             {
                 var v = await stockAdjustments.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.AdjustmentDate, $"{v.Kind} at {v.WarehouseCode}", v.Reason, v.TotalValue, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "StockAdjustment", ct);
-                Add(f, "Kind", v.Kind.ToString()); Add(f, "Warehouse", v.WarehouseCode); Add(f, "Reason", v.Reason); Add(f, "Value", M(v.TotalValue)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.AdjustmentDate, ServerText.Say("{0:word} at {1}", v.Kind, v.WarehouseCode), v.Reason, v.TotalValue, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "StockAdjustment", ct);
+                Add(f, "Kind", ServerText.Word(v.Kind)); Add(f, "Warehouse", v.WarehouseCode); Add(f, "Reason", v.Reason); Add(f, "Value", M(v.TotalValue)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine($"{l.ItemCode} · {l.ItemName}",
-                    $"{Q(l.Quantity)} {l.Unit}" + (l.BookQuantity is { } b ? $" (book {Q(b)})" : "") + (l.UnitCost is { } uc ? $" × {M(uc)}" : "") + (l.BatchNo is null ? "" : $" · batch {l.BatchNo}"),
+                    $"{Q(l.Quantity)} {l.Unit}" + (l.BookQuantity is { } b ? $" ({ServerText.Say("book {0}", Q(b))})" : "") + (l.UnitCost is { } uc ? $" × {M(uc)}" : "") + (l.BatchNo is null ? "" : " · " + ServerText.Say("batch {0}", l.BatchNo)),
                     l.UnitCost is { } c2 ? Math.Round(l.Quantity * c2, 2) : null)));
                 break;
             }
@@ -345,21 +348,21 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             {
                 var v = await attendance.GetApplicationAsync(actor, id, ct);
                 var branch = await db.Employees.Where(e => e.Id == v.EmployeeId).Select(e => (Guid?)e.BranchId).FirstOrDefaultAsync(ct);
-                item = await ItemAsync(actor, kind, v.Id, null, v.FromDate, v.EmployeeName, $"{v.LeaveTypeCode} · {Q(v.Days)} day(s)", null, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
-                Add(f, "Employee", $"{v.EmployeeCode} · {v.EmployeeName}"); Add(f, "Leave type", v.LeaveTypeCode + (v.IsPaid ? " (paid)" : " (unpaid)"));
-                Add(f, "From", D(v.FromDate) + (v.HalfDayStart ? " (half day)" : "")); Add(f, "To", D(v.ToDate) + (v.HalfDayEnd ? " (half day)" : ""));
+                item = await ItemAsync(actor, kind, v.Id, null, v.FromDate, v.EmployeeName, $"{v.LeaveTypeCode} · {ServerText.Say("{0} day(s)", Q(v.Days))}", null, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
+                Add(f, "Employee", $"{v.EmployeeCode} · {v.EmployeeName}"); Add(f, "Leave type", $"{v.LeaveTypeCode} ({ServerText.Say(v.IsPaid ? "paid" : "unpaid")})");
+                Add(f, "From", D(v.FromDate) + (v.HalfDayStart ? $" ({ServerText.Say("half day")})" : "")); Add(f, "To", D(v.ToDate) + (v.HalfDayEnd ? $" ({ServerText.Say("half day")})" : ""));
                 Add(f, "Days", Q(v.Days)); Add(f, "Reason", v.Reason); Add(f, "Decision note", v.DecisionNote);
-                item = item with { Reference = "Leave" };
+                item = item with { Reference = ServerText.Word("Leave") };
                 break;
             }
             case "advances":
             {
                 var v = await payroll.AdvanceAsync(actor, id, ct);
                 var branch = await db.EmployeeAdvances.Where(a => a.Id == id).Select(a => (Guid?)a.BranchId).FirstOrDefaultAsync(ct);
-                item = await ItemAsync(actor, kind, v.Id, null, v.AdvanceDate, v.EmployeeName, $"Recovery {M(v.MonthlyRecovery)}/month from {v.RecoverFrom:MMM yyyy}", v.Amount, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
+                item = await ItemAsync(actor, kind, v.Id, null, v.AdvanceDate, v.EmployeeName, ServerText.Say("Recovery {0}/month from {1:date}", M(v.MonthlyRecovery), $"{v.RecoverFrom:MMM yyyy}"), v.Amount, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
                 Add(f, "Employee", $"{v.EmployeeCode} · {v.EmployeeName}"); Add(f, "Amount", M(v.Amount)); Add(f, "Paid from", await AccountAsync(v.PaidFromAccountId, ct));
-                Add(f, "Monthly recovery", M(v.MonthlyRecovery)); Add(f, "Recovery from", v.RecoverFrom.ToString("MMMM yyyy", CultureInfo.InvariantCulture)); Add(f, "Notes", v.Notes); Add(f, "Decision note", v.DecisionNote);
-                item = item with { Reference = "Advance" };
+                Add(f, "Monthly recovery", M(v.MonthlyRecovery)); Add(f, "Recovery from", Month(v.RecoverFrom)); Add(f, "Notes", v.Notes); Add(f, "Decision note", v.DecisionNote);
+                item = item with { Reference = ServerText.Word("Advance") };
                 break;
             }
             case "reimbursements":
@@ -369,27 +372,27 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
                 item = await ItemAsync(actor, kind, v.Id, null, v.ClaimDate, v.EmployeeName, v.Description, v.Amount, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
                 Add(f, "Employee", $"{v.EmployeeCode} · {v.EmployeeName}"); Add(f, "Claim", v.Description); Add(f, "Amount", M(v.Amount));
                 Add(f, "Expense ledger", await AccountAsync(v.ExpenseAccountId, ct)); Add(f, "Decision note", v.DecisionNote);
-                item = item with { Reference = "Claim" };
+                item = item with { Reference = ServerText.Word("Claim") };
                 break;
             }
             case "asset-transactions":
             {
                 var v = await assets.TransactionAsync(actor, id, ct);
                 var branch = await db.FixedAssets.Where(a => a.Id == v.AssetId).Select(a => (Guid?)a.BranchId).FirstOrDefaultAsync(ct);
-                item = await ItemAsync(actor, kind, v.Id, null, v.Date, $"{v.AssetCode} · {v.AssetName}", v.Type.ToString(), v.Amount, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
-                item = item with { Reference = v.Type.ToString() };
-                Add(f, "Asset", $"{v.AssetCode} · {v.AssetName}"); Add(f, "Transaction", v.Type.ToString()); Add(f, "Amount", M(v.Amount));
+                item = await ItemAsync(actor, kind, v.Id, null, v.Date, $"{v.AssetCode} · {v.AssetName}", ServerText.Word(v.Type), v.Amount, v.Status, branch, v.CreatedBy, v.CreatedAt, null, ct);
+                item = item with { Reference = ServerText.Word(v.Type) };
+                Add(f, "Asset", $"{v.AssetCode} · {v.AssetName}"); Add(f, "Transaction", ServerText.Word(v.Type)); Add(f, "Amount", M(v.Amount));
                 Add(f, "To location", v.ToLocation); Add(f, "Notes", v.Notes); Add(f, "Decision note", v.DecisionNote);
                 break;
             }
             case "payroll":
             {
                 var v = await payroll.RunAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, null, v.Month, $"Payroll {v.Month:MMMM yyyy}", $"{v.Payslips.Count} employees", v.Net, v.Status, null, v.CreatedBy, v.CreatedAt, null, ct);
-                item = item with { Reference = v.Month.ToString("MMM yyyy", CultureInfo.InvariantCulture) };
+                item = await ItemAsync(actor, kind, v.Id, null, v.Month, ServerText.Say("Payroll {0:date}", $"{v.Month:MMMM yyyy}"), ServerText.Say("{0} employees", v.Payslips.Count), v.Net, v.Status, null, v.CreatedBy, v.CreatedAt, null, ct);
+                item = item with { Reference = Date(v.Month.ToString("MMM yyyy", CultureInfo.InvariantCulture)) };
                 Add(f, "Gross", M(v.Gross)); Add(f, "Deductions", M(v.Deductions)); Add(f, "Advance recovery", M(v.AdvanceRecovery));
                 Add(f, "Reimbursements", M(v.Reimbursements)); Add(f, "Net pay", M(v.Net)); Add(f, "Employer contributions", M(v.EmployerContributions)); Add(f, "Rejection reason", v.RejectionReason);
-                lines.AddRange(v.Payslips.OrderBy(p => p.EmployeeCode).Select(p => new ApprovalLine($"{p.EmployeeCode} · {p.EmployeeName}", $"{Q(p.PayableDays)} days · gross {M(p.Gross)}", p.Net)));
+                lines.AddRange(v.Payslips.OrderBy(p => p.EmployeeCode).Select(p => new ApprovalLine($"{p.EmployeeCode} · {p.EmployeeName}", ServerText.Say("{0} days · gross {1}", Q(p.PayableDays), M(p.Gross)), p.Net)));
                 break;
             }
             default: throw new NotFoundException("Unknown approval type.");

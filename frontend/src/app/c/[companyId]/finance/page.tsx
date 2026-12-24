@@ -28,7 +28,7 @@ export default function FinanceOverviewPage() {
   const tl = useT();
   const c = useCompany();
   const [month, setMonth] = useState(thisMonth());
-  const { data, error, loading } = useApi<FinanceOverview>(`${c.base}/overview/finance?month=${month}`);
+  const { data, error, loading } = useApi<FinanceOverview>(`${c.base}/overview/finance?month=${month}`, { written: true });
   const p = c.path;
   return (
     <div className="stack">

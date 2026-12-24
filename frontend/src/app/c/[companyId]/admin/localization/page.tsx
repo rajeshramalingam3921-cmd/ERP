@@ -4,7 +4,8 @@ import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, money, setDisplaySettings, type DateDisplayFormat, type DisplaySettings, type NumberGrouping } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { languageOf, useI18n, useT } from "@/lib/i18n";
+import { useI18n, useT } from "@/lib/i18n";
+import { languageOf } from "@/lib/language";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 
 type Localization = DisplaySettings & { language: string; customised: boolean; timeZones: string[]; languages: string[] };
@@ -36,7 +37,7 @@ export default function LocalizationPage() {
       <PageHeader title="Localization" subtitle="How dates, times and amounts are shown to everyone in this company." />
       <Alert kind="info">
         {t("Display only: amounts, tax, posting dates and the books are stored and calculated the same way whatever is chosen here.")}{" "}
-        {t("All pages of the app and the public home page are translated. Messages from the server and the files it makes (PDF, Excel) are in English. Translations are machine-assisted; have a native speaker review them.")}
+        {t("All pages of the app, the public home page, server messages, notifications and e-mails are translated. Files the server makes (PDF, Excel) and the mobile app are in English. Translations are machine-assisted; have a native speaker review them.")}
       </Alert>
       <Alert>{error ?? act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
@@ -58,7 +59,7 @@ export default function LocalizationPage() {
                 {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
               </select>
             </Field>
-            <Field label="Default language" hint="Each user can choose their own language from the top bar on their device.">
+            <Field label="Default language" hint="Each user can choose their own language from the top bar on their device. Notification and payslip e-mails are sent in the default language.">
               <select value={form.language} disabled={!canManage} onChange={(e) => setForm({ ...form, language: e.target.value })}>
                 {data.languages.map((code) => { const l = languageOf(code); return <option key={code} value={code}>{l.native}{code !== "en" ? ` — ${l.english}` : ""}</option>; })}
               </select>

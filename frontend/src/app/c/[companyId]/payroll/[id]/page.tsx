@@ -5,9 +5,9 @@ import { Suspense, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, todayIso } from "@/lib/format";
+import { date, dateTime, money, monthLabel, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { monthLabel, type PayrollRun, type Payslip, type SalaryPayment } from "@/lib/hrTypes";
+import { type PayrollRun, type Payslip, type SalaryPayment } from "@/lib/hrTypes";
 import { KIND_LABEL } from "@/components/hr";
 import { PdfButton } from "@/components/ExportButtons";
 import { BankTransferPanel, PayslipEmailPanel } from "@/components/payrollDistribution";
@@ -25,7 +25,7 @@ function RunPage() {
   const search = useSearchParams();
   const c = useCompany();
   const { me } = useAuth();
-  const { data: r, error, loading, setData, reload } = useApi<PayrollRun>(`${c.base}/payroll-runs/${id}`);
+  const { data: r, error, loading, setData, reload } = useApi<PayrollRun>(`${c.base}/payroll-runs/${id}`, { written: true });
   const [dialog, setDialog] = useState<null | "reject" | "cancel" | "pay">(null);
   const [cancelPayment, setCancelPayment] = useState<SalaryPayment | null>(null);
   const [slip, setSlip] = useState<string | null>(search.get("employee"));
@@ -187,7 +187,7 @@ function PayModal({ run, onClose, onPaid }: { run: PayrollRun; onClose: () => vo
 function PayslipModal({ runId, employeeId, onClose }: { runId: string; employeeId: string; onClose: () => void }) {
   const tl = useT();
   const c = useCompany();
-  const { data: p, error } = useApi<Payslip>(`${c.base}/payroll-runs/${runId}/payslips/${employeeId}`);
+  const { data: p, error } = useApi<Payslip>(`${c.base}/payroll-runs/${runId}/payslips/${employeeId}`, { written: true });
   const group = (kinds: string[]) => p?.lines.filter((l) => kinds.includes(l.kind)) ?? [];
   return (
     <Modal title={p ? tl("Payslip — {employeeName}, {month}", { employeeName: p.employeeName, month: monthLabel(p.month) }) : tl("Payslip")} open onClose={onClose} size="lg"

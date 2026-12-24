@@ -659,7 +659,7 @@ public partial class HrEnterpriseService(RajexDbContext db, AuditWriter audit)
         if (cand.ConvertedEmployeeId is not null)
             throw new BusinessRuleException("recruitment.already_converted", "This candidate has already been converted into an employee.");
         if (!IsAllowedStageTransition(cand.Stage, input.Stage))
-            throw new BusinessRuleException("recruitment.invalid_stage", $"Cannot transition candidate from {cand.Stage} to {input.Stage}.");
+            throw new BusinessRuleException("recruitment.invalid_stage", $"Cannot transition candidate from {Label(cand.Stage)} to {Label(input.Stage)}.");
 
         if (input.InterviewRating is { } rating && (rating < 1 || rating > 5))
             throw new BusinessRuleException("recruitment.rating", "Interview rating must be between 1 and 5.");
@@ -697,7 +697,7 @@ public partial class HrEnterpriseService(RajexDbContext db, AuditWriter audit)
         if (cand.ConvertedEmployeeId is not null)
             throw new BusinessRuleException("recruitment.already_converted", "This candidate has already been converted into an employee.");
         if (cand.Stage is not (CandidateStage.Offer or CandidateStage.Hired))
-            throw new BusinessRuleException("recruitment.not_offered", $"Only candidates at Offer or Hired stage can be converted to an employee; current stage is {cand.Stage}.");
+            throw new BusinessRuleException("recruitment.not_offered", $"Only candidates at Offer or Hired stage can be converted to an employee; current stage is {Label(cand.Stage)}.");
 
         var branchId = input.BranchId ?? req.BranchId;
         actor.RequireBranch(branchId);
@@ -803,6 +803,9 @@ public partial class HrEnterpriseService(RajexDbContext db, AuditWriter audit)
 
         return new ConvertCandidateResult(ToCandidateView(cand, req, emp.Code), emp.Id, emp.Code, emp.Name);
     }
+
+    /// <summary>"Applied" alone would be translated as an applied amendment or an allocated receipt.</summary>
+    private static string Label(CandidateStage s) => s == CandidateStage.Applied ? "Application received" : s.ToString();
 
     private static bool IsAllowedStageTransition(CandidateStage current, CandidateStage next)
     {

@@ -24,7 +24,3 @@ export function YearSelect({ value, onChange, years }: { value: string; onChange
     </Field>
   );
 }
-
-/** "Apr 26" style label for a month start (yyyy-mm-01). */
-export const shortMonth = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });

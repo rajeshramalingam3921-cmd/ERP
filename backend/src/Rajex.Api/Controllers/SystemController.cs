@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Identity;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Api.Controllers;
@@ -17,10 +18,10 @@ namespace Rajex.Api.Controllers;
 public class SystemController(RajexDbContext db, HealthCheckService health, AppMetrics metrics, IConfiguration config, IWebHostEnvironment env,
     ILogger<SystemController> log) : ControllerBase
 {
-    public record CheckView(string Name, string Status, string? Description);
+    public record CheckView(string Name, string Status, [property: ServerText] string? Description);
     public record DatabaseView(bool Connected, string? ServerVersion, string? Size, int AppliedMigrations, string? LastMigration, IReadOnlyList<string> PendingMigrations,
         int IntegrityGuards);
-    public record BackupView(string Status, DateTimeOffset? LastBackupAt, DateTimeOffset? LastRestoreDrillAt, string Explanation);
+    public record BackupView(string Status, DateTimeOffset? LastBackupAt, DateTimeOffset? LastRestoreDrillAt, [property: ServerText] string Explanation);
     public record HealthView(string Overall, string Version, string Environment, DateTimeOffset ServerTime, DateTimeOffset StartedAt, IReadOnlyList<CheckView> Checks,
         DatabaseView Database, BackupView Backup, bool ServerDetails);
 

@@ -6,12 +6,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Rajex.Api.Auth;
 using Rajex.Api.Infrastructure;
 using Rajex.Infrastructure;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -136,10 +138,21 @@ builder.Services.AddRateLimiter(o =>
 });
 
 builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        o.JsonSerializerOptions.TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { ServerTextJson.Translate } };
+    })
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
     {
-        var problem = new ValidationProblemDetails(ctx.ModelState) { Status = 400, Title = "Validation failed." };
+        // of a value that cannot be read, System.Text.Json names the .NET type and the byte; the reader needs the field ("$.lines[0].itemId")
+        var errors = ctx.ModelState.Where(e => e.Value is { Errors.Count: > 0 }).ToDictionary(e => e.Key, e => e.Value!.Errors.Select(x =>
+            x.ErrorMessage.StartsWith("The JSON value could not be converted", StringComparison.Ordinal)
+                ? ServerText.Say("{0}: the value is missing or not in the right format.", e.Key.StartsWith("$.") ? e.Key[2..] : e.Key)
+                : ServerText.ForReader(x.ErrorMessage)).ToArray());
+        // such a body is reported a second time as a missing parameter: "The b field is required."
+        if (errors.Count > 1 && ctx.ActionDescriptor.Parameters.FirstOrDefault(p => p.BindingInfo?.BindingSource == BindingSource.Body) is { } body) errors.Remove(body.Name);
+        var problem = new ValidationProblemDetails(errors) { Status = 400, Title = ServerText.ForReader("Validation failed.") };
         problem.Extensions["code"] = "validation";
         return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
     });
@@ -189,6 +202,7 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<LanguageMiddleware>();
 app.UseMiddleware<ErrorHandlingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing")) app.UseHsts();
 if (config.GetValue("Swagger:Enabled", app.Environment.IsDevelopment()))

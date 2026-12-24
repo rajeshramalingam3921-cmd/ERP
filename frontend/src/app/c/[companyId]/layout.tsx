@@ -52,7 +52,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
         has("company.view") ? api<DisplaySettings & { language?: string }>(`${base}/admin/localization`).catch(() => null) : Promise.resolve(null),
       ]);
       setDisplaySettings(display);
-      setCompanyLanguage(display?.language ?? null);
+      setCompanyLanguage(display?.language ?? "en");
       setCtx({ id: companyId, company, membership, branches, accounts, costCentres, has, base, path: `/c/${companyId}`, reloadMasters: load });
     } catch (e) { setError(e instanceof Error ? e.message : ""); }
   }, [base, companyId, membership, setCompanyLanguage]);

@@ -81,6 +81,7 @@
    "ACCOUNT_SUBTYPE_LABEL"
   ],
   "src/lib/hrTypes.ts": [
+   "CANDIDATE_STAGE_LABEL",
    "METHOD_LABEL",
    "EMPLOYMENT_TYPES",
    "PROVISION_KIND_LABEL",
@@ -336,6 +337,7 @@
    "Payments to suppliers",
    "Salary payments",
    "Salary advances",
+   "Final settlement payments",
    "TDS deposited",
    "Fixed asset purchases and sales",
    "Cash sales",

@@ -2,7 +2,7 @@
 import Link from "@/components/Link";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
-import { date, money } from "@/lib/format";
+import { date, money, monthShort } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { SalesOverview } from "@/lib/overviewTypes";
 import { Alert, Badge, Empty, Loading, PageHeader, StatusBadge } from "@/components/ui";
@@ -97,7 +97,7 @@ export default function SalesOverviewPage() {
                   <TrendChart data={data.margin.map((m) => ({ month: m.month, income: m.revenue, expenses: m.margin }))} labels={[tl("Revenue"), tl("Gross margin")]} net={null}
                     title={tl("Monthly revenue and gross margin")} />
                 )}
-                <p className="small muted">{tl("Margin %:")}{" "}{data.margin.map((m) => `${m.month} ${m.marginPercent === null ? "—" : m.marginPercent.toFixed(1) + "%"}`).join(" · ")}</p>
+                <p className="small muted">{tl("Margin %:")}{" "}{data.margin.map((m) => `${monthShort(m.month)} ${m.marginPercent === null ? "—" : m.marginPercent.toFixed(1) + "%"}`).join(" · ")}</p>
               </div>
             </Panel>
           )}

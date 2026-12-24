@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/Link";
 import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { money, qtyFmt, todayIso } from "@/lib/format";
+import { MODE_LABEL, money, qtyFmt, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Customer, Paged, Warehouse } from "@/lib/types";
 import type { PosCheckoutResult, PosItemLookup } from "@/lib/phase11Types";
@@ -192,7 +192,7 @@ export default function PosPage() {
           </dl>
           <div className="row gap-sm">
             {(["Cash", "Upi", "BankTransfer"] as const).map((m) => (
-              <Button key={m} variant={paymentMode === m ? "primary" : "secondary"} onClick={() => setPaymentMode(m)}>{m === "BankTransfer" ? tl("Card / Bank") : m}</Button>
+              <Button key={m} variant={paymentMode === m ? "primary" : "secondary"} onClick={() => setPaymentMode(m)}>{m === "BankTransfer" ? tl("Card / Bank") : tl(MODE_LABEL[m])}</Button>
             ))}
           </div>
           {paymentMode !== "Cash" && (

@@ -22,8 +22,8 @@ export function EInvoicePanel({ invoiceId, posted, onChanged }: { invoiceId: str
   const c = useCompany();
   const base = `${c.base}/sales-invoices/${invoiceId}`;
   const { data: st, setData: setSt } = useApi<EInvoiceState>(`${base}/einvoice`);
-  const { data: ready, reload: reloadReady } = useApi<EInvoiceReadiness>(posted ? `${base}/einvoice/readiness` : null);
-  const { data: log, reload: reloadLog } = useApi<GstPortalLog[]>(`${base}/einvoice/log`);
+  const { data: ready, reload: reloadReady } = useApi<EInvoiceReadiness>(posted ? `${base}/einvoice/readiness` : null, { written: true });
+  const { data: log, reload: reloadLog } = useApi<GstPortalLog[]>(`${base}/einvoice/log`, { written: true });
   const [dialog, setDialog] = useState<null | "cancelIrn" | "ewb" | "cancelEwb">(null);
   const [cancel, setCancel] = useState({ reasonCode: "", remark: "" });
   const [ewb, setEwb] = useState({ mode: "Road", distanceKm: "", transporterId: "", transporterName: "", vehicleNumber: "", transportDocumentNumber: "", transportDocumentDate: "" });

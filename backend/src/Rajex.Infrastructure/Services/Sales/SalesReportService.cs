@@ -22,7 +22,7 @@ public record CustomerLedger(Guid CustomerId, string Code, string Name, DateOnly
 public record SalesRegisterRow(string DocumentType, Guid Id, string? Number, DateOnly Date, Guid BranchId, string BranchName, Guid CustomerId,
     string CustomerName, string? CustomerGstin, Guid? SalespersonId, string? SalespersonName, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst,
     decimal TotalAmount);
-public record SalesRegisterGroup(Guid? Key, string Name, int Documents, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount);
+public record SalesRegisterGroup(Guid? Key, [property: ServerText] string Name, int Documents, decimal TaxableAmount, decimal TaxAmount, decimal TotalAmount);
 public record SalesRegister(DateOnly From, DateOnly To, string GroupBy, IReadOnlyList<SalesRegisterRow> Rows, IReadOnlyList<SalesRegisterGroup> Groups,
     decimal TotalTaxable, decimal TotalCgst, decimal TotalSgst, decimal TotalIgst, decimal TotalAmount);
 

@@ -20,7 +20,7 @@ export default function AssistantPage() {
   const tl = useT();
   const c = useCompany();
   const router = useRouter();
-  const topics = useApi<Topic[]>(`${c.base}/assistant/topics`);
+  const topics = useApi<Topic[]>(`${c.base}/assistant/topics`, { written: true });
   const [question, setQuestion] = useState("");
   const [answers, setAnswers] = useState<{ q: string; a: Answer }[]>([]);
   const [branchId, setBranchId] = useState(defaultBranchId(c.branches));

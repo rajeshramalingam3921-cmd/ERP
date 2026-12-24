@@ -8,6 +8,11 @@ const email = process.env.E2E_ADMIN_EMAIL!;
 const password = process.env.E2E_ADMIN_PASSWORD!;
 const shots = process.env.E2E_SCREENSHOTS;
 const locales = join(__dirname, "..", "src", "locales");
+/** A sentence of the API in one of the languages, from the API's own catalogue. */
+const server = (code: string, english: string) => {
+  const file = join(__dirname, "..", "..", "backend", "src", "Rajex.Infrastructure", "Localization", "Messages", `${code}.json`);
+  return (JSON.parse(readFileSync(file, "utf8")) as { sentences: Record<string, string> }).sentences[english];
+};
 const codes = ["hi", "ta", "te", "kn", "ml", "mr", "gu", "bn", "ar", "es", "fr", "de", "zh"];
 
 test("every language catalogue has every text with the same placeholders", () => {
@@ -37,6 +42,12 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await page.locator("#language-select").selectOption("ta");
   await expect(page.getByRole("heading", { name: "உள்நுழை" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "ta-IN");
+  await expect(page).toHaveTitle("VORNLO | உற்பத்தி ERP & AI");
+  // What the API says is in the language of the screen as well.
+  await page.locator("#email").fill("nobody@ci.test");
+  await page.locator("#password").fill("not-the-password");
+  await page.locator("button[type=submit]").click();
+  await expect(page.getByText(server("ta", "Invalid email or password."))).toBeVisible();
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
   await page.locator("button[type=submit]").click();
@@ -81,6 +92,24 @@ test("language picker, company default and right-to-left", async ({ page }) => {
     await page.goto(`${companyPath}/${path}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);
   }
+  // A sentence with a value in it, and lines the API writes on a page: these are fetched again when the language changes.
+  await page.goto("/companies");
+  await page.getByRole("button", { name: "புதிய நிறுவனம்" }).click();
+  await page.getByRole("textbox", { name: /^குறியீடு/ }).fill(code);
+  await page.getByLabel("காட்டும் பெயர்").fill(`Languages ${code}`);
+  await page.getByRole("textbox", { name: /GST மாநிலக் குறியீடு/ }).fill("33");
+  await page.getByRole("button", { name: "நிறுவனத்தை உருவாக்கு" }).click();
+  await expect(page.getByText(server("ta", "A company with code '{0}' already exists.").replace("{0}", code))).toBeVisible();
+  await page.goto(`${companyPath}/year-end`);
+  const closed = "Every income and expense ledger is already closed for this year.";
+  await expect(page.getByText(server("ta", closed))).toBeVisible();
+  await page.locator("#language-select").selectOption("hi");
+  await expect(page.getByText(server("hi", closed))).toBeVisible();
+  await page.locator("#language-select").selectOption("ta");
+  await expect(page.getByText(server("ta", closed))).toBeVisible();
+  // Dates name the month in the reader's language, with the digits and the order used everywhere else in the app.
+  await page.goto(`${companyPath}/audit`);
+  await expect(page.locator("main tbody td").first()).toHaveText(/^\d{2}\s[\u0B80-\u0BFF.]+\s\d{4}, \d{2}:\d{2}\s[AP]M$/);
   // The assistant shows its suggested questions in Tamil, but sends the English question it understands.
   await page.goto(`${companyPath}/assistant`);
   const asked = page.waitForRequest((r) => r.url().endsWith("/assistant/ask"));
@@ -113,9 +142,10 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await expect(page.getByRole("button", { name: "تسجيل الخروج" })).toBeInViewport();
   if (shots) await page.screenshot({ path: `${shots}/i18n-arabic.png` });
 
-  // A date keeps its order ("24 Dec 2026", not "Dec 2026 24"): it starts with a left-to-right mark.
+  // A date with an Arabic month reads from right to left like the rest of the page, so it needs no left-to-right mark.
   await page.goto(`${companyPath}/audit`);
-  await expect(page.locator("main tbody td").first()).toHaveText(/^\u200e\d/);
+  await expect(page.locator("main tbody td").first()).toHaveText(/^\d{2}\s\p{Script=Arabic}+\s\d{4}، \d{2}:\d{2}\s[صم]$/u);
+  if (shots) await page.screenshot({ path: `${shots}/i18n-arabic-audit.png` });
 
   // Back to the company default (English unless the company chose another).
   await page.locator("#language-select").selectOption("");

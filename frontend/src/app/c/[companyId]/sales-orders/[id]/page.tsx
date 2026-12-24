@@ -23,7 +23,7 @@ export default function SalesOrderDetail() {
   const c = useCompany();
   const router = useRouter();
   const { me } = useAuth();
-  const { data: o, error, loading, setData, reload } = useApi<SalesOrder>(`${c.base}/sales-orders/${id}`);
+  const { data: o, error, loading, setData, reload } = useApi<SalesOrder>(`${c.base}/sales-orders/${id}`, { written: true });
   const { data: deliveries } = useApi<Paged<Delivery>>(`${c.base}/deliveries${qs({ salesOrderId: id, pageSize: 100 })}`);
   const { data: invoices } = useApi<Paged<SalesInvoice>>(o ? `${c.base}/sales-invoices${qs({ customerId: o.customerId, pageSize: 100 })}` : null);
   const [editing, setEditing] = useState(false);

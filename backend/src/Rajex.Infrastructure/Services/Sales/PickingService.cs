@@ -25,7 +25,7 @@ public record PackingLineView(Guid DeliveryLineId, int LineNo, string Descriptio
     decimal PackedQuantity);
 public record PackingView(Guid DeliveryId, string? DeliveryNumber, DeliveryStatus DeliveryStatus, string CustomerName, PickListView? PickList,
     IReadOnlyList<PickListView> CancelledPickLists, IReadOnlyList<PackageView> Packages, IReadOnlyList<PackingLineView> Lines, decimal TotalGrossWeightKg,
-    bool ReadyToDispatch, string? Blocker);
+    bool ReadyToDispatch, [property: ServerText] string? Blocker);
 
 /// <summary>
 /// Picking and packing for draft delivery challans. A pick list tells the store what to take from which bin; once one is live the challan is

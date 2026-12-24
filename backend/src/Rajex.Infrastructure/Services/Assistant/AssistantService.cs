@@ -51,6 +51,7 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
 
     private static readonly CultureInfo India = CultureInfo.GetCultureInfo("en-IN");
     private static string Money(decimal v) => "₹" + v.ToString("#,##0.00", India);
+    private static string Date(DateOnly d) => ServerText.Say("{0:date}", d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
 
     public async Task<IReadOnlyList<AssistantTopic>> TopicsAsync(Actor actor, CancellationToken ct = default)
     {
@@ -70,8 +71,8 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
         audit.Add(actor.CompanyId, "assistant.asked", "Assistant", null, new { intent = topic?.Intent ?? "unknown" });
         await db.SaveChangesAsync(ct);
         if (topic is null)
-            return new("unknown", "I can't answer that yet", "I answer a fixed set of business questions from your own data. Try one of these: " +
-                string.Join("; ", Topics.Select(t => t.Example)) + ".", [], [], null, [], false, "No data was read.");
+            return new("unknown", "I can't answer that yet", ServerText.Say("I answer a fixed set of business questions from your own data. Try one of these: {0}.",
+                string.Join("; ", Topics.Select(t => t.Example))), [], [], null, [], false, "No data was read.");
         if (topic.Permission is { } p && !actor.Has(p))
             return Denied(topic, "Your role does not include access to this information. Ask an administrator if you need it.");
         if (topic.Module is { } m && (await DisabledAsync(actor, ct)).Contains(m))
@@ -127,10 +128,11 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
     private async Task<AssistantAnswer> ApprovalsAsync(Actor actor, CancellationToken ct)
     {
         var inbox = await approvals.ListAsync(actor, null, ct);
-        var rows = inbox.Items.Take(15).Select(i => new AssistantRow($"{i.KindLabel} {i.Reference}", i.Title, i.Amount is { } a ? Money(a) : null, "notifications")).ToList();
+        var rows = inbox.Items.Take(15).Select(i => new AssistantRow($"{ServerText.Word(i.KindLabel)} {i.Reference}", i.Title, i.Amount is { } a ? Money(a) : null, "notifications")).ToList();
         var extra = inbox.WebOnly.Sum(w => w.Count);
         var summary = inbox.Items.Count == 0 && extra == 0 ? "Nothing is waiting for your approval."
-            : $"{inbox.Items.Count}{(inbox.Truncated ? "+" : "")} item(s) are waiting for your approval" + (extra > 0 ? $", plus {extra} that are approved on their own pages." : ".");
+            : extra > 0 ? ServerText.Say("{0} item(s) are waiting for your approval, plus {1} that are approved on their own pages.", $"{inbox.Items.Count}{(inbox.Truncated ? "+" : "")}", extra)
+            : ServerText.Say("{0} item(s) are waiting for your approval.", $"{inbox.Items.Count}{(inbox.Truncated ? "+" : "")}");
         return new("approvals", "Waiting for your approval", summary, [], rows, "notifications", [], false,
             "Approvals inbox: only documents you are allowed to approve, and never ones you created.");
     }
@@ -138,16 +140,16 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
     private async Task<AssistantAnswer> FromDashboardAsync(Actor actor, Topic topic, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var d = await mis.ExecutiveAsync(actor, from, to, null, ct);
-        var period = $"{from:dd MMM} to {to:dd MMM yyyy}";
+        var period = ServerText.Say("{0:date} to {1:date}", $"{from:dd MMM}", $"{to:dd MMM yyyy}");
         switch (topic.Intent)
         {
             case "receivables" when d.Sales?.Receivables is { } r:
-                return new(topic.Intent, "Customer receivables", $"{Money(r.Overdue)} is overdue, of which {Money(r.Over90)} is more than 90 days old.",
-                    [new("Not yet due", Money(r.NotDue)), new("Overdue", Money(r.Overdue)), new("Over 90 days", Money(r.Over90)), new("As of", r.AsOf.ToString("dd MMM yyyy"))],
+                return new(topic.Intent, "Customer receivables", ServerText.Say("{0} is overdue, of which {1} is more than 90 days old.", Money(r.Overdue), Money(r.Over90)),
+                    [new("Not yet due", Money(r.NotDue)), new("Overdue", Money(r.Overdue)), new("Over 90 days", Money(r.Over90)), new("As of", Date(r.AsOf))],
                     [], "reports/customer-aging", [], false, "Receivables aging report (posted invoices less receipts and notes).");
             case "payables" when d.Purchases?.Payables is { } p:
-                return new(topic.Intent, "Supplier payables", $"{Money(p.Overdue)} owed to suppliers is overdue, {Money(p.Over90)} of it by more than 90 days.",
-                    [new("Not yet due", Money(p.NotDue)), new("Overdue", Money(p.Overdue)), new("Over 90 days", Money(p.Over90)), new("As of", p.AsOf.ToString("dd MMM yyyy"))],
+                return new(topic.Intent, "Supplier payables", ServerText.Say("{0} owed to suppliers is overdue, {1} of it by more than 90 days.", Money(p.Overdue), Money(p.Over90)),
+                    [new("Not yet due", Money(p.NotDue)), new("Overdue", Money(p.Overdue)), new("Over 90 days", Money(p.Over90)), new("As of", Date(p.AsOf))],
                     [], "reports/supplier-aging", [], false, "Payables aging report (posted supplier bills less payments and debit notes).");
             case "low_stock" when d.Inventory is { } inv:
                 var actions = inv.BelowReorder > 0 && actor.Has(Permissions.PurchaseCreate)
@@ -155,23 +157,23 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
                         "Creates a draft only. You check quantities and rates, submit it, and the normal purchase approval applies.") }
                     : [];
                 return new(topic.Intent, "Items below reorder level",
-                    inv.BelowReorder == 0 ? "No item is below its reorder level." : $"{inv.BelowReorder} item(s) are at or below their reorder level.",
+                    inv.BelowReorder == 0 ? "No item is below its reorder level." : ServerText.Say("{0} item(s) are at or below their reorder level.", inv.BelowReorder),
                     [new("Stock value", Money(inv.StockValue)), new("Items in stock", inv.ItemsInStock.ToString(India))],
-                    inv.LowStock.Select(l => new AssistantRow($"{l.Code} {l.Name}", $"available {l.OnHand:0.###}, reorder at {l.ReorderLevel:0.###}",
-                        l.ReorderQuantity > 0 ? $"order {l.ReorderQuantity:0.###}" : null, null)).ToList(),
+                    inv.LowStock.Select(l => new AssistantRow($"{l.Code} {l.Name}", ServerText.Say("available {0}, reorder at {1}", $"{l.OnHand:0.###}", $"{l.ReorderLevel:0.###}"),
+                        l.ReorderQuantity > 0 ? ServerText.Say("order {0}", $"{l.ReorderQuantity:0.###}") : null, null)).ToList(),
                     "supply-chain", actions, false, "Stock on hand less open sales-order reservations, against each item's reorder level.");
             case "cash" when d.Finance is { } f:
-                return new(topic.Intent, "Cash and bank", $"Cash and bank balances total {Money(f.CashAndBankTotal)}.",
+                return new(topic.Intent, "Cash and bank", ServerText.Say("Cash and bank balances total {0}.", Money(f.CashAndBankTotal)),
                     [new("Receivables", Money(f.Receivables)), new("Payables", Money(f.Payables))],
                     f.CashAndBank.Select(a => new AssistantRow($"{a.Code} {a.Name}", null, Money(a.Balance), null)).ToList(),
                     "reports/cash-flow", [], false, "General ledger balances from posted journals.");
             case "profit" when d.Finance is { } f:
-                return new(topic.Intent, "Profit this month", $"Net profit for {period} is {Money(f.NetProfit)} (previous period {Money(f.PreviousNetProfit)}).",
+                return new(topic.Intent, "Profit this month", ServerText.Say("Net profit for {0} is {1} (previous period {2}).", period, Money(f.NetProfit), Money(f.PreviousNetProfit)),
                     [new("Income", Money(f.Income)), new("Expenses", Money(f.Expenses)), new("Previous income", Money(f.PreviousIncome)), new("Previous expenses", Money(f.PreviousExpenses))],
                     f.TopExpenses.Take(5).Select(e => new AssistantRow(e.Name, null, Money(e.Amount), null)).ToList(),
                     "reports/profit-and-loss", [], false, "Profit and loss from posted journals.");
             case "sales" when d.Sales is { } s:
-                return new(topic.Intent, "Sales this month", $"Net sales for {period} are {Money(s.NetSales)} from {s.Invoices} invoice(s) (previous period {Money(s.PreviousNetSales)}).",
+                return new(topic.Intent, "Sales this month", ServerText.Say("Net sales for {0} are {1} from {2} invoice(s) (previous period {3}).", period, Money(s.NetSales), s.Invoices, Money(s.PreviousNetSales)),
                     [new("Tax", Money(s.TaxAmount)), new("Invoiced total", Money(s.TotalAmount))],
                     s.TopCustomers.Select(c => new AssistantRow(c.Name, null, Money(c.Amount), null)).ToList(),
                     "reports/sales-register", [], false, "Sales register: posted invoices and notes by document date.");
@@ -184,8 +186,8 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
     {
         var list = await contracts.ListAsync(actor, null, null, today.AddDays(60), ct);
         return new("contracts", "Contracts expiring in 60 days",
-            list.Count == 0 ? "No active warranty or AMC contract expires in the next 60 days." : $"{list.Count} contract(s) expire in the next 60 days.",
-            [], list.Take(15).Select(c => new AssistantRow($"{c.Number} {c.CustomerName}", $"ends {c.EndDate:dd MMM yyyy} ({c.DaysToExpiry} days)",
+            list.Count == 0 ? "No active warranty or AMC contract expires in the next 60 days." : ServerText.Say("{0} contract(s) expire in the next 60 days.", list.Count),
+            [], list.Take(15).Select(c => new AssistantRow($"{c.Number} {c.CustomerName}", ServerText.Say("ends {0:date} ({1} days)", $"{c.EndDate:dd MMM yyyy}", c.DaysToExpiry),
                 Money(c.ContractValue), $"service-contracts/{c.Id}")).ToList(), "service-contracts", [], false, "Active service contracts by end date.");
     }
 
@@ -194,8 +196,9 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
         var page = await transport.ListAsync(actor, ShipmentStatus.InTransit, null, new PageRequest(1, 50), ct);
         var late = page.Items.Count(s => s.Late);
         return new("shipments", "Shipments in transit",
-            page.Total == 0 ? "No shipment is in transit." : $"{page.Total} shipment(s) are in transit" + (late > 0 ? $"; {late} are past their expected delivery date." : "."),
-            [], page.Items.Take(15).Select(s => new AssistantRow($"{s.Number} {s.CarrierName}", $"expected {s.ExpectedDeliveryDate:dd MMM yyyy}" + (s.Late ? " (late)" : ""),
+            page.Total == 0 ? "No shipment is in transit." : late > 0 ? ServerText.Say("{0} shipment(s) are in transit; {1} are past their expected delivery date.", page.Total, late)
+                : ServerText.Say("{0} shipment(s) are in transit.", page.Total),
+            [], page.Items.Take(15).Select(s => new AssistantRow($"{s.Number} {s.CarrierName}", ServerText.Say(s.Late ? "expected {0:date} (late)" : "expected {0:date}", $"{s.ExpectedDeliveryDate:dd MMM yyyy}"),
                 s.VehicleNumber ?? s.LrNumber, $"shipments/{s.Id}")).ToList(), "shipments", [], false, "Shipments dispatched and not yet delivered.");
     }
 
@@ -206,8 +209,8 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
         var all = open.Items.Concat(moving.Items).ToList();
         var breakdowns = all.Count(w => w.Type == MaintenanceType.Breakdown);
         return new("maintenance", "Open maintenance work orders",
-            all.Count == 0 ? "No maintenance work order is open." : $"{open.Total + moving.Total} work order(s) are open or in progress, {breakdowns} of them breakdowns.",
-            [], all.Take(15).Select(w => new AssistantRow($"{w.Number} {w.EquipmentCode}", $"{w.Type}, {w.Priority}, planned {w.PlannedDate:dd MMM yyyy}", w.Status.ToString(),
+            all.Count == 0 ? "No maintenance work order is open." : ServerText.Say("{0} work order(s) are open or in progress, {1} of them breakdowns.", open.Total + moving.Total, breakdowns),
+            [], all.Take(15).Select(w => new AssistantRow($"{w.Number} {w.EquipmentCode}", ServerText.Say("{0:word}, {1:word}, planned {2:date}", w.Type, w.Priority, $"{w.PlannedDate:dd MMM yyyy}"), ServerText.Word(w.Status),
                 $"maintenance-orders/{w.Id}")).ToList(), "maintenance-orders", [], false, "Maintenance work orders recorded in Vornlo (no machine data).");
     }
 }

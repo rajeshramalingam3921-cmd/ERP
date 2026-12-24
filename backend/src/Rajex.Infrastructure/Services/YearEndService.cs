@@ -12,7 +12,7 @@ public record YearEndAccountLine(Guid AccountId, string Code, string Name, Accou
 public record YearEndBranchLine(Guid BranchId, string Code, string Name, decimal NetProfit, int Ledgers);
 public record YearEndPreview(Guid FinancialYearId, string FinancialYear, DateOnly ClosingDate, FinancialYearStatus YearStatus, bool ClosingPeriodOpen,
     Guid? RetainedEarningsAccountId, string? RetainedEarningsAccount, List<YearEndAccountLine> Accounts, List<YearEndBranchLine> Branches,
-    decimal TotalIncome, decimal TotalExpenses, decimal NetProfit, int PendingJournals, Guid? PendingClosingId, List<string> Blockers);
+    decimal TotalIncome, decimal TotalExpenses, decimal NetProfit, int PendingJournals, Guid? PendingClosingId, [property: ServerText] List<string> Blockers);
 public record YearEndJournalRef(Guid Id, string? Number, Guid BranchId, string BranchName, JournalStatus Status, decimal Amount);
 public record YearEndClosingView(Guid Id, Guid FinancialYearId, string FinancialYear, DateOnly ClosingDate, YearEndClosingStatus Status, decimal Amount,
     Guid RetainedEarningsAccountId, string RetainedEarningsAccount, Guid? CreatedBy, string? CreatedByName, DateTimeOffset CreatedAt,

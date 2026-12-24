@@ -40,7 +40,8 @@ internal sealed record RequestRule(string Permission, bool LimitApplies, Notific
 /// seen, works out who should hear about them from the document's current state, and records the entry as processed in
 /// the same transaction as the notifications. A global advisory lock keeps two API instances from doing the same work.
 /// </summary>
-public class NotificationProcessor(RajexDbContext db, PermissionService permissions, IEmailSender email, Microsoft.Extensions.Options.IOptions<NotificationOptions> options)
+public class NotificationProcessor(RajexDbContext db, PermissionService permissions, IEmailSender email, Microsoft.Extensions.Options.IOptions<NotificationOptions> options,
+    CompanyLanguages languages)
 {
     private static readonly Dictionary<string, RequestRule> Requests = new()
     {
@@ -278,17 +279,19 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
         {
             if (!optedIn.TryGetValue(n.UserId, out var to)) continue;
             var company = names.GetValueOrDefault(n.CompanyId, "Vornlo");
+            var language = await languages.GetAsync(n.CompanyId, ct);
+            var title = ServerText.TranslateNotice(n.Title, language);
             var body = string.Join("\n", new[]
             {
-                n.Title, n.Body, "",
-                baseUrl is not null && n.Link is not null ? $"Open: {baseUrl}/c/{n.CompanyId}/{n.Link}" : null,
-                $"Company: {company}", "",
-                "You receive this because e-mail notifications are on for your Vornlo account. Turn them off on the Notifications page.",
+                title, n.Body is null ? null : ServerText.TranslateNotice(n.Body, language), "",
+                baseUrl is not null && n.Link is not null ? ServerText.SayIn(language, "Open: {0}", $"{baseUrl}/c/{n.CompanyId}/{n.Link}") : null,
+                ServerText.SayIn(language, "Company: {0}", company), "",
+                ServerText.SayIn(language, "You receive this because e-mail notifications are on for your Vornlo account. Turn them off on the Notifications page."),
             }.Where(l => l is not null));
             db.EmailMessages.Add(new EmailMessage
             {
                 CompanyId = n.CompanyId, UserId = n.UserId, NotificationId = n.Id, ToAddress = to, Status = EmailStatus.Pending,
-                Subject = Trim($"[{company}] {n.Title}", 250), Body = Trim(body, 4000), CreatedAt = n.CreatedAt, NextAttemptAt = n.CreatedAt,
+                Subject = Trim($"[{company}] {title}", 250), Body = Trim(body, 4000), CreatedAt = n.CreatedAt, NextAttemptAt = n.CreatedAt,
             });
         }
     }

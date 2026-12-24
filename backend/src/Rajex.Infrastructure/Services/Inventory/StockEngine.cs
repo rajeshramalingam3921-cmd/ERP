@@ -118,7 +118,7 @@ public class StockEngine(RajexDbContext db)
     private StockBalance Balance(Guid item, Guid wh) =>
         balances.TryGetValue((item, wh), out var b) ? b : throw new InvalidOperationException("Stock balance was not locked for this operation.");
 
-    private string Label(Guid item, Guid wh) => $"{items[item].Code} in {warehouses[wh].Code}";
+    private string Label(Guid item, Guid wh) => $"{items[item].Code} ({warehouses[wh].Code})";
 
     public async Task<StockMovement> ReceiveAsync(StockSource s, StockIn i, CancellationToken ct)
     {

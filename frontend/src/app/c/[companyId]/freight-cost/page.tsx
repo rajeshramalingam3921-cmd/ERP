@@ -16,7 +16,7 @@ export default function FreightCostPage() {
   const c = useCompany();
   const [from, setFrom] = useState(sixMonthsAgo());
   const [to, setTo] = useState(todayIso());
-  const { data, error, loading } = useApi<FreightCost>(`${c.base}/transport/freight-cost${qs({ from, to })}`);
+  const { data, error, loading } = useApi<FreightCost>(`${c.base}/transport/freight-cost${qs({ from, to })}`, { written: true });
   return (
     <>
       <PageHeader title="Freight & transport cost" subtitle="Recorded freight and trip running costs" />

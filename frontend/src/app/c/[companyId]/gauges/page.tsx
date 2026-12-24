@@ -61,7 +61,7 @@ export default function GaugesPage() {
         </div>}
       </Modal>
       <Modal title={cal ? tl("Calibrate {code}", { code: cal.gauge.code }) : ""} open={cal !== null} onClose={() => setCal(null)}
-        footer={<><Button onClick={() => setCal(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void calibrate()}>{tl("Record")}</Button></>}>
+        footer={<><Button onClick={() => setCal(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void calibrate()}>{tl("Record calibration")}</Button></>}>
         {cal && <div className="stack"><Alert>{act.error}</Alert>
           <Field label="Date"><input type="date" value={cal.date} onChange={(e) => setCal({ ...cal, date: e.target.value })} /></Field>
           <Field label="Result"><select aria-label={tl("Result")} value={cal.passed} onChange={(e) => setCal({ ...cal, passed: e.target.value })}><option value="true">{tl("Pass")}</option><option value="false">{tl("Fail")}</option></select></Field>
