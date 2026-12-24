@@ -33,9 +33,9 @@ export default function ModuleSwitchesPage() {
         {loading && !data ? <Loading /> : <div className="table-wrap"><table>
           <thead><tr><th>{tl("Module")}</th><th>{tl("Status")}</th><th /></tr></thead>
           <tbody>{(data ?? []).map((m) => (
-            <tr key={m.code}><td><strong>{m.name}</strong> <span className="small muted mono">{m.code}</span></td>
+            <tr key={m.code}><td><strong>{tl(m.name)}</strong> <span className="small muted mono">{m.code}</span></td>
               <td>{draft[m.code] ? <Badge tone="good">{tl("On")}</Badge> : <Badge>{tl("Off")}</Badge>}{draft[m.code] !== m.enabled && <span className="small muted">{" "}{tl("(unsaved)")}</span>}</td>
-              <td><label className="row gap-sm"><input type="checkbox" aria-label={tl("{name} on", { name: m.name })} disabled={!can} checked={!!draft[m.code]}
+              <td><label className="row gap-sm"><input type="checkbox" aria-label={tl("{name} on", { name: tl(m.name) })} disabled={!can} checked={!!draft[m.code]}
                 onChange={(e) => setDraft({ ...draft, [m.code]: e.target.checked })} />{" "}{tl("On")}</label></td></tr>
           ))}</tbody>
         </table></div>}

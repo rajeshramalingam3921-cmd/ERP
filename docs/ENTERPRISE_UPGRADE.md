@@ -899,21 +899,30 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 
 ### Screen languages, phase L4: Projects, PLM, EHS, Transport, Maintenance, Administration and the remaining pages (built 2026-12-24)
 - **What is translated now**: the pages' own text of Projects (jobs, WBS, tasks, risks, resources), PLM (documents, drawings, engineering
-  changes), EHS (incidents, permits, inspections, environment, risk, training), Transport (carriers, shipments, trips, vehicles, freight cost),
-  Maintenance (equipment, plans, requests, orders, costs, spare parts), Administration (users, roles, workflows, security, audit log, health,
-  data quality, notification texts, localization, integrations, import and Tally exchange) and the pages outside the modules (dashboard, KPI
-  dashboards, saved reports, approvals, my tasks, assistant, account, companies, forgotten and reset password) in the 13 languages. With this
-  **every page of the app** is translated: 7,472 texts per language.
-- **What stays in English**: the public home page; error messages from the server and server texts that contain values (for example "Same name
-  as …" in data quality); files the server makes (PDF, Excel); sample names and codes in empty fields; and the company's own data. The mobile
-  app is not covered. The planned entry in the menu now reads "Translation of the public home page and server messages".
-- **The assistant understands English questions only.** Its suggested questions are shown in the reader's language, but a click still sends the
-  English question.
-- **Wording**: the subtitles of approval workflows, warehouse bins, cost-centre reports and consolidation no longer refer to another vendor's
-  product. "Open" on a button (open a page) and "Open" as a status are now two texts, because many languages use different words. The menu
-  entry "Route & trip sheets" had been translated as production routings in nine languages; it now means trips.
+  changes), EHS (incidents, permits, inspections, environment, risk, training), Transport (carriers, shipments, trips, vehicles, freight
+  cost), Maintenance (equipment, plans, requests, orders, costs, spare parts), Administration (users, roles, workflows, security, audit log,
+  health, data quality, notification texts, localization, integrations, import and Tally exchange) and the pages outside the modules
+  (dashboard, KPI dashboards, saved reports, approvals, my tasks, assistant, account, companies, sign-in panel, forgotten and reset
+  password) in the 13 languages. With this **every page of the app** is translated: 7,495 texts per language.
+- **What stays in English**: the public home page; error messages from the server and server texts that contain values (for example "Same
+  name as …" in data quality); files the server makes (PDF, Excel); action codes and stored values in the audit log; names of roles; sample
+  names and codes in empty fields; and the company's own data. The mobile app is not covered. The planned entry in the menu now reads
+  "Translation of the public home page and server messages".
+- **The assistant understands English questions only.** Its suggested questions are shown in the reader's language, but a click still sends
+  the English question.
+- **Wording**: the subtitles of approval workflows, warehouse bins, cost-centre reports and consolidation no longer refer to another
+  vendor's product. "Open" on a button (open a page) and "Open" as a status are now two texts, because many languages use different words.
+  The menu entry "Route & trip sheets" had been translated as production routings in nine languages; it now means trips.
+- **Dates in Arabic**: a date such as "24 Dec 2026" was shown as "Dec 2026 24" on right-to-left pages, in every module. A left-to-right mark
+  in front (`frontend/src/lib/format.ts`) keeps its parts in order. Month names themselves stay in English in every language.
 - **Quality**: machine-assisted, as before. Safety wording (permits, hazards, incident severity) also needs a native speaker's check before
   anyone relies on it.
+- **Tests**: E2E `i18n.spec.ts` also opens six of the new pages (projects, shipments, equipment, permits, users, my tasks) in Tamil, checks
+  that a suggested question of the assistant is sent in English, and that a date in Arabic keeps its order.
+- Verified locally on 2026-12-24: full backend suite 481/481; full Playwright 84 passed, 1 skipped (SMTP), 0 failed; `tsc` clean; lint at
+  its existing 8 warnings. The new pages were opened in Tamil for 11 test companies (590 page views) and the detail pages once more directly
+  (60 page views): no page error, and the English left on them was read through. Eleven pages and the sign-in page were also opened in
+  Arabic: no page error and no sideways overflow. No API, database or permission change.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

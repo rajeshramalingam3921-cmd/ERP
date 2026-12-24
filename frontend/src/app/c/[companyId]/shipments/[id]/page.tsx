@@ -26,7 +26,7 @@ export default function ShipmentPage() {
   if (!s) return <Alert>{error}</Alert>;
   return (
     <>
-      <PageHeader title={tl("Shipment {number}", { number: s.number ?? "" })} subtitle={`${s.carrierName} · ${s.mode}`}
+      <PageHeader title={tl("Shipment {number}", { number: s.number ?? "" })} subtitle={`${s.carrierName} · ${tl(s.mode)}`}
         actions={can && <div className="row gap-sm">
           {s.status === "Planned" && <Button variant="primary" busy={act.busy} onClick={() => void post("dispatch", undefined, tl("Shipment dispatched."))}>{tl("Dispatch")}</Button>}
           {s.status === "InTransit" && <Button variant="primary" onClick={() => setPod({ date: todayIso(), by: "", note: "" })}>{tl("Record proof of delivery")}</Button>}

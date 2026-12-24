@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { SIGNED_OUT_KEY, useAuth, type SignInChallenge } from "@/lib/auth";
 import { submitDemoRequest, type DemoRequestOutcome } from "@/lib/demoRequest";
 import { useAction } from "@/lib/hooks";
-import { LanguageSelect, useT } from "@/lib/i18n";
+import { LanguageSelect, rich, useT } from "@/lib/i18n";
 import { Alert, Button, Field } from "@/components/ui";
 import { CodeInput, RecoveryCodes, SetupInstructions, type TwoFactorSetup } from "@/components/security";
 import s from "@/components/vornlo/vornlo.module.css";
@@ -145,20 +145,19 @@ function LoginContent() {
               <span className={s.eyebrowLine} /> MANUFACTURING. REIMAGINED.
             </div>
             <h1>
-              Clarity for<br />every <span>operation.</span>
+              {rich(t("Clarity for every {operation}"), { operation: <span>{t("operation.")}</span> })}
             </h1>
             <p>
-              Connect your production lines, inventory, quality controls, supply chain and financial ledgers in one
-              intelligent ERP workspace.
+              {t("Connect your production lines, inventory, quality controls, supply chain and financial ledgers in one intelligent ERP workspace.")}
             </p>
             <div className={s.loginFeature}>
-              <span aria-hidden="true">✓</span> One connected manufacturing &amp; finance view
+              <span aria-hidden="true">✓</span> {t("One connected manufacturing & finance view")}
             </div>
             <div className={s.loginFeature}>
-              <span aria-hidden="true">✓</span> Role-based security with two-factor authentication
+              <span aria-hidden="true">✓</span> {t("Role-based security with two-factor authentication")}
             </div>
             <div className={s.loginFeature}>
-              <span aria-hidden="true">✓</span> Designed to scale across branches &amp; companies
+              <span aria-hidden="true">✓</span> {t("Designed to scale across branches & companies")}
             </div>
           </div>
 
@@ -166,7 +165,7 @@ function LoginContent() {
         </section>
 
         <section className={s.loginPanel}>
-          <Link className={s.backLink} href="/">← Back to website</Link>
+          <Link className={s.backLink} href="/">{t("← Back to website")}</Link>
 
           <div className={`${s.loginCard} ${setup || enrolled ? s.loginCardWide : ""}`}>
             <Image className={s.loginLogo} src={vornloLogo} alt="VORNLO Manufacturing Technologies logo" unoptimized priority />

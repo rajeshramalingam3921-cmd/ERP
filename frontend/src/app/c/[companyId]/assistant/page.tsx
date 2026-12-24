@@ -42,7 +42,7 @@ export default function AssistantPage() {
       <PageHeader title="Business assistant" subtitle="Ask about approvals, stock, receivables, payables, cash, profit, sales, contracts, shipments and maintenance." />
       <Alert kind="info">{tl("The assistant runs inside Vornlo and sends nothing to an outside AI service. It answers only from data your role can see, names its source, and never posts, approves or submits anything: its suggestions create drafts for a person to review.")}</Alert>
       <form className="row gap-sm" onSubmit={(e) => { e.preventDefault(); void ask(question); }}>
-        <input aria-label={tl("Question")} style={{ flex: 1 }} value={question} maxLength={500} placeholder={tl("e.g. Which customers are overdue?")} onChange={(e) => setQuestion(e.target.value)} />
+        <input aria-label={tl("Question")} style={{ flex: 1 }} value={question} maxLength={500} placeholder={tl("e.g. {question}", { question: "Which customers are overdue?" })} onChange={(e) => setQuestion(e.target.value)} />
         <Button variant="primary" type="submit" busy={act.busy}>{tl("Ask")}</Button>
       </form>
       <div className="row gap-sm" style={{ flexWrap: "wrap" }}>

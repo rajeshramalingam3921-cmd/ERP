@@ -45,7 +45,7 @@ test("Notification templates, localization, data quality and API keys", async ({
 
   // 17.9 Localization: ISO dates and international grouping are shown at once.
   await nav(page, "Localization").click();
-  await expect(page.getByText("translated module by module")).toBeVisible();
+  await expect(page.getByText("All pages of the app are translated")).toBeVisible();
   await page.getByLabel("Date format").selectOption("IsoDate");
   await page.getByLabel("Number grouping").selectOption("International");
   await page.getByLabel("Time zone").selectOption("Asia/Dubai");

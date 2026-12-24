@@ -41,7 +41,7 @@ export default function NotificationsPage() {
         actions={<Button disabled={!data?.unread} busy={act.busy}
           onClick={() => void act.run(async () => { await api(`${c.base}/notifications/read-all`, { method: "POST" }); window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); await reload(); })}>{tl("Mark all as read")}</Button>} />
       <Tabs value={tab} onChange={(t) => { setTab(t); setPage(1); }}
-        tabs={[{ id: "unread", label: `Unread${data ? ` (${data.unread})` : ""}` }, { id: "all", label: "All" }]} />
+        tabs={[{ id: "unread", label: data ? tl("Unread ({count})", { count: data.unread }) : tl("Unread") }, { id: "all", label: "All" }]} />
       <Alert>{error ?? act.error}</Alert>
       <div className="card">
         {loading && !data ? <Loading /> : !data || data.page.items.length === 0 ? (

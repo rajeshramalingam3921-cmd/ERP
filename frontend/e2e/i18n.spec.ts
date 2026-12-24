@@ -76,10 +76,15 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await page.goto(`${companyPath}/crm`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/வாய்ப்பு/);
   // And Projects, PLM, EHS, Transport, Maintenance and Administration pages (L4).
-  for (const [path, heading] of [["projects", "திட்டப்பணிகள்"], ["shipments", "சரக்கு அனுப்புதல்கள்"], ["equipment", "உபகரணம்"], ["ehs/permits", "பணி அனுமதிகள்"], ["users", "பயனர்களும் பாத்திரங்களும்"], ["my-tasks", "எனது பணிகள்"]]) {
+  for (const [path, heading] of [["projects", "திட்டப்பணிகளும் வேலைச் செலவும்"], ["shipments", "சரக்கு அனுப்புதல்கள்"], ["equipment", "உபகரணம்"], ["ehs/permits", "பணி அனுமதிகள்"], ["users", "பயனர்களும் பாத்திரங்களும்"], ["my-tasks", "எனது பணிகள்"]]) {
     await page.goto(`${companyPath}/${path}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);
   }
+  // The assistant shows its suggested questions in Tamil, but sends the English question it understands.
+  await page.goto(`${companyPath}/assistant`);
+  const asked = page.waitForRequest((r) => r.url().endsWith("/assistant/ask"));
+  await page.getByRole("button", { name: "எந்த வாடிக்கையாளர்களின் நிலுவை காலம் கடந்தது?" }).click();
+  expect((await asked).postDataJSON()).toEqual({ question: "Which customers are overdue?" });
   await page.goto(`${companyPath}/employees`);
   await expect(page.locator("option[value=Exited]")).toHaveText(/[\u0B80-\u0BFF]/);
   if (shots) await page.screenshot({ path: `${shots}/i18n-tamil-employees.png` });
@@ -106,6 +111,10 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   expect(await overflow()).toBeLessThanOrEqual(0);
   await expect(page.getByRole("button", { name: "تسجيل الخروج" })).toBeInViewport();
   if (shots) await page.screenshot({ path: `${shots}/i18n-arabic.png` });
+
+  // A date keeps its order ("24 Dec 2026", not "Dec 2026 24"): it starts with a left-to-right mark.
+  await page.goto(`${companyPath}/audit`);
+  await expect(page.locator("main tbody td").first()).toHaveText(/^\u200e\d/);
 
   // Back to the company default (English unless the company chose another).
   await page.locator("#language-select").selectOption("");

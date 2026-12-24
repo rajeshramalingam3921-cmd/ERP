@@ -1333,6 +1333,17 @@
   ],
   "PasswordResetService.cs": [
    "If an account exists for that address, an e-mail with a reset link is on its way. The link works once and expires soon."
+  ],
+  "ModuleSwitches.cs": [
+   "Production (BOMs, MRP, shop floor)",
+   "Quality",
+   "Plant maintenance",
+   "Engineering changes",
+   "Supply chain planning",
+   "Projects",
+   "Transport",
+   "CRM and service",
+   "Environment, health and safety"
   ]
  },
  "finance": [

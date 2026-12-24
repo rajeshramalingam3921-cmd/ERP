@@ -216,7 +216,7 @@ test("maintenance: equipment, preventive plan to work order, breakdown, MTTR", a
   await expect(page.getByText("Plan saved.")).toBeVisible();
   await expect(page.getByRole("row", { name: /Lubrication/ }).locator(".badge", { hasText: "Due" })).toBeVisible();
   await page.getByRole("button", { name: "Generate work orders" }).click();
-  await expect(page.getByText("1 preventive work order created.")).toBeVisible();
+  await expect(page.getByText("1 preventive work order(s) created.")).toBeVisible();
   await page.getByRole("button", { name: "Generate work orders" }).click();
   await expect(page.getByText("No plan is due without an open work order.")).toBeVisible();
   await page.getByRole("link", { name: "Open work order" }).click();

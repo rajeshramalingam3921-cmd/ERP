@@ -219,7 +219,7 @@ function Advances() {
   const banks = c.accounts.filter((a) => !a.isGroup && a.isActive && (a.subtype === "Bank" || a.subtype === "Cash"));
   const decide = (a: Advance, action: string, note?: string) => void act.run(async () => {
     await api(`${c.base}/employee-advances/${a.id}/${action}`, { method: "POST", body: { note: note ?? null } });
-    setRejecting(null); setNotice(action === "approve" ? tl("Advance approved and posted.") : `Advance ${action === "reject" ? "rejected" : "cancelled"}.`); await reload();
+    setRejecting(null); setNotice(action === "approve" ? tl("Advance approved and posted.") : action === "reject" ? tl("Advance rejected.") : tl("Advance cancelled.")); await reload();
   });
   const save = () => {
     const amount = parseAmount(f.amount), monthly = parseAmount(f.monthlyRecovery);

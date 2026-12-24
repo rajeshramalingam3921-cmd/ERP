@@ -92,5 +92,5 @@ export function MaintenanceCostModal({ open, onClose, workOrderId, number, compl
 export function CostJournalLink({ id, number, status }: { id: string; number?: string | null; status?: string | null }) {
   const tl = useT();
   const c = useCompany();
-  return <Link href={`${c.path}/journals/${id}`}>{number ?? tl("Draft journal")}{status ? ` (${status === "PendingApproval" ? tl("awaiting approval") : tl(words(status))})` : ""}</Link>;
+  return <Link href={`${c.path}/journals/${id}`}>{number ?? tl("Draft journal")}{status ? ` (${status === "PendingApproval" ? tl("Awaiting approval") : tl(words(status))})` : ""}</Link>;
 }

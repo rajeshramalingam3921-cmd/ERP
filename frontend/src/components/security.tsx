@@ -41,7 +41,7 @@ export function SetupInstructions({ setup }: { setup: TwoFactorSetup }) {
 export function RecoveryCodes({ codes }: { codes: string[] }) {
   const tl = useT();
   const [copied, setCopied] = useState(false);
-  const text = `Vornlo recovery codes (each works once)\n\n${codes.join("\n")}\n`;
+  const text = `${tl("Vornlo recovery codes (each works once)")}\n\n${codes.join("\n")}\n`;
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = document.createElement("a");
