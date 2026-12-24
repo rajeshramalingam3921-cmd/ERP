@@ -515,87 +515,6 @@
   display: none;
 }
 
-/* ---------------- Trusted by Manufacturers Strip ---------------- */
-
-.trustBar {
-  background: linear-gradient(180deg, #061529 0%, #071931 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 20px clamp(20px, 4.5%, 64px);
-  color: #ffffff;
-}
-
-.trustInner {
-  max-width: 1360px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  flex-wrap: wrap;
-}
-
-.trustLabel {
-  display: flex;
-  flex-direction: column;
-  padding-inline-end: 28px;
-  border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
-  font-family: var(--v-display);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: #e9f0fa;
-  white-space: nowrap;
-}
-
-.trustLogos {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.trustLogoItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #e6eef8;
-  opacity: 0.92;
-  padding-inline-end: 20px;
-  border-inline-end: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.trustLogoItem:last-child {
-  border-inline-end: 0;
-  padding-inline-end: 0;
-}
-
-.trustLogoItem svg {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-}
-
-.trustLogoItem b {
-  display: block;
-  font-family: var(--v-display);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  line-height: 1.1;
-}
-
-.trustLogoItem small {
-  display: block;
-  font-size: 8.5px;
-  font-weight: 600;
-  letter-spacing: 1.4px;
-  color: #9cb3cb;
-  margin-top: 2px;
-}
-
 /* ---------------- Sweeping Curved Gold Ribbon & 9-Module Suite ---------------- */
 
 .suiteSection {
@@ -606,6 +525,7 @@
 }
 
 .waveTopLeft {
+  color: #040f1e; /* the hero above ends in this colour */
   position: absolute;
   top: 0;
   left: 0;
@@ -1585,10 +1505,6 @@
   .moduleGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .trustLogoItem {
-    border-inline-end: 0;
-    padding-inline-end: 0;
-  }
   .navLinks {
     display: none;
     position: absolute;
@@ -1674,26 +1590,12 @@
     height: auto;
     display: block;
   }
-  .trustInner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 18px;
-  }
-  .trustLabel {
-    flex-direction: row;
-    gap: 6px;
-    border-inline-end: 0;
-    padding-inline-end: 0;
-  }
-  .trustLogos {
-    justify-content: flex-start;
-    gap: 16px 24px;
-  }
   .goldRule {
     display: none;
   }
   .waveTopLeft {
     height: 62px;
+    color: #061830;
   }
   .waveBottomRight {
     height: 68px;

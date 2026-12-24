@@ -553,70 +553,6 @@ export function VornloLanding() {
           </div>
         </section>
 
-        {/* Dark Navy Trust Band */}
-        <section className={s.trustBar} aria-label={tl("Built for industrial manufacturers")}>
-          <div className={s.trustInner}>
-            <div className={s.trustLabel}>
-              {lines(tl("Trusted by|Manufacturers")).map((line) => <span key={line}>{line}</span>)}
-            </div>
-
-            <div className={s.trustLogos} translate="no">
-              <div className={s.trustLogoItem}>
-                <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <circle cx="14" cy="14" r="5" />
-                  <path d="M14 3v3M14 22v3M3 14h3M22 14h3M6.2 6.2l2.1 2.1M19.7 19.7l2.1 2.1M21.8 6.2l-2.1 2.1M8.3 19.7l-2.1 2.1" strokeLinecap="round" />
-                </svg>
-                <span>
-                  <b>PRECISION</b>
-                  <small>INDUSTRIES</small>
-                </span>
-              </div>
-
-              <div className={s.trustLogoItem}>
-                <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 21L13 7M12 21L19 7M18 21L23 11" />
-                </svg>
-                <span>
-                  <b>UNITEX</b>
-                  <small>MANUFACTURING</small>
-                </span>
-              </div>
-
-              <div className={s.trustLogoItem}>
-                <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                  <polygon points="14,3 23.5,8.5 23.5,19.5 14,25 4.5,19.5 4.5,8.5" />
-                  <polygon points="14,9 18.5,11.5 18.5,16.5 14,19 9.5,16.5 9.5,11.5" />
-                </svg>
-                <span>
-                  <b>SYNCRA</b>
-                  <small>ENGINEERING</small>
-                </span>
-              </div>
-
-              <div className={s.trustLogoItem}>
-                <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 21L9 7l5 10 5-10 5 14" />
-                </svg>
-                <span>
-                  <b>METAFAB</b>
-                  <small>INDUSTRIES</small>
-                </span>
-              </div>
-
-              <div className={s.trustLogoItem}>
-                <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="14" cy="14" r="8.5" strokeDasharray="38 14" />
-                  <circle cx="14" cy="14" r="4" />
-                </svg>
-                <span>
-                  <b>ORION</b>
-                  <small>COMPONENTS</small>
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* Sweeping Gold-and-Navy Curve -> A Complete Manufacturing ERP Suite */}
         <section className={s.suiteSection} id="suite">
           {/* Top-left sweeping gold + navy corner accent */}
@@ -627,7 +563,7 @@ export function VornloLanding() {
             preserveAspectRatio="none"
             aria-hidden="true"
           >
-            <path d="M0 0H720C430 0 210 18 0 120V0Z" fill="#071a33" />
+            <path d="M0 0H720C430 0 210 18 0 120V0Z" fill="currentColor" />
             <path d="M0 104C195 16 420 2 720 0C425 8 205 26 0 128V104Z" fill="url(#vornloGoldRibbonTop)" />
             <defs>
               <linearGradient id="vornloGoldRibbonTop" x1="0" y1="120" x2="620" y2="0" gradientUnits="userSpaceOnUse">
