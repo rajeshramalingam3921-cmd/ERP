@@ -54,7 +54,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
       setDisplaySettings(display);
       setCompanyLanguage(display?.language ?? null);
       setCtx({ id: companyId, company, membership, branches, accounts, costCentres, has, base, path: `/c/${companyId}`, reloadMasters: load });
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to load company."); }
+    } catch (e) { setError(e instanceof Error ? e.message : ""); }
   }, [base, companyId, membership, setCompanyLanguage]);
 
   // The financial year shown in the top bar is the one that contains today. It is context only;
@@ -101,7 +101,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
 
   if (!ready || !me) return <Loading />;
   if (!membership) return <main className="content"><Alert>{t("You do not have access to this company.")} <Link href="/companies">{t("Choose another company")}</Link></Alert></main>;
-  if (error) return <main className="content"><Alert>{error}</Alert></main>;
+  if (error !== null) return <main className="content"><Alert>{error || t("Failed to load company.")}</Alert></main>;
   if (!ctx) return <Loading label={t("Loading company…")} />;
 
   const current = pathname.replace(`/c/${companyId}/`, "");

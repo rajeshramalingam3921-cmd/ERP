@@ -9,6 +9,7 @@ import { INCIDENT_KIND_LABEL, isoToLocal, type EhsLookups, type Incident } from 
 import { IncidentFields, incidentBody, type IncidentForm } from "@/components/EhsIncidentForm";
 import { EhsActionTable, NewActionForm } from "@/components/EhsActions";
 import { Alert, Badge, Button, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 const toForm = (i: Incident): IncidentForm => ({
   branchId: i.branchId, kind: i.kind, severity: i.severity, occurredAt: isoToLocal(i.occurredAt), title: i.title, description: i.description ?? "",
@@ -18,6 +19,7 @@ const toForm = (i: Incident): IncidentForm => ({
 });
 
 export default function IncidentPage() {
+  const tl = useT();
   const c = useCompany();
   const { id } = useParams<{ id: string }>();
   const inc = useApi<Incident>(`${c.base}/ehs/incidents/${id}`);
@@ -43,67 +45,66 @@ export default function IncidentPage() {
   const open = i.status === "Reported" || i.status === "UnderInvestigation";
   return (
     <>
-      <PageHeader title={`Incident ${i.number}`} subtitle={`${INCIDENT_KIND_LABEL[i.kind]} · ${i.severity} · ${dateTime(i.occurredAt)}`} />
+      <PageHeader title={tl("Incident {number}", { number: i.number })} subtitle={`${tl(INCIDENT_KIND_LABEL[i.kind])} · ${tl(i.severity)} · ${dateTime(i.occurredAt)}`} />
       <div className="toolbar">
         <StatusBadge status={i.status} />
-        {i.reportable && <Badge tone="info">Reportable{i.authorityReference ? ` · ${i.authorityReference}` : " · reference pending"}</Badge>}
-        {canManage && open && !edit && <Button onClick={() => setEdit(toForm(i))}>Edit details</Button>}
+        {i.reportable && <Badge tone="info">{tl("Reportable")}{i.authorityReference ? ` · ${i.authorityReference}` : tl(" · reference pending")}</Badge>}
+        {canManage && open && !edit && <Button onClick={() => setEdit(toForm(i))}>{tl("Edit details")}</Button>}
       </div>
       <Alert>{act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
-      {i.cancelReason && <Alert kind="info">Cancelled: {i.cancelReason}</Alert>}
+      {i.cancelReason && <Alert kind="info">{tl("Cancelled: {cancelReason}", { cancelReason: i.cancelReason })}</Alert>}
 
       {edit ? (
         <div className="card"><div className="card-body">
           <IncidentFields f={edit} set={(p) => setEdit((x) => x && { ...x, ...p })} lookups={lookups.data} branches={c.branches} fixedBranch />
-          <Button variant="primary" busy={act.busy} disabled={!edit.title.trim()} onClick={() => call("PUT", "", incidentBody(edit), "Incident updated.", () => setEdit(null))}>Save</Button>
-          <Button variant="ghost" onClick={() => setEdit(null)}>Back</Button>
+          <Button variant="primary" busy={act.busy} disabled={!edit.title.trim()} onClick={() => call("PUT", "", incidentBody(edit), tl("Incident updated."), () => setEdit(null))}>{tl("Save")}</Button>
+          <Button variant="ghost" onClick={() => setEdit(null)}>{tl("Back")}</Button>
         </div></div>
       ) : (
         <div className="card"><div className="card-body">
           <h3>{i.title}</h3>
           <dl className="meta-list" data-testid="incident-details">
-            <dt>Reported</dt><dd>{date(i.reportedDate)}</dd>
-            {i.location && <><dt>Location</dt><dd>{i.location}</dd></>}
-            {i.description && <><dt>What happened</dt><dd>{i.description}</dd></>}
-            {i.immediateAction && <><dt>Immediate action</dt><dd>{i.immediateAction}</dd></>}
-            {i.employeeName && <><dt>Employee</dt><dd>{i.employeeName}</dd></>}
-            {i.equipmentName && <><dt>Equipment</dt><dd>{i.equipmentName}</dd></>}
-            {i.kind === "Injury" && <><dt>Injury</dt><dd>{[i.injuryNature, i.bodyPart].filter(Boolean).join(" · ") || "—"}{i.lostTime ? ` · lost time, ${i.lostDays} day(s)` : " · no lost time"}</dd></>}
-            {i.closureNote && <><dt>Closing note</dt><dd>{i.closureNote}</dd></>}
+            <dt>{tl("Reported")}</dt><dd>{date(i.reportedDate)}</dd>
+            {i.location && <><dt>{tl("Location")}</dt><dd>{i.location}</dd></>}
+            {i.description && <><dt>{tl("What happened")}</dt><dd>{i.description}</dd></>}
+            {i.immediateAction && <><dt>{tl("Immediate action")}</dt><dd>{i.immediateAction}</dd></>}
+            {i.employeeName && <><dt>{tl("Employee")}</dt><dd>{i.employeeName}</dd></>}
+            {i.equipmentName && <><dt>{tl("Equipment")}</dt><dd>{i.equipmentName}</dd></>}
+            {i.kind === "Injury" && <><dt>{tl("Injury")}</dt><dd>{[i.injuryNature, i.bodyPart].filter(Boolean).join(" · ") || "—"}{i.lostTime ? tl(" · lost time, {lostDays} day(s)", { lostDays: i.lostDays }) : tl(" · no lost time")}</dd></>}
+            {i.closureNote && <><dt>{tl("Closing note")}</dt><dd>{i.closureNote}</dd></>}
           </dl>
         </div></div>
       )}
 
       <div className="card"><div className="card-body">
-        <h3>Investigation</h3>
+        <h3>{tl("Investigation")}</h3>
         {canManage && open ? (
           <>
-            <Field label="Root cause" wide><textarea aria-label="Root cause" rows={3} value={rootCause} maxLength={4000} onChange={(e) => setRootCause(e.target.value)} /></Field>
-            <Button busy={act.busy} disabled={!rootCause.trim()} onClick={() => call("PUT", "/investigation", { rootCause }, "Root cause recorded.")}>
-              {i.status === "Reported" ? "Start investigation" : "Update root cause"}</Button>
+            <Field label="Root cause" wide><textarea aria-label={tl("Root cause")} rows={3} value={rootCause} maxLength={4000} onChange={(e) => setRootCause(e.target.value)} /></Field>
+            <Button busy={act.busy} disabled={!rootCause.trim()} onClick={() => call("PUT", "/investigation", { rootCause }, tl("Root cause recorded."))}>
+              {i.status === "Reported" ? tl("Start investigation") : tl("Update root cause")}</Button>
           </>
-        ) : <p>{i.rootCause ?? <span className="muted">Not investigated.</span>}</p>}
+        ) : <p>{i.rootCause ?? <span className="muted">{tl("Not investigated.")}</span>}</p>}
       </div></div>
 
       <div className="card"><div className="card-body">
-        <h3>Corrective actions</h3>
+        <h3>{tl("Corrective actions")}</h3>
         <EhsActionTable actions={i.actions} onChanged={inc.reload} />
-        {canManage && open && <NewActionForm busy={act.busy} onSubmit={(b) => call("POST", "/actions", b, "Action added.")} />}
+        {canManage && open && <NewActionForm busy={act.busy} onSubmit={(b) => call("POST", "/actions", b, tl("Action added."))} />}
       </div></div>
 
       {canApprove && open && (
         <div className="card"><div className="card-body">
-          <h3>Close or cancel</h3>
-          <p className="muted small">Closing needs the root cause and every action done or cancelled; reportable incidents need the authority reference.
-            If no action was needed, say why in the note.</p>
+          <h3>{tl("Close or cancel")}</h3>
+          <p className="muted small">{tl("Closing needs the root cause and every action done or cancelled; reportable incidents need the authority reference. If no action was needed, say why in the note.")}</p>
           <div className="toolbar">
-            <input aria-label="Closing note" placeholder="Closing note" value={closeNote} maxLength={2000} onChange={(e) => setCloseNote(e.target.value)} />
-            <Button variant="primary" busy={act.busy} disabled={i.status !== "UnderInvestigation"} onClick={() => call("POST", "/close", { note: closeNote || null }, "Incident closed.")}>Close incident</Button>
+            <input aria-label={tl("Closing note")} placeholder={tl("Closing note")} value={closeNote} maxLength={2000} onChange={(e) => setCloseNote(e.target.value)} />
+            <Button variant="primary" busy={act.busy} disabled={i.status !== "UnderInvestigation"} onClick={() => call("POST", "/close", { note: closeNote || null }, tl("Incident closed."))}>{tl("Close incident")}</Button>
           </div>
           <div className="toolbar">
-            <input aria-label="Cancel reason" placeholder="Reason (logged in error, duplicate…)" value={cancelReason} maxLength={500} onChange={(e) => setCancelReason(e.target.value)} />
-            <Button variant="danger" busy={act.busy} disabled={!cancelReason.trim()} onClick={() => call("POST", "/cancel", { reason: cancelReason }, "Incident cancelled.")}>Cancel incident</Button>
+            <input aria-label={tl("Cancel reason")} placeholder={tl("Reason (logged in error, duplicate…)")} value={cancelReason} maxLength={500} onChange={(e) => setCancelReason(e.target.value)} />
+            <Button variant="danger" busy={act.busy} disabled={!cancelReason.trim()} onClick={() => call("POST", "/cancel", { reason: cancelReason }, tl("Incident cancelled."))}>{tl("Cancel incident")}</Button>
           </div>
         </div></div>
       )}

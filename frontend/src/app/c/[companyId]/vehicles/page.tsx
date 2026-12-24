@@ -6,6 +6,7 @@ import { date, parseDecimal, qtyFmt } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Carrier } from "@/lib/enterpriseP5Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type VehicleStatus = "Active" | "Maintenance" | "Inactive";
 type ComplianceStatus = "Valid" | "ExpiringSoon" | "Expired";
@@ -87,6 +88,7 @@ const emptyForm = (): Form => ({
 });
 
 export default function VehiclesPage() {
+  const tl = useT();
   const c = useCompany();
   const [fleetFilter, setFleetFilter] = useState<"" | "own" | "carrier">("");
   const [statusFilter, setStatusFilter] = useState<VehicleStatus | "">("");
@@ -125,18 +127,18 @@ export default function VehiclesPage() {
     act.run(async () => {
       if (!form) return;
       if (!form.registrationNo.trim()) {
-        act.setError("Registration number is required.");
+        act.setError(tl("Registration number is required."));
         return;
       }
       if (!form.vehicleType.trim()) {
-        act.setError("Vehicle type is required.");
+        act.setError(tl("Vehicle type is required."));
         return;
       }
       let capacityKg: number | null = null;
       if (form.capacityKg.trim() !== "") {
         const parsed = parseDecimal(form.capacityKg, 2);
         if (parsed === null || parsed < 0) {
-          act.setError("Capacity (kg) must be a non-negative number with at most 2 decimals.");
+          act.setError(tl("Capacity (kg) must be a non-negative number with at most 2 decimals."));
           return;
         }
         capacityKg = parsed;
@@ -161,7 +163,7 @@ export default function VehiclesPage() {
       });
       setForm(null);
       await reload();
-    }, "Vehicle saved.");
+    }, tl("Vehicle saved."));
 
   const list = data ?? [];
   const activeCount = list.filter((v) => v.status === "Active").length;
@@ -192,7 +194,7 @@ export default function VehiclesPage() {
                 setForm(emptyForm());
               }}
             >
-              New vehicle
+              {tl("New vehicle")}
             </Button>
           )
         }
@@ -202,33 +204,33 @@ export default function VehiclesPage() {
       <Alert kind="success">{act.notice}</Alert>
       {expiredCount > 0 && (
         <Alert kind="warning">
-          {expiredCount} active vehicle{expiredCount === 1 ? "" : "s"} ha{expiredCount === 1 ? "s" : "ve"} expired permit, insurance, or fitness compliance.
+          {tl("{expiredCount} active vehicle(s) with an expired permit, insurance or fitness certificate.", { expiredCount })}
         </Alert>
       )}
 
       {data && (
         <div className="grid grid-4">
           <div className="stat card">
-            <div className="stat-label">Vehicles shown</div>
+            <div className="stat-label">{tl("Vehicles shown")}</div>
             <div className="stat-value">{list.length}</div>
           </div>
           <div className="stat card">
-            <div className="stat-label">Active</div>
+            <div className="stat-label">{tl("Active")}</div>
             <div className="stat-value">{activeCount}</div>
           </div>
           <div className="stat card">
-            <div className="stat-label">In maintenance</div>
+            <div className="stat-label">{tl("In maintenance")}</div>
             <div className="stat-value">{maintenanceCount > 0 ? <Badge tone="warn">{maintenanceCount}</Badge> : 0}</div>
           </div>
           <div className="stat card">
-            <div className="stat-label">Compliance alerts</div>
+            <div className="stat-label">{tl("Compliance alerts")}</div>
             <div className="stat-value">
               {expiredCount + expiringSoonCount > 0 ? (
                 <Badge tone={expiredCount > 0 ? "bad" : "warn"}>
-                  {expiredCount} expired · {expiringSoonCount} soon
+                  {tl("{expiredCount} expired", { expiredCount })}{" "}· {tl("{expiringSoonCount} soon", { expiringSoonCount })}
                 </Badge>
               ) : (
-                <Badge tone="good">All valid</Badge>
+                <Badge tone="good">{tl("All valid")}</Badge>
               )}
             </div>
           </div>
@@ -237,18 +239,18 @@ export default function VehiclesPage() {
 
       <div className="row gap-sm">
         <Field label="Fleet ownership">
-          <select aria-label="Fleet ownership" value={fleetFilter} onChange={(e) => setFleetFilter(e.target.value as "" | "own" | "carrier")}>
-            <option value="">All vehicles</option>
-            <option value="own">Own fleet</option>
-            <option value="carrier">Carrier</option>
+          <select aria-label={tl("Fleet ownership")} value={fleetFilter} onChange={(e) => setFleetFilter(e.target.value as "" | "own" | "carrier")}>
+            <option value="">{tl("All vehicles")}</option>
+            <option value="own">{tl("Own fleet")}</option>
+            <option value="carrier">{tl("Carrier")}</option>
           </select>
         </Field>
         <Field label="Status">
-          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as VehicleStatus | "")}>
-            <option value="">All statuses</option>
+          <select aria-label={tl("Status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as VehicleStatus | "")}>
+            <option value="">{tl("All statuses")}</option>
             {(Object.keys(VEHICLE_STATUS) as VehicleStatus[]).map((st) => (
               <option key={st} value={st}>
-                {VEHICLE_STATUS[st].label}
+                {tl(VEHICLE_STATUS[st].label)}
               </option>
             ))}
           </select>
@@ -265,14 +267,14 @@ export default function VehiclesPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Registration</th>
-                  <th>Type / Capacity</th>
-                  <th>Ownership / Carrier</th>
-                  <th>Driver</th>
-                  <th>Permit</th>
-                  <th>Insurance</th>
-                  <th>Fitness</th>
-                  <th>Status</th>
+                  <th>{tl("Registration")}</th>
+                  <th>{tl("Type / Capacity")}</th>
+                  <th>{tl("Ownership / Carrier")}</th>
+                  <th>{tl("Driver")}</th>
+                  <th>{tl("Permit")}</th>
+                  <th>{tl("Insurance")}</th>
+                  <th>{tl("Fitness")}</th>
+                  <th>{tl("Status")}</th>
                   <th />
                 </tr>
               </thead>
@@ -282,10 +284,10 @@ export default function VehiclesPage() {
                     <td className="mono">{v.registrationNo}</td>
                     <td>
                       <div>{v.vehicleType}</div>
-                      {v.capacityKg !== null && <div className="small muted">{qtyFmt(v.capacityKg)} kg</div>}
+                      {v.capacityKg !== null && <div className="small muted">{tl("{capacityKg} kg", { capacityKg: qtyFmt(v.capacityKg) })}</div>}
                     </td>
                     <td>
-                      <div>{v.ownFleet ? <Badge tone="info">Own fleet</Badge> : <Badge>Carrier</Badge>}</div>
+                      <div>{v.ownFleet ? <Badge tone="info">{tl("Own fleet")}</Badge> : <Badge>{tl("Carrier")}</Badge>}</div>
                       {v.carrierName && <div className="small muted">{v.carrierName}</div>}
                     </td>
                     <td>
@@ -307,7 +309,7 @@ export default function VehiclesPage() {
                     <td>
                       {can && (
                         <Button variant="ghost" onClick={() => openEdit(v)}>
-                          Edit
+                          {tl("Edit")}
                         </Button>
                       )}
                     </td>
@@ -321,14 +323,14 @@ export default function VehiclesPage() {
 
       <Modal
         size="lg"
-        title={form?.id ? "Edit vehicle" : "New vehicle"}
+        title={form?.id ? tl("Edit vehicle") : tl("New vehicle")}
         open={form !== null}
         onClose={() => setForm(null)}
         footer={
           <>
-            <Button onClick={() => setForm(null)}>Cancel</Button>
+            <Button onClick={() => setForm(null)}>{tl("Cancel")}</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void save()}>
-              Save vehicle
+              {tl("Save vehicle")}
             </Button>
           </>
         }
@@ -349,7 +351,7 @@ export default function VehiclesPage() {
                 <input
                   value={form.vehicleType}
                   maxLength={60}
-                  placeholder="Truck, Mini Van, 20ft Container"
+                  placeholder={tl("Truck, Mini Van, 20ft Container")}
                   onChange={(e) => set({ vehicleType: e.target.value })}
                 />
               </Field>
@@ -362,27 +364,27 @@ export default function VehiclesPage() {
                 />
               </Field>
               <Field label="Status">
-                <select aria-label="Vehicle status" value={form.status} onChange={(e) => set({ status: e.target.value as VehicleStatus })}>
+                <select aria-label={tl("Vehicle status")} value={form.status} onChange={(e) => set({ status: e.target.value as VehicleStatus })}>
                   {(Object.keys(VEHICLE_STATUS) as VehicleStatus[]).map((st) => (
                     <option key={st} value={st}>
-                      {VEHICLE_STATUS[st].label}
+                      {tl(VEHICLE_STATUS[st].label)}
                     </option>
                   ))}
                 </select>
               </Field>
               <Field label="Ownership">
                 <select
-                  aria-label="Ownership"
+                  aria-label={tl("Ownership")}
                   value={form.ownFleet ? "own" : "carrier"}
                   onChange={(e) => set({ ownFleet: e.target.value === "own" })}
                 >
-                  <option value="own">Own fleet</option>
-                  <option value="carrier">Carrier-operated</option>
+                  <option value="own">{tl("Own fleet")}</option>
+                  <option value="carrier">{tl("Carrier-operated")}</option>
                 </select>
               </Field>
               <Field label="Carrier" hint="Optional link to transporter master">
-                <select aria-label="Carrier" value={form.carrierId} onChange={(e) => set({ carrierId: e.target.value })}>
-                  <option value="">None</option>
+                <select aria-label={tl("Carrier")} value={form.carrierId} onChange={(e) => set({ carrierId: e.target.value })}>
+                  <option value="">{tl("None")}</option>
                   {(carriers.data ?? []).map((cr) => (
                     <option key={cr.id} value={cr.id}>
                       {cr.code} · {cr.name}

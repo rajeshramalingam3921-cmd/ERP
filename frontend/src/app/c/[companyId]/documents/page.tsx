@@ -3,9 +3,10 @@ import { Suspense, useMemo, useRef, useState } from "react";
 import { api, download, qs } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { useT, rich } from "@/lib/i18n";
 
 type DocumentCategory = "Finance" | "Procurement" | "Manufacturing" | "Engineering" | "Quality" | "Hr" | "Ehs" | "Legal" | "Partner";
 type DocumentAccessScope = "Company" | "RoleRestricted" | "Confidential";
@@ -184,6 +185,7 @@ type MainTab = "library" | "pending" | "expiring" | "archived";
 type DetailTab = "versions" | "audit";
 
 function DocumentsView() {
+  const tl = useT();
   const c = useCompany();
   const { me } = useAuth();
   const currentUserId = me?.user.id ?? null;
@@ -266,7 +268,7 @@ function DocumentsView() {
         setNewVerFile({ fileName: file.name, contentType: file.type || "application/octet-stream", contentBase64: b64, size: file.size });
       }
     } catch {
-      act.setError("Could not read the selected file.");
+      act.setError(tl("Could not read the selected file."));
     }
   };
 
@@ -274,11 +276,11 @@ function DocumentsView() {
     act.run(async () => {
       if (!uploadDraft) return;
       if (!uploadDraft.title.trim()) {
-        act.setError("Document title is required.");
+        act.setError(tl("Document title is required."));
         return;
       }
       if (!uploadDraft.contentBase64 || !uploadDraft.fileName) {
-        act.setError("Select a file to upload.");
+        act.setError(tl("Select a file to upload."));
         return;
       }
       const created = await api<ControlledDocumentDetail>(`${c.base}/documents`, {
@@ -304,12 +306,12 @@ function DocumentsView() {
       setSelectedId(created.id);
       setDetailTab("versions");
       await refreshEverything();
-    }, "Controlled document uploaded.");
+    }, tl("Controlled document uploaded."));
 
   const uploadNewVersion = () =>
     act.run(async () => {
       if (!detail || !newVerFile) {
-        act.setError("Select a file for the new version.");
+        act.setError(tl("Select a file for the new version."));
         return;
       }
       await api<ControlledDocumentDetail>(`${c.base}/documents/${detail.id}/versions`, {
@@ -327,7 +329,7 @@ function DocumentsView() {
       setNewVerNotes("");
       setNewVerExpiry("");
       await refreshEverything();
-    }, "New version uploaded.");
+    }, tl("New version uploaded."));
 
   const runDocPost = (path: string, body: unknown, msg: string) =>
     act.run(async () => {
@@ -367,7 +369,7 @@ function DocumentsView() {
         actions={
           canManage && (
             <Button variant="primary" onClick={() => { act.setError(null); setUploadDraft(emptyDraft(category || "Engineering")); }}>
-              + Upload document
+              {tl("+ Upload document")}
             </Button>
           )
         }
@@ -378,24 +380,24 @@ function DocumentsView() {
 
       <div className="grid grid-4">
         <div className="card stat">
-          <div className="stat-label">Accessible documents</div>
+          <div className="stat-label">{tl("Accessible documents")}</div>
           <div className="stat-value">{stats.total}</div>
-          <div className="stat-sub">Filtered by your access scope</div>
+          <div className="stat-sub">{tl("Filtered by your access scope")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Published &amp; active</div>
+          <div className="stat-label">{tl("Published & active")}</div>
           <div className="stat-value pos">{stats.published}</div>
-          <div className="stat-sub">Approved controlled copies</div>
+          <div className="stat-sub">{tl("Approved controlled copies")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Pending review</div>
+          <div className="stat-label">{tl("Pending review")}</div>
           <div className="stat-value">{stats.inReview}</div>
-          <div className="stat-sub">Awaiting approver sign-off</div>
+          <div className="stat-sub">{tl("Awaiting approver sign-off")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Expiring / expired</div>
+          <div className="stat-label">{tl("Expiring / expired")}</div>
           <div className={`stat-value ${stats.expiring > 0 ? "neg" : ""}`}>{stats.expiring}</div>
-          <div className="stat-sub">Within 30 days or past due</div>
+          <div className="stat-sub">{tl("Within 30 days or past due")}</div>
         </div>
       </div>
 
@@ -404,8 +406,8 @@ function DocumentsView() {
         onChange={setTab}
         tabs={[
           { id: "library", label: "Document Library" },
-          { id: "pending", label: `Pending Review (${stats.inReview})` },
-          { id: "expiring", label: `Expiring Soon (${stats.expiring})` },
+          { id: "pending", label: tl("Pending Review ({inReview})", { inReview: stats.inReview }) },
+          { id: "expiring", label: tl("Expiring Soon ({expiring})", { expiring: stats.expiring }) },
           { id: "archived", label: "Archived" },
         ]}
       />
@@ -413,35 +415,35 @@ function DocumentsView() {
       <div className="filters">
         <Field label="Category">
           <select value={category} onChange={(e) => setCategory(e.target.value as DocumentCategory | "")}>
-            <option value="">All categories</option>
+            <option value="">{tl("All categories")}</option>
             {CATEGORIES.map((cat) => (
-              <option key={cat.id} value={cat.id}>{cat.label}</option>
+              <option key={cat.id} value={cat.id}>{tl(cat.label)}</option>
             ))}
           </select>
         </Field>
         {tab === "library" && (
           <Field label="Status">
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as ControlledDocumentStatus | "")}>
-              <option value="">All statuses</option>
-              <option value="Draft">Draft</option>
-              <option value="InReview">In review</option>
-              <option value="Published">Published</option>
-              <option value="Archived">Archived</option>
+              <option value="">{tl("All statuses")}</option>
+              <option value="Draft">{tl("Draft")}</option>
+              <option value="InReview">{tl("In review")}</option>
+              <option value="Published">{tl("Published")}</option>
+              <option value="Archived">{tl("Archived")}</option>
             </select>
           </Field>
         )}
         {tab === "expiring" && (
           <Field label="Window">
             <select value={expiringDays} onChange={(e) => setExpiringDays(Number(e.target.value))}>
-              <option value={15}>Next 15 days</option>
-              <option value={30}>Next 30 days</option>
-              <option value={60}>Next 60 days</option>
-              <option value={90}>Next 90 days</option>
+              <option value={15}>{tl("Next 15 days")}</option>
+              <option value={30}>{tl("Next 30 days")}</option>
+              <option value={60}>{tl("Next 60 days")}</option>
+              <option value={90}>{tl("Next 90 days")}</option>
             </select>
           </Field>
         )}
         <Field label="Search" wide={false}>
-          <input placeholder="Doc #, title, or tags…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder={tl("Doc #, title, or tags…")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
       </div>
 
@@ -449,7 +451,7 @@ function DocumentsView() {
         <Loading />
       ) : filteredDocs.length === 0 ? (
         <Empty title="No matching documents found.">
-          {canManage ? "Upload a controlled document to start tracking versions and approvals." : "Adjust your filters or check with a document owner."}
+          {canManage ? tl("Upload a controlled document to start tracking versions and approvals.") : tl("Adjust your filters or check with a document owner.")}
         </Empty>
       ) : (
         <div className="card">
@@ -457,15 +459,15 @@ function DocumentsView() {
             <table>
               <thead>
                 <tr>
-                  <th>Doc #</th>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Ver</th>
-                  <th>Status</th>
-                  <th>Access</th>
-                  <th>Expiry</th>
-                  <th>Lock</th>
-                  <th>Actions</th>
+                  <th>{tl("Doc #")}</th>
+                  <th>{tl("Title")}</th>
+                  <th>{tl("Category")}</th>
+                  <th>{tl("Ver")}</th>
+                  <th>{tl("Status")}</th>
+                  <th>{tl("Access")}</th>
+                  <th>{tl("Expiry")}</th>
+                  <th>{tl("Lock")}</th>
+                  <th>{tl("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -495,17 +497,17 @@ function DocumentsView() {
                     </td>
                     <td>
                       {d.checkedOutBy ? (
-                        <Badge tone="warn">Locked: {d.checkedOutByName ?? "User"}</Badge>
+                        <Badge tone="warn">{tl("Locked:")}{" "}{d.checkedOutByName ?? tl("User")}</Badge>
                       ) : (
-                        <span className="small muted">Unlocked</span>
+                        <span className="small muted">{tl("Unlocked")}</span>
                       )}
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row gap-sm">
-                        <Button variant="ghost" onClick={() => { act.setError(null); setSelectedId(d.id); setDetailTab("versions"); }}>Inspect</Button>
+                        <Button variant="ghost" onClick={() => { act.setError(null); setSelectedId(d.id); setDetailTab("versions"); }}>{tl("Inspect")}</Button>
                         {d.currentFileName && (
                           <Button variant="secondary" onClick={() => void handleDownload(d.id, d.currentVersionNo, d.currentFileName ?? `${d.docNumber}.bin`)}>
-                            Download
+                            {tl("Download")}
                           </Button>
                         )}
                       </div>
@@ -526,8 +528,8 @@ function DocumentsView() {
         onClose={() => setUploadDraft(null)}
         footer={
           <>
-            <Button onClick={() => setUploadDraft(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void createDocument()}>Upload v1</Button>
+            <Button onClick={() => setUploadDraft(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void createDocument()}>{tl("Upload v1")}</Button>
           </>
         }
       >
@@ -560,13 +562,13 @@ function DocumentsView() {
               {uploadDraft.fileName ? (
                 <div className="stack">
                   <div><strong>{uploadDraft.fileName}</strong> <span className="muted">({formatBytes(uploadDraft.fileSize)})</span></div>
-                  <div><Button onClick={() => fileInputRef.current?.click()}>Choose different file</Button></div>
+                  <div><Button onClick={() => fileInputRef.current?.click()}>{tl("Choose different file")}</Button></div>
                 </div>
               ) : (
                 <div className="stack">
-                  <div className="muted">Drag and drop a file here, or click below to select one (max 10 MB).</div>
-                  <div className="small muted">Allowed: PDF, PNG, JPG, WebP, Office (DOC/DOCX/XLS/XLSX), CSV, TXT, CAD (DXF/DWG/STEP/STP/IGES), ZIP</div>
-                  <div><Button onClick={() => fileInputRef.current?.click()}>Choose file</Button></div>
+                  <div className="muted">{tl("Drag and drop a file here, or click below to select one (max 10 MB).")}</div>
+                  <div className="small muted">{tl("Allowed: PDF, PNG, JPG, WebP, Office (DOC/DOCX/XLS/XLSX), CSV, TXT, CAD (DXF/DWG/STEP/STP/IGES), ZIP")}</div>
+                  <div><Button onClick={() => fileInputRef.current?.click()}>{tl("Choose file")}</Button></div>
                 </div>
               )}
             </div>
@@ -576,18 +578,18 @@ function DocumentsView() {
                 <input value={uploadDraft.title} maxLength={200} onChange={(e) => setUploadDraft({ ...uploadDraft, title: e.target.value })} />
               </Field>
               <Field label="Document Number" hint="Leave blank to auto-number (DOC-xxxx / DRW-xxxx)">
-                <input value={uploadDraft.docNumber} maxLength={50} placeholder="Auto-generated" onChange={(e) => setUploadDraft({ ...uploadDraft, docNumber: e.target.value })} />
+                <input value={uploadDraft.docNumber} maxLength={50} placeholder={tl("Auto-generated")} onChange={(e) => setUploadDraft({ ...uploadDraft, docNumber: e.target.value })} />
               </Field>
               <Field label="Category" required>
                 <select value={uploadDraft.category} onChange={(e) => setUploadDraft({ ...uploadDraft, category: e.target.value as DocumentCategory })}>
-                  {CATEGORIES.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
+                  {CATEGORIES.map((cat) => <option key={cat.id} value={cat.id}>{tl(cat.label)}</option>)}
                 </select>
               </Field>
               <Field label="Access Scope" required>
                 <select value={uploadDraft.accessScope} onChange={(e) => setUploadDraft({ ...uploadDraft, accessScope: e.target.value as DocumentAccessScope })}>
-                  <option value="Company">Company (all documents.view holders)</option>
-                  <option value="RoleRestricted">Role restricted (specific permissions)</option>
-                  <option value="Confidential">Confidential (creator &amp; approvers only)</option>
+                  <option value="Company">{tl("Company (all documents.view holders)")}</option>
+                  <option value="RoleRestricted">{tl("Role restricted (specific permissions)")}</option>
+                  <option value="Confidential">{tl("Confidential (creator & approvers only)")}</option>
                 </select>
               </Field>
               {uploadDraft.accessScope === "RoleRestricted" && (
@@ -602,7 +604,7 @@ function DocumentsView() {
                 <input value={uploadDraft.tags} maxLength={400} placeholder="iso9001, sop, safety" onChange={(e) => setUploadDraft({ ...uploadDraft, tags: e.target.value })} />
               </Field>
               <Field label="Linked Entity Type" hint="Optional (item, bom, project, employee, customer, supplier)">
-                <input value={uploadDraft.linkedEntityType} maxLength={60} placeholder="e.g. item" onChange={(e) => setUploadDraft({ ...uploadDraft, linkedEntityType: e.target.value })} />
+                <input value={uploadDraft.linkedEntityType} maxLength={60} placeholder={tl("e.g. item")} onChange={(e) => setUploadDraft({ ...uploadDraft, linkedEntityType: e.target.value })} />
               </Field>
               <Field label="Linked Entity ID" hint="Optional UUID of linked record">
                 <input value={uploadDraft.linkedEntityId} placeholder="UUID" onChange={(e) => setUploadDraft({ ...uploadDraft, linkedEntityId: e.target.value })} />
@@ -612,7 +614,7 @@ function DocumentsView() {
               <textarea rows={2} maxLength={2000} value={uploadDraft.description} onChange={(e) => setUploadDraft({ ...uploadDraft, description: e.target.value })} />
             </Field>
             <Field label="Initial Revision Notes">
-              <input value={uploadDraft.revisionNotes} maxLength={1000} placeholder="e.g. Initial draft for review" onChange={(e) => setUploadDraft({ ...uploadDraft, revisionNotes: e.target.value })} />
+              <input value={uploadDraft.revisionNotes} maxLength={1000} placeholder={tl("e.g. Initial draft for review")} onChange={(e) => setUploadDraft({ ...uploadDraft, revisionNotes: e.target.value })} />
             </Field>
           </div>
         )}
@@ -621,10 +623,10 @@ function DocumentsView() {
       {/* Document Detail Drawer / Modal */}
       <Modal
         size="lg"
-        title={detail ? `${detail.docNumber} · ${detail.title}` : "Document details"}
+        title={detail ? `${detail.docNumber} · ${detail.title}` : tl("Document details")}
         open={selectedId !== null}
         onClose={() => { setSelectedId(null); setNewVerOpen(false); setRejectOpen(false); }}
-        footer={<Button onClick={() => setSelectedId(null)}>Close</Button>}
+        footer={<Button onClick={() => setSelectedId(null)}>{tl("Close")}</Button>}
       >
         {detailLoading && !detail ? (
           <Loading />
@@ -635,12 +637,12 @@ function DocumentsView() {
             <Alert>{act.error}</Alert>
             {detail.rejectionNotes && (
               <Alert kind="warning">
-                <strong>Returned from review:</strong> {detail.rejectionNotes}
+                <strong>{tl("Returned from review:")}</strong> {detail.rejectionNotes}
               </Alert>
             )}
             {detail.checkedOutBy && (
               <Alert kind="info">
-                Checked out by <strong>{detail.checkedOutByName ?? "another user"}</strong> on {dateTime(detail.checkedOutAt)}.
+                {rich(tl("Checked out by {checkedOutByName} on {checkedOutAt}.", { checkedOutAt: dateTime(detail.checkedOutAt) }), { checkedOutByName: <strong>{detail.checkedOutByName ?? tl("another user")}</strong> })}
               </Alert>
             )}
 
@@ -648,10 +650,10 @@ function DocumentsView() {
               <Badge tone={STATUS_META[detail.status].tone}>{STATUS_META[detail.status].label}</Badge>
               <Badge tone="neutral">{detail.category}</Badge>
               <Badge tone={SCOPE_META[detail.accessScope].tone}>{SCOPE_META[detail.accessScope].label}</Badge>
-              <Badge tone="info">Current: v{detail.currentVersionNo}</Badge>
+              <Badge tone="info">{tl("Current: v{currentVersionNo}", { currentVersionNo: detail.currentVersionNo })}</Badge>
               {detail.expiryDate && (
                 <Badge tone={EXPIRY_META[detail.expiryAlert].tone}>
-                  Expires {date(detail.expiryDate)} ({EXPIRY_META[detail.expiryAlert].label})
+                  {tl("Expires {expiryDate} ({label})", { expiryDate: date(detail.expiryDate), label: tl(EXPIRY_META[detail.expiryAlert].label) })}
                 </Badge>
               )}
             </div>
@@ -659,38 +661,38 @@ function DocumentsView() {
             {detail.description && <p className="muted" style={{ margin: 0 }}>{detail.description}</p>}
 
             <dl className="meta-list small">
-              <dt>Owner / Creator</dt><dd>{detail.createdByName ?? "—"} · {dateTime(detail.createdAt)}</dd>
-              {detail.approvedBy && (<><dt>Last Approved</dt><dd>{detail.approvedByName ?? "—"} · {dateTime(detail.approvedAt)}</dd></>)}
-              {detail.tags && (<><dt>Tags</dt><dd>{detail.tags}</dd></>)}
-              {detail.requiredPermission && (<><dt>Required Permissions</dt><dd className="mono">{detail.requiredPermission}</dd></>)}
-              {detail.linkedEntityType && (<><dt>Linked Record</dt><dd className="mono">{detail.linkedEntityType}{detail.linkedEntityId ? ` · ${detail.linkedEntityId}` : ""}</dd></>)}
+              <dt>{tl("Owner / Creator")}</dt><dd>{detail.createdByName ?? "—"} · {dateTime(detail.createdAt)}</dd>
+              {detail.approvedBy && (<><dt>{tl("Last Approved")}</dt><dd>{detail.approvedByName ?? "—"} · {dateTime(detail.approvedAt)}</dd></>)}
+              {detail.tags && (<><dt>{tl("Tags")}</dt><dd>{detail.tags}</dd></>)}
+              {detail.requiredPermission && (<><dt>{tl("Required Permissions")}</dt><dd className="mono">{detail.requiredPermission}</dd></>)}
+              {detail.linkedEntityType && (<><dt>{tl("Linked Record")}</dt><dd className="mono">{tl(words(detail.linkedEntityType))}{detail.linkedEntityId ? ` · ${detail.linkedEntityId}` : ""}</dd></>)}
             </dl>
 
             {/* Lifecycle Action Bar */}
             <div className="row wrap gap-sm">
               {currentVersion && (
                 <Button variant="primary" busy={act.busy} onClick={() => void handleDownload(detail.id, currentVersion.versionNo, currentVersion.fileName)}>
-                  Download v{currentVersion.versionNo}
+                  {tl("Download v{versionNo}", { versionNo: currentVersion.versionNo })}
                 </Button>
               )}
               {canManage && detail.status !== "Archived" && !detail.checkedOutBy && (
-                <Button busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/checkout`, {}, "Document checked out.")}>
-                  Check out
+                <Button busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/checkout`, {}, tl("Document checked out."))}>
+                  {tl("Check out")}
                 </Button>
               )}
               {canManage && detail.checkedOutBy && (isCheckedOutByMe || canApprove) && (
-                <Button busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/cancel-checkout`, {}, "Checkout cancelled.")}>
-                  Cancel checkout
+                <Button busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/cancel-checkout`, {}, tl("Checkout cancelled."))}>
+                  {tl("Cancel checkout")}
                 </Button>
               )}
               {canManage && detail.status !== "Archived" && !isCheckedOutByOther && (
                 <Button onClick={() => { setNewVerOpen((v) => !v); setRejectOpen(false); }}>
-                  {newVerOpen ? "Hide version upload" : "Upload new version"}
+                  {newVerOpen ? tl("Hide version upload") : tl("Upload new version")}
                 </Button>
               )}
               {canManage && detail.status === "Draft" && !isCheckedOutByOther && (
-                <Button variant="primary" busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/submit`, {}, "Submitted for approval.")}>
-                  Submit for review
+                <Button variant="primary" busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/submit`, {}, tl("Submitted for approval."))}>
+                  {tl("Submit for review")}
                 </Button>
               )}
               {canApprove && detail.status === "InReview" && (
@@ -699,48 +701,48 @@ function DocumentsView() {
                     variant="primary"
                     busy={act.busy}
                     disabled={isSelfUploader && c.company.requireJournalApproval}
-                    title={isSelfUploader && c.company.requireJournalApproval ? "Maker-checker: uploader cannot approve own version" : undefined}
-                    onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/approve`, { notes: approveNotes.trim() || null }, "Document approved and published.")}
+                    title={isSelfUploader && c.company.requireJournalApproval ? tl("Maker-checker: uploader cannot approve own version") : undefined}
+                    onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/approve`, { notes: approveNotes.trim() || null }, tl("Document approved and published."))}
                   >
-                    Approve &amp; publish
+                    {tl("Approve & publish")}
                   </Button>
                   <Button variant="danger" onClick={() => { setRejectOpen((v) => !v); setNewVerOpen(false); }}>
-                    Reject
+                    {tl("Reject")}
                   </Button>
                 </>
               )}
               {canApprove && detail.status !== "Archived" && (
-                <Button variant="danger" busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/archive`, { notes: "Archived via DMS" }, "Document archived.")}>
-                  Archive
+                <Button variant="danger" busy={act.busy} onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/archive`, { notes: "Archived via DMS" }, tl("Document archived."))}>
+                  {tl("Archive")}
                 </Button>
               )}
             </div>
 
             {canApprove && detail.status === "InReview" && (
               <Field label="Approval notes (optional)">
-                <input value={approveNotes} maxLength={1000} placeholder="Verification or sign-off notes" onChange={(e) => setApproveNotes(e.target.value)} />
+                <input value={approveNotes} maxLength={1000} placeholder={tl("Verification or sign-off notes")} onChange={(e) => setApproveNotes(e.target.value)} />
               </Field>
             )}
 
             {rejectOpen && canApprove && detail.status === "InReview" && (
               <div className="card card-body stack">
                 <Field label="Rejection notes" required>
-                  <textarea rows={2} value={rejectNotes} maxLength={1000} placeholder="Explain what must be corrected…" onChange={(e) => setRejectNotes(e.target.value)} />
+                  <textarea rows={2} value={rejectNotes} maxLength={1000} placeholder={tl("Explain what must be corrected…")} onChange={(e) => setRejectNotes(e.target.value)} />
                 </Field>
                 <div className="row gap-sm">
                   <Button variant="danger" busy={act.busy} onClick={() => {
-                    void runDocPost(`${c.base}/documents/${detail.id}/reject`, { notes: rejectNotes }, "Document returned to Draft.");
+                    void runDocPost(`${c.base}/documents/${detail.id}/reject`, { notes: rejectNotes }, tl("Document returned to Draft."));
                     setRejectOpen(false);
                     setRejectNotes("");
-                  }}>Confirm rejection</Button>
-                  <Button onClick={() => setRejectOpen(false)}>Cancel</Button>
+                  }}>{tl("Confirm rejection")}</Button>
+                  <Button onClick={() => setRejectOpen(false)}>{tl("Cancel")}</Button>
                 </div>
               </div>
             )}
 
             {newVerOpen && canManage && (
               <div className="card card-body stack">
-                <h3>Upload v{detail.currentVersionNo + 1}</h3>
+                <h3>{tl("Upload v{currentVersionNo}", { currentVersionNo: detail.currentVersionNo + 1 })}</h3>
                 <div className="form-grid">
                   <Field label="New version file" required>
                     <input type="file" accept={ACCEPTED_EXTENSIONS} onChange={(e) => void handleSelectFile(e.target.files?.[0], "version")} />
@@ -750,11 +752,11 @@ function DocumentsView() {
                   </Field>
                 </div>
                 <Field label="Revision notes">
-                  <input value={newVerNotes} maxLength={1000} placeholder="Describe what changed in this revision" onChange={(e) => setNewVerNotes(e.target.value)} />
+                  <input value={newVerNotes} maxLength={1000} placeholder={tl("Describe what changed in this revision")} onChange={(e) => setNewVerNotes(e.target.value)} />
                 </Field>
                 <div className="row gap-sm">
-                  <Button variant="primary" busy={act.busy} onClick={() => void uploadNewVersion()}>Check in v{detail.currentVersionNo + 1}</Button>
-                  <Button onClick={() => setNewVerOpen(false)}>Cancel</Button>
+                  <Button variant="primary" busy={act.busy} onClick={() => void uploadNewVersion()}>{tl("Check in v{currentVersionNo}", { currentVersionNo: detail.currentVersionNo + 1 })}</Button>
+                  <Button onClick={() => setNewVerOpen(false)}>{tl("Cancel")}</Button>
                 </div>
               </div>
             )}
@@ -763,8 +765,8 @@ function DocumentsView() {
               value={detailTab}
               onChange={setDetailTab}
               tabs={[
-                { id: "versions", label: `Version History (${detail.versions.length})` },
-                { id: "audit", label: `Immutable Audit Log (${detail.auditEvents.length})` },
+                { id: "versions", label: tl("Version History ({length})", { length: detail.versions.length }) },
+                { id: "audit", label: tl("Immutable Audit Log ({length})", { length: detail.auditEvents.length }) },
               ]}
             />
 
@@ -773,14 +775,14 @@ function DocumentsView() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Ver</th>
-                      <th>File</th>
-                      <th>Size</th>
+                      <th>{tl("Ver")}</th>
+                      <th>{tl("File")}</th>
+                      <th>{tl("Size")}</th>
                       <th>SHA-256</th>
-                      <th>Status</th>
-                      <th>Uploaded</th>
-                      <th>Notes</th>
-                      <th>Actions</th>
+                      <th>{tl("Status")}</th>
+                      <th>{tl("Uploaded")}</th>
+                      <th>{tl("Notes")}</th>
+                      <th>{tl("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -795,14 +797,14 @@ function DocumentsView() {
                         <td className="small">{v.revisionNotes ?? <span className="muted">—</span>}</td>
                         <td>
                           <div className="row gap-sm">
-                            <Button variant="ghost" onClick={() => void handleDownload(detail.id, v.versionNo, v.fileName)}>Download</Button>
+                            <Button variant="ghost" onClick={() => void handleDownload(detail.id, v.versionNo, v.fileName)}>{tl("Download")}</Button>
                             {canApprove && detail.status !== "Archived" && v.versionNo !== detail.currentVersionNo && (
                               <Button
                                 variant="secondary"
                                 busy={act.busy}
-                                onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/versions/${v.versionNo}/restore`, { notes: `Restored v${v.versionNo}` }, `Restored v${v.versionNo} as new published version.`)}
+                                onClick={() => void runDocPost(`${c.base}/documents/${detail.id}/versions/${v.versionNo}/restore`, { notes: tl("Restored v{versionNo}", { versionNo: v.versionNo }) }, tl("Restored v{versionNo} as new published version.", { versionNo: v.versionNo }))}
                               >
-                                Restore
+                                {tl("Restore")}
                               </Button>
                             )}
                           </div>
@@ -817,18 +819,18 @@ function DocumentsView() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Timestamp</th>
-                      <th>Action</th>
-                      <th>Ver</th>
-                      <th>Actor</th>
-                      <th>Detail</th>
+                      <th>{tl("Timestamp")}</th>
+                      <th>{tl("Action")}</th>
+                      <th>{tl("Ver")}</th>
+                      <th>{tl("Actor")}</th>
+                      <th>{tl("Detail")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detail.auditEvents.map((ev) => (
                       <tr key={ev.id}>
                         <td className="small">{dateTime(ev.occurredAt)}</td>
-                        <td><Badge tone="neutral">{ev.action}</Badge></td>
+                        <td><Badge tone="neutral">{tl(words(ev.action))}</Badge></td>
                         <td className="mono small">{ev.versionNo !== null ? `v${ev.versionNo}` : "—"}</td>
                         <td className="small">{ev.actorUserName ?? ev.actorUserId}</td>
                         <td className="small">{ev.detail ?? "—"}</td>

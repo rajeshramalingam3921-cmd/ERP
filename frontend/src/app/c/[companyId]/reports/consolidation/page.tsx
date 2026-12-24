@@ -43,7 +43,7 @@ export default function ConsolidationPage() {
 
   return (
     <>
-      <PageHeader title="Multi-Company Consolidation" subtitle="SAP Group Reporting · Consolidated Financial Statements with Inter-Company Eliminations" />
+      <PageHeader title="Multi-Company Consolidation" subtitle="Consolidated financial statements with inter-company eliminations" />
       <Alert kind="error">{act.error}</Alert>
 
       <div className="card" style={{ marginBottom: 16 }}>

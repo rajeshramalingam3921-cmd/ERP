@@ -4,11 +4,12 @@ import Link from "@/components/Link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, money, todayIso } from "@/lib/format";
+import { date, money, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { ProjectView } from "@/lib/phase12Types";
 import type { Paged } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { useT, rich } from "@/lib/i18n";
 
 type ProjectTaskStatus = "Todo" | "InProgress" | "Blocked" | "Completed" | "Cancelled";
 type ProjectPriority = "Low" | "Medium" | "High" | "Critical";
@@ -218,6 +219,7 @@ const blankRisk = (): RiskForm => ({
 });
 
 export default function ProjectDetailPage() {
+  const tl = useT();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const [tab, setTab] = useState<TabId>("overview");
@@ -276,7 +278,7 @@ export default function ProjectDetailPage() {
   const saveTask = async () => {
     if (!taskForm) return;
     if (!taskForm.title.trim()) {
-      act.setError("Task title is required.");
+      act.setError(tl("Task title is required."));
       return;
     }
     const body = {
@@ -297,7 +299,7 @@ export default function ProjectDetailPage() {
     const path = taskForm.id ? `${c.base}/projects/${id}/tasks/${taskForm.id}` : `${c.base}/projects/${id}/tasks`;
     const res = await act.run(
       () => api<ProjectTaskView>(path, { method: taskForm.id ? "PUT" : "POST", body }),
-      taskForm.id ? "Task updated." : "Task created."
+      taskForm.id ? tl("Task updated.") : tl("Task created.")
     );
     if (res) {
       setTaskForm(null);
@@ -325,7 +327,7 @@ export default function ProjectDetailPage() {
           description: t.description,
         },
       }),
-      `Completed task ${t.code}.`
+      tl("Completed task {code}.", { code: t.code })
     );
     if (res) await reload();
   };
@@ -334,13 +336,13 @@ export default function ProjectDetailPage() {
     await act.run(async () => {
       await api(`${c.base}/projects/${id}/tasks/${t.id}`, { method: "DELETE" });
       await reload();
-    }, `Deleted task ${t.code}.`);
+    }, tl("Deleted task {code}.", { code: t.code }));
   };
 
   const saveRisk = async () => {
     if (!riskForm) return;
     if (!riskForm.title.trim()) {
-      act.setError("Risk/Issue title is required.");
+      act.setError(tl("Risk/Issue title is required."));
       return;
     }
     const body = {
@@ -357,7 +359,7 @@ export default function ProjectDetailPage() {
     const path = riskForm.id ? `${c.base}/projects/${id}/risks/${riskForm.id}` : `${c.base}/projects/${id}/risks`;
     const res = await act.run(
       () => api<ProjectRiskView>(path, { method: riskForm.id ? "PUT" : "POST", body }),
-      riskForm.id ? "Register item updated." : "Register item logged."
+      riskForm.id ? tl("Register item updated.") : tl("Register item logged.")
     );
     if (res) {
       setRiskForm(null);
@@ -369,7 +371,7 @@ export default function ProjectDetailPage() {
     await act.run(async () => {
       await api(`${c.base}/projects/${id}/risks/${r.id}`, { method: "DELETE" });
       await reload();
-    }, "Removed risk/issue item.");
+    }, tl("Removed risk/issue item."));
   };
 
   const addMilestone = async () => {
@@ -379,7 +381,7 @@ export default function ProjectDetailPage() {
         method: "POST",
         body: { title: msTitle.trim(), dueDate: msDue, billingAmount: Number(msAmount) || 0, isCompleted: false },
       }),
-      "Milestone added."
+      tl("Milestone added.")
     );
     if (res) {
       setMsOpen(false);
@@ -400,7 +402,7 @@ export default function ProjectDetailPage() {
   };
 
   if (loading && !data) return <Loading label="Loading project workspace…" />;
-  if (error || !data) return <Alert>{error ?? "Project not found."}</Alert>;
+  if (error || !data) return <Alert>{error ?? tl("Project not found.")}</Alert>;
 
   const { project, financials, taskStats, riskStats, wbsElements, tasks, risks, resources } = data;
   const visibleTasks = taskStatusFilter ? tasks.filter((t) => t.status === taskStatusFilter) : tasks;
@@ -416,7 +418,7 @@ export default function ProjectDetailPage() {
             <StatusBadge status={project.status} />
             {project.customerName && (
               <>
-                · Customer:{" "}
+                ·{" "}{tl("Customer:")}{" "}
                 {project.customerId ? (
                   <Link href={`${c.path}/customers/${project.customerId}`}>{project.customerName}</Link>
                 ) : (
@@ -424,19 +426,19 @@ export default function ProjectDetailPage() {
                 )}
               </>
             )}
-            {project.costCentreCode && <>· Cost Centre: <span className="mono">{project.costCentreCode}</span></>}
-            · Start {date(project.startDate)}
-            {project.targetEndDate && <> – Target {date(project.targetEndDate)}</>}
+            {project.costCentreCode && <>{" "}· {rich(tl("Cost Centre: {costCentreCode}"), { costCentreCode: <span className="mono">{project.costCentreCode}</span> })}</>}
+            {" "}· {tl("Start {startDate}", { startDate: date(project.startDate) })}
+            {project.targetEndDate && <>{" "}– {tl("Target {targetEndDate}", { targetEndDate: date(project.targetEndDate) })}</>}
           </span>
         }
         actions={
           <>
-            <Link className="btn btn-ghost" href={`${c.path}/projects`}>All Projects</Link>
-            <Link className="btn btn-ghost" href={`${c.path}/projects/${id}/wbs`}>WBS Budget</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/projects`}>{tl("All Projects")}</Link>
+            <Link className="btn btn-ghost" href={`${c.path}/projects/${id}/wbs`}>{tl("WBS Budget")}</Link>
             {canWriteTasks && (
               <>
-                <Button variant="secondary" onClick={() => setRiskForm(blankRisk())}>+ Risk / Issue</Button>
-                <Button variant="primary" onClick={() => setTaskForm(blankTask())}>+ Task</Button>
+                <Button variant="secondary" onClick={() => setRiskForm(blankRisk())}>{tl("+ Risk / Issue")}</Button>
+                <Button variant="primary" onClick={() => setTaskForm(blankTask())}>{tl("+ Task")}</Button>
               </>
             )}
           </>
@@ -448,33 +450,32 @@ export default function ProjectDetailPage() {
 
       <div className="grid grid-4">
         <div className="stat card">
-          <div className="stat-label">Task Progress</div>
+          <div className="stat-label">{tl("Task Progress")}</div>
           <div className="stat-value">{taskStats.overallProgressPercent}%</div>
           <div className="stat-sub">
-            {taskStats.completed}/{taskStats.total} completed · {taskStats.blocked} blocked
+            {tl("{completed}/{total} completed", { completed: taskStats.completed, total: taskStats.total })}{" "}· {tl("{blocked} blocked", { blocked: taskStats.blocked })}
           </div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Actual Cost vs Budget</div>
+          <div className="stat-label">{tl("Actual Cost vs Budget")}</div>
           <div className="stat-value">₹{money(financials.actualCost)}</div>
           <div className="stat-sub">
-            Budget ₹{money(financials.budgetCost)} · Var{" "}
-            <span className={financials.budgetVariance >= 0 ? "pos" : "neg"}>₹{money(financials.budgetVariance)}</span>
+            {tl("Budget ₹{budgetCost}", { budgetCost: money(financials.budgetCost) })}{" "}· {rich(tl("Var {budgetVariance}"), { budgetVariance: <span className={financials.budgetVariance >= 0 ? "pos" : "neg"}>₹{money(financials.budgetVariance)}</span> })}
           </div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Revenue &amp; Gross Margin</div>
+          <div className="stat-label">{tl("Revenue & Gross Margin")}</div>
           <div className="stat-value">₹{money(financials.actualRevenue)}</div>
           <div className="stat-sub">
-            Margin: <strong className={financials.grossMargin >= 0 ? "pos" : "neg"}>₹{money(financials.grossMargin)}</strong>
+            {rich(tl("Margin: {grossMargin}"), { grossMargin: <strong className={financials.grossMargin >= 0 ? "pos" : "neg"}>₹{money(financials.grossMargin)}</strong> })}
             {financials.marginPercent !== null && ` (${financials.marginPercent.toFixed(1)}%)`}
           </div>
         </div>
         <div className="stat card">
-          <div className="stat-label">Risks &amp; Timesheet Hours</div>
-          <div className="stat-value">{activeRisksCount} Active</div>
+          <div className="stat-label">{tl("Risks & Timesheet Hours")}</div>
+          <div className="stat-value">{tl("{activeRisksCount} Active", { activeRisksCount })}</div>
           <div className="stat-sub">
-            {riskStats.escalatedCount} escalated · {financials.approvedTimesheetHours}h approved ({financials.pendingTimesheetHours}h pending)
+            {tl("{escalatedCount} escalated", { escalatedCount: riskStats.escalatedCount })}{" "}· {tl("{approvedTimesheetHours}h approved ({pendingTimesheetHours}h pending)", { approvedTimesheetHours: financials.approvedTimesheetHours, pendingTimesheetHours: financials.pendingTimesheetHours })}
           </div>
         </div>
       </div>
@@ -482,9 +483,9 @@ export default function ProjectDetailPage() {
       <Tabs<TabId>
         tabs={[
           { id: "overview", label: "Overview & Profitability" },
-          { id: "tasks", label: `WBS & Tasks (${tasks.length})` },
-          { id: "risks", label: `Risks & Issues (${risks.length})` },
-          { id: "milestones", label: `Milestones (${project.milestones.length})` },
+          { id: "tasks", label: tl("WBS & Tasks ({length})", { length: tasks.length }) },
+          { id: "risks", label: tl("Risks & Issues ({length})", { length: risks.length }) },
+          { id: "milestones", label: tl("Milestones ({length})", { length: project.milestones.length }) },
         ]}
         value={tab}
         onChange={setTab}
@@ -494,40 +495,40 @@ export default function ProjectDetailPage() {
         <div className="stack">
           <div className="grid grid-2">
             <div className="card">
-              <div className="card-head"><h2>Financial &amp; Budget Profitability</h2></div>
+              <div className="card-head"><h2>{tl("Financial & Budget Profitability")}</h2></div>
               <div className="card-body">
                 <table>
                   <tbody>
-                    <tr><td className="muted">Contract Value</td><td className="num">₹{money(financials.contractValue)}</td></tr>
-                    <tr><td className="muted">Budget Cost</td><td className="num">₹{money(financials.budgetCost)}</td></tr>
-                    <tr><td className="muted">Actual GL Revenue (Cost Centre)</td><td className="num">₹{money(financials.actualRevenue)}</td></tr>
-                    <tr><td className="muted">Actual GL Cost (Cost Centre)</td><td className="num">₹{money(financials.actualCost)}</td></tr>
+                    <tr><td className="muted">{tl("Contract Value")}</td><td className="num">₹{money(financials.contractValue)}</td></tr>
+                    <tr><td className="muted">{tl("Budget Cost")}</td><td className="num">₹{money(financials.budgetCost)}</td></tr>
+                    <tr><td className="muted">{tl("Actual GL Revenue (Cost Centre)")}</td><td className="num">₹{money(financials.actualRevenue)}</td></tr>
+                    <tr><td className="muted">{tl("Actual GL Cost (Cost Centre)")}</td><td className="num">₹{money(financials.actualCost)}</td></tr>
                     <tr>
-                      <td><strong>Gross Margin</strong></td>
+                      <td><strong>{tl("Gross Margin")}</strong></td>
                       <td className={`num ${financials.grossMargin >= 0 ? "pos" : "neg"}`}>
                         <strong>₹{money(financials.grossMargin)}</strong>
                         {financials.marginPercent !== null && ` (${financials.marginPercent.toFixed(1)}%)`}
                       </td>
                     </tr>
                     <tr>
-                      <td className="muted">Budget Variance</td>
+                      <td className="muted">{tl("Budget Variance")}</td>
                       <td className={`num ${financials.budgetVariance >= 0 ? "pos" : "neg"}`}>
                         ₹{money(financials.budgetVariance)}
-                        {financials.budgetUtilizationPercent !== null && ` (${financials.budgetUtilizationPercent.toFixed(1)}% used)`}
+                        {financials.budgetUtilizationPercent !== null && tl(" ({value}% used)", { value: financials.budgetUtilizationPercent.toFixed(1) })}
                       </td>
                     </tr>
-                    <tr><td className="muted">Timesheet Hours (Approved / Pending)</td><td className="num">{financials.approvedTimesheetHours}h / {financials.pendingTimesheetHours}h</td></tr>
+                    <tr><td className="muted">{tl("Timesheet Hours (Approved / Pending)")}</td><td className="num">{financials.approvedTimesheetHours}h / {financials.pendingTimesheetHours}h</td></tr>
                     {financials.timesheetLabourCost !== null && (
-                      <tr><td className="muted">Costed Timesheet Labour (Ref.)</td><td className="num">₹{money(financials.timesheetLabourCost)}</td></tr>
+                      <tr><td className="muted">{tl("Costed Timesheet Labour (Ref.)")}</td><td className="num">₹{money(financials.timesheetLabourCost)}</td></tr>
                     )}
-                    <tr><td className="muted">Milestones Billed / Total</td><td className="num">₹{money(financials.completedMilestoneBilling)} / ₹{money(financials.totalMilestoneBilling)}</td></tr>
+                    <tr><td className="muted">{tl("Milestones Billed / Total")}</td><td className="num">₹{money(financials.completedMilestoneBilling)} / ₹{money(financials.totalMilestoneBilling)}</td></tr>
                   </tbody>
                 </table>
               </div>
             </div>
 
             <div className="card">
-              <div className="card-head"><h2>Resource Allocation</h2></div>
+              <div className="card-head"><h2>{tl("Resource Allocation")}</h2></div>
               {resources.length === 0 ? (
                 <Empty title="No employees assigned to tasks or timesheets yet." />
               ) : (
@@ -535,11 +536,11 @@ export default function ProjectDetailPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Employee</th>
-                        <th className="num">Tasks</th>
-                        <th className="num">Planned h</th>
-                        <th className="num">Task Act. h</th>
-                        <th className="num">Timesheet h</th>
+                        <th>{tl("Employee")}</th>
+                        <th className="num">{tl("Tasks")}</th>
+                        <th className="num">{tl("Planned h")}</th>
+                        <th className="num">{tl("Task Act. h")}</th>
+                        <th className="num">{tl("Timesheet h")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -564,8 +565,8 @@ export default function ProjectDetailPage() {
 
           <div className="card">
             <div className="card-head">
-              <h2>WBS Elements Rollup</h2>
-              <Link className="btn btn-ghost" href={`${c.path}/projects/${id}/wbs`}>Manage WBS</Link>
+              <h2>{tl("WBS Elements Rollup")}</h2>
+              <Link className="btn btn-ghost" href={`${c.path}/projects/${id}/wbs`}>{tl("Manage WBS")}</Link>
             </div>
             {wbsElements.length === 0 ? (
               <Empty title="No WBS elements defined for this project." />
@@ -574,21 +575,21 @@ export default function ProjectDetailPage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Code</th>
-                      <th>WBS Element</th>
-                      <th className="num">Budget h</th>
-                      <th className="num">Task Planned h</th>
-                      <th className="num">Task Actual h</th>
-                      <th className="num">Timesheet h</th>
-                      <th className="num">Budget Cost (₹)</th>
-                      <th className="num">Tasks Done</th>
+                      <th>{tl("Code")}</th>
+                      <th>{tl("WBS Element")}</th>
+                      <th className="num">{tl("Budget h")}</th>
+                      <th className="num">{tl("Task Planned h")}</th>
+                      <th className="num">{tl("Task Actual h")}</th>
+                      <th className="num">{tl("Timesheet h")}</th>
+                      <th className="num">{tl("Budget Cost (₹)")}</th>
+                      <th className="num">{tl("Tasks Done")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {wbsElements.map((w) => (
                       <tr key={w.id}>
                         <td className="mono">{w.code}</td>
-                        <td>{w.name} {!w.isActive && <Badge>Inactive</Badge>}</td>
+                        <td>{w.name} {!w.isActive && <Badge>{tl("Inactive")}</Badge>}</td>
                         <td className="num">{w.budgetHours}</td>
                         <td className="num">{w.taskPlannedHours}</td>
                         <td className="num">{w.taskActualHours}</td>
@@ -609,11 +610,11 @@ export default function ProjectDetailPage() {
         <div className="stack">
           <div className="row wrap gap-sm">
             <Button variant={taskStatusFilter === "" ? "primary" : "secondary"} onClick={() => setTaskStatusFilter("")}>
-              All ({tasks.length})
+              {tl("All ({count})", { count: tasks.length })}
             </Button>
             {TASK_STATUSES.map((st) => (
               <Button key={st} variant={taskStatusFilter === st ? "primary" : "secondary"} onClick={() => setTaskStatusFilter(st)}>
-                {st} ({tasks.filter((t) => t.status === st).length})
+                {tl(words(st))} ({tasks.filter((t) => t.status === st).length})
               </Button>
             ))}
           </div>
@@ -626,14 +627,14 @@ export default function ProjectDetailPage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Code</th>
-                      <th>Task &amp; WBS</th>
-                      <th>Assignee</th>
-                      <th>Schedule</th>
-                      <th className="num">Hours (Act / Plan)</th>
-                      <th className="num">Progress</th>
-                      <th>Priority</th>
-                      <th>Status</th>
+                      <th>{tl("Code")}</th>
+                      <th>{tl("Task & WBS")}</th>
+                      <th>{tl("Assignee")}</th>
+                      <th>{tl("Schedule")}</th>
+                      <th className="num">{tl("Hours (Act / Plan)")}</th>
+                      <th className="num">{tl("Progress")}</th>
+                      <th>{tl("Priority")}</th>
+                      <th>{tl("Status")}</th>
                       <th />
                     </tr>
                   </thead>
@@ -642,16 +643,16 @@ export default function ProjectDetailPage() {
                       <tr key={t.id}>
                         <td className="mono">
                           {t.code}
-                          {t.dependsOnTaskCode && <div className="small muted">After {t.dependsOnTaskCode}</div>}
+                          {t.dependsOnTaskCode && <div className="small muted">{tl("After {dependsOnTaskCode}", { dependsOnTaskCode: t.dependsOnTaskCode })}</div>}
                         </td>
                         <td>
                           <strong>{t.title}</strong>
-                          {t.wbsCode && <div className="small muted">WBS {t.wbsCode} · {t.wbsName}</div>}
+                          {t.wbsCode && <div className="small muted">{tl("WBS {wbsCode}", { wbsCode: t.wbsCode })}{" "}· {t.wbsName}</div>}
                         </td>
-                        <td className="small">{t.assigneeEmployeeName ?? <span className="muted">Unassigned</span>}</td>
+                        <td className="small">{t.assigneeEmployeeName ?? <span className="muted">{tl("Unassigned")}</span>}</td>
                         <td className="small">
                           {t.startDate ? date(t.startDate) : "—"} → {t.dueDate ? date(t.dueDate) : "—"}
-                          {t.isOverdue && <> <Badge tone="bad">Overdue</Badge></>}
+                          {t.isOverdue && <> <Badge tone="bad">{tl("Overdue")}</Badge></>}
                         </td>
                         <td className="num">{t.actualHours} / {t.plannedHours}h</td>
                         <td className="num" style={{ minWidth: 96 }}>
@@ -661,15 +662,15 @@ export default function ProjectDetailPage() {
                           </div>
                         </td>
                         <td><Badge tone={PRIORITY_TONE[t.priority]}>{t.priority}</Badge></td>
-                        <td><Badge tone={TASK_TONE[t.status]}>{t.status}</Badge></td>
+                        <td><Badge tone={TASK_TONE[t.status]}>{tl(words(t.status))}</Badge></td>
                         <td className="num">
                           {canWriteTasks && (
                             <div className="row gap-sm" style={{ justifyContent: "flex-end" }}>
                               {t.status !== "Completed" && (
-                                <Button variant="ghost" busy={act.busy} onClick={() => void quickCompleteTask(t)}>✓ Done</Button>
+                                <Button variant="ghost" busy={act.busy} onClick={() => void quickCompleteTask(t)}>{tl("✓ Done")}</Button>
                               )}
-                              <Button variant="ghost" onClick={() => openEditTask(t)}>Edit</Button>
-                              <Button variant="ghost" busy={act.busy} onClick={() => void deleteTask(t)}>Delete</Button>
+                              <Button variant="ghost" onClick={() => openEditTask(t)}>{tl("Edit")}</Button>
+                              <Button variant="ghost" busy={act.busy} onClick={() => void deleteTask(t)}>{tl("Delete")}</Button>
                             </div>
                           )}
                         </td>
@@ -686,9 +687,9 @@ export default function ProjectDetailPage() {
       {tab === "risks" && (
         <div className="stack">
           <div className="row wrap gap-sm">
-            <Button variant={riskKindFilter === "" ? "primary" : "secondary"} onClick={() => setRiskKindFilter("")}>All ({risks.length})</Button>
-            <Button variant={riskKindFilter === "Risk" ? "primary" : "secondary"} onClick={() => setRiskKindFilter("Risk")}>Risks ({riskStats.risksCount})</Button>
-            <Button variant={riskKindFilter === "Issue" ? "primary" : "secondary"} onClick={() => setRiskKindFilter("Issue")}>Issues ({riskStats.issuesCount})</Button>
+            <Button variant={riskKindFilter === "" ? "primary" : "secondary"} onClick={() => setRiskKindFilter("")}>{tl("All ({count})", { count: risks.length })}</Button>
+            <Button variant={riskKindFilter === "Risk" ? "primary" : "secondary"} onClick={() => setRiskKindFilter("Risk")}>{tl("Risks ({risksCount})", { risksCount: riskStats.risksCount })}</Button>
+            <Button variant={riskKindFilter === "Issue" ? "primary" : "secondary"} onClick={() => setRiskKindFilter("Issue")}>{tl("Issues ({issuesCount})", { issuesCount: riskStats.issuesCount })}</Button>
           </div>
 
           <div className="card">
@@ -699,14 +700,14 @@ export default function ProjectDetailPage() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Kind</th>
-                      <th>Title &amp; Mitigation</th>
-                      <th>Severity</th>
-                      <th className="num">Likelihood</th>
-                      <th className="num">Score</th>
-                      <th>Owner</th>
-                      <th>Due</th>
-                      <th>Status</th>
+                      <th>{tl("Kind")}</th>
+                      <th>{tl("Title & Mitigation")}</th>
+                      <th>{tl("Severity")}</th>
+                      <th className="num">{tl("Likelihood")}</th>
+                      <th className="num">{tl("Score")}</th>
+                      <th>{tl("Owner")}</th>
+                      <th>{tl("Due")}</th>
+                      <th>{tl("Status")}</th>
                       <th />
                     </tr>
                   </thead>
@@ -723,14 +724,14 @@ export default function ProjectDetailPage() {
                         <td className="num">
                           <Badge tone={r.riskScore >= 12 ? "bad" : r.riskScore >= 6 ? "warn" : "good"}>{r.riskScore}</Badge>
                         </td>
-                        <td className="small">{r.ownerEmployeeName ?? <span className="muted">Unassigned</span>}</td>
+                        <td className="small">{r.ownerEmployeeName ?? <span className="muted">{tl("Unassigned")}</span>}</td>
                         <td className="small">{r.dueDate ? date(r.dueDate) : "—"}</td>
                         <td><Badge tone={RISK_TONE[r.status]}>{r.status}</Badge></td>
                         <td className="num">
                           {canWriteTasks && (
                             <div className="row gap-sm" style={{ justifyContent: "flex-end" }}>
-                              <Button variant="ghost" onClick={() => openEditRisk(r)}>Edit</Button>
-                              <Button variant="ghost" busy={act.busy} onClick={() => void deleteRisk(r)}>Delete</Button>
+                              <Button variant="ghost" onClick={() => openEditRisk(r)}>{tl("Edit")}</Button>
+                              <Button variant="ghost" busy={act.busy} onClick={() => void deleteRisk(r)}>{tl("Delete")}</Button>
                             </div>
                           )}
                         </td>
@@ -747,8 +748,8 @@ export default function ProjectDetailPage() {
       {tab === "milestones" && (
         <div className="card">
           <div className="card-head">
-            <h2>Project Milestones &amp; Billing Schedule</h2>
-            {canManageProject && <Button variant="primary" onClick={() => setMsOpen(true)}>+ Milestone</Button>}
+            <h2>{tl("Project Milestones & Billing Schedule")}</h2>
+            {canManageProject && <Button variant="primary" onClick={() => setMsOpen(true)}>{tl("+ Milestone")}</Button>}
           </div>
           {project.milestones.length === 0 ? (
             <Empty title="No milestones added yet." />
@@ -757,11 +758,11 @@ export default function ProjectDetailPage() {
               <table>
                 <thead>
                   <tr>
-                    <th>Completed</th>
-                    <th>Milestone</th>
-                    <th>Due Date</th>
-                    <th>Completed On</th>
-                    <th className="num">Billing Amount (₹)</th>
+                    <th>{tl("Completed")}</th>
+                    <th>{tl("Milestone")}</th>
+                    <th>{tl("Due Date")}</th>
+                    <th>{tl("Completed On")}</th>
+                    <th className="num">{tl("Billing Amount (₹)")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -793,40 +794,40 @@ export default function ProjectDetailPage() {
 
       {/* Task Modal */}
       <Modal
-        title={taskForm?.id ? `Edit Task · ${taskForm.code}` : "New Project Task"}
+        title={taskForm?.id ? tl("Edit Task · {code}", { code: taskForm.code }) : tl("New Project Task")}
         open={taskForm !== null}
         onClose={() => setTaskForm(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setTaskForm(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void saveTask()}>Save Task</Button>
+            <Button onClick={() => setTaskForm(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void saveTask()}>{tl("Save Task")}</Button>
           </>
         }
       >
         {taskForm && (
           <div className="grid grid-2">
             <Field label="Task Code">
-              <input value={taskForm.code} maxLength={40} placeholder="Auto-generated if blank" onChange={(e) => setTaskForm({ ...taskForm, code: e.target.value })} />
+              <input value={taskForm.code} maxLength={40} placeholder={tl("Auto-generated if blank")} onChange={(e) => setTaskForm({ ...taskForm, code: e.target.value })} />
             </Field>
             <Field label="Task Title" required>
-              <input value={taskForm.title} maxLength={200} placeholder="Panel wiring & PLC logic" onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })} />
+              <input value={taskForm.title} maxLength={200} placeholder={tl("Panel wiring & PLC logic")} onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })} />
             </Field>
             <Field label="WBS Element">
               <select value={taskForm.wbsElementId} onChange={(e) => setTaskForm({ ...taskForm, wbsElementId: e.target.value })}>
-                <option value="">None</option>
+                <option value="">{tl("None")}</option>
                 {wbsElements.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
               </select>
             </Field>
             <Field label="Assignee Employee">
               <select value={taskForm.assigneeEmployeeId} onChange={(e) => setTaskForm({ ...taskForm, assigneeEmployeeId: e.target.value })}>
-                <option value="">Unassigned</option>
+                <option value="">{tl("Unassigned")}</option>
                 {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.code} · {emp.name}</option>)}
               </select>
             </Field>
             <Field label="Depends On Task">
               <select value={taskForm.dependsOnTaskId} onChange={(e) => setTaskForm({ ...taskForm, dependsOnTaskId: e.target.value })}>
-                <option value="">No dependency</option>
+                <option value="">{tl("No dependency")}</option>
                 {tasks.filter((t) => t.id !== taskForm.id).map((t) => (
                   <option key={t.id} value={t.id}>{t.code} · {t.title}</option>
                 ))}
@@ -834,7 +835,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Priority">
               <select value={taskForm.priority} onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value as ProjectPriority })}>
-                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+                {PRIORITIES.map((p) => <option key={p} value={p}>{tl(p)}</option>)}
               </select>
             </Field>
             <Field label="Start Date">
@@ -854,7 +855,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Status">
               <select value={taskForm.status} onChange={(e) => setTaskForm({ ...taskForm, status: e.target.value as ProjectTaskStatus })}>
-                {TASK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {TASK_STATUSES.map((s) => <option key={s} value={s}>{tl(words(s))}</option>)}
               </select>
             </Field>
             <Field label="Description" wide>
@@ -866,14 +867,14 @@ export default function ProjectDetailPage() {
 
       {/* Risk / Issue Modal */}
       <Modal
-        title={riskForm?.id ? "Edit Risk / Issue" : "Log Risk or Issue"}
+        title={riskForm?.id ? tl("Edit Risk / Issue") : tl("Log Risk or Issue")}
         open={riskForm !== null}
         onClose={() => setRiskForm(null)}
         size="lg"
         footer={
           <>
-            <Button onClick={() => setRiskForm(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void saveRisk()}>Save Item</Button>
+            <Button onClick={() => setRiskForm(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void saveRisk()}>{tl("Save Item")}</Button>
           </>
         }
       >
@@ -881,21 +882,21 @@ export default function ProjectDetailPage() {
           <div className="grid grid-2">
             <Field label="Kind">
               <select value={riskForm.kind} onChange={(e) => setRiskForm({ ...riskForm, kind: e.target.value as ProjectRiskKind })}>
-                <option value="Risk">Risk</option>
-                <option value="Issue">Issue</option>
+                <option value="Risk">{tl("Risk")}</option>
+                <option value="Issue">{tl("Issue")}</option>
               </select>
             </Field>
             <Field label="Status">
               <select value={riskForm.status} onChange={(e) => setRiskForm({ ...riskForm, status: e.target.value as ProjectRiskStatus })}>
-                {RISK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {RISK_STATUSES.map((s) => <option key={s} value={s}>{tl(s)}</option>)}
               </select>
             </Field>
             <Field label="Title" required wide>
-              <input value={riskForm.title} maxLength={200} placeholder="Component lead-time delay or site permit blocker" onChange={(e) => setRiskForm({ ...riskForm, title: e.target.value })} />
+              <input value={riskForm.title} maxLength={200} placeholder={tl("Component lead-time delay or site permit blocker")} onChange={(e) => setRiskForm({ ...riskForm, title: e.target.value })} />
             </Field>
             <Field label="Severity">
               <select value={riskForm.severity} onChange={(e) => setRiskForm({ ...riskForm, severity: e.target.value as ProjectPriority })}>
-                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+                {PRIORITIES.map((p) => <option key={p} value={p}>{tl(p)}</option>)}
               </select>
             </Field>
             <Field label="Likelihood (1–5)">
@@ -903,7 +904,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Owner Employee">
               <select value={riskForm.ownerEmployeeId} onChange={(e) => setRiskForm({ ...riskForm, ownerEmployeeId: e.target.value })}>
-                <option value="">Unassigned</option>
+                <option value="">{tl("Unassigned")}</option>
                 {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.code} · {emp.name}</option>)}
               </select>
             </Field>
@@ -927,8 +928,8 @@ export default function ProjectDetailPage() {
         onClose={() => setMsOpen(false)}
         footer={
           <>
-            <Button onClick={() => setMsOpen(false)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} disabled={!msTitle.trim()} onClick={() => void addMilestone()}>Add Milestone</Button>
+            <Button onClick={() => setMsOpen(false)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} disabled={!msTitle.trim()} onClick={() => void addMilestone()}>{tl("Add Milestone")}</Button>
           </>
         }
       >

@@ -9,11 +9,13 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { Paged } from "@/lib/types";
 import { MWO_STATUS, PRIORITY_TONE, type Equipment, type MaintenancePriority, type MaintenanceStatus, type MaintenanceWorkOrder } from "@/lib/enterpriseP4Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Pagination } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type Form = { equipmentId: string; type: "Breakdown" | "Corrective"; priority: MaintenancePriority; description: string; plannedDate: string; breakdownAt: string; assignedTo: string; key: string };
 const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
 export default function MaintenanceOrdersPage() {
+  const tl = useT();
   const c = useCompany();
   const router = useRouter();
   const [status, setStatus] = useState<MaintenanceStatus | "">("");
@@ -35,20 +37,20 @@ export default function MaintenanceOrdersPage() {
     <>
       <PageHeader title="Maintenance work orders" subtitle="Breakdown, corrective and preventive work. Preventive work orders are generated from maintenance plans."
         actions={can && <Button variant="primary" onClick={() => setForm({ equipmentId: eqs.data?.find((e) => e.isActive)?.id ?? "", type: "Breakdown", priority: "High",
-          description: "", plannedDate: todayIso(), breakdownAt: localNow(), assignedTo: "", key: newIdempotencyKey() })}>Report breakdown / new work order</Button>} />
+          description: "", plannedDate: todayIso(), breakdownAt: localNow(), assignedTo: "", key: newIdempotencyKey() })}>{tl("Report breakdown / new work order")}</Button>} />
       <div className="filters">
-        <Field label="Status"><select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value as MaintenanceStatus | ""); setPage(1); }}>
-          <option value="">All</option>{(Object.keys(MWO_STATUS) as MaintenanceStatus[]).map((s) => <option key={s} value={s}>{MWO_STATUS[s].label}</option>)}</select></Field>
+        <Field label="Status"><select aria-label={tl("Status")} value={status} onChange={(e) => { setStatus(e.target.value as MaintenanceStatus | ""); setPage(1); }}>
+          <option value="">{tl("All")}</option>{(Object.keys(MWO_STATUS) as MaintenanceStatus[]).map((s) => <option key={s} value={s}>{tl(MWO_STATUS[s].label)}</option>)}</select></Field>
       </div>
       <Alert>{error}</Alert>
       <div className="card">
         {loading && !data ? <Loading /> : !data?.items.length ? <Empty title="No work orders." /> : <>
           <div className="table-wrap"><table>
-            <thead><tr><th>Number</th><th>Equipment</th><th>Type</th><th>Priority</th><th>Description</th><th>Planned</th><th>Assigned</th><th>Status</th></tr></thead>
+            <thead><tr><th>{tl("Number")}</th><th>{tl("Equipment")}</th><th>{tl("Type")}</th><th>{tl("Priority")}</th><th>{tl("Description")}</th><th>{tl("Planned")}</th><th>{tl("Assigned")}</th><th>{tl("Status")}</th></tr></thead>
             <tbody>{data.items.map((w) => (
               <tr key={w.id}><td><Link href={`${c.path}/maintenance-orders/${w.id}`} className="mono">{w.number ?? "—"}</Link></td>
-                <td>{w.equipmentCode} · {w.equipmentName}</td><td>{w.type}</td><td><Badge tone={PRIORITY_TONE[w.priority]}>{w.priority}</Badge></td>
-                <td>{w.description}</td><td>{date(w.plannedDate)}{w.overdue && <> <Badge tone="bad">Overdue</Badge></>}</td><td>{w.assignedTo ?? ""}</td>
+                <td>{w.equipmentCode} · {w.equipmentName}</td><td>{tl(w.type)}</td><td><Badge tone={PRIORITY_TONE[w.priority]}>{w.priority}</Badge></td>
+                <td>{w.description}</td><td>{date(w.plannedDate)}{w.overdue && <> <Badge tone="bad">{tl("Overdue")}</Badge></>}</td><td>{w.assignedTo ?? ""}</td>
                 <td><Badge tone={MWO_STATUS[w.status].tone}>{MWO_STATUS[w.status].label}</Badge></td></tr>
             ))}</tbody>
           </table></div>
@@ -56,15 +58,15 @@ export default function MaintenanceOrdersPage() {
         </>}
       </div>
       <Modal title="New maintenance work order" open={form !== null} onClose={() => setForm(null)}
-        footer={<><Button onClick={() => setForm(null)}>Cancel</Button><Button variant="primary" busy={act.busy} onClick={() => void create()}>Create</Button></>}>
+        footer={<><Button onClick={() => setForm(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={() => void create()}>{tl("Create")}</Button></>}>
         {form && <div className="stack"><Alert>{act.error}</Alert>
-          <Field label="Equipment" required><select aria-label="Equipment" value={form.equipmentId} onChange={(e) => set({ equipmentId: e.target.value })}>
+          <Field label="Equipment" required><select aria-label={tl("Equipment")} value={form.equipmentId} onChange={(e) => set({ equipmentId: e.target.value })}>
             {(eqs.data ?? []).filter((e) => e.isActive).map((e) => <option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></Field>
           <div className="form-grid">
-            <Field label="Type"><select aria-label="Type" value={form.type} onChange={(e) => set({ type: e.target.value as Form["type"] })}>
-              <option value="Breakdown">Breakdown</option><option value="Corrective">Corrective</option></select></Field>
-            <Field label="Priority"><select aria-label="Priority" value={form.priority} onChange={(e) => set({ priority: e.target.value as MaintenancePriority })}>
-              <option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></Field>
+            <Field label="Type"><select aria-label={tl("Type")} value={form.type} onChange={(e) => set({ type: e.target.value as Form["type"] })}>
+              <option value="Breakdown">{tl("Breakdown")}</option><option value="Corrective">{tl("Corrective")}</option></select></Field>
+            <Field label="Priority"><select aria-label={tl("Priority")} value={form.priority} onChange={(e) => set({ priority: e.target.value as MaintenancePriority })}>
+              <option value="Low">{tl("Low")}</option><option value="Normal">{tl("Normal")}</option><option value="High">{tl("High")}</option><option value="Urgent">{tl("Urgent")}</option></select></Field>
             <Field label="Planned date"><input type="date" value={form.plannedDate} onChange={(e) => set({ plannedDate: e.target.value })} /></Field>
             {form.type === "Breakdown" && <Field label="Stopped at" required><input type="datetime-local" value={form.breakdownAt} onChange={(e) => set({ breakdownAt: e.target.value })} /></Field>}
           </div>

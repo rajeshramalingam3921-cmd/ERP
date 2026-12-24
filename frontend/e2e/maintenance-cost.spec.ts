@@ -58,7 +58,7 @@ test("maintenance cost to ledger", async ({ page }) => {
   await expect(page.getByText(/Draft journal for .*1,100\.00 raised/)).toBeVisible();
   await expect(table).toContainText("Every completed work order in this period is booked.");
   await page.getByLabel("Only orders not yet booked").uncheck();
-  await expect(row).toContainText("(draft)");
+  await expect(row).toContainText("(Draft)");
 
   // The work order shows the journal, which opens as a normal journal to submit and post.
   await page.goto(`/c/${companyId}/maintenance-orders/${wo.id}`);

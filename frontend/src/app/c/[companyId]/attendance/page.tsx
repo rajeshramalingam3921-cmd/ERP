@@ -46,7 +46,7 @@ function LeaveApplications() {
   const act = useAction();
   const decide = (a: LeaveApplication, action: "approve" | "reject" | "cancel", note?: string) => void act.run(async () => {
     await api(`${c.base}/leave-applications/${a.id}/${action}`, { method: "POST", body: { note: note ?? null } });
-    setRejecting(null); setNotice(`Leave ${action === "approve" ? "approved" : action === "reject" ? "rejected" : "cancelled"}.`); await reload();
+    setRejecting(null); setNotice(action === "approve" ? tl("Leave approved.") : action === "reject" ? tl("Leave rejected.") : tl("Leave cancelled.")); await reload();
   });
   const apply = () => {
     if (!f.employeeId || !f.leaveTypeId) { act.setError(tl("Choose the employee and leave type.")); return; }

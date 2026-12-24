@@ -27,7 +27,7 @@ export default function CostCentrePnlPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Cost centre & profit centre P&L" subtitle="SAP CO-style profitability analysis across cost and profit centres"
+      <PageHeader title="Cost centre & profit centre P&L" subtitle="Profitability by cost centre and profit centre"
         actions={<ExportButtons path={path} name={`cost-centre-pnl_${from}_${to}`} />} />
 
       <div className="card"><div className="card-body row wrap gap">

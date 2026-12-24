@@ -3,11 +3,12 @@ import Link from "@/components/Link";
 import { Fragment, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money } from "@/lib/format";
+import { date, dateTime, money, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { ApprovalDetail, ApprovalInbox, ApprovalItem } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { NOTIFICATIONS_CHANGED } from "@/components/NotificationBell";
+import { useT } from "@/lib/i18n";
 
 // Where each document kind is opened in full. Kinds whose id is not a page of its own open the list page.
 const DOC_PAGE: Record<string, (id: string) => string> = {
@@ -23,6 +24,7 @@ const WEB_ONLY_PAGE: Record<string, string> = {
 };
 
 export default function MyApprovalsPage() {
+  const tl = useT();
   const c = useCompany();
   const { data, error, loading, reload } = useApi<ApprovalInbox>(`${c.base}/approvals`);
   const [kind, setKind] = useState<string>("all");
@@ -40,47 +42,47 @@ export default function MyApprovalsPage() {
       <PageHeader title="My Approvals"
         subtitle="Documents waiting for your decision, oldest first. Only documents you are allowed to approve, in your branches, are listed." />
       <Alert>{error}</Alert>
-      {data?.truncated && <Alert kind="info">Some document types have more waiting than shown here. Decide these first, or open the document list to see the rest.</Alert>}
+      {data?.truncated && <Alert kind="info">{tl("Some document types have more waiting than shown here. Decide these first, or open the document list to see the rest.")}</Alert>}
       {data && data.webOnly.length > 0 && (
         <div className="card">
-          <div className="card-head"><h2>Also waiting (decided on their own page)</h2></div>
-          <ul className="card-body quick-links" aria-label="Also waiting">
+          <div className="card-head"><h2>{tl("Also waiting (decided on their own page)")}</h2></div>
+          <ul className="card-body quick-links" aria-label={tl("Also waiting")}>
             {data.webOnly.map((w) => (
-              <li key={w.kind}><Link href={`${c.path}/${WEB_ONLY_PAGE[w.kind] ?? "dashboard"}`}>{w.label}</Link> <Badge tone="warn">{w.count}</Badge></li>
+              <li key={w.kind}><Link href={`${c.path}/${WEB_ONLY_PAGE[w.kind] ?? "dashboard"}`}>{tl(w.label)}</Link> <Badge tone="warn">{w.count}</Badge></li>
             ))}
           </ul>
         </div>
       )}
       <div className="card">
         <div className="card-head">
-          <h2>Waiting for you{data ? ` (${data.items.length})` : ""}</h2>
+          <h2>{tl("Waiting for you")}{data ? ` (${data.items.length})` : ""}</h2>
           {kinds.length > 1 && (
             <label className="filters">
-              <span className="muted small">Document type</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Document type">
-                <option value="all">All types</option>
-                {kinds.map(([k, v]) => <option key={k} value={k}>{v.label} ({v.count})</option>)}
+              <span className="muted small">{tl("Document type")}</span>
+              <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={tl("Document type")}>
+                <option value="all">{tl("All types")}</option>
+                {kinds.map(([k, v]) => <option key={k} value={k}>{tl(v.label)} ({v.count})</option>)}
               </select>
             </label>
           )}
         </div>
         {loading && !data ? <Loading /> : items.length === 0 ? (
-          <Empty title="Nothing is waiting for your approval.">Documents sent for approval that you may decide appear here.</Empty>
+          <Empty title="Nothing is waiting for your approval.">{tl("Documents sent for approval that you may decide appear here.")}</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Type</th><th>Reference</th><th>Date</th><th>Details</th><th>Branch</th><th>Prepared by</th><th className="num">Amount</th><th /></tr></thead>
+              <thead><tr><th>{tl("Type")}</th><th>{tl("Reference")}</th><th>{tl("Date")}</th><th>{tl("Details")}</th><th>{tl("Branch")}</th><th>{tl("Prepared by")}</th><th className="num">{tl("Amount")}</th><th /></tr></thead>
               <tbody>
                 {items.map((i) => (
                   <tr key={`${i.kind}-${i.id}`}>
-                    <td>{i.kindLabel}</td>
+                    <td>{tl(i.kindLabel)}</td>
                     <td>{i.reference}</td>
                     <td>{date(i.date)}</td>
-                    <td>{i.title}{i.subtitle && <div className="muted small">{i.subtitle}</div>}</td>
+                    <td>{i.title === i.kindLabel ? tl(i.title) : i.title}{i.subtitle && <div className="muted small">{i.subtitle}</div>}</td>
                     <td>{i.branchCode ?? "—"}</td>
-                    <td>{i.createdByMe ? <Badge tone="info">You</Badge> : (i.createdByName ?? "—")}</td>
+                    <td>{i.createdByMe ? <Badge tone="info">{tl("You")}</Badge> : (i.createdByName ?? "—")}</td>
                     <td className="num">{i.amount === null ? "—" : money(i.amount)}</td>
-                    <td><Button onClick={() => setOpen(i)} aria-label={`Review ${i.kindLabel} ${i.reference}`}>Review</Button></td>
+                    <td><Button onClick={() => setOpen(i)} aria-label={tl("Review {kindLabel} {reference}", { kindLabel: tl(i.kindLabel), reference: i.reference })}>{tl("Review")}</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -94,6 +96,7 @@ export default function MyApprovalsPage() {
 }
 
 function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () => void; onDecided: () => void }) {
+  const tl = useT();
   const c = useCompany();
   const url = `${c.base}/approvals/${item.kind}/${item.id}`;
   const { data, error } = useApi<ApprovalDetail>(url);
@@ -106,34 +109,34 @@ function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () 
   const reject = () => void act.run(async () => { await api(`${url}/reject`, { method: "POST", body: { reason: note.trim() } }); onDecided(); });
 
   return (
-    <Modal open title={`${item.kindLabel} ${item.reference}`} onClose={onClose} size="lg"
+    <Modal open title={`${tl(item.kindLabel)} ${item.reference}`} onClose={onClose} size="lg"
       footer={<>
-        {page && <Link className="btn btn-secondary" href={`${c.path}/${page}`}>Open full document</Link>}
+        {page && <Link className="btn btn-secondary" href={`${c.path}/${page}`}>{tl("Open full document")}</Link>}
         <span style={{ flex: 1 }} />
         {rejecting
-          ? <Button variant="danger" busy={act.busy} disabled={!note.trim()} onClick={reject}>Confirm reject</Button>
-          : <Button busy={act.busy} onClick={() => setRejecting(true)}>Reject…</Button>}
-        <Button variant="primary" busy={act.busy} disabled={rejecting} onClick={approve}>Approve</Button>
+          ? <Button variant="danger" busy={act.busy} disabled={!note.trim()} onClick={reject}>{tl("Confirm reject")}</Button>
+          : <Button busy={act.busy} onClick={() => setRejecting(true)}>{tl("Reject…")}</Button>}
+        <Button variant="primary" busy={act.busy} disabled={rejecting} onClick={approve}>{tl("Approve")}</Button>
       </>}>
       <div className="stack">
         <Alert>{error ?? act.error}</Alert>
-        {item.createdByMe && <Alert kind="warning">You prepared this document. Your company&apos;s approval rules decide whether you may approve it yourself.</Alert>}
+        {item.createdByMe && <Alert kind="warning">{tl("You prepared this document. Your company's approval rules decide whether you may approve it yourself.")}</Alert>}
         {!data ? <Loading /> : (
           <>
             <dl className="meta-list">
-              <dt>Status</dt><dd>{data.item.status}</dd>
-              <dt>Prepared by</dt><dd>{data.item.createdByName ?? "—"} · {dateTime(data.item.createdAt)}</dd>
-              {data.fields.map((f) => <Fragment key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></Fragment>)}
+              <dt>{tl("Status")}</dt><dd>{tl(words(data.item.status))}</dd>
+              <dt>{tl("Prepared by")}</dt><dd>{data.item.createdByName ?? "—"} · {dateTime(data.item.createdAt)}</dd>
+              {data.fields.map((f) => <Fragment key={f.label}><dt>{tl(f.label)}</dt><dd>{f.value}</dd></Fragment>)}
             </dl>
             {data.lines.length > 0 && (
               <table className="table">
-                <thead><tr><th>Line</th><th>Detail</th><th className="num">Amount</th></tr></thead>
+                <thead><tr><th>{tl("Line")}</th><th>{tl("Detail")}</th><th className="num">{tl("Amount")}</th></tr></thead>
                 <tbody>{data.lines.map((l, n) => <tr key={n}><td>{l.description}</td><td>{l.detail ?? ""}</td><td className="num">{l.amount === null ? "" : money(l.amount)}</td></tr>)}</tbody>
               </table>
             )}
           </>
         )}
-        <Field label={rejecting ? "Reason for rejecting (required)" : "Note (optional)"}>
+        <Field label={rejecting ? tl("Reason for rejecting (required)") : tl("Note (optional)")}>
           <textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>

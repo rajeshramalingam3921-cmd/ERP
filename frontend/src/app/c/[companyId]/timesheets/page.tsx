@@ -62,7 +62,7 @@ export default function TimesheetsPage() {
           <thead><tr><th>{tl("Employee")}</th><th className="num">{tl("Hours")}</th><th className="num">{tl("On projects")}</th><th>{tl("Bookings")}</th><th>{tl("Status")}</th><th /></tr></thead>
           <tbody>{data.map((t) => (
             <tr key={t.id}><td>{t.employeeCode} · {t.employeeName}</td><td className="num">{t.totalHours}</td><td className="num">{t.projectHours}</td>
-              <td className="small">{t.entries.map((x) => `${date(x.workDate)} ${x.hours}h ${x.projectCode ?? "general"}${x.wbsCode ? `/${x.wbsCode}` : ""}`).join(" · ")}</td>
+              <td className="small">{t.entries.map((x) => `${date(x.workDate)} ${x.hours}h ${x.projectCode ?? tl("general")}${x.wbsCode ? `/${x.wbsCode}` : ""}`).join(" · ")}</td>
               <td><Badge tone={TS_TONE[t.status]}>{t.status}</Badge>{t.decisionNote && <div className="small muted">{t.decisionNote}</div>}</td>
               <td className="row gap-sm">
                 {c.has("hr.attendance") && (t.status === "Draft" || t.status === "Rejected") && <Button variant="ghost" onClick={() => open(t)}>{tl("Edit")}</Button>}

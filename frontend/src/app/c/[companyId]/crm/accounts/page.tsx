@@ -36,7 +36,7 @@ export default function CrmAccountsPage() {
                   <td><span className="mono">{a.code}</span> {a.name}</td><td>{a.primaryContact ?? <span className="muted">{tl("None")}</span>}</td>
                   <td className="num">{a.contacts}</td><td>{a.lastActivityAt ? dateTime(a.lastActivityAt) : <span className="muted">{tl("Never")}</span>}</td>
                   <td>{a.nextFollowUp ? date(a.nextFollowUp) : ""}{a.overdueFollowUps > 0 && <> <Badge tone="bad">{tl("{overdueFollowUps} overdue", { overdueFollowUps: a.overdueFollowUps })}</Badge></>}</td>
-                  <td><Button variant="ghost" onClick={() => setSelected(a)}>{tl("Open")}</Button></td>
+                  <td><Button variant="ghost" onClick={() => setSelected(a)}>{tl("Open account")}</Button></td>
                 </tr>))}</tbody>
             </table></div></div>
           )}

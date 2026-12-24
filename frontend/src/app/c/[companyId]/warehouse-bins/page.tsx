@@ -38,7 +38,7 @@ export default function WarehouseBinsPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Warehouse bins & racks" subtitle="SAP WM-style Zone / Aisle / Rack / Bin storage locations" />
+      <PageHeader title="Warehouse bins & racks" subtitle="Storage locations by zone, aisle, rack and bin" />
       {error && <Alert>{error}</Alert>}
       {act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert tone="good">{act.notice}</Alert>}

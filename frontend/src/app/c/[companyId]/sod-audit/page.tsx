@@ -6,6 +6,7 @@ import { useCompany } from "@/lib/company";
 import { dateTime } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Empty, Field, Loading, PageHeader, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type Severity = "High" | "Medium";
 type SeverityFilter = "All" | Severity;
@@ -77,6 +78,7 @@ type SodAuditReport = {
 const severityTone = (s: Severity): "bad" | "warn" => (s === "High" ? "bad" : "warn");
 
 export default function SodAuditPage() {
+  const tl = useT();
   const c = useCompany();
   const [tab, setTab] = useState<TabId>("users");
   const [includeAdministrator, setIncludeAdministrator] = useState(true);
@@ -124,19 +126,19 @@ export default function SodAuditPage() {
         title="Segregation of duties (SoD) audit"
         subtitle={
           data
-            ? `${c.company.name} · Branch-scoped conflict matrix across active users and roles · Evaluated ${dateTime(data.summary.evaluatedAtUtc)}`
-            : `${c.company.name} · Branch-scoped conflict matrix across active users and roles.`
+            ? tl("{name} · Branch-scoped conflict matrix across active users and roles · Evaluated {evaluatedAtUtc}", { name: c.company.name, evaluatedAtUtc: dateTime(data.summary.evaluatedAtUtc) })
+            : tl("{name} · Branch-scoped conflict matrix across active users and roles.", { name: c.company.name })
         }
         actions={
           <>
             <Button variant="secondary" busy={loading} onClick={() => void reload()}>
-              Refresh
+              {tl("Refresh")}
             </Button>
             <Button variant="secondary" busy={exportAct.busy} disabled={!data} onClick={handleExportCsv}>
-              Export CSV
+              {tl("Export CSV")}
             </Button>
             <Link className="btn btn-primary" href={`${c.path}/users`}>
-              Manage users &amp; roles
+              {tl("Manage users & roles")}
             </Link>
           </>
         }
@@ -151,38 +153,38 @@ export default function SodAuditPage() {
           <>
             <div className="grid grid-4">
               <div className="card stat">
-                <div className="stat-label">Non-Admin Users with Conflicts</div>
+                <div className="stat-label">{tl("Non-Admin Users with Conflicts")}</div>
                 <div className={`stat-value ${data.summary.nonAdminUsersWithConflicts > 0 ? "neg" : "pos"}`}>
                   {data.summary.nonAdminUsersWithConflicts}
                 </div>
                 <div className="stat-sub">
-                  {data.summary.usersWithConflicts} total of {data.summary.activeUsers} active user(s)
+                  {tl("{usersWithConflicts} of {activeUsers} active user(s) in total", { usersWithConflicts: data.summary.usersWithConflicts, activeUsers: data.summary.activeUsers })}
                 </div>
               </div>
 
               <div className="card stat">
-                <div className="stat-label">High-Severity Conflicts</div>
+                <div className="stat-label">{tl("High-Severity Conflicts")}</div>
                 <div className={`stat-value ${data.summary.highSeverityUserConflicts > 0 ? "neg" : "pos"}`}>
                   {data.summary.highSeverityUserConflicts}
                 </div>
                 <div className="stat-sub">
-                  {data.summary.totalUserConflicts} total user conflict(s)
+                  {tl("{totalUserConflicts} total user conflict(s)", { totalUserConflicts: data.summary.totalUserConflicts })}
                 </div>
               </div>
 
               <div className="card stat">
-                <div className="stat-label">Conflicting Roles</div>
+                <div className="stat-label">{tl("Conflicting Roles")}</div>
                 <div className="stat-value">{data.summary.rolesWithConflicts}</div>
                 <div className="stat-sub">
-                  {data.summary.nonAdminRolesWithConflicts} non-admin role(s)
+                  {tl("{nonAdminRolesWithConflicts} non-admin role(s)", { nonAdminRolesWithConflicts: data.summary.nonAdminRolesWithConflicts })}
                 </div>
               </div>
 
               <div className="card stat">
-                <div className="stat-label">Active SoD Rules Evaluated</div>
+                <div className="stat-label">{tl("Active SoD Rules Evaluated")}</div>
                 <div className="stat-value">{data.summary.totalRules}</div>
                 <div className="stat-sub">
-                  {highRuleCount} High · {mediumRuleCount} Medium
+                  {tl("{highRuleCount} High", { highRuleCount })}{" "}· {tl("{mediumRuleCount} Medium", { mediumRuleCount })}
                 </div>
               </div>
             </div>
@@ -190,9 +192,9 @@ export default function SodAuditPage() {
             <div className="filters">
               <Field label="Severity">
                 <select value={severity} onChange={(e) => setSeverity(e.target.value as SeverityFilter)}>
-                  <option value="All">All severities</option>
-                  <option value="High">High</option>
-                  <option value="Medium">Medium</option>
+                  <option value="All">{tl("All severities")}</option>
+                  <option value="High">{tl("High")}</option>
+                  <option value="Medium">{tl("Medium")}</option>
                 </select>
               </Field>
 
@@ -202,7 +204,7 @@ export default function SodAuditPage() {
                   checked={includeAdministrator}
                   onChange={(e) => setIncludeAdministrator(e.target.checked)}
                 />
-                <span>Include Administrator role</span>
+                <span>{tl("Include Administrator role")}</span>
               </label>
             </div>
 
@@ -210,38 +212,38 @@ export default function SodAuditPage() {
               value={tab}
               onChange={setTab}
               tabs={[
-                { id: "users", label: `User conflicts (${userConflicts.length})` },
-                { id: "roles", label: `Role conflicts (${roleConflicts.length})` },
-                { id: "matrix", label: `SoD rule matrix (${rules.length})` },
+                { id: "users", label: tl("User conflicts ({length})", { length: userConflicts.length }) },
+                { id: "roles", label: tl("Role conflicts ({length})", { length: roleConflicts.length }) },
+                { id: "matrix", label: tl("SoD rule matrix ({length})", { length: rules.length }) },
               ]}
             />
 
             {tab === "users" && (
               <div className="card">
                 <div className="card-head">
-                  <h2>User-level SoD conflicts</h2>
+                  <h2>{tl("User-level SoD conflicts")}</h2>
                   <span className="muted small">
-                    Branch-isolated grants do not conflict; All-branches grants intersect every branch.
+                    {tl("Branch-isolated grants do not conflict; All-branches grants intersect every branch.")}
                   </span>
                 </div>
                 {userConflicts.length === 0 ? (
                   <Empty title="No user conflicts match the current filters.">
                     {!includeAdministrator
-                      ? "All operational users are free of conflicting permission pairs under the selected severity."
-                      : "No active users currently hold conflicting permission pairs."}
+                      ? tl("All operational users are free of conflicting permission pairs under the selected severity.")
+                      : tl("No active users currently hold conflicting permission pairs.")}
                   </Empty>
                 ) : (
                   <div className="table-wrap">
                     <table>
                       <thead>
                         <tr>
-                          <th>User</th>
-                          <th>Email</th>
-                          <th>Branch scope</th>
-                          <th>Rule</th>
-                          <th>Conflicting permissions</th>
-                          <th>Granted via role(s)</th>
-                          <th>Runtime mitigation</th>
+                          <th>{tl("User")}</th>
+                          <th>{tl("Email")}</th>
+                          <th>{tl("Branch scope")}</th>
+                          <th>{tl("Rule")}</th>
+                          <th>{tl("Conflicting permissions")}</th>
+                          <th>{tl("Granted via role(s)")}</th>
+                          <th>{tl("Runtime mitigation")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -252,7 +254,7 @@ export default function SodAuditPage() {
                               {u.holdsAdministratorRole && (
                                 <>
                                   {" "}
-                                  <Badge tone="neutral">Admin</Badge>
+                                  <Badge tone="neutral">{tl("Admin")}</Badge>
                                 </>
                               )}
                             </td>
@@ -265,18 +267,18 @@ export default function SodAuditPage() {
                                 <span className="mono">{u.ruleCode}</span>
                                 <Badge tone={severityTone(u.severity)}>{u.severity}</Badge>
                               </div>
-                              <div className="muted small">{u.domain}</div>
+                              <div className="muted small">{tl(u.domain)}</div>
                             </td>
                             <td>
                               <div className="mono small">
                                 {u.permissionA} + {u.permissionB}
                               </div>
-                              <div className="muted small">{u.description}</div>
+                              <div className="muted small">{tl(u.description)}</div>
                             </td>
                             <td>
                               {u.isCrossRole ? (
                                 <>
-                                  <Badge tone="warn">Cross-role</Badge>
+                                  <Badge tone="warn">{tl("Cross-role")}</Badge>
                                   <div className="small">
                                     {u.rolesGrantingA.join(", ")} + {u.rolesGrantingB.join(", ")}
                                   </div>
@@ -286,11 +288,11 @@ export default function SodAuditPage() {
                                   <div className="small">
                                     {Array.from(new Set([...u.rolesGrantingA, ...u.rolesGrantingB])).join(", ")}
                                   </div>
-                                  <div className="muted small">Single role</div>
+                                  <div className="muted small">{tl("Single role")}</div>
                                 </>
                               )}
                             </td>
-                            <td className="small muted">{u.mitigation}</td>
+                            <td className="small muted">{tl(u.mitigation)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -303,9 +305,9 @@ export default function SodAuditPage() {
             {tab === "roles" && (
               <div className="card">
                 <div className="card-head">
-                  <h2>Role-level SoD conflicts</h2>
+                  <h2>{tl("Role-level SoD conflicts")}</h2>
                   <span className="muted small">
-                    Roles whose permission set combines both sides of an SoD rule.
+                    {tl("Roles whose permission set combines both sides of an SoD rule.")}
                   </span>
                 </div>
                 {roleConflicts.length === 0 ? (
@@ -315,11 +317,11 @@ export default function SodAuditPage() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Role</th>
-                          <th>Type</th>
-                          <th>Rule</th>
-                          <th>Conflicting permissions</th>
-                          <th>Mitigation</th>
+                          <th>{tl("Role")}</th>
+                          <th>{tl("Type")}</th>
+                          <th>{tl("Rule")}</th>
+                          <th>{tl("Conflicting permissions")}</th>
+                          <th>{tl("Mitigation")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -330,9 +332,9 @@ export default function SodAuditPage() {
                             </td>
                             <td>
                               {r.isSystem ? (
-                                <Badge tone="neutral">System</Badge>
+                                <Badge tone="neutral">{tl("System")}</Badge>
                               ) : (
-                                <Badge tone="info">Custom</Badge>
+                                <Badge tone="info">{tl("Custom")}</Badge>
                               )}
                             </td>
                             <td>
@@ -340,15 +342,15 @@ export default function SodAuditPage() {
                                 <span className="mono">{r.ruleCode}</span>
                                 <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
                               </div>
-                              <div className="muted small">{r.domain}</div>
+                              <div className="muted small">{tl(r.domain)}</div>
                             </td>
                             <td>
                               <div className="mono small">
                                 {r.permissionA} + {r.permissionB}
                               </div>
-                              <div className="muted small">{r.description}</div>
+                              <div className="muted small">{tl(r.description)}</div>
                             </td>
-                            <td className="small muted">{r.mitigation}</td>
+                            <td className="small muted">{tl(r.mitigation)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -361,9 +363,9 @@ export default function SodAuditPage() {
             {tab === "matrix" && (
               <div className="card">
                 <div className="card-head">
-                  <h2>SoD rule matrix</h2>
+                  <h2>{tl("SoD rule matrix")}</h2>
                   <span className="muted small">
-                    Authoritative toxic permission pairs enforced across Vornlo ERP.
+                    {tl("Authoritative toxic permission pairs enforced across Vornlo ERP.")}
                   </span>
                 </div>
                 {rules.length === 0 ? (
@@ -373,13 +375,13 @@ export default function SodAuditPage() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Code</th>
-                          <th>Domain</th>
-                          <th>Severity</th>
-                          <th>Permission A</th>
-                          <th>Permission B</th>
-                          <th>Risk description</th>
-                          <th>Runtime control / mitigation</th>
+                          <th>{tl("Code")}</th>
+                          <th>{tl("Domain")}</th>
+                          <th>{tl("Severity")}</th>
+                          <th>{tl("Permission A")}</th>
+                          <th>{tl("Permission B")}</th>
+                          <th>{tl("Risk description")}</th>
+                          <th>{tl("Runtime control / mitigation")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -388,14 +390,14 @@ export default function SodAuditPage() {
                             <td className="mono">
                               <strong>{r.code}</strong>
                             </td>
-                            <td>{r.domain}</td>
+                            <td>{tl(r.domain)}</td>
                             <td>
                               <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
                             </td>
                             <td className="mono small">{r.permissionA}</td>
                             <td className="mono small">{r.permissionB}</td>
-                            <td>{r.description}</td>
-                            <td className="small muted">{r.mitigation}</td>
+                            <td>{tl(r.description)}</td>
+                            <td className="small muted">{tl(r.mitigation)}</td>
                           </tr>
                         ))}
                       </tbody>

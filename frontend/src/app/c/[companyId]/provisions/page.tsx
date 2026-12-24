@@ -155,7 +155,7 @@ function Report({ kind }: { kind: ProvisionKind }) {
       </div>
       <Alert>{error}</Alert>
       {loading && !data ? <Loading /> : data && <ProvisionTable lines={data.lines} required={data.required} previous={data.previous} change={data.change} />}
-      {data && <p className="muted small" style={{ padding: "0 16px" }}>{tl("{ruleSummary}. “Held” is the provision ledger balance for the employee; “Change” is what a run would post.", { ruleSummary: data.ruleSummary })}</p>}
+      {data && <p className="muted small" style={{ padding: "0 16px" }}>{tl("{ruleSummary}. “Provision held” is the provision ledger balance for the employee; “Change” is what a run would post.", { ruleSummary: data.ruleSummary })}</p>}
     </div>
   );
 }

@@ -23,6 +23,9 @@ export function setDisplaySettings(s: DisplaySettings | null | undefined) {
 }
 export const displaySettings = () => display;
 
+/** In a right-to-left page "24 Dec 2026" would read "Dec 2026 24"; a left-to-right mark in front keeps the parts in order. */
+const ltr = (s: string) => (typeof document !== "undefined" && document.documentElement.dir === "rtl" ? `\u200e${s}` : s);
+
 /** Day, month and year in the chosen order. `zone` is UTC for plain dates (they are calendar days, not instants). */
 function formatDay(d: Date, zone: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d);
@@ -43,16 +46,16 @@ export const moneyCompact = (n: number) => `₹${compact.format(n)}`;
 
 export const date = (iso: string | null | undefined) => {
   if (!iso) return "";
-  return iso.length === 10 ? formatDay(new Date(`${iso}T00:00:00Z`), "UTC") : formatDay(new Date(iso), display.timeZone);
+  return ltr(iso.length === 10 ? formatDay(new Date(`${iso}T00:00:00Z`), "UTC") : formatDay(new Date(iso), display.timeZone));
 };
 /** A moment in time, shown in the company's time zone. */
 export const dateTime = (iso: string | null | undefined) => {
   if (!iso) return "";
   const d = new Date(iso);
   const time = d.toLocaleTimeString("en-IN", { timeZone: display.timeZone, hour: "2-digit", minute: "2-digit" });
-  return display.dateFormat === "DayMonthNameYear"
+  return ltr(display.dateFormat === "DayMonthNameYear"
     ? d.toLocaleString("en-IN", { timeZone: display.timeZone, dateStyle: "medium", timeStyle: "short" })
-    : `${formatDay(d, display.timeZone)}, ${time}`;
+    : `${formatDay(d, display.timeZone)}, ${time}`);
 };
 
 export const todayIso = () => {

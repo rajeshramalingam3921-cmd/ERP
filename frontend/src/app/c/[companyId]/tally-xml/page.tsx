@@ -6,6 +6,10 @@ import { fyRange } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { TallyXmlImportResult } from "@/lib/phase12Types";
 import { Alert, Button, Field, PageHeader } from "@/components/ui";
+import { useT, rich } from "@/lib/i18n";
+
+/** Record names of the Tally file, in words. */
+const KIND_LABEL: Record<string, string> = { LEDGER: "Ledger", STOCKITEM: "Stock item" };
 
 const SAMPLE_XML = `<ENVELOPE>
   <BODY>
@@ -23,6 +27,7 @@ const SAMPLE_XML = `<ENVELOPE>
 </ENVELOPE>`;
 
 export default function TallyXmlPage() {
+  const tl = useT();
   const c = useCompany();
   const def = fyRange(c.company.financialYearStartMonth);
   const [from, setFrom] = useState(def.from);
@@ -43,7 +48,7 @@ export default function TallyXmlPage() {
       body: { xmlContent, dryRun, skipExisting },
     });
     setResult(r);
-  }, dryRun ? "Tally XML dry-run completed." : "Tally XML masters imported.");
+  }, dryRun ? tl("Tally XML dry-run completed.") : tl("Tally XML masters imported."));
 
   return (
     <>
@@ -53,13 +58,13 @@ export default function TallyXmlPage() {
 
       <div className="grid grid-2">
         <div className="card">
-          <div className="card-head"><h2>Export to TallyPrime XML</h2></div>
+          <div className="card-head"><h2>{tl("Export to TallyPrime XML")}</h2></div>
           <div className="card-body">
-            <p className="muted small">Download genuine Tally Import Envelope XML files ready for <strong>Gateway of Tally → Import Data</strong>.</p>
+            <p className="muted small">{rich(tl("Download genuine Tally Import Envelope XML files ready for {link}."), { link: <strong>{tl("Gateway of Tally → Import Data")}</strong> })}</p>
             <div style={{ marginBottom: 16 }}>
               <Button variant="primary" busy={act.busy}
                 onClick={() => void act.run(() => download(`${c.base}/tally-xml/export/masters`, `tally-masters_${c.company.code}.xml`))}>
-                Export Masters XML (Ledgers, Parties, Stock Items)
+                {tl("Export Masters XML (Ledgers, Parties, Stock Items)")}
               </Button>
             </div>
             <hr />
@@ -70,7 +75,7 @@ export default function TallyXmlPage() {
             <div style={{ marginTop: 12 }}>
               <Button variant="ghost" busy={act.busy}
                 onClick={() => void act.run(() => download(`${c.base}/tally-xml/export/vouchers?from=${from}&to=${to}`, `tally-vouchers_${c.company.code}_${from}_${to}.xml`))}>
-                Export Posted Vouchers XML
+                {tl("Export Posted Vouchers XML")}
               </Button>
             </div>
           </div>
@@ -78,8 +83,8 @@ export default function TallyXmlPage() {
 
         <div className="card">
           <div className="card-head">
-            <h2>Import Masters from Tally XML</h2>
-            <Button variant="ghost" onClick={() => setXmlContent(SAMPLE_XML)}>Load sample</Button>
+            <h2>{tl("Import Masters from Tally XML")}</h2>
+            <Button variant="ghost" onClick={() => setXmlContent(SAMPLE_XML)}>{tl("Load sample")}</Button>
           </div>
           <div className="card-body">
             <Field label="Upload Tally .xml file">
@@ -87,15 +92,15 @@ export default function TallyXmlPage() {
             </Field>
             <Field label="Tally XML content">
               <textarea rows={8} className="mono small" value={xmlContent} onChange={(e) => setXmlContent(e.target.value)}
-                placeholder="Paste <ENVELOPE>…</ENVELOPE> exported from TallyPrime" />
+                placeholder={tl("Paste <ENVELOPE>…</ENVELOPE> exported from TallyPrime")} />
             </Field>
             <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
               <input type="checkbox" checked={skipExisting} onChange={(e) => setSkipExisting(e.target.checked)} />
-              <span>Skip duplicate codes / ledger names</span>
+              <span>{tl("Skip duplicate codes / ledger names")}</span>
             </label>
             <div className="btn-row">
-              <Button variant="ghost" busy={act.busy} disabled={!xmlContent.trim()} onClick={() => void runImport(true)}>Validate (Dry Run)</Button>
-              <Button variant="primary" busy={act.busy} disabled={!xmlContent.trim()} onClick={() => void runImport(false)}>Import Masters</Button>
+              <Button variant="ghost" busy={act.busy} disabled={!xmlContent.trim()} onClick={() => void runImport(true)}>{tl("Validate (Dry Run)")}</Button>
+              <Button variant="primary" busy={act.busy} disabled={!xmlContent.trim()} onClick={() => void runImport(false)}>{tl("Import Masters")}</Button>
             </div>
           </div>
         </div>
@@ -103,21 +108,21 @@ export default function TallyXmlPage() {
 
       {result && (
         <div className="card" style={{ marginTop: 16 }}>
-          <div className="card-head"><h2>{result.dryRun ? "Dry-Run Validation Result" : "Import Summary"}</h2></div>
+          <div className="card-head"><h2>{result.dryRun ? tl("Dry-Run Validation Result") : tl("Import Summary")}</h2></div>
           <div className="card-body">
             <div className="grid grid-3" style={{ marginBottom: 12 }}>
-              <div><div className="muted small">Accounts</div><strong>{result.accountsImported}</strong></div>
-              <div><div className="muted small">Customers (Debtors)</div><strong>{result.customersImported}</strong></div>
-              <div><div className="muted small">Suppliers (Creditors)</div><strong>{result.suppliersImported}</strong></div>
-              <div><div className="muted small">Stock Items</div><strong>{result.itemsImported}</strong></div>
-              <div><div className="muted small">Skipped Duplicates</div><strong>{result.skippedDuplicates}</strong></div>
-              <div><div className="muted small">Errors</div><strong>{result.errors.length}</strong></div>
+              <div><div className="muted small">{tl("Accounts")}</div><strong>{result.accountsImported}</strong></div>
+              <div><div className="muted small">{tl("Customers (Debtors)")}</div><strong>{result.customersImported}</strong></div>
+              <div><div className="muted small">{tl("Suppliers (Creditors)")}</div><strong>{result.suppliersImported}</strong></div>
+              <div><div className="muted small">{tl("Stock Items")}</div><strong>{result.itemsImported}</strong></div>
+              <div><div className="muted small">{tl("Skipped Duplicates")}</div><strong>{result.skippedDuplicates}</strong></div>
+              <div><div className="muted small">{tl("Errors")}</div><strong>{result.errors.length}</strong></div>
             </div>
             {result.errors.length > 0 && (
               <div className="table-wrap"><table>
-                <thead><tr><th>#</th><th>Type</th><th>Name</th><th>Error</th></tr></thead>
+                <thead><tr><th>#</th><th>{tl("Type")}</th><th>{tl("Name")}</th><th>{tl("Error")}</th></tr></thead>
                 <tbody>{result.errors.map((e, i) => (
-                  <tr key={i}><td>{e.index}</td><td>{e.kind}</td><td>{e.name}</td><td>{e.message}</td></tr>
+                  <tr key={i}><td>{e.index}</td><td>{tl(KIND_LABEL[e.kind] ?? e.kind)}</td><td>{e.name}</td><td>{e.message}</td></tr>
                 ))}</tbody>
               </table></div>
             )}

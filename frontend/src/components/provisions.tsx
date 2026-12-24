@@ -11,7 +11,7 @@ export function ProvisionTable({ lines, required, previous, change }: { lines: P
   return (
     <div className="table-wrap"><table>
       <thead><tr><th>{tl("Employee")}</th><th className="num">{tl("Wage")}</th><th className="num">{tl("Service (yrs)")}</th><th className="num">{tl("Leave days")}</th><th>{tl("Eligible")}</th>
-        <th className="num">{tl("Required")}</th><th className="num">{tl("Held")}</th><th className="num">{tl("Change")}</th><th>{tl("Basis")}</th></tr></thead>
+        <th className="num">{tl("Required")}</th><th className="num">{tl("Provision held")}</th><th className="num">{tl("Change")}</th><th>{tl("Basis")}</th></tr></thead>
       <tbody>{lines.map((l) => (
         <tr key={l.employeeId}><td>{l.employeeCode} · {l.employeeName}</td><td className="num">{money(l.wage)}</td><td className="num">{l.serviceYears}</td>
           <td className="num">{l.days || ""}</td><td>{l.eligible ? tl("Yes") : tl("No")}</td><td className="num">{money(l.required)}</td><td className="num">{money(l.previous)}</td>
