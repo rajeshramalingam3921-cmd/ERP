@@ -46,15 +46,15 @@ compose "$tag" up -d --wait db
 tables="$(compose "$tag" exec -T db psql -U rajex -d rajex -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")"
 backup_set=""
 if [[ "$tables" -gt 0 ]]; then
-  # The backup container writes as uid 999 (postgres); make sure the host folder accepts it.
-  compose "$tag" run --rm --no-deps --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown backup -R 999:999 /backups
+  # The backup container writes as uid 999 (postgres); make sure the host folder and the status volume accept it.
+  compose "$tag" run --rm --no-deps --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown backup -R 999:999 /backups /backup-status
   out="$(compose "${prev:-$tag}" run --rm --no-deps backup backup-now)" || die "pre-deployment backup failed; nothing was changed"
   echo "$out"
   backup_set="$(sed -n 's/^Backup set written: \(.*\) (.*$/\1/p' <<< "$out" | sed "s#^/backups#$RAJEX_BACKUP_DIR#")"
   log "Pre-deployment backup: $backup_set"
 else
   log "Empty database: first deployment, no backup needed"
-  compose "$tag" run --rm --no-deps --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown backup -R 999:999 /backups
+  compose "$tag" run --rm --no-deps --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown backup -R 999:999 /backups /backup-status
 fi
 
 # ---- 3. migrations

@@ -246,7 +246,8 @@ No API or database changes in this step.
 
 ### Not done in Phase 6
 - Free-form questions through a language model, invoice and document extraction: Planned. They need a company-approved AI service and data controls; none is connected.
-- Backup status depends on the host mounting the backup status files into the API container; until then it reads Unknown.
+- Backup status depends on the host mounting the backup status files into the API container; until then it reads Unknown (since done in both
+  compose files, see "Nightly backup on the VPS" below).
 
 ### Migrations (additive; verified up → down → up on a throwaway database, no pending model changes)
 - `P6ModuleSwitches`: adds `companies.disabled_modules` (varchar(200), default ''). Rollback: `dotnet ef database update 20261219153152_P5ServiceContracts` drops the column (switches are lost, data is not).
@@ -1013,6 +1014,26 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   (password reset by e-mail, needs a mail server); the maintenance and workforce specs nine times in a row without a failure;
   `dotnet build -warnaserror`, `tsc` and `eslint` without errors. 342 pages of a company with data (208 lists and forms, 134 details) were
   opened in Tamil without an error; what was still English there is company data, codes and the texts listed above.
+
+### Nightly backup on the VPS (built 2026-12-24)
+- **Before**: the live stack only made a database dump before each API deployment. Attachments and the key ring of two-factor sign-in were in no
+  backup of ours, and System health always showed the backup as Unknown.
+- **What changed**: `docker-compose.yml` has a `backup` service (behind the profile `backup`, so a local `docker compose up` does not start it):
+  every night at 20:30 UTC a checked set of database, attachments and key ring, kept 30 days in `/opt/pro-erp-backups/nightly`, and once a week a
+  restore drill. `deploy-vps.yml` builds it, makes a backup with it before it replaces the running one, and runs a restore drill; a failure is
+  reported and leaves the site alone. The API reads the two times from a volume it cannot write to and never sees the sets.
+- **The schedule** (`deploy/backup/run.sh`, also used by `deploy/compose.yml`): a missed backup or drill is made up for at once, a failed backup is
+  tried again after 30 minutes, and a backup and a deployment at the same moment wait for each other.
+- **The scripts**: an unfinished set is removed instead of looking like a backup; two runs in one second no longer clash;
+  `RAJEX_BACKUP_MIN_FREE_MB` stops backups before they fill the disk the database works on (a drill counts the space for the restored copy as well).
+- **Not covered**: the sets are on the same server. A copy elsewhere, encrypted, needs a decision on where. Nobody is told by e-mail when backups
+  stop; System health shows it.
+- **Rollback**: `docker compose --profile backup rm -sf backup` stops the service and leaves the sets. No migration, no change to stored data.
+- **Tests**: `scripts/tests/vps-deploy-test.sh` (new, in the CI job "deploy") runs the real deploy script against a throwaway copy of the stack; the
+  schedule and the disk limit are tested in `scripts/tests/backup-scripts-test.sh`; `scripts/tests/deploy-test.sh` checks System health as well.
+- **Verified locally on 2026-12-24**: `vps-deploy-test.sh` 38 passed, `deploy-test.sh` 30 passed, `backup-scripts-test.sh` 44 passed, none failed; the
+  deployment from the version that is live now (`main` at 032cdb2) to this one, on a throwaway copy; System health opened in a browser in English
+  and Tamil. On the VPS itself nothing has run yet: that needs the deployment.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

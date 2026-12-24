@@ -1,9 +1,9 @@
 # Vornlo — deployment
 
 One Linux server per environment (staging, production) running Docker Engine with the Compose plugin. Everything an
-environment needs is in `deploy/`; secrets live only in its environment file on the server. Nothing in this repository
-deploys anywhere by itself: a person runs `scripts/deploy.sh` on the server (or a pipeline they set up does), and
-production changes need approval first.
+environment needs is in `deploy/`; secrets live only in its environment file on the server. A person runs
+`scripts/deploy.sh` on the server (or a pipeline they set up does), and production changes need approval first. The VPS
+behind vornloerp.com is different: it runs the root `docker-compose.yml` and is updated from GitHub — see §7.
 
 ```
                     ┌──────────── server (one per environment) ─────────────┐
@@ -78,6 +78,9 @@ then deploy the same tag to **production**.
 - The full browser suite has been run against the containerised stack over HTTPS
   (`E2E_BASE_URL=https://… E2E_IGNORE_HTTPS_ERRORS=1` for a private test certificate).
 
+- `scripts/tests/vps-deploy-test.sh <tag>` does the same for §7: it runs the script of `deploy-vps.yml` against a throwaway
+  checkout and stack, with the nightly backup service, a broken backup version and a restore (same CI job).
+
 ## 6. Not covered here (decisions for the hosting choice)
 - A managed secret store (the env file is the hand-over point), a container registry, and CI-driven deployment to real
   servers: they need accounts and credentials that only the owner can provide.
@@ -85,3 +88,29 @@ then deploy the same tag to **production**.
   database lock and attachments need shared storage — but a single-server Compose stack has no failover), managed
   PostgreSQL with point-in-time recovery, and off-site backup copying.
 - Zero-downtime upgrades: containers are replaced in place, so expect a few seconds of unavailability per deployment.
+
+## 7. The VPS behind vornloerp.com
+One server, shared with other applications, runs the root `docker-compose.yml` from the checkout `/opt/pro-erp` (project
+`pro-erp`). `.github/workflows/deploy-vps.yml` updates it over SSH after CI passed on `main`, or by hand (Actions → Deploy →
+`auto`, `web`, `api`, `both` or `backup`). It rebuilds only what changed since the last deployment **that worked**, takes and
+checks a database dump before the API is rebuilt (`/opt/pro-erp-predeploy-backups/`, the newest ten), and checks the live
+pages. `.env` and `docker-compose.override.yml` on the server are never touched.
+
+**Nightly backup** — the `backup` service (`deploy/backup/`, the same as in the stack above):
+| | |
+|---|---|
+| What | Database, attachments and the key ring that protects two-factor secrets, as one checked set |
+| When | Every night at 20:30 UTC (02:00 in India); a missed night is made up for when the server is back |
+| Where | `/opt/pro-erp-backups/nightly/sets/rajex_<UTC time>/`, readable for user 999 and root only |
+| Kept | 30 days. Sets are removed only after a new one was made |
+| Restore drill | Once a week, in the night from Sunday to Monday: restores a fresh set into a scratch database and folder, compares row counts, ledger totals, triggers and file hashes, and removes the copy. The report is `/opt/pro-erp-backups/nightly/drills/last-drill.log` |
+| Disk | No backup when it could leave less than 2 GB free: the database and the other applications need that space |
+| Shown in | Administration → System health: Healthy, or Stale when the last backup is older than 26 hours |
+
+The deployment sets the service up after the site has been checked: it builds the new version, makes a backup with it, and only
+then replaces the running one; it also runs a restore drill. If any of that fails, the deployment is reported as failed, the
+site keeps running, and the next deployment repeats this part. Times, retention and the disk limit can be changed in `.env`
+(`.env.example`, "Nightly backup service"), then `docker compose --profile backup up -d backup`.
+
+**These sets are on the same server as the database.** They help against mistakes, a bad release and a damaged database, not
+against the loss of the server. A copy somewhere else, encrypted, still has to be arranged.

@@ -25,6 +25,9 @@ x-api-env: &api-env
   Storage__LocalPath: /data/attachments
   # Key ring that encrypts two-factor secrets: on the attachment volume so it survives upgrades and is in the backups.
   DataProtection__KeysPath: /data/attachments/.dataprotection-keys
+  # Times of the last backup and restore drill, for the system health page.
+  Backup__StatusFile: /backup-status/.last-backup
+  Backup__DrillStatusFile: /backup-status/.last-drill
   Notifications__AppBaseUrl: https://${RAJEX_DOMAIN:?set RAJEX_DOMAIN}
   Email__Smtp__Host: ${SMTP_HOST:-}
   Email__Smtp__Port: ${SMTP_PORT:-587}
@@ -80,7 +83,7 @@ services:
     <<: *hardening
     image: ${RAJEX_REGISTRY:-}rajex-api:${RAJEX_TAG:?set RAJEX_TAG}
     environment: *api-env
-    volumes: [files:/data/attachments]
+    volumes: ["files:/data/attachments", "backupstatus:/backup-status:ro"]
     tmpfs: [/tmp]
     depends_on: { db: { condition: service_healthy } }
     healthcheck:
@@ -140,13 +143,18 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       PGDATABASE: rajex
       RAJEX_STORAGE_PATH: /data/attachments
+      RAJEX_BACKUP_STATUS_DIR: /backup-status
       RAJEX_BACKUP_AT: ${BACKUP_AT_UTC:-20:30}
       RAJEX_DRILL_WEEKDAY: ${DRILL_WEEKDAY:-7}
       RAJEX_BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      RAJEX_BACKUP_MIN_FREE_MB: ${BACKUP_MIN_FREE_MB:-2048}
+      TMPDIR: /backups/tmp   # a drill unpacks the attachments: on disk, not in memory
     volumes:
       - files:/data/attachments:ro
       - ${RAJEX_BACKUP_DIR:?set RAJEX_BACKUP_DIR to a host folder for backup sets}:/backups
-    tmpfs: [/tmp]
+      - backupstatus:/backup-status
+    # The second one covers the PostgreSQL image's own volume, or every replaced container would leave an empty volume behind.
+    tmpfs: [/tmp, /var/lib/postgresql/data]
     depends_on: { db: { condition: service_healthy } }
     networks: [backend]
 
@@ -158,5 +166,6 @@ networks:
 volumes:
   pgdata:
   files:
+  backupstatus:
   caddy_data:
   caddy_config:

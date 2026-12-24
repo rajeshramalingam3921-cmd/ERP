@@ -9,14 +9,34 @@
 # manifest.txt and SHA256SUMS.
 # Optional: RAJEX_BACKUP_KEEP_DAYS=N removes backup sets of the same database older than N days from <output-dir>
 # (only directories this script created, by name pattern). Off by default.
+# Optional: RAJEX_BACKUP_MIN_FREE_MB=N makes no backup when it could leave less than N MB free on the disk of <output-dir>,
+# so that backups never fill the disk the database works on. Off by default. The restore drill counts the space twice
+# (RAJEX_BACKUP_COPIES=2): for the set and for the restored copy.
 set -euo pipefail
 db="${1:?usage: backup.sh <database> [output-dir]}"
 out="${2:-./backups}"
 [[ "$db" =~ ^[A-Za-z_][A-Za-z0-9_]{0,62}$ ]] || { echo "Invalid database name: $db" >&2; exit 2; }
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-set_dir="$out/${db}_${stamp}"
-mkdir -p "$set_dir"
+mkdir -p "$out"
+
+if [[ -n "${RAJEX_BACKUP_MIN_FREE_MB:-}" ]]; then
+  [[ "$RAJEX_BACKUP_MIN_FREE_MB" =~ ^[0-9]+$ ]] || { echo "RAJEX_BACKUP_MIN_FREE_MB must be a whole number" >&2; exit 2; }
+  # The most a set can need: the sizes before compression.
+  needed_kb="$(psql -d "$db" -X -Atc "SELECT pg_database_size(current_database()) / 1024")"
+  if [[ -d "${RAJEX_STORAGE_PATH:-}" ]]; then needed_kb=$(( needed_kb + $(du -sk "$RAJEX_STORAGE_PATH" | cut -f1) )); fi
+  needed_kb=$(( needed_kb * ${RAJEX_BACKUP_COPIES:-1} ))
+  free_kb="$(df -Pk "$out" | awk 'NR == 2 { print $4 }')"
+  if (( free_kb - needed_kb < RAJEX_BACKUP_MIN_FREE_MB * 1024 )); then
+    echo "Not enough disk space, no backup made: $(( free_kb / 1024 )) MB free, this can need $(( needed_kb / 1024 )) MB, and $RAJEX_BACKUP_MIN_FREE_MB MB must stay free." >&2
+    exit 5
+  fi
+fi
+
+# Every set gets a folder of its own (mkdir without -p). When another run has taken this second's name, the next second's is used.
+new_set() { stamp="$(date -u +%Y%m%dT%H%M%SZ)"; set_dir="$out/${db}_${stamp}"; [[ ! -e "$set_dir" ]] && mkdir "$set_dir"; }
+new_set || { sleep 1; new_set; } || { sleep 1; new_set; } || { echo "Cannot create $set_dir" >&2; exit 1; }
 manifest="$set_dir/manifest.txt"
+finished=0
+trap '(( finished )) || rm -rf "$set_dir"' EXIT   # an unfinished set is no backup
 
 # Hold one read-only transaction open for the whole dump: pg_dump reads the exported snapshot, and the manifest
 # queries run inside the same transaction, so counts and totals describe exactly what is in the dump.
@@ -66,6 +86,7 @@ fi
 
 pg_restore --list "$set_dir/database.dump" > /dev/null   # the archive is readable
 (cd "$set_dir" && sha256sum database.dump manifest.txt $( [[ -f files.tar.gz ]] && echo files.tar.gz ) > SHA256SUMS)
+finished=1
 echo "Backup set written: $set_dir ($(du -sh "$set_dir" | cut -f1))"
 
 if [[ -n "${RAJEX_BACKUP_KEEP_DAYS:-}" ]]; then

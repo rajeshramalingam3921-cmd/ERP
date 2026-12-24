@@ -90,6 +90,10 @@ grep -q " $BAD failed " "$root/deploy/state/$name.history" && pass "history reco
 compose "$B" exec -T backup /opt/rajex/run.sh drill-now > "$work/out" 2>&1
 grep -q "DRILL PASSED" "$work/out" && pass "restore drill inside the stack" || { fail "restore drill inside the stack"; tail -n 20 "$work/out"; }
 compose "$B" exec -T backup /opt/rajex/run.sh health && pass "backup sidecar healthy" || fail "backup sidecar healthy"
+company="$(compose "$B" exec -T db psql -U rajex -d rajex -Atc "SELECT id FROM companies LIMIT 1")"
+api -H "authorization: Bearer $token" "$B_URL/api/v1/companies/$company/system/health" > "$work/out"
+grep -qE '"backup":\{"status":"Healthy","lastBackupAt":"20[^"]*","lastRestoreDrillAt":"20' "$work/out" && pass "system health shows the backup and the drill" \
+  || { fail "system health shows the backup and the drill"; grep -o '"backup":.*' "$work/out"; }
 
 # 6. Hardening as deployed.
 for s in api web proxy backup; do
