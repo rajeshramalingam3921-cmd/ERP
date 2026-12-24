@@ -4,12 +4,14 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, todayIso } from "@/lib/format";
+import { date, dateTime, money, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { SHIPMENT_STATUS, type Shipment } from "@/lib/enterpriseP5Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export default function ShipmentPage() {
+  const tl = useT();
   const { id } = useParams<{ id: string }>();
   const c = useCompany();
   const url = `${c.base}/transport/shipments/${id}`;
@@ -24,40 +26,40 @@ export default function ShipmentPage() {
   if (!s) return <Alert>{error}</Alert>;
   return (
     <>
-      <PageHeader title={`Shipment ${s.number ?? ""}`} subtitle={`${s.carrierName} · ${s.mode}`}
+      <PageHeader title={tl("Shipment {number}", { number: s.number ?? "" })} subtitle={`${s.carrierName} · ${s.mode}`}
         actions={can && <div className="row gap-sm">
-          {s.status === "Planned" && <Button variant="primary" busy={act.busy} onClick={() => void post("dispatch", undefined, "Shipment dispatched.")}>Dispatch</Button>}
-          {s.status === "InTransit" && <Button variant="primary" onClick={() => setPod({ date: todayIso(), by: "", note: "" })}>Record proof of delivery</Button>}
-          {(s.status === "Planned" || s.status === "InTransit") && <Button variant="danger" onClick={() => setCancel("")}>Cancel shipment</Button>}
+          {s.status === "Planned" && <Button variant="primary" busy={act.busy} onClick={() => void post("dispatch", undefined, tl("Shipment dispatched."))}>{tl("Dispatch")}</Button>}
+          {s.status === "InTransit" && <Button variant="primary" onClick={() => setPod({ date: todayIso(), by: "", note: "" })}>{tl("Record proof of delivery")}</Button>}
+          {(s.status === "Planned" || s.status === "InTransit") && <Button variant="danger" onClick={() => setCancel("")}>{tl("Cancel shipment")}</Button>}
         </div>} />
       <Alert>{pod || cancel !== null ? null : act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
       <div className="card">
         <dl className="form-grid">
-          <div><dt>Status</dt><dd><Badge tone={SHIPMENT_STATUS[s.status].tone}>{SHIPMENT_STATUS[s.status].label}</Badge>{s.late && <> <Badge tone="warn">Late</Badge></>}</dd></div>
-          <div><dt>Planned dispatch</dt><dd>{date(s.plannedDate)}</dd></div>
-          <div><dt>Expected delivery</dt><dd>{date(s.expectedDeliveryDate)}</dd></div>
-          <div><dt>Vehicle</dt><dd className="mono">{s.vehicleNumber ?? "—"}</dd></div>
-          <div><dt>LR / docket</dt><dd className="mono">{s.lrNumber ?? "—"}</dd></div>
-          <div><dt>Driver</dt><dd>{[s.driverName, s.driverPhone].filter(Boolean).join(" · ") || "—"}</dd></div>
-          <div><dt>Freight</dt><dd>{money(s.freightAmount)} · {s.freightTerms === "Paid" ? "paid by us" : "to pay"}</dd></div>
-          {s.dispatchedAt && <div><dt>Left</dt><dd>{dateTime(s.dispatchedAt)}</dd></div>}
-          {s.deliveredOn && <div><dt>Delivered</dt><dd>{date(s.deliveredOn)} · received by {s.podReceivedBy}</dd></div>}
+          <div><dt>{tl("Status")}</dt><dd><Badge tone={SHIPMENT_STATUS[s.status].tone}>{SHIPMENT_STATUS[s.status].label}</Badge>{s.late && <> <Badge tone="warn">{tl("Late")}</Badge></>}</dd></div>
+          <div><dt>{tl("Planned dispatch")}</dt><dd>{date(s.plannedDate)}</dd></div>
+          <div><dt>{tl("Expected delivery")}</dt><dd>{date(s.expectedDeliveryDate)}</dd></div>
+          <div><dt>{tl("Vehicle")}</dt><dd className="mono">{s.vehicleNumber ?? "—"}</dd></div>
+          <div><dt>{tl("LR / docket")}</dt><dd className="mono">{s.lrNumber ?? "—"}</dd></div>
+          <div><dt>{tl("Driver")}</dt><dd>{[s.driverName, s.driverPhone].filter(Boolean).join(" · ") || "—"}</dd></div>
+          <div><dt>{tl("Freight")}</dt><dd>{money(s.freightAmount)} · {s.freightTerms === "Paid" ? tl("paid by us") : tl("to pay")}</dd></div>
+          {s.dispatchedAt && <div><dt>{tl("Left")}</dt><dd>{dateTime(s.dispatchedAt)}</dd></div>}
+          {s.deliveredOn && <div><dt>{tl("Delivered")}</dt><dd>{date(s.deliveredOn)}{" "}· {tl("received by {podReceivedBy}", { podReceivedBy: s.podReceivedBy })}</dd></div>}
         </dl>
-        {s.podNote && <p><strong>Delivery note:</strong> {s.podNote}</p>}
-        {s.cancelReason && <p><strong>Cancelled:</strong> {s.cancelReason}</p>}
+        {s.podNote && <p><strong>{tl("Delivery note:")}</strong> {s.podNote}</p>}
+        {s.cancelReason && <p><strong>{tl("Cancelled:")}</strong> {s.cancelReason}</p>}
         {s.notes && <p className="muted">{s.notes}</p>}
       </div>
       <div className="card">
-        <h3>Deliveries on this shipment</h3>
-        <div className="table-wrap"><table><thead><tr><th>Delivery</th><th>Date</th><th>Customer</th><th>Ship to</th><th>Status</th></tr></thead>
+        <h3>{tl("Deliveries on this shipment")}</h3>
+        <div className="table-wrap"><table><thead><tr><th>{tl("Delivery")}</th><th>{tl("Date")}</th><th>{tl("Customer")}</th><th>{tl("Ship to")}</th><th>{tl("Status")}</th></tr></thead>
           <tbody>{s.deliveries.map((d) => (
             <tr key={d.deliveryId}><td className="mono"><Link href={`${c.path}/deliveries/${d.deliveryId}`}>{d.number}</Link></td><td>{date(d.deliveryDate)}</td>
-              <td>{d.customerName}</td><td className="small">{d.shippingAddress ?? ""}</td><td>{d.status}</td></tr>))}</tbody></table></div>
+              <td>{d.customerName}</td><td className="small">{d.shippingAddress ?? ""}</td><td>{tl(words(d.status))}</td></tr>))}</tbody></table></div>
       </div>
       <Modal title="Proof of delivery" open={pod !== null} onClose={() => setPod(null)}
-        footer={<><Button onClick={() => setPod(null)}>Back</Button><Button variant="primary" busy={act.busy}
-          onClick={() => pod && void post("deliver", { deliveredOn: pod.date, receivedBy: pod.by, note: pod.note || null }, "Delivered; every delivery on it is confirmed.")}>Confirm delivery</Button></>}>
+        footer={<><Button onClick={() => setPod(null)}>{tl("Back")}</Button><Button variant="primary" busy={act.busy}
+          onClick={() => pod && void post("deliver", { deliveredOn: pod.date, receivedBy: pod.by, note: pod.note || null }, tl("Delivered; every delivery on it is confirmed."))}>{tl("Confirm delivery")}</Button></>}>
         {pod && <div className="stack"><Alert>{act.error}</Alert>
           <Field label="Delivered on"><input type="date" value={pod.date} onChange={(e) => setPod({ ...pod, date: e.target.value })} /></Field>
           <Field label="Received by" required><input value={pod.by} maxLength={100} onChange={(e) => setPod({ ...pod, by: e.target.value })} /></Field>
@@ -65,7 +67,7 @@ export default function ShipmentPage() {
         </div>}
       </Modal>
       <Modal title="Cancel shipment" open={cancel !== null} onClose={() => setCancel(null)}
-        footer={<><Button onClick={() => setCancel(null)}>Back</Button><Button variant="danger" busy={act.busy} onClick={() => void post("cancel", { reason: cancel ?? "" }, "Shipment cancelled; its deliveries can go on another shipment.")}>Cancel shipment</Button></>}>
+        footer={<><Button onClick={() => setCancel(null)}>{tl("Back")}</Button><Button variant="danger" busy={act.busy} onClick={() => void post("cancel", { reason: cancel ?? "" }, tl("Shipment cancelled; its deliveries can go on another shipment."))}>{tl("Cancel shipment")}</Button></>}>
         <div className="stack"><Alert>{act.error}</Alert>
           <Field label="Reason" required><input value={cancel ?? ""} maxLength={500} onChange={(e) => setCancel(e.target.value)} /></Field></div>
       </Modal>

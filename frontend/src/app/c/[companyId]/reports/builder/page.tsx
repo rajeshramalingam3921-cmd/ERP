@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, download, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, qtyFmt } from "@/lib/format";
+import { date, dateTime, money, qtyFmt, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { useT, rich } from "@/lib/i18n";
 
 type ReportColumnDef = {
   key: string;
@@ -94,7 +95,10 @@ const SOURCE_STATUSES: Record<string, string[]> = {
 const MONO_COLUMNS = new Set(["number", "code", "docNumber", "itemCode", "branchCode", "vehicleNumber"]);
 const COUNT_OR_QTY_COLUMNS = new Set(["count", "currentVersionNo", "plannedQty", "completedQty", "scrapQty"]);
 
-function formatCellValue(col: ReportColumnDef, val: string | number | null | undefined): ReactNode {
+/** Columns that hold a fixed word of the system (not something a person typed). */
+const WORD_COLUMNS = new Set(["kind", "severity", "employmentType", "category", "injuryReported"]);
+
+function formatCellValue(tl: ReturnType<typeof useT>, col: ReportColumnDef, val: string | number | null | undefined): ReactNode {
   if (val === null || val === undefined || val === "") return <span className="muted">—</span>;
   if (col.key === "status") return <StatusBadge status={String(val)} />;
   if (col.type === "date") return date(String(val));
@@ -103,6 +107,7 @@ function formatCellValue(col: ReportColumnDef, val: string | number | null | und
     if (Number.isNaN(n)) return String(val);
     return COUNT_OR_QTY_COLUMNS.has(col.key) ? qtyFmt(n) : money(n);
   }
+  if (WORD_COLUMNS.has(col.key)) return tl(words(String(val)));
   if (MONO_COLUMNS.has(col.key)) return <span className="mono">{String(val)}</span>;
   return String(val);
 }
@@ -112,6 +117,8 @@ function formatTotalValue(col: ReportColumnDef, val: number): string {
 }
 
 export default function ReportBuilderPage() {
+  const tl = useT();
+  const columnLabel = (columns: ReportColumnDef[] | undefined, key: string) => { const col = columns?.find((x) => x.key === key); return col ? tl(col.label) : key; };
   const c = useCompany();
   const { data: sources, error: sourcesError, loading: sourcesLoading } = useApi<ReportSourceDef[]>(`${c.base}/report-builder/sources`);
   const canViewSaved = c.has("reports.view");
@@ -229,7 +236,7 @@ export default function ReportBuilderPage() {
       }
     }
     setEditingId(null);
-    setReportName(currentSource ? `${currentSource.label} report` : "");
+    setReportName(currentSource ? tl("{label} report", { label: tl(currentSource.label) }) : "");
     setReportDesc("");
     setIsShared(true);
     setSaveModalOpen(true);
@@ -261,7 +268,7 @@ export default function ReportBuilderPage() {
       setActiveSavedId(saved.id);
       setSaveModalOpen(false);
       await reloadSaved();
-    }, editingId ? "Saved report updated." : "Report definition saved.");
+    }, editingId ? tl("Saved report updated.") : tl("Report definition saved."));
 
   const loadSavedReport = (r: SavedReportDto) => {
     const src = (sources ?? []).find((s) => s.key === r.dataSource);
@@ -282,7 +289,7 @@ export default function ReportBuilderPage() {
       await api(`${c.base}/report-builder/saved/${r.id}`, { method: "DELETE" });
       if (activeSavedId === r.id) setActiveSavedId(null);
       await reloadSaved();
-    }, `Deleted saved report "${r.name}".`);
+    }, tl("Deleted saved report \"{name}\".", { name: r.name }));
 
   const resetFilters = () => {
     setFrom("");
@@ -326,19 +333,19 @@ export default function ReportBuilderPage() {
               <>
                 {activeSaved && (
                   <Button variant="secondary" disabled={!sourceKey} onClick={() => openSaveModal(true)}>
-                    Update “{activeSaved.name}”
+                    {tl("Update “{name}”", { name: activeSaved.name })}
                   </Button>
                 )}
                 <Button variant="primary" disabled={!sourceKey} onClick={() => openSaveModal(false)}>
-                  Save report
+                  {tl("Save report")}
                 </Button>
               </>
             )}
             <Button variant="secondary" disabled={!sourceKey || runLoading} busy={exportAct.busy} onClick={() => void exportReport("csv")}>
-              Export CSV
+              {tl("Export CSV")}
             </Button>
             <Button variant="secondary" disabled={!sourceKey || runLoading} busy={exportAct.busy} onClick={() => void exportReport("pdf")}>
-              Export PDF
+              {tl("Export PDF")}
             </Button>
           </>
         }
@@ -354,7 +361,7 @@ export default function ReportBuilderPage() {
         <Loading label="Loading authorized data sources…" />
       ) : (sources ?? []).length === 0 ? (
         <Empty title="No report data sources are available for your role.">
-          Ask your company administrator to grant view permissions for the modules you need to report on.
+          {tl("Ask your company administrator to grant view permissions for the modules you need to report on.")}
         </Empty>
       ) : (
         <div className="stack">
@@ -362,18 +369,18 @@ export default function ReportBuilderPage() {
           {canViewSaved && (
             <div className="card">
               <div className="card-head">
-                <h2>Saved reports ({(savedReports ?? []).length})</h2>
+                <h2>{tl("Saved reports ({count})", { count: (savedReports ?? []).length })}</h2>
                 {activeSaved && (
                   <div className="row gap-sm">
-                    <Badge tone="info">Loaded: {activeSaved.name}</Badge>
-                    <Button variant="ghost" onClick={resetFilters}>Clear selection</Button>
+                    <Badge tone="info">{tl("Loaded: {name}", { name: activeSaved.name })}</Badge>
+                    <Button variant="ghost" onClick={resetFilters}>{tl("Clear selection")}</Button>
                   </div>
                 )}
               </div>
               {(savedReports ?? []).length === 0 ? (
                 <div className="card-body">
                   <span className="muted small">
-                    No saved reports yet. Configure a report below{canSave ? " and click “Save report” to reuse it anytime." : "."}
+                    {canSave ? tl("No saved reports yet. Configure a report below and click “Save report” to reuse it anytime.") : tl("No saved reports yet. Configure a report below.")}
                   </span>
                 </div>
               ) : (
@@ -381,11 +388,11 @@ export default function ReportBuilderPage() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Name</th>
-                        <th>Data source</th>
-                        <th>Grouping</th>
-                        <th>Visibility</th>
-                        <th>Created by</th>
+                        <th>{tl("Name")}</th>
+                        <th>{tl("Data source")}</th>
+                        <th>{tl("Grouping")}</th>
+                        <th>{tl("Visibility")}</th>
+                        <th>{tl("Created by")}</th>
                         <th />
                       </tr>
                     </thead>
@@ -400,11 +407,11 @@ export default function ReportBuilderPage() {
                               {r.description && <div className="small muted">{r.description}</div>}
                             </td>
                             <td>
-                              <Badge tone="neutral">{src ? `${src.module} · ${src.label}` : r.dataSource}</Badge>
+                              <Badge tone="neutral">{src ? `${tl(src.module)} · ${tl(src.label)}` : r.dataSource}</Badge>
                             </td>
-                            <td>{r.groupBy ? <span className="mono">{r.groupBy}</span> : <span className="muted">Detail rows</span>}</td>
+                            <td>{r.groupBy ? columnLabel(src?.columns, r.groupBy) : <span className="muted">{tl("Detail rows")}</span>}</td>
                             <td>
-                              <Badge tone={r.isShared ? "info" : "neutral"}>{r.isShared ? "Shared" : "Private"}</Badge>
+                              <Badge tone={r.isShared ? "info" : "neutral"}>{r.isShared ? tl("Shared") : tl("Private")}</Badge>
                             </td>
                             <td className="small muted">
                               {r.createdByName ?? "—"}
@@ -413,11 +420,11 @@ export default function ReportBuilderPage() {
                             <td className="num">
                               <div className="row gap-sm" style={{ justifyContent: "flex-end" }}>
                                 <Button variant="secondary" disabled={!src} onClick={() => loadSavedReport(r)}>
-                                  Load
+                                  {tl("Load")}
                                 </Button>
                                 {canSave && (
                                   <Button variant="danger" busy={saveAct.busy} onClick={() => void deleteSavedReport(r)}>
-                                    Delete
+                                    {tl("Delete")}
                                   </Button>
                                 )}
                               </div>
@@ -435,72 +442,72 @@ export default function ReportBuilderPage() {
           {/* Query builder configuration */}
           <div className="card">
             <div className="card-head">
-              <h2>Query configuration</h2>
+              <h2>{tl("Query configuration")}</h2>
               <div className="row gap-sm">
-                <Button variant="ghost" onClick={resetFilters}>Reset</Button>
-                <Button variant="secondary" busy={runLoading} onClick={() => void reloadRun()}>Refresh preview</Button>
+                <Button variant="ghost" onClick={resetFilters}>{tl("Reset")}</Button>
+                <Button variant="secondary" busy={runLoading} onClick={() => void reloadRun()}>{tl("Refresh preview")}</Button>
               </div>
             </div>
             <div className="card-body stack">
               <div className="filters" style={{ marginBottom: 0 }}>
                 <Field label="Data source" required>
-                  <select aria-label="Data source" value={sourceKey} onChange={(e) => handleSourceChange(e.target.value)}>
+                  <select aria-label={tl("Data source")} value={sourceKey} onChange={(e) => handleSourceChange(e.target.value)}>
                     {(sources ?? []).map((s) => (
                       <option key={s.key} value={s.key}>
-                        {s.module} · {s.label}
+                        {tl(s.module)} · {tl(s.label)}
                       </option>
                     ))}
                   </select>
                 </Field>
                 <Field label="From date">
-                  <input type="date" aria-label="From date" value={from} onChange={(e) => setFrom(e.target.value)} />
+                  <input type="date" aria-label={tl("From date")} value={from} onChange={(e) => setFrom(e.target.value)} />
                 </Field>
                 <Field label="To date">
-                  <input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} />
+                  <input type="date" aria-label={tl("To date")} value={to} onChange={(e) => setTo(e.target.value)} />
                 </Field>
                 <Field label="Status">
-                  <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                    <option value="">All statuses</option>
+                  <select aria-label={tl("Status")} value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <option value="">{tl("All statuses")}</option>
                     {statusChoices.map((st) => (
-                      <option key={st} value={st}>{st}</option>
+                      <option key={st} value={st}>{tl(words(st))}</option>
                     ))}
                   </select>
                 </Field>
                 <Field label="Search" wide={false}>
                   <input
-                    aria-label="Search rows"
-                    placeholder="Filter text…"
+                    aria-label={tl("Search rows")}
+                    placeholder={tl("Filter text…")}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </Field>
                 <Field label="Group by">
                   <select
-                    aria-label="Group by"
+                    aria-label={tl("Group by")}
                     value={groupBy}
                     onChange={(e) => {
                       setGroupBy(e.target.value);
                       setSortBy("");
                     }}
                   >
-                    <option value="">No grouping (detail rows)</option>
+                    <option value="">{tl("No grouping (detail rows)")}</option>
                     {(currentSource?.columns ?? []).map((col) => (
-                      <option key={col.key} value={col.key}>{col.label}</option>
+                      <option key={col.key} value={col.key}>{tl(col.label)}</option>
                     ))}
                   </select>
                 </Field>
                 <Field label="Sort by">
-                  <select aria-label="Sort by" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                    <option value="">Default order</option>
+                  <select aria-label={tl("Sort by")} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                    <option value="">{tl("Default order")}</option>
                     {sortOptions.map((col) => (
-                      <option key={col.key} value={col.key}>{col.label}</option>
+                      <option key={col.key} value={col.key}>{tl(col.label)}</option>
                     ))}
                   </select>
                 </Field>
                 <Field label="Direction">
-                  <select aria-label="Sort direction" value={sortDesc ? "desc" : "asc"} onChange={(e) => setSortDesc(e.target.value === "desc")}>
-                    <option value="desc">Descending</option>
-                    <option value="asc">Ascending</option>
+                  <select aria-label={tl("Sort direction")} value={sortDesc ? "desc" : "asc"} onChange={(e) => setSortDesc(e.target.value === "desc")}>
+                    <option value="desc">{tl("Descending")}</option>
+                    <option value="asc">{tl("Ascending")}</option>
                   </select>
                 </Field>
               </div>
@@ -509,15 +516,15 @@ export default function ReportBuilderPage() {
                 <div>
                   <div className="row gap-sm" style={{ marginBottom: 8 }}>
                     <span className="field-label">
-                      Columns ({selectedCols.length}/{currentSource.columns.length})
+                      {tl("Columns ({count} of {total})", { count: selectedCols.length, total: currentSource.columns.length })}
                     </span>
                     {groupBy && (
                       <span className="small muted">
-                        Grouping displays the grouped column, row count, and selected numeric totals.
+                        {tl("Grouping displays the grouped column, row count, and selected numeric totals.")}
                       </span>
                     )}
                     <div className="spacer" />
-                    <Button variant="ghost" onClick={selectAllColumns}>Select all</Button>
+                    <Button variant="ghost" onClick={selectAllColumns}>{tl("Select all")}</Button>
                   </div>
                   <div className="row wrap gap-sm">
                     {currentSource.columns.map((col) => {
@@ -539,7 +546,7 @@ export default function ReportBuilderPage() {
                             checked={checked}
                             onChange={() => toggleColumn(col.key)}
                           />
-                          <span>{col.label}</span>
+                          <span>{tl(col.label)}</span>
                           {col.aggregatable && <span className="muted">(Σ)</span>}
                         </label>
                       );
@@ -557,19 +564,19 @@ export default function ReportBuilderPage() {
             <div className="card-head">
               <div>
                 <h2>
-                  {result ? result.sourceLabel : "Preview"}
-                  {result?.groupBy && <span className="muted small"> · grouped by {result.groupBy}</span>}
+                  {result ? tl(result.sourceLabel) : tl("Preview")}
+                  {result?.groupBy && <span className="muted small">{" "}· {tl("grouped by {groupBy}", { groupBy: columnLabel(currentSource?.columns, result.groupBy) })}</span>}
                 </h2>
                 {result && (
                   <div className="small muted" style={{ marginTop: 2 }}>
-                    Data freshness: generated {dateTime(result.generatedAtUtc)} · Currency: <span className="mono">{result.currency}</span>
+                    {tl("Data freshness: generated {generatedAtUtc}", { generatedAtUtc: dateTime(result.generatedAtUtc) })}{" "}· {rich(tl("Currency: {currency}"), { currency: <span className="mono">{result.currency}</span> })}
                   </div>
                 )}
               </div>
               {result && (
                 <div className="row gap-sm">
-                  <Badge tone="info">{result.rowCount} row(s)</Badge>
-                  {result.truncated && <Badge tone="warn">Showing first {result.rowCount} rows (limit 500)</Badge>}
+                  <Badge tone="info">{tl("{rowCount} row(s)", { rowCount: result.rowCount })}</Badge>
+                  {result.truncated && <Badge tone="warn">{tl("Showing first {rowCount} rows (limit 500)", { rowCount: result.rowCount })}</Badge>}
                 </div>
               )}
             </div>
@@ -578,7 +585,7 @@ export default function ReportBuilderPage() {
               <Loading label="Running live report query…" />
             ) : !result || result.rows.length === 0 ? (
               <Empty title="No matching records found.">
-                Adjust the date range, status, or search filter and try again.
+                {tl("Adjust the date range, status, or search filter and try again.")}
               </Empty>
             ) : (
               <div className="table-wrap">
@@ -587,7 +594,7 @@ export default function ReportBuilderPage() {
                     <tr>
                       {result.columns.map((col) => (
                         <th key={col.key} className={col.type === "number" ? "num" : undefined}>
-                          {col.label}
+                          {tl(col.label)}
                         </th>
                       ))}
                     </tr>
@@ -597,7 +604,7 @@ export default function ReportBuilderPage() {
                       <tr key={idx}>
                         {result.columns.map((col) => (
                           <td key={col.key} className={col.type === "number" ? "num" : undefined}>
-                            {formatCellValue(col, row[col.key])}
+                            {formatCellValue(tl, col, row[col.key])}
                           </td>
                         ))}
                       </tr>
@@ -615,7 +622,7 @@ export default function ReportBuilderPage() {
                               </td>
                             );
                           }
-                          return <td key={col.key}>{i === 0 ? "TOTAL" : ""}</td>;
+                          return <td key={col.key}>{i === 0 ? tl("TOTAL") : ""}</td>;
                         })}
                       </tr>
                     </tfoot>
@@ -629,19 +636,19 @@ export default function ReportBuilderPage() {
 
       {/* Save / Update report definition modal */}
       <Modal
-        title={editingId ? "Update saved report" : "Save report definition"}
+        title={editingId ? tl("Update saved report") : tl("Save report definition")}
         open={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
         footer={
           <>
-            <Button onClick={() => setSaveModalOpen(false)}>Cancel</Button>
+            <Button onClick={() => setSaveModalOpen(false)}>{tl("Cancel")}</Button>
             <Button
               variant="primary"
               busy={saveAct.busy}
               disabled={!reportName.trim() || !sourceKey}
               onClick={() => void submitSave()}
             >
-              {editingId ? "Update report" : "Save report"}
+              {editingId ? tl("Update report") : tl("Save report")}
             </Button>
           </>
         }
@@ -651,18 +658,18 @@ export default function ReportBuilderPage() {
           <div className="form-grid">
             <Field label="Report name" required wide>
               <input
-                aria-label="Report name"
+                aria-label={tl("Report name")}
                 maxLength={140}
-                placeholder="e.g. Monthly sales invoices by branch"
+                placeholder={tl("e.g. Monthly sales invoices by branch")}
                 value={reportName}
                 onChange={(e) => setReportName(e.target.value)}
               />
             </Field>
             <Field label="Description" wide>
               <textarea
-                aria-label="Description"
+                aria-label={tl("Description")}
                 maxLength={500}
-                placeholder="Optional note explaining how this report is used"
+                placeholder={tl("Optional note explaining how this report is used")}
                 value={reportDesc}
                 onChange={(e) => setReportDesc(e.target.value)}
               />
@@ -670,11 +677,10 @@ export default function ReportBuilderPage() {
           </div>
           <label className="check">
             <input type="checkbox" checked={isShared} onChange={(e) => setIsShared(e.target.checked)} />
-            Share with other authorized users in this company
+            {tl("Share with other authorized users in this company")}
           </label>
           <p className="small muted" style={{ margin: 0 }}>
-            Saves data source (<strong>{currentSource?.label ?? sourceKey}</strong>), {selectedCols.length} selected column(s),
-            current filters, grouping{groupBy ? ` (${groupBy})` : " (none)"}, and sort order.
+            {rich(tl("Saves the data source {label}, {count} selected column(s), the current filters, the grouping ({group}) and the sort order.", { count: selectedCols.length, group: groupBy ? columnLabel(currentSource?.columns, groupBy) : tl("none") }), { label: <strong>{currentSource ? tl(currentSource.label) : sourceKey}</strong> })}
           </p>
         </div>
       </Modal>

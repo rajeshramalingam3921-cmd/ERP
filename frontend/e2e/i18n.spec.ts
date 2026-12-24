@@ -42,11 +42,11 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto("/companies");
   const code = `I18N${Date.now().toString(36).toUpperCase()}`;
-  await page.getByRole("button", { name: "New company" }).click();
-  await page.getByRole("textbox", { name: /^(Code|குறியீடு)/ }).fill(code);
-  await page.getByLabel("Display name").fill(`Languages ${code}`);
+  await page.getByRole("button", { name: "புதிய நிறுவனம்" }).click();
+  await page.getByRole("textbox", { name: /^குறியீடு/ }).fill(code);
+  await page.getByLabel("காட்டும் பெயர்").fill(`Languages ${code}`);
   await page.getByRole("textbox", { name: /GST மாநிலக் குறியீடு/ }).fill("33");
-  await page.getByRole("button", { name: "Create company" }).click();
+  await page.getByRole("button", { name: "நிறுவனத்தை உருவாக்கு" }).click();
   await page.waitForURL(/\/c\/[0-9a-f-]{36}\//);
   await expect(page.getByRole("heading", { name: "டாஷ்போர்டு" })).toBeVisible();
   const nav = page.getByRole("complementary");
@@ -75,6 +75,11 @@ test("language picker, company default and right-to-left", async ({ page }) => {
   }
   await page.goto(`${companyPath}/crm`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/வாய்ப்பு/);
+  // And Projects, PLM, EHS, Transport, Maintenance and Administration pages (L4).
+  for (const [path, heading] of [["projects", "திட்டப்பணிகள்"], ["shipments", "சரக்கு அனுப்புதல்கள்"], ["equipment", "உபகரணம்"], ["ehs/permits", "பணி அனுமதிகள்"], ["users", "பயனர்களும் பாத்திரங்களும்"], ["my-tasks", "எனது பணிகள்"]]) {
+    await page.goto(`${companyPath}/${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);
+  }
   await page.goto(`${companyPath}/employees`);
   await expect(page.locator("option[value=Exited]")).toHaveText(/[\u0B80-\u0BFF]/);
   if (shots) await page.screenshot({ path: `${shots}/i18n-tamil-employees.png` });

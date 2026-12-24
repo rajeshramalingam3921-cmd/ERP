@@ -5,11 +5,12 @@ import { api, download, qs } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
 import type { Eco } from "@/lib/enterpriseP5Types";
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Bom } from "@/lib/phase10Types";
 import type { Item, Paged } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Tabs } from "@/components/ui";
+import { useT, rich } from "@/lib/i18n";
 
 type DocumentAccessScope = "Company" | "RoleRestricted" | "Confidential";
 type ControlledDocumentStatus = "Draft" | "InReview" | "Published" | "Archived";
@@ -158,6 +159,7 @@ const blankDrawingDraft = (): DrawingDraft => ({
 });
 
 function EngineeringDrawingsView() {
+  const tl = useT();
   const c = useCompany();
   const { me } = useAuth();
   const currentUserId = me?.user.id ?? null;
@@ -206,7 +208,7 @@ function EngineeringDrawingsView() {
 
   const items = itemsResp?.items ?? [];
   const itemMap = useMemo(() => new Map(items.map((i) => [i.id, `${i.code} · ${i.name}`])), [items]);
-  const bomMap = useMemo(() => new Map((boms ?? []).map((b) => [b.id, `${b.code} (rev ${b.revision})`])), [boms]);
+  const bomMap = useMemo(() => new Map((boms ?? []).map((b) => [b.id, tl("{code} (rev {revision})", { code: b.code, revision: b.revision })])), [boms, tl]);
   const ecoMap = useMemo(() => new Map((ecos ?? []).map((e) => [e.id, `${e.number ?? "Draft"} · ${e.title}`])), [ecos]);
 
   const stats = useMemo(() => {
@@ -224,17 +226,17 @@ function EngineeringDrawingsView() {
   };
 
   const renderLinkedBadge = (type: string | null, id: string | null) => {
-    if (!type) return <span className="muted">Unlinked</span>;
-    if (type === "item") return <Badge tone="info">Item: {(id && itemMap.get(id)) || id?.slice(0, 8) || "—"}</Badge>;
-    if (type === "bom") return <Badge tone="info">BOM: {(id && bomMap.get(id)) || id?.slice(0, 8) || "—"}</Badge>;
+    if (!type) return <span className="muted">{tl("Unlinked")}</span>;
+    if (type === "item") return <Badge tone="info">{tl("Item:")}{" "}{(id && itemMap.get(id)) || id?.slice(0, 8) || "—"}</Badge>;
+    if (type === "bom") return <Badge tone="info">{tl("BOM:")}{" "}{(id && bomMap.get(id)) || id?.slice(0, 8) || "—"}</Badge>;
     if (type === "engineering-change") {
       const label = (id && ecoMap.get(id)) || id?.slice(0, 8) || "—";
       return id ? (
         <Link href={`${c.path}/engineering-changes/${id}`} onClick={(e) => e.stopPropagation()}>
-          <Badge tone="warn">ECO: {label}</Badge>
+          <Badge tone="warn">{tl("ECO: {label}", { label })}</Badge>
         </Link>
       ) : (
-        <Badge tone="warn">ECO</Badge>
+        <Badge tone="warn">{tl("ECO")}</Badge>
       );
     }
     return <Badge tone="neutral">{type}</Badge>;
@@ -261,7 +263,7 @@ function EngineeringDrawingsView() {
         setNewRevFile({ fileName: file.name, contentType: file.type || "application/octet-stream", contentBase64: b64, size: file.size });
       }
     } catch {
-      act.setError("Could not read the selected CAD/drawing file.");
+      act.setError(tl("Could not read the selected CAD/drawing file."));
     }
   };
 
@@ -269,11 +271,11 @@ function EngineeringDrawingsView() {
     act.run(async () => {
       if (!draft) return;
       if (!draft.title.trim()) {
-        act.setError("Drawing title is required.");
+        act.setError(tl("Drawing title is required."));
         return;
       }
       if (!draft.contentBase64 || !draft.fileName) {
-        act.setError("Select a CAD or drawing file to upload.");
+        act.setError(tl("Select a CAD or drawing file to upload."));
         return;
       }
       const created = await api<ControlledDocumentDetail>(`${c.base}/documents`, {
@@ -298,12 +300,12 @@ function EngineeringDrawingsView() {
       setSelectedId(created.id);
       setDetailTab("versions");
       await refresh();
-    }, "Engineering drawing registered.");
+    }, tl("Engineering drawing registered."));
 
   const uploadRevision = () =>
     act.run(async () => {
       if (!detail || !newRevFile) {
-        act.setError("Select a CAD or drawing file for the new revision.");
+        act.setError(tl("Select a CAD or drawing file for the new revision."));
         return;
       }
       await api<ControlledDocumentDetail>(`${c.base}/documents/${detail.id}/versions`, {
@@ -319,7 +321,7 @@ function EngineeringDrawingsView() {
       setNewRevFile(null);
       setNewRevNotes("");
       await refresh();
-    }, "New drawing revision checked in.");
+    }, tl("New drawing revision checked in."));
 
   const runAction = (path: string, body: unknown, msg: string) =>
     act.run(async () => {
@@ -345,11 +347,11 @@ function EngineeringDrawingsView() {
         subtitle="PLM controlled drawing register (DXF, DWG, STEP, IGES, PDF) linked to Items, BOMs and Engineering Change Orders with revision locking and release approval."
         actions={
           <div className="row gap-sm">
-            <Link href={`${c.path}/engineering-changes`} className="btn btn-secondary">Engineering changes</Link>
-            <Link href={`${c.path}/documents`} className="btn btn-secondary">All DMS documents</Link>
+            <Link href={`${c.path}/engineering-changes`} className="btn btn-secondary">{tl("Engineering changes")}</Link>
+            <Link href={`${c.path}/documents`} className="btn btn-secondary">{tl("All DMS documents")}</Link>
             {canManage && (
               <Button variant="primary" onClick={() => { act.setError(null); setDraft(blankDrawingDraft()); }}>
-                + Register drawing
+                {tl("+ Register drawing")}
               </Button>
             )}
           </div>
@@ -361,40 +363,40 @@ function EngineeringDrawingsView() {
 
       <div className="grid grid-4">
         <div className="card stat">
-          <div className="stat-label">Engineering drawings</div>
+          <div className="stat-label">{tl("Engineering drawings")}</div>
           <div className="stat-value">{stats.total}</div>
-          <div className="stat-sub">Controlled CAD &amp; spec files</div>
+          <div className="stat-sub">{tl("Controlled CAD & spec files")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Released revisions</div>
+          <div className="stat-label">{tl("Released revisions")}</div>
           <div className="stat-value pos">{stats.released}</div>
-          <div className="stat-sub">Approved for shop floor</div>
+          <div className="stat-sub">{tl("Approved for shop floor")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">In engineering review</div>
+          <div className="stat-label">{tl("In engineering review")}</div>
           <div className="stat-value">{stats.inReview}</div>
-          <div className="stat-sub">Pending PLM sign-off</div>
+          <div className="stat-sub">{tl("Pending PLM sign-off")}</div>
         </div>
         <div className="card stat">
-          <div className="stat-label">Checked out</div>
+          <div className="stat-label">{tl("Checked out")}</div>
           <div className="stat-value">{stats.checkedOut}</div>
-          <div className="stat-sub">Locked for active CAD edits</div>
+          <div className="stat-sub">{tl("Locked for active CAD edits")}</div>
         </div>
       </div>
 
       <div className="filters">
         <Field label="Linked To">
           <select value={linkFilter} onChange={(e) => { setLinkFilter(e.target.value as PlmLinkType | ""); setLinkedIdFilter(""); }}>
-            <option value="">All PLM objects</option>
-            <option value="item">Items</option>
-            <option value="bom">BOMs</option>
-            <option value="engineering-change">Engineering Changes (ECO)</option>
+            <option value="">{tl("All PLM objects")}</option>
+            <option value="item">{tl("Items")}</option>
+            <option value="bom">{tl("BOMs")}</option>
+            <option value="engineering-change">{tl("Engineering Changes (ECO)")}</option>
           </select>
         </Field>
         {linkFilter === "item" && (
           <Field label="Item">
             <select value={linkedIdFilter} onChange={(e) => setLinkedIdFilter(e.target.value)}>
-              <option value="">All items</option>
+              <option value="">{tl("All items")}</option>
               {items.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
             </select>
           </Field>
@@ -402,30 +404,30 @@ function EngineeringDrawingsView() {
         {linkFilter === "bom" && (
           <Field label="BOM">
             <select value={linkedIdFilter} onChange={(e) => setLinkedIdFilter(e.target.value)}>
-              <option value="">All BOMs</option>
-              {(boms ?? []).map((b) => <option key={b.id} value={b.id}>{b.code} · {b.finishedCode} (rev {b.revision})</option>)}
+              <option value="">{tl("All BOMs")}</option>
+              {(boms ?? []).map((b) => <option key={b.id} value={b.id}>{b.code}{" "}· {tl("{finishedCode} (rev {revision})", { finishedCode: b.finishedCode, revision: b.revision })}</option>)}
             </select>
           </Field>
         )}
         {linkFilter === "engineering-change" && (
           <Field label="Engineering Change">
             <select value={linkedIdFilter} onChange={(e) => setLinkedIdFilter(e.target.value)}>
-              <option value="">All ECOs</option>
-              {(ecos ?? []).map((e) => <option key={e.id} value={e.id}>{e.number ?? "Draft"} · {e.title}</option>)}
+              <option value="">{tl("All ECOs")}</option>
+              {(ecos ?? []).map((e) => <option key={e.id} value={e.id}>{e.number ?? tl("Draft")} · {e.title}</option>)}
             </select>
           </Field>
         )}
         <Field label="Status">
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as ControlledDocumentStatus | "")}>
-            <option value="">All statuses</option>
-            <option value="Draft">Draft</option>
-            <option value="InReview">In review</option>
-            <option value="Published">Released</option>
-            <option value="Archived">Obsolete</option>
+            <option value="">{tl("All statuses")}</option>
+            <option value="Draft">{tl("Draft")}</option>
+            <option value="InReview">{tl("In review")}</option>
+            <option value="Published">{tl("Released")}</option>
+            <option value="Archived">{tl("Obsolete")}</option>
           </select>
         </Field>
         <Field label="Search">
-          <input placeholder="DRW #, title, CAD tags…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder={tl("DRW #, title, CAD tags…")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
       </div>
 
@@ -433,7 +435,7 @@ function EngineeringDrawingsView() {
         <Loading />
       ) : !drawings?.length ? (
         <Empty title="No engineering drawings registered yet.">
-          {canManage ? "Register CAD files (DXF, DWG, STEP, IGES) or engineering PDFs and link them to items, BOMs, or ECOs." : "No drawings match the current filters."}
+          {canManage ? tl("Register CAD files (DXF, DWG, STEP, IGES) or engineering PDFs and link them to items, BOMs, or ECOs.") : tl("No drawings match the current filters.")}
         </Empty>
       ) : (
         <div className="card">
@@ -441,14 +443,14 @@ function EngineeringDrawingsView() {
             <table>
               <thead>
                 <tr>
-                  <th>Drawing #</th>
-                  <th>Title &amp; Specification</th>
-                  <th>Format</th>
-                  <th>Rev</th>
-                  <th>PLM Link</th>
-                  <th>Status</th>
-                  <th>Lock</th>
-                  <th>Actions</th>
+                  <th>{tl("Drawing #")}</th>
+                  <th>{tl("Title & Specification")}</th>
+                  <th>{tl("Format")}</th>
+                  <th>{tl("Rev")}</th>
+                  <th>{tl("PLM Link")}</th>
+                  <th>{tl("Status")}</th>
+                  <th>{tl("Lock")}</th>
+                  <th>{tl("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -459,22 +461,22 @@ function EngineeringDrawingsView() {
                       <div><strong>{d.title}</strong></div>
                       <div className="small muted">
                         {d.currentFileName ?? "—"} {d.currentSizeBytes > 0 && `· ${formatBytes(d.currentSizeBytes)}`}
-                        {d.expiryDate && ` · Review by ${date(d.expiryDate)}`}
+                        {d.expiryDate && tl(" · Review by {expiryDate}", { expiryDate: date(d.expiryDate) })}
                       </div>
                     </td>
                     <td><Badge tone="neutral">{fileExtensionBadge(d.currentFileName)}</Badge></td>
-                    <td className="mono">Rev {d.currentVersionNo}</td>
+                    <td className="mono">{tl("Rev {currentVersionNo}", { currentVersionNo: d.currentVersionNo })}</td>
                     <td>{renderLinkedBadge(d.linkedEntityType, d.linkedEntityId)}</td>
                     <td><Badge tone={STATUS_META[d.status].tone}>{STATUS_META[d.status].label}</Badge></td>
                     <td>
-                      {d.checkedOutBy ? <Badge tone="warn">{d.checkedOutByName ?? "Locked"}</Badge> : <span className="small muted">Available</span>}
+                      {d.checkedOutBy ? <Badge tone="warn">{d.checkedOutByName ?? tl("Locked")}</Badge> : <span className="small muted">{tl("Available")}</span>}
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row gap-sm">
-                        <Button variant="ghost" onClick={() => { act.setError(null); setSelectedId(d.id); setDetailTab("versions"); }}>Inspect</Button>
+                        <Button variant="ghost" onClick={() => { act.setError(null); setSelectedId(d.id); setDetailTab("versions"); }}>{tl("Inspect")}</Button>
                         {d.currentFileName && (
                           <Button variant="secondary" onClick={() => void handleDownload(d.id, d.currentVersionNo, d.currentFileName ?? `${d.docNumber}.bin`)}>
-                            Download
+                            {tl("Download")}
                           </Button>
                         )}
                       </div>
@@ -495,8 +497,8 @@ function EngineeringDrawingsView() {
         onClose={() => setDraft(null)}
         footer={
           <>
-            <Button onClick={() => setDraft(null)}>Cancel</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void createDrawing()}>Register Rev 1</Button>
+            <Button onClick={() => setDraft(null)}>{tl("Cancel")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void createDrawing()}>{tl("Register Rev 1")}</Button>
           </>
         }
       >
@@ -509,35 +511,35 @@ function EngineeringDrawingsView() {
                 <div className="row gap-sm" style={{ justifyContent: "center" }}>
                   <strong>{draft.fileName}</strong>
                   <span className="muted">({formatBytes(draft.fileSize)})</span>
-                  <Button onClick={() => fileInputRef.current?.click()}>Replace</Button>
+                  <Button onClick={() => fileInputRef.current?.click()}>{tl("Replace")}</Button>
                 </div>
               ) : (
                 <div className="stack">
-                  <div className="muted">Upload CAD model or engineering drawing (DXF, DWG, STEP, STP, IGES, PDF, ZIP, images)</div>
-                  <div><Button onClick={() => fileInputRef.current?.click()}>Select CAD / drawing file</Button></div>
+                  <div className="muted">{tl("Upload CAD model or engineering drawing (DXF, DWG, STEP, STP, IGES, PDF, ZIP, images)")}</div>
+                  <div><Button onClick={() => fileInputRef.current?.click()}>{tl("Select CAD / drawing file")}</Button></div>
                 </div>
               )}
             </div>
 
             <div className="form-grid">
               <Field label="Drawing Title" required>
-                <input value={draft.title} maxLength={200} placeholder="e.g. Gearbox Housing Assembly" onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <input value={draft.title} maxLength={200} placeholder={tl("e.g. Gearbox Housing Assembly")} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
               </Field>
               <Field label="Drawing Number" hint="Leave blank for automatic DRW-xxxx">
-                <input value={draft.docNumber} maxLength={50} placeholder="Auto-generated DRW-0001" onChange={(e) => setDraft({ ...draft, docNumber: e.target.value })} />
+                <input value={draft.docNumber} maxLength={50} placeholder={tl("Auto-generated DRW-0001")} onChange={(e) => setDraft({ ...draft, docNumber: e.target.value })} />
               </Field>
               <Field label="Link to PLM Object">
                 <select value={draft.linkType} onChange={(e) => setDraft({ ...draft, linkType: e.target.value as PlmLinkType | "", linkedEntityId: "" })}>
-                  <option value="">None</option>
-                  <option value="item">Item</option>
-                  <option value="bom">Bill of Materials (BOM)</option>
-                  <option value="engineering-change">Engineering Change Order (ECO)</option>
+                  <option value="">{tl("None")}</option>
+                  <option value="item">{tl("Item")}</option>
+                  <option value="bom">{tl("Bill of Materials (BOM)")}</option>
+                  <option value="engineering-change">{tl("Engineering Change Order (ECO)")}</option>
                 </select>
               </Field>
               {draft.linkType === "item" && (
                 <Field label="Select Item">
                   <select value={draft.linkedEntityId} onChange={(e) => setDraft({ ...draft, linkedEntityId: e.target.value })}>
-                    <option value="">Choose item…</option>
+                    <option value="">{tl("Choose item…")}</option>
                     {items.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
                   </select>
                 </Field>
@@ -545,23 +547,23 @@ function EngineeringDrawingsView() {
               {draft.linkType === "bom" && (
                 <Field label="Select BOM">
                   <select value={draft.linkedEntityId} onChange={(e) => setDraft({ ...draft, linkedEntityId: e.target.value })}>
-                    <option value="">Choose BOM…</option>
-                    {(boms ?? []).map((b) => <option key={b.id} value={b.id}>{b.code} · {b.finishedCode} (rev {b.revision})</option>)}
+                    <option value="">{tl("Choose BOM…")}</option>
+                    {(boms ?? []).map((b) => <option key={b.id} value={b.id}>{b.code}{" "}· {tl("{finishedCode} (rev {revision})", { finishedCode: b.finishedCode, revision: b.revision })}</option>)}
                   </select>
                 </Field>
               )}
               {draft.linkType === "engineering-change" && (
                 <Field label="Select ECO">
                   <select value={draft.linkedEntityId} onChange={(e) => setDraft({ ...draft, linkedEntityId: e.target.value })}>
-                    <option value="">Choose ECO…</option>
-                    {(ecos ?? []).map((e) => <option key={e.id} value={e.id}>{e.number ?? "Draft"} · {e.title}</option>)}
+                    <option value="">{tl("Choose ECO…")}</option>
+                    {(ecos ?? []).map((e) => <option key={e.id} value={e.id}>{e.number ?? tl("Draft")} · {e.title}</option>)}
                   </select>
                 </Field>
               )}
               <Field label="Access Scope">
                 <select value={draft.accessScope} onChange={(e) => setDraft({ ...draft, accessScope: e.target.value as DocumentAccessScope })}>
-                  <option value="Company">Company</option>
-                  <option value="Confidential">Confidential (restricted IP)</option>
+                  <option value="Company">{tl("Company")}</option>
+                  <option value="Confidential">{tl("Confidential (restricted IP)")}</option>
                 </select>
               </Field>
               <Field label="Periodic Review / Expiry Date">
@@ -584,10 +586,10 @@ function EngineeringDrawingsView() {
       {/* Drawing Detail Modal */}
       <Modal
         size="lg"
-        title={detail ? `${detail.docNumber} · ${detail.title}` : "Drawing details"}
+        title={detail ? `${detail.docNumber} · ${detail.title}` : tl("Drawing details")}
         open={selectedId !== null}
         onClose={() => { setSelectedId(null); setNewRevOpen(false); setRejectOpen(false); }}
-        footer={<Button onClick={() => setSelectedId(null)}>Close</Button>}
+        footer={<Button onClick={() => setSelectedId(null)}>{tl("Close")}</Button>}
       >
         {detailLoading && !detail ? (
           <Loading />
@@ -596,14 +598,14 @@ function EngineeringDrawingsView() {
         ) : detail ? (
           <div className="stack">
             <Alert>{act.error}</Alert>
-            {detail.rejectionNotes && <Alert kind="warning"><strong>Review rejection:</strong> {detail.rejectionNotes}</Alert>}
-            {detail.checkedOutBy && <Alert kind="info">Checked out by <strong>{detail.checkedOutByName ?? "User"}</strong> ({dateTime(detail.checkedOutAt)}).</Alert>}
+            {detail.rejectionNotes && <Alert kind="warning"><strong>{tl("Review rejection:")}</strong> {detail.rejectionNotes}</Alert>}
+            {detail.checkedOutBy && <Alert kind="info">{rich(tl("Checked out by {checkedOutByName} ({checkedOutAt}).", { checkedOutAt: dateTime(detail.checkedOutAt) }), { checkedOutByName: <strong>{detail.checkedOutByName ?? tl("User")}</strong> })}</Alert>}
 
             <div className="row wrap gap-sm">
               <Badge tone={STATUS_META[detail.status].tone}>{STATUS_META[detail.status].label}</Badge>
-              <Badge tone="info">Rev {detail.currentVersionNo}</Badge>
+              <Badge tone="info">{tl("Rev {currentVersionNo}", { currentVersionNo: detail.currentVersionNo })}</Badge>
               {renderLinkedBadge(detail.linkedEntityType, detail.linkedEntityId)}
-              {detail.accessScope === "Confidential" && <Badge tone="bad">Confidential IP</Badge>}
+              {detail.accessScope === "Confidential" && <Badge tone="bad">{tl("Confidential IP")}</Badge>}
             </div>
 
             {detail.description && <p className="muted" style={{ margin: 0 }}>{detail.description}</p>}
@@ -611,23 +613,23 @@ function EngineeringDrawingsView() {
             <div className="row wrap gap-sm">
               {currentVersion && (
                 <Button variant="primary" busy={act.busy} onClick={() => void handleDownload(detail.id, currentVersion.versionNo, currentVersion.fileName)}>
-                  Download Rev {currentVersion.versionNo}
+                  {tl("Download Rev {versionNo}", { versionNo: currentVersion.versionNo })}
                 </Button>
               )}
               {canManage && detail.status !== "Archived" && !detail.checkedOutBy && (
-                <Button busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/checkout`, {}, "Drawing checked out.")}>Check out</Button>
+                <Button busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/checkout`, {}, tl("Drawing checked out."))}>{tl("Check out")}</Button>
               )}
               {canManage && detail.checkedOutBy && (isCheckedOutByMe || canApprove) && (
-                <Button busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/cancel-checkout`, {}, "Checkout released.")}>Cancel checkout</Button>
+                <Button busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/cancel-checkout`, {}, tl("Checkout released."))}>{tl("Cancel checkout")}</Button>
               )}
               {canManage && detail.status !== "Archived" && !isCheckedOutByOther && (
                 <Button onClick={() => { setNewRevOpen((v) => !v); setRejectOpen(false); }}>
-                  {newRevOpen ? "Cancel revision" : `Upload Rev ${detail.currentVersionNo + 1}`}
+                  {newRevOpen ? tl("Cancel revision") : tl("Upload Rev {value}", { value: detail.currentVersionNo + 1 })}
                 </Button>
               )}
               {canManage && detail.status === "Draft" && !isCheckedOutByOther && (
-                <Button variant="primary" busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/submit`, {}, "Submitted for PLM approval.")}>
-                  Submit for approval
+                <Button variant="primary" busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/submit`, {}, tl("Submitted for PLM approval."))}>
+                  {tl("Submit for approval")}
                 </Button>
               )}
               {canApprove && detail.status === "InReview" && (
@@ -636,17 +638,17 @@ function EngineeringDrawingsView() {
                     variant="primary"
                     busy={act.busy}
                     disabled={isSelfUploader && c.company.requireJournalApproval}
-                    title={isSelfUploader && c.company.requireJournalApproval ? "Maker-checker: uploader cannot approve own revision" : undefined}
-                    onClick={() => void runAction(`${c.base}/documents/${detail.id}/approve`, { notes: "Released for production" }, "Drawing revision released.")}
+                    title={isSelfUploader && c.company.requireJournalApproval ? tl("Maker-checker: uploader cannot approve own revision") : undefined}
+                    onClick={() => void runAction(`${c.base}/documents/${detail.id}/approve`, { notes: "Released for production" }, tl("Drawing revision released."))}
                   >
-                    Approve &amp; release
+                    {tl("Approve & release")}
                   </Button>
-                  <Button variant="danger" onClick={() => { setRejectOpen((v) => !v); setNewRevOpen(false); }}>Reject</Button>
+                  <Button variant="danger" onClick={() => { setRejectOpen((v) => !v); setNewRevOpen(false); }}>{tl("Reject")}</Button>
                 </>
               )}
               {canApprove && detail.status !== "Archived" && (
-                <Button variant="danger" busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/archive`, { notes: "Marked obsolete" }, "Drawing archived as obsolete.")}>
-                  Mark obsolete
+                <Button variant="danger" busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/archive`, { notes: "Marked obsolete" }, tl("Drawing archived as obsolete."))}>
+                  {tl("Mark obsolete")}
                 </Button>
               )}
             </div>
@@ -658,27 +660,27 @@ function EngineeringDrawingsView() {
                 </Field>
                 <div className="row gap-sm">
                   <Button variant="danger" busy={act.busy} onClick={() => {
-                    void runAction(`${c.base}/documents/${detail.id}/reject`, { notes: rejectNotes }, "Drawing returned to Draft.");
+                    void runAction(`${c.base}/documents/${detail.id}/reject`, { notes: rejectNotes }, tl("Drawing returned to Draft."));
                     setRejectOpen(false);
                     setRejectNotes("");
-                  }}>Confirm rejection</Button>
-                  <Button onClick={() => setRejectOpen(false)}>Cancel</Button>
+                  }}>{tl("Confirm rejection")}</Button>
+                  <Button onClick={() => setRejectOpen(false)}>{tl("Cancel")}</Button>
                 </div>
               </div>
             )}
 
             {newRevOpen && canManage && (
               <div className="card card-body stack">
-                <h3>Check in Revision {detail.currentVersionNo + 1}</h3>
+                <h3>{tl("Check in Revision {currentVersionNo}", { currentVersionNo: detail.currentVersionNo + 1 })}</h3>
                 <Field label="Updated CAD / drawing file" required>
                   <input type="file" accept={CAD_ACCEPTED} onChange={(e) => void handleFilePick(e.target.files?.[0], "revision")} />
                 </Field>
                 <Field label="Change / ECO notes">
-                  <input value={newRevNotes} maxLength={1000} placeholder="e.g. Updated bore tolerance per ECO-0003" onChange={(e) => setNewRevNotes(e.target.value)} />
+                  <input value={newRevNotes} maxLength={1000} placeholder={tl("e.g. Updated bore tolerance per ECO-0003")} onChange={(e) => setNewRevNotes(e.target.value)} />
                 </Field>
                 <div className="row gap-sm">
-                  <Button variant="primary" busy={act.busy} onClick={() => void uploadRevision()}>Upload Rev {detail.currentVersionNo + 1}</Button>
-                  <Button onClick={() => setNewRevOpen(false)}>Cancel</Button>
+                  <Button variant="primary" busy={act.busy} onClick={() => void uploadRevision()}>{tl("Upload Rev {currentVersionNo}", { currentVersionNo: detail.currentVersionNo + 1 })}</Button>
+                  <Button onClick={() => setNewRevOpen(false)}>{tl("Cancel")}</Button>
                 </div>
               </div>
             )}
@@ -687,8 +689,8 @@ function EngineeringDrawingsView() {
               value={detailTab}
               onChange={setDetailTab}
               tabs={[
-                { id: "versions", label: `Revisions (${detail.versions.length})` },
-                { id: "audit", label: `Audit Trail (${detail.auditEvents.length})` },
+                { id: "versions", label: tl("Revisions ({length})", { length: detail.versions.length }) },
+                { id: "audit", label: tl("Audit Trail ({length})", { length: detail.auditEvents.length }) },
               ]}
             />
 
@@ -696,12 +698,12 @@ function EngineeringDrawingsView() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Rev</th><th>File</th><th>Size</th><th>SHA-256</th><th>Status</th><th>Uploaded</th><th>Notes</th><th>Actions</th></tr>
+                    <tr><th>{tl("Rev")}</th><th>{tl("File")}</th><th>{tl("Size")}</th><th>SHA-256</th><th>{tl("Status")}</th><th>{tl("Uploaded")}</th><th>{tl("Notes")}</th><th>{tl("Actions")}</th></tr>
                   </thead>
                   <tbody>
                     {detail.versions.map((v) => (
                       <tr key={v.id}>
-                        <td className="mono">Rev {v.versionNo}</td>
+                        <td className="mono">{tl("Rev {versionNo}", { versionNo: v.versionNo })}</td>
                         <td>{v.fileName}</td>
                         <td className="small">{formatBytes(v.sizeBytes)}</td>
                         <td className="mono small" title={v.sha256}>{v.sha256.slice(0, 12)}…</td>
@@ -710,10 +712,10 @@ function EngineeringDrawingsView() {
                         <td className="small">{v.revisionNotes ?? "—"}</td>
                         <td>
                           <div className="row gap-sm">
-                            <Button variant="ghost" onClick={() => void handleDownload(detail.id, v.versionNo, v.fileName)}>Download</Button>
+                            <Button variant="ghost" onClick={() => void handleDownload(detail.id, v.versionNo, v.fileName)}>{tl("Download")}</Button>
                             {canApprove && detail.status !== "Archived" && v.versionNo !== detail.currentVersionNo && (
-                              <Button variant="secondary" busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/versions/${v.versionNo}/restore`, { notes: `Rolled back to Rev ${v.versionNo}` }, `Restored Rev ${v.versionNo}.`)}>
-                                Restore
+                              <Button variant="secondary" busy={act.busy} onClick={() => void runAction(`${c.base}/documents/${detail.id}/versions/${v.versionNo}/restore`, { notes: tl("Rolled back to Rev {versionNo}", { versionNo: v.versionNo }) }, tl("Restored Rev {versionNo}.", { versionNo: v.versionNo }))}>
+                                {tl("Restore")}
                               </Button>
                             )}
                           </div>
@@ -727,14 +729,14 @@ function EngineeringDrawingsView() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Timestamp</th><th>Action</th><th>Rev</th><th>User</th><th>Detail</th></tr>
+                    <tr><th>{tl("Timestamp")}</th><th>{tl("Action")}</th><th>{tl("Rev")}</th><th>{tl("User")}</th><th>{tl("Detail")}</th></tr>
                   </thead>
                   <tbody>
                     {detail.auditEvents.map((ev) => (
                       <tr key={ev.id}>
                         <td className="small">{dateTime(ev.occurredAt)}</td>
-                        <td><Badge tone="neutral">{ev.action}</Badge></td>
-                        <td className="mono small">{ev.versionNo !== null ? `Rev ${ev.versionNo}` : "—"}</td>
+                        <td><Badge tone="neutral">{tl(words(ev.action))}</Badge></td>
+                        <td className="mono small">{ev.versionNo !== null ? tl("Rev {versionNo}", { versionNo: ev.versionNo }) : "—"}</td>
                         <td className="small">{ev.actorUserName ?? ev.actorUserId}</td>
                         <td className="small">{ev.detail ?? "—"}</td>
                       </tr>

@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, money, setDisplaySettings, type DateDisplayFormat, type DisplaySettings, type NumberGrouping } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import { languageOf, useI18n } from "@/lib/i18n";
+import { languageOf, useI18n, useT } from "@/lib/i18n";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
 
 type Localization = DisplaySettings & { language: string; customised: boolean; timeZones: string[]; languages: string[] };
@@ -15,6 +15,7 @@ const DATE_LABEL: Record<DateDisplayFormat, string> = {
 const GROUP_LABEL: Record<NumberGrouping, string> = { Indian: "Indian — 12,34,567.89", International: "International — 1,234,567.89" };
 
 export default function LocalizationPage() {
+  const tl = useT();
   const c = useCompany();
   const url = `${c.base}/admin/localization`;
   const { data, error, loading, setData } = useApi<Localization>(url);
@@ -26,7 +27,7 @@ export default function LocalizationPage() {
 
   const save = async () => {
     if (!form) return;
-    const saved = await act.run(() => api<Localization>(url, { method: "PUT", body: form }), "Saved. Pages now show dates, times and amounts this way.");
+    const saved = await act.run(() => api<Localization>(url, { method: "PUT", body: form }), tl("Saved. Pages now show dates, times and amounts this way."));
     if (saved) { setData(saved); setDisplaySettings(saved); setCompanyLanguage(saved.language); }
   };
 
@@ -35,7 +36,7 @@ export default function LocalizationPage() {
       <PageHeader title="Localization" subtitle="How dates, times and amounts are shown to everyone in this company." />
       <Alert kind="info">
         {t("Display only: amounts, tax, posting dates and the books are stored and calculated the same way whatever is chosen here.")}{" "}
-        {t("The menu, top bar, sign-in page and common buttons are translated; other page text is being translated module by module and shows in English until then. Translations are machine-assisted; have a native speaker review them. Messages from the server are in English.")}
+        {t("All pages of the app are translated. The public home page, messages from the server and the files it makes (PDF, Excel) are in English. Translations are machine-assisted; have a native speaker review them.")}
       </Alert>
       <Alert>{error ?? act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
@@ -49,12 +50,12 @@ export default function LocalizationPage() {
             </Field>
             <Field label="Date format">
               <select value={form.dateFormat} disabled={!canManage} onChange={(e) => setForm({ ...form, dateFormat: e.target.value as DateDisplayFormat })}>
-                {Object.entries(DATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {Object.entries(DATE_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
               </select>
             </Field>
             <Field label="Number grouping">
               <select value={form.numberGrouping} disabled={!canManage} onChange={(e) => setForm({ ...form, numberGrouping: e.target.value as NumberGrouping })}>
-                {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
               </select>
             </Field>
             <Field label="Default language" hint="Each user can choose their own language from the top bar on their device.">
@@ -63,8 +64,8 @@ export default function LocalizationPage() {
               </select>
             </Field>
           </div>
-          <p className="small muted">Now shown as: {date(new Date().toISOString().slice(0, 10))} · {dateTime(new Date().toISOString())} · ₹{money(1234567.89)}</p>
-          {canManage && <Button variant="primary" busy={act.busy} onClick={() => void save()}>Save</Button>}
+          <p className="small muted">{tl("Now shown as: {value}", { value: date(new Date().toISOString().slice(0, 10)) })}{" "}· {dateTime(new Date().toISOString())}{" "}· ₹{money(1234567.89)}</p>
+          {canManage && <Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save")}</Button>}
         </div></div>
       )}
     </>

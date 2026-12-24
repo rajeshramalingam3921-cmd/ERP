@@ -794,8 +794,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   breadcrumbs, sign-in and two-step pages, the module launcher, command palette, notification bell, status badges, and the shared screen
   parts (page titles and subtitles, field labels, buttons, tabs, empty and loading states, pagination, dialogs). 505 texts per language.
 - **What is not translated yet**: the rest of each page's own text (table headings, help sentences, messages built inside a page). It shows
-  in **English** until it is translated module by module (listed as planned: "Translation of all page text"; Finance, Purchase, Inventory,
-  Sales, Production, Quality, HR and CRM are done, see phases L2 and L3 below). Messages from the server
+  in **English** until it is translated module by module (since done for all pages of the app, see phases L2 to L4 below). Messages from the server
   (validation and error text) stay in English. The mobile app is not covered. Amounts, dates, tax and the books are not affected by the
   language — only words on screen change.
 - **Quality**: the translations are **machine-assisted** (not checked by native speakers). The Localization page says so and asks for a
@@ -883,7 +882,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **What stays in English**: error messages from the server, server texts that contain values (a gratuity rule's summary, amounts worked out
   with a formula), month names, exported files, and the company's own data (employee, item, ledger, lead-source and pay-component names,
   notes). Payslips and settlement statements are PDFs made by the server in English. The remaining modules' page text (projects, PLM, EHS, transport,
-  maintenance, administration …) is still English.
+  maintenance, administration …) followed in phase L4.
 - **Wording**: the subtitles of the CRM, service-ticket and BOM pages no longer refer to another vendor's product.
 - **Quality**: machine-assisted, as in L1; payroll, PF / ESI, gratuity and labour-law wording needs a native speaker's check before anyone relies on it.
 - **Tests**: E2E `i18n.spec.ts` also opens a Production, two Quality, an HR and a CRM page in Tamil and checks that a translated status
@@ -897,6 +896,24 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   missing under "Open" until the page was refreshed. Only the screen was wrong, not the data. Cause: `reload` of the shared `useApi` hook
   (`frontend/src/lib/hooks.ts`) kept the address it was created with; it now reloads what is on screen. E2E `my-tasks.spec.ts` changes the
   tab during a slow save: it fails with the old hook and passes with the new one.
+
+### Screen languages, phase L4: Projects, PLM, EHS, Transport, Maintenance, Administration and the remaining pages (built 2026-12-24)
+- **What is translated now**: the pages' own text of Projects (jobs, WBS, tasks, risks, resources), PLM (documents, drawings, engineering
+  changes), EHS (incidents, permits, inspections, environment, risk, training), Transport (carriers, shipments, trips, vehicles, freight cost),
+  Maintenance (equipment, plans, requests, orders, costs, spare parts), Administration (users, roles, workflows, security, audit log, health,
+  data quality, notification texts, localization, integrations, import and Tally exchange) and the pages outside the modules (dashboard, KPI
+  dashboards, saved reports, approvals, my tasks, assistant, account, companies, forgotten and reset password) in the 13 languages. With this
+  **every page of the app** is translated: 7,472 texts per language.
+- **What stays in English**: the public home page; error messages from the server and server texts that contain values (for example "Same name
+  as …" in data quality); files the server makes (PDF, Excel); sample names and codes in empty fields; and the company's own data. The mobile
+  app is not covered. The planned entry in the menu now reads "Translation of the public home page and server messages".
+- **The assistant understands English questions only.** Its suggested questions are shown in the reader's language, but a click still sends the
+  English question.
+- **Wording**: the subtitles of approval workflows, warehouse bins, cost-centre reports and consolidation no longer refer to another vendor's
+  product. "Open" on a button (open a page) and "Open" as a status are now two texts, because many languages use different words. The menu
+  entry "Route & trip sheets" had been translated as production routings in nine languages; it now means trips.
+- **Quality**: machine-assisted, as before. Safety wording (permits, hazards, incident severity) also needs a native speaker's check before
+  anyone relies on it.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

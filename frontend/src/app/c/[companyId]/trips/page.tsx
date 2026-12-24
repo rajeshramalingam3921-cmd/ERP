@@ -3,12 +3,13 @@ import Link from "@/components/Link";
 import { useState } from "react";
 import { api, download, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, parseAmount, parseDecimal, qtyFmt, todayIso } from "@/lib/format";
+import { date, dateTime, money, parseAmount, parseDecimal, qtyFmt, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Paged } from "@/lib/types";
 import type { Carrier, Shipment } from "@/lib/enterpriseP5Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { BranchSelect, defaultBranchId } from "@/components/purchasing";
+import { useT } from "@/lib/i18n";
 
 type TripStatus = "Planned" | "Dispatched" | "Completed" | "Cancelled";
 
@@ -120,6 +121,7 @@ const TRIP_STATUS: Record<TripStatus, { label: string; tone: "neutral" | "info" 
 };
 
 export default function TripsPage() {
+  const tl = useT();
   const c = useCompany();
   const [statusFilter, setStatusFilter] = useState<TripStatus | "">("");
   const [vehicleFilter, setVehicleFilter] = useState<string>("");
@@ -183,14 +185,14 @@ export default function TripsPage() {
     act.run(async () => {
       if (!createForm) return;
       if (!createForm.origin.trim() || !createForm.destination.trim()) {
-        act.setError("Origin and destination are required.");
+        act.setError(tl("Origin and destination are required."));
         return;
       }
       let odometerStart: number | null = null;
       if (createForm.odometerStart.trim() !== "") {
         const parsed = parseDecimal(createForm.odometerStart, 1);
         if (parsed === null || parsed < 0) {
-          act.setError("Starting odometer must be a non-negative reading with at most 1 decimal.");
+          act.setError(tl("Starting odometer must be a non-negative reading with at most 1 decimal."));
           return;
         }
         odometerStart = parsed;
@@ -214,7 +216,7 @@ export default function TripsPage() {
       });
       setCreateForm(null);
       await reloadAll();
-    }, "Trip sheet created.");
+    }, tl("Trip sheet created."));
 
   const submitDispatch = () =>
     act.run(async () => {
@@ -223,7 +225,7 @@ export default function TripsPage() {
       if (dispatchForm.odometerStart.trim() !== "") {
         const parsed = parseDecimal(dispatchForm.odometerStart, 1);
         if (parsed === null || parsed < 0) {
-          act.setError("Starting odometer must be a non-negative reading with at most 1 decimal.");
+          act.setError(tl("Starting odometer must be a non-negative reading with at most 1 decimal."));
           return;
         }
         odometerStart = parsed;
@@ -234,7 +236,7 @@ export default function TripsPage() {
       });
       setDispatchForm(null);
       await reloadAll();
-    }, "Trip dispatched.");
+    }, tl("Trip dispatched."));
 
   const submitComplete = () =>
     act.run(async () => {
@@ -243,11 +245,11 @@ export default function TripsPage() {
       if (completeForm.odometerEnd.trim() !== "") {
         const parsed = parseDecimal(completeForm.odometerEnd, 1);
         if (parsed === null || parsed < 0) {
-          act.setError("Ending odometer must be a non-negative reading with at most 1 decimal.");
+          act.setError(tl("Ending odometer must be a non-negative reading with at most 1 decimal."));
           return;
         }
         if (completeForm.trip.odometerStart !== null && parsed < completeForm.trip.odometerStart) {
-          act.setError(`Ending odometer cannot be less than starting odometer (${completeForm.trip.odometerStart}).`);
+          act.setError(tl("Ending odometer cannot be less than starting odometer ({odometerStart}).", { odometerStart: completeForm.trip.odometerStart }));
           return;
         }
         odometerEnd = parsed;
@@ -255,7 +257,7 @@ export default function TripsPage() {
       const fuelCost = parseAmount(completeForm.fuelCost);
       const tollAndOtherCost = parseAmount(completeForm.tollAndOtherCost);
       if (fuelCost === null || fuelCost < 0 || tollAndOtherCost === null || tollAndOtherCost < 0) {
-        act.setError("Fuel and toll costs must be non-negative amounts with at most 2 decimals.");
+        act.setError(tl("Fuel and toll costs must be non-negative amounts with at most 2 decimals."));
         return;
       }
 
@@ -270,7 +272,7 @@ export default function TripsPage() {
       });
       setCompleteForm(null);
       await reloadAll();
-    }, "Trip completed.");
+    }, tl("Trip completed."));
 
   const submitCancel = () =>
     act.run(async () => {
@@ -281,7 +283,7 @@ export default function TripsPage() {
       });
       setCancelForm(null);
       await reloadAll();
-    }, "Trip cancelled.");
+    }, tl("Trip cancelled."));
 
   const exportCsv = () =>
     act.run(async () => {
@@ -307,11 +309,11 @@ export default function TripsPage() {
         actions={
           <div className="row gap-sm">
             <Button busy={act.busy} onClick={() => void exportCsv()}>
-              Export CSV
+              {tl("Export CSV")}
             </Button>
             {can && (
               <Button variant="primary" onClick={openCreate}>
-                New trip sheet
+                {tl("New trip sheet")}
               </Button>
             )}
           </div>
@@ -324,39 +326,39 @@ export default function TripsPage() {
       {sum && (
         <div className="grid grid-4">
           <div className="stat card">
-            <div className="stat-label">Fleet utilisation</div>
+            <div className="stat-label">{tl("Fleet utilisation")}</div>
             <div className="stat-value">
-              {sum.activeVehicles} active / {sum.maintenanceVehicles} maint.
+              {tl("{activeVehicles} active / {maintenanceVehicles} maint.", { activeVehicles: sum.activeVehicles, maintenanceVehicles: sum.maintenanceVehicles })}
             </div>
             <div className="small muted">
               {sum.expiringComplianceCount > 0 ? (
                 <Badge tone={sum.expiredComplianceCount > 0 ? "bad" : "warn"}>
-                  {sum.expiringComplianceCount} compliance alert{sum.expiringComplianceCount === 1 ? "" : "s"}
+                  {tl("{count} compliance alert(s)", { count: sum.expiringComplianceCount })}
                 </Badge>
               ) : (
-                "Compliance up to date"
+                tl("Compliance up to date")
               )}
             </div>
           </div>
           <div className="stat card">
-            <div className="stat-label">Trip completion</div>
+            <div className="stat-label">{tl("Trip completion")}</div>
             <div className="stat-value">
               {sum.tripCompletionRatePercent === null ? "—" : `${sum.tripCompletionRatePercent}%`}
             </div>
             <div className="small muted">
-              {sum.completedTrips} completed · {sum.dispatchedTrips} dispatched · {sum.plannedTrips} planned
+              {tl("{completedTrips} completed", { completedTrips: sum.completedTrips })}{" "}· {tl("{dispatchedTrips} dispatched", { dispatchedTrips: sum.dispatchedTrips })}{" "}· {tl("{plannedTrips} planned", { plannedTrips: sum.plannedTrips })}
             </div>
           </div>
           <div className="stat card">
-            <div className="stat-label">Total distance</div>
-            <div className="stat-value">{qtyFmt(sum.totalDistanceKm)} km</div>
-            <div className="small muted">Across {sum.completedTrips} completed trips</div>
+            <div className="stat-label">{tl("Total distance")}</div>
+            <div className="stat-value">{tl("{totalDistanceKm} km", { totalDistanceKm: qtyFmt(sum.totalDistanceKm) })}</div>
+            <div className="small muted">{tl("Across {completedTrips} completed trips", { completedTrips: sum.completedTrips })}</div>
           </div>
           <div className="stat card">
-            <div className="stat-label">Trip cost &amp; cost / km</div>
+            <div className="stat-label">{tl("Trip cost & cost / km")}</div>
             <div className="stat-value">{money(sum.totalTripCost)}</div>
             <div className="small muted">
-              Avg {sum.averageCostPerKm === null ? "—" : `${money(sum.averageCostPerKm)} / km`} · Fuel {money(sum.totalFuelCost)}
+              {tl("Average per km: {cost}", { cost: sum.averageCostPerKm === null ? "—" : money(sum.averageCostPerKm) })}{" "}· {tl("Fuel {totalFuelCost}", { totalFuelCost: money(sum.totalFuelCost) })}
             </div>
           </div>
         </div>
@@ -364,18 +366,18 @@ export default function TripsPage() {
 
       <div className="row gap-sm">
         <Field label="Status">
-          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as TripStatus | "")}>
-            <option value="">All statuses</option>
+          <select aria-label={tl("Status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as TripStatus | "")}>
+            <option value="">{tl("All statuses")}</option>
             {(Object.keys(TRIP_STATUS) as TripStatus[]).map((st) => (
               <option key={st} value={st}>
-                {TRIP_STATUS[st].label}
+                {tl(TRIP_STATUS[st].label)}
               </option>
             ))}
           </select>
         </Field>
         <Field label="Vehicle">
-          <select aria-label="Vehicle" value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)}>
-            <option value="">All vehicles</option>
+          <select aria-label={tl("Vehicle")} value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)}>
+            <option value="">{tl("All vehicles")}</option>
             {(vehicles.data ?? []).map((v) => (
               <option key={v.id} value={v.id}>
                 {v.registrationNo} · {v.vehicleType}
@@ -395,14 +397,14 @@ export default function TripsPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Trip #</th>
-                  <th>Planned</th>
-                  <th>Route</th>
-                  <th>Vehicle / Carrier</th>
-                  <th>Shipments</th>
-                  <th className="num">Distance (km)</th>
-                  <th className="num">Total cost</th>
-                  <th>Status</th>
+                  <th>{tl("Trip #")}</th>
+                  <th>{tl("Planned")}</th>
+                  <th>{tl("Route")}</th>
+                  <th>{tl("Vehicle / Carrier")}</th>
+                  <th>{tl("Shipments")}</th>
+                  <th className="num">{tl("Distance (km)")}</th>
+                  <th className="num">{tl("Total cost")}</th>
+                  <th>{tl("Status")}</th>
                   <th />
                 </tr>
               </thead>
@@ -412,13 +414,13 @@ export default function TripsPage() {
                     <td className="mono">{t.number}</td>
                     <td>
                       <div>{date(t.plannedDate)}</div>
-                      {t.dispatchedAt && <div className="small muted">Left {dateTime(t.dispatchedAt)}</div>}
+                      {t.dispatchedAt && <div className="small muted">{tl("Left {dispatchedAt}", { dispatchedAt: dateTime(t.dispatchedAt) })}</div>}
                     </td>
                     <td>
                       <div>
                         {t.origin} → {t.destination}
                       </div>
-                      {t.routeStops && <div className="small muted">Via {t.routeStops}</div>}
+                      {t.routeStops && <div className="small muted">{tl("Via {routeStops}", { routeStops: t.routeStops })}</div>}
                       {t.delayNotes && <div className="small muted">{t.delayNotes}</div>}
                     </td>
                     <td>
@@ -453,7 +455,7 @@ export default function TripsPage() {
                       {money(t.totalCost)}
                       {t.totalCost > 0 && (
                         <div className="small muted">
-                          Fuel {money(t.fuelCost)} · Toll {money(t.tollAndOtherCost)}
+                          {tl("Fuel {fuelCost}", { fuelCost: money(t.fuelCost) })}{" "}· {tl("Toll {tollAndOtherCost}", { tollAndOtherCost: money(t.tollAndOtherCost) })}
                         </div>
                       )}
                     </td>
@@ -475,7 +477,7 @@ export default function TripsPage() {
                                   });
                                 }}
                               >
-                                Dispatch
+                                {tl("Dispatch")}
                               </Button>
                               <Button
                                 variant="danger"
@@ -484,7 +486,7 @@ export default function TripsPage() {
                                   setCancelForm({ trip: t, reason: "" });
                                 }}
                               >
-                                Cancel
+                                {tl("Cancel")}
                               </Button>
                             </>
                           )}
@@ -502,7 +504,7 @@ export default function TripsPage() {
                                 });
                               }}
                             >
-                              Complete
+                              {tl("Complete")}
                             </Button>
                           )}
                         </div>
@@ -524,9 +526,9 @@ export default function TripsPage() {
         onClose={() => setCreateForm(null)}
         footer={
           <>
-            <Button onClick={() => setCreateForm(null)}>Cancel</Button>
+            <Button onClick={() => setCreateForm(null)}>{tl("Cancel")}</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void submitCreate()}>
-              Create trip sheet
+              {tl("Create trip sheet")}
             </Button>
           </>
         }
@@ -549,8 +551,8 @@ export default function TripsPage() {
                 <input value={createForm.routeStops} maxLength={1000} placeholder="Vellore, Krishnagiri, Hosur" onChange={(e) => setCreate({ routeStops: e.target.value })} />
               </Field>
               <Field label="Vehicle">
-                <select aria-label="Vehicle" value={createForm.vehicleId} onChange={(e) => onVehiclePicked(e.target.value)}>
-                  <option value="">Unassigned</option>
+                <select aria-label={tl("Vehicle")} value={createForm.vehicleId} onChange={(e) => onVehiclePicked(e.target.value)}>
+                  <option value="">{tl("Unassigned")}</option>
                   {(vehicles.data ?? [])
                     .filter((v) => v.status !== "Inactive")
                     .map((v) => (
@@ -561,8 +563,8 @@ export default function TripsPage() {
                 </select>
               </Field>
               <Field label="Carrier">
-                <select aria-label="Carrier" value={createForm.carrierId} onChange={(e) => setCreate({ carrierId: e.target.value })}>
-                  <option value="">None</option>
+                <select aria-label={tl("Carrier")} value={createForm.carrierId} onChange={(e) => setCreate({ carrierId: e.target.value })}>
+                  <option value="">{tl("None")}</option>
                   {(carriers.data ?? [])
                     .filter((cr) => cr.isActive)
                     .map((cr) => (
@@ -583,21 +585,21 @@ export default function TripsPage() {
               </Field>
             </div>
 
-            <h3>Link shipments (optional)</h3>
+            <h3>{tl("Link shipments (optional)")}</h3>
             {shipments.loading && !shipments.data ? (
               <Loading />
             ) : !availableShipments.length ? (
-              <p className="muted">No active shipments available for this branch.</p>
+              <p className="muted">{tl("No active shipments available for this branch.")}</p>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th />
-                      <th>Shipment</th>
-                      <th>Carrier</th>
-                      <th>Planned</th>
-                      <th>Status</th>
+                      <th>{tl("Shipment")}</th>
+                      <th>{tl("Carrier")}</th>
+                      <th>{tl("Planned")}</th>
+                      <th>{tl("Status")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -606,7 +608,7 @@ export default function TripsPage() {
                         <td>
                           <input
                             type="checkbox"
-                            aria-label={`Link shipment ${s.number ?? s.id}`}
+                            aria-label={tl("Link shipment {number}", { number: s.number ?? s.id })}
                             checked={createForm.shipmentIds.includes(s.id)}
                             onChange={(e) =>
                               setCreate({
@@ -620,7 +622,7 @@ export default function TripsPage() {
                         <td className="mono">{s.number ?? s.id.slice(0, 8)}</td>
                         <td>{s.carrierName}</td>
                         <td>{date(s.plannedDate)}</td>
-                        <td>{s.status}</td>
+                        <td>{tl(words(s.status))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -633,14 +635,14 @@ export default function TripsPage() {
 
       {/* Dispatch Modal */}
       <Modal
-        title={dispatchForm ? `Dispatch ${dispatchForm.trip.number}` : "Dispatch trip"}
+        title={dispatchForm ? tl("Dispatch {number}", { number: dispatchForm.trip.number }) : tl("Dispatch trip")}
         open={dispatchForm !== null}
         onClose={() => setDispatchForm(null)}
         footer={
           <>
-            <Button onClick={() => setDispatchForm(null)}>Back</Button>
+            <Button onClick={() => setDispatchForm(null)}>{tl("Back")}</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void submitDispatch()}>
-              Confirm dispatch
+              {tl("Confirm dispatch")}
             </Button>
           </>
         }
@@ -665,14 +667,14 @@ export default function TripsPage() {
 
       {/* Complete Modal */}
       <Modal
-        title={completeForm ? `Complete ${completeForm.trip.number}` : "Complete trip"}
+        title={completeForm ? tl("Complete {number}", { number: completeForm.trip.number }) : tl("Complete trip")}
         open={completeForm !== null}
         onClose={() => setCompleteForm(null)}
         footer={
           <>
-            <Button onClick={() => setCompleteForm(null)}>Back</Button>
+            <Button onClick={() => setCompleteForm(null)}>{tl("Back")}</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void submitComplete()}>
-              Complete trip
+              {tl("Complete trip")}
             </Button>
           </>
         }
@@ -682,7 +684,7 @@ export default function TripsPage() {
             <Alert>{act.error}</Alert>
             <p className="muted">
               {completeForm.trip.origin} → {completeForm.trip.destination}
-              {completeForm.trip.odometerStart !== null ? ` · Start odometer: ${qtyFmt(completeForm.trip.odometerStart)} km` : ""}
+              {completeForm.trip.odometerStart !== null ? tl(" · Start odometer: {odometerStart} km", { odometerStart: qtyFmt(completeForm.trip.odometerStart) }) : ""}
             </p>
             <div className="form-grid">
               <Field label="Ending odometer (km)" hint="Must be at least the starting odometer">
@@ -720,14 +722,14 @@ export default function TripsPage() {
 
       {/* Cancel Modal */}
       <Modal
-        title={cancelForm ? `Cancel ${cancelForm.trip.number}` : "Cancel trip"}
+        title={cancelForm ? tl("Cancel {number}", { number: cancelForm.trip.number }) : tl("Cancel trip")}
         open={cancelForm !== null}
         onClose={() => setCancelForm(null)}
         footer={
           <>
-            <Button onClick={() => setCancelForm(null)}>Back</Button>
+            <Button onClick={() => setCancelForm(null)}>{tl("Back")}</Button>
             <Button variant="danger" busy={act.busy} onClick={() => void submitCancel()}>
-              Cancel trip
+              {tl("Cancel trip")}
             </Button>
           </>
         }

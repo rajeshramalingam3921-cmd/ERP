@@ -162,7 +162,7 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
             </div>
             <div className="cmd-foot small muted">
               <span><kbd>↑</kbd> <kbd>↓</kbd> {t("Navigate")}</span>
-              <span><kbd>Enter</kbd> {t("Open")}</span>
+              <span><kbd>Enter</kbd> {t("Open page")}</span>
               <span><kbd>F4</kbd>–<kbd>F9</kbd> {t("Vouchers")}</span>
               <span><kbd>?</kbd> {t("All shortcuts")}</span>
             </div>
