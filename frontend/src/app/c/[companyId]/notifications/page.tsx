@@ -99,7 +99,7 @@ function EmailSettings() {
         )}
         <label className="check">
           <input type="checkbox" checked={data.emailEnabled} disabled={act.busy} onChange={(e) => toggle(e.target.checked)} />
-          {rich(tl("Also send my notifications by e-mail to {email} (applies to every company you belong to)"), { email: <strong>{data.email}</strong> })}
+          <span>{rich(tl("Also send my notifications by e-mail to {email} (applies to every company you belong to)"), { email: <strong>{data.email}</strong> })}</span>
         </label>
         {data.outbox && (
           <p className="muted small">

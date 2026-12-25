@@ -38,7 +38,7 @@ export default function MaintenancePlansPage() {
   return (
     <>
       <PageHeader title="Maintenance plans" subtitle="Preventive maintenance at a fixed interval. The next due date moves when the plan's work order is completed."
-        actions={can && <div className="row gap-sm">
+        actions={can && <div className="row wrap gap-sm">
           <select aria-label={tl("Look ahead")} value={ahead} onChange={(e) => setAhead(e.target.value)}>
             <option value="0">{tl("Due today")}</option><option value="7">{tl("Due within 7 days")}</option><option value="30">{tl("Due within 30 days")}</option></select>
           <Button busy={act.busy} onClick={() => void generate()}>{tl("Generate work orders")}</Button>

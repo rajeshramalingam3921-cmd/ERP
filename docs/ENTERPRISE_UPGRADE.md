@@ -1038,6 +1038,25 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   drill of a backup passed; the site and the API answered before and after. The first run at the nightly time and System health there have still to be
   looked at.
 
+### Narrow windows, tablets and phones (built 2026-12-25)
+- **What was wrong**: below about 1280 px the app's top bar was wider than the window. At 1024 px theme, account and "Sign out" lay outside it in
+  every language (165 px too wide in English, 286 px in Malayalam). The ☰ button of the phone layout was also shown in wide windows, where it does
+  nothing. On a phone the list of notifications began left of the screen. Some pages were too wide as well, mostly because of rows of buttons with
+  long labels: at 1024 px 5 of the 181 menu pages in Tamil and 22 in Malayalam, at 360 px 33 in English. At 1101–1180 px so was the sales
+  invoice in English (72 px), and up to 1366 px other documents in longer languages, because their two cards had to stand side by side.
+- **Top bar**: above 1280 px it holds the same items as before; the pickers and the user's name now give way first. At 1280 px and below, phones
+  included, language, theme, account and "Sign out" are a menu behind the user's name (`components/UserMenu.tsx`), so on a phone the language,
+  the theme and the account page can be reached inside the app for the first time. The menu and the notifications close on Escape, on a press
+  elsewhere and when the focus moves on (`lib/usePopover.ts`), and open inside the screen in Arabic too.
+- **Pages** (`globals.css`, and one line each in four components): a row of buttons goes on in the next line when it does not fit; a label
+  wider than the place for its button takes a second line; a table that stands directly in a card scrolls inside the card, like the other tables;
+  the second card of a document goes below the first when both do not fit side by side.
+- **Tests**: `frontend/e2e/top-bar.spec.ts` (the bar at 11 widths in 14 languages; the menu, the notifications and signing out in a narrow window
+  and on a phone, also in Arabic). Checked by a script on local demo data, not part of CI: all 181 menu pages in 14 languages at 360, 641, 901,
+  1024 and 1280 px, and 93 document pages and forms (every kind) in English, Tamil, Malayalam, Arabic and German at 360, 641, 1101 and 1280 px:
+  none is wider than the window. At 1440 px the pages look as before in English, Tamil and Malayalam, except where something did not fit.
+- **No** new texts, API change or migration. **Rollback**: revert the commit.
+
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
 - **Permissions**: `ehs.view` (includes injury details, so it is *not* given to the Viewer role), `ehs.manage`, `ehs.approve`. New template roles **EHS officer** (view, manage) and **EHS manager** (view, manage, approve) for new companies; existing companies' Administrator role gets all three in the migration, other roles are assigned by the company.

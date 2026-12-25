@@ -72,7 +72,7 @@ export default function CycleCountsPage() {
       </div>}
       <div className="card">
         <div className="card-head"><h2>{onlyDue ? tl("Due for counting") : tl("Items in this warehouse")}</h2>
-          {canAdjust && warehouseId && <span className="row gap-sm">
+          {canAdjust && warehouseId && <span className="row wrap gap-sm">
             <label className="check"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} />{" "}{tl("Blind count (hide book quantity)")}</label>
             <Button variant="primary" busy={act.busy} disabled={!picked.size && !rows.some((r) => r.isDue && !r.onOpenSheet)} onClick={() => void create()}>
               {picked.size ? tl("Create count sheet ({size} items)", { size: picked.size }) : tl("Create count sheet for all due items")}</Button></span>}
