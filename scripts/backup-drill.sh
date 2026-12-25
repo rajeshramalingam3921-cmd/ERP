@@ -27,7 +27,7 @@ trap cleanup EXIT
 
 started=$(date +%s)
 echo "== Backup of '$db'"
-backup_out="$("$here/backup.sh" "$db" "$out")"
+backup_out="$(RAJEX_BACKUP_COPIES=2 "$here/backup.sh" "$db" "$out")"
 echo "$backup_out"
 set_dir="$(sed -n 's/^Backup set written: \(.*\) (.*$/\1/p' <<< "$backup_out")"
 [[ -d "$set_dir" ]] || { echo "Backup did not produce a set" >&2; exit 1; }

@@ -138,8 +138,9 @@ jobs:
             web.log
           retention-days: 7
 
-  # Builds the three images and runs the deployment test: preflight refusals, first deployment, upgrade with a
-  # pre-deployment backup, automatic rollback of a broken release, restore drill and container hardening checks.
+  # Builds the three images and runs the deployment tests. For the stack in deploy/: preflight refusals, first deployment,
+  # upgrade with a pre-deployment backup, automatic rollback of a broken release, restore drill and container hardening
+  # checks. For the VPS (root docker-compose.yml): the script of deploy-vps.yml with the nightly backup service.
   deploy:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
@@ -149,3 +150,5 @@ jobs:
         run: scripts/build-images.sh ci-${{ github.run_id }}
       - name: Deployment test
         run: scripts/tests/deploy-test.sh ci-${{ github.run_id }}
+      - name: VPS deployment and nightly backup test
+        run: scripts/tests/vps-deploy-test.sh ci-${{ github.run_id }}

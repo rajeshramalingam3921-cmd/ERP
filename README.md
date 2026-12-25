@@ -143,7 +143,8 @@ Staging and production run the Compose stack in `deploy/` (TLS proxy, backups, h
 rolls back automatically on failure. Server preparation and the release routine: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 Before the first production release, work through [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) (what is verified, and what only you can do).
 The mobile app's sign-in, sessions and version checks: [docs/MOBILE_API.md](docs/MOBILE_API.md).
-The root `docker-compose.yml` is a local trial stack only.
+The root `docker-compose.yml` is the local trial stack, and also what runs on the VPS behind vornloerp.com, where
+`.github/workflows/deploy-vps.yml` updates it after CI passed on `main` ([docs/DEPLOYMENT.md §7](docs/DEPLOYMENT.md)).
 
 ## Monitoring
 `/health/live` (process up), `/health/ready` (database, pending migrations, attachment storage, notification worker,
@@ -165,5 +166,7 @@ scripts/backup-drill.sh rajex ./backups                  # all three into a scra
   triggers exist, and every attachment file is present with its recorded SHA-256.
 - `restore.sh` refuses an existing database, a non-empty folder, or a set whose checksums do not match.
 - `RAJEX_BACKUP_KEEP_DAYS=N` makes `backup.sh` remove this database's backup sets older than N days (off by default).
-- Schedule `backup.sh` (e.g. nightly) and `backup-drill.sh` (e.g. weekly); copy backup sets off the server.
+- `RAJEX_BACKUP_MIN_FREE_MB=N` makes no backup when it could leave less than N MB free on that disk (off by default).
+- Schedule `backup.sh` (e.g. nightly) and `backup-drill.sh` (e.g. weekly); copy backup sets off the server. The `backup`
+  service of both Compose files does the scheduling (`deploy/backup/run.sh`).
   `scripts/tests/backup-scripts-test.sh <database>` tests the scripts themselves (CI runs it on the e2e database).

@@ -10,7 +10,9 @@ src="${1:?usage: backup-scripts-test.sh <source-database>}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/rajex-bkptest.XXXXXX")"
 run_id="$(date -u +%H%M%S)$$"
 passed=0; failed=0
+sidecars=()
 cleanup() {
+  for p in "${sidecars[@]}"; do kill "$p" 2> /dev/null; done
   # Only the scratch databases of this run (names are created inside $(…) subshells, so they are found by prefix).
   for d in $(psql -X -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'rajex\_bkptest\_${run_id}\_%'"); do
     psql -X -d postgres -qc "DROP DATABASE IF EXISTS \"$d\""
@@ -28,6 +30,28 @@ expect() {   # expect <name> <expected exit code> <command...>
 expect_output() {   # expect_output <name> <regex> — checks the last command's output
   if grep -qE "$2" "$work/last.log"; then echo "PASS  $1"; passed=$((passed + 1)); else echo "FAIL  $1 (no '$2' in output)"; failed=$((failed + 1)); fi
 }
+
+pass() { echo "PASS  $1"; passed=$((passed + 1)); }
+fail() { echo "FAIL  $1"; failed=$((failed + 1)); }
+
+# The backup service's schedule (deploy/backup/run.sh), with the scripts in one folder as in its image. Four of them work in
+# the background, each in its own folder, while the scripts are tested; the results are checked in part 6.
+mkdir "$work/opt" && cp "$scripts"/{backup,restore,verify-restore,backup-drill}.sh "$scripts/../deploy/backup/run.sh" "$work/opt/"
+sidecar() {   # sidecar <name> <setting...>
+  mkdir -p "$work/$1/tmp"
+  env PGDATABASE="$src" RAJEX_BACKUP_DIR="$work/$1" TMPDIR="$work/$1/tmp" "${@:2}" "$work/opt/run.sh" schedule > "$work/$1.log" 2>&1 &
+  sidecars+=($!)
+}
+now="$(date -u +%s)"
+mkdir "$work/waiting" "$work/missed"
+echo "$now" | tee "$work/waiting/.last-backup" "$work/waiting/.last-drill" "$work/missed/.last-drill" > /dev/null
+echo $((now - 2 * 86400)) > "$work/missed/.last-backup"
+nightly=$(( (now + 70) / 60 * 60 ))                                    # the next full minute that is at least ten seconds away
+far="$(date -u -d "@$((now + 43200))" +%H:%M)"                         # a nightly time that does not come during the test
+sidecar new RAJEX_BACKUP_AT="$far"                                     # has never made a backup
+sidecar waiting RAJEX_BACKUP_AT="$(date -u -d "@$nightly" +%H:%M)"     # nothing due before that minute
+sidecar missed RAJEX_BACKUP_AT="$far"                                  # was off for two nights; the drill is up to date
+sidecar failing RAJEX_BACKUP_AT="$far" PGDATABASE="$(newdb missing)" RAJEX_BACKUP_RETRY_SECONDS=1
 
 # 1. Backup set and a full drill.
 expect "backup writes a set" 0 "$scripts/backup.sh" "$src" "$work/sets"
@@ -108,6 +132,43 @@ touch -d '2020-01-02' "$work/ret/${src}_20200101T000000Z" "$work/ret/other_20200
 expect "backup with retention" 0 env RAJEX_BACKUP_KEEP_DAYS=7 "$scripts/backup.sh" "$src" "$work/ret"
 [[ ! -d "$work/ret/${src}_20200101T000000Z" && -d "$work/ret/other_20200101T000000Z" && -d "$work/ret/${src}_notes" && $(ls -d "$work/ret/${src}_"2* | wc -l) == 1 ]] \
   && { echo "PASS  retention removed only the old set of this database"; passed=$((passed + 1)); } || { echo "FAIL  retention removed the wrong directories"; ls "$work/ret"; failed=$((failed + 1)); }
+
+# 5b. A backup that fails leaves no unfinished set; no backup is made when the disk would run low.
+mkdir "$work/bin" && printf '#!/bin/sh\necho partial > "$(echo "$*" | sed "s/.*--file=//")"\nexit 1\n' > "$work/bin/pg_dump" && chmod +x "$work/bin/pg_dump"
+expect "a failed dump fails the backup" 1 env PATH="$work/bin:$PATH" "$scripts/backup.sh" "$src" "$work/unfinished"
+[[ -z "$(ls -A "$work/unfinished")" ]] && pass "and leaves no unfinished set" || fail "and leaves no unfinished set"
+expect "no backup when the disk would run low" 5 env RAJEX_BACKUP_MIN_FREE_MB=999999999 "$scripts/backup.sh" "$src" "$work/full"
+expect_output "and the reason is told" "Not enough disk space, no backup made: [0-9]+ MB free"
+[[ -z "$(ls -A "$work/full")" ]] && pass "and nothing is written" || fail "and nothing is written"
+# A disk with 1 MB more than one and a half times the size of the data: enough for a backup, not for a drill with its restored copy.
+data_kb="$(psql -d "$src" -Atc "SELECT pg_database_size(current_database()) / 1024")"
+[[ -z "${RAJEX_STORAGE_PATH:-}" ]] || data_kb=$(( data_kb + $(du -sk "$RAJEX_STORAGE_PATH" | cut -f1) ))
+mkdir "$work/disk" && printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\necho "disk 0 0 %s 0%% /"\n' $(( data_kb * 3 / 2 + 1024 )) > "$work/disk/df" && chmod +x "$work/disk/df"
+expect "a backup with room on the disk" 0 env PATH="$work/disk:$PATH" RAJEX_BACKUP_MIN_FREE_MB=1 "$scripts/backup.sh" "$src" "$work/room"
+expect "a drill counts the space of the restored copy too" 5 env PATH="$work/disk:$PATH" RAJEX_BACKUP_MIN_FREE_MB=1 "$scripts/backup-drill.sh" "$src" "$work/room"
+
+# 6. The backup service's schedule.
+sets() { find "$work/$1/sets" -name SHA256SUMS 2> /dev/null | wc -l; }
+until_true() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do "${@:2}" && return 0; sleep 1; done; return 1; }
+made() { [[ "$(sets "$1")" -ge 1 ]]; }
+until_true 60 test -s "$work/new/.last-drill"
+made new && grep -q '^DRILL PASSED' "$work/new.log" && pass "the first start makes a backup and a restore drill at once" || { fail "the first start makes a backup and a restore drill at once"; cat "$work/new.log"; }
+until_true 30 made missed && [[ "$(cat "$work/missed/.last-backup")" -ge "$now" ]] && ! grep -q DRILL "$work/missed.log" && pass "a missed backup is made up for, without a needless drill" \
+  || { fail "a missed backup is made up for, without a needless drill"; cat "$work/missed.log"; }
+until_true $(( nightly + 40 - $(date -u +%s) )) made waiting
+set_name="$(ls "$work/waiting/sets" | tail -n 1)"
+[[ "$(ls "$work/waiting/sets" | wc -l)" == 1 && "$set_name" > "${src}_$(date -u -d "@$((nightly - 1))" +%Y%m%dT%H%M%SZ)" ]] && pass "the nightly backup runs at its time, not before ($set_name)" \
+  || { fail "the nightly backup runs at its time, not before (time $(date -u -d "@$nightly" +%T), sets: $(ls "$work/waiting/sets"))"; cat "$work/waiting.log"; }
+[[ "$(grep -c 'BACKUP FAILED' "$work/failing.log")" -ge 2 && -z "$(ls -A "$work/failing/sets")" && ! -e "$work/failing/.last-backup" ]] && pass "a failed backup is tried again and never counts as one" \
+  || { fail "a failed backup is tried again and never counts as one"; cat "$work/failing.log"; }
+stopping=$SECONDS; kill "${sidecars[0]}"; wait "${sidecars[0]}"; stopped=$?
+[[ $stopped == 0 && $((SECONDS - stopping)) -le 5 ]] && pass "the service stops when it is told to" || fail "the service stops when it is told to (exit $stopped after $((SECONDS - stopping)) s)"
+both() { env PGDATABASE="$src" RAJEX_BACKUP_DIR="$work/new" TMPDIR="$work/new/tmp" "$work/opt/run.sh" backup-now; }
+before="$(sets new)"; both > "$work/both1.log" 2>&1 & both > "$work/both2.log" 2>&1; wait $!
+[[ "$(sets new)" == $((before + 2)) ]] && pass "two backups at once wait for each other" || { fail "two backups at once wait for each other"; cat "$work/both1.log" "$work/both2.log"; }
+expect "the health check passes with a fresh backup" 0 env PGDATABASE="$src" RAJEX_BACKUP_DIR="$work/new" TMPDIR="$work/new/tmp" "$work/opt/run.sh" health
+echo $((now - 27 * 3600)) | tee "$work/old-start" > "$work/new/.last-backup"; cp "$work/old-start" "$work/new/tmp/.started"
+expect "and fails when the last one is older than 26 hours" 1 env PGDATABASE="$src" RAJEX_BACKUP_DIR="$work/new" TMPDIR="$work/new/tmp" "$work/opt/run.sh" health
 
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

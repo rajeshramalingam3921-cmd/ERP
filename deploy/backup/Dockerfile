@@ -3,7 +3,7 @@
 FROM postgres:16
 COPY scripts/backup.sh scripts/restore.sh scripts/verify-restore.sh scripts/backup-drill.sh /opt/rajex/
 COPY deploy/backup/run.sh /opt/rajex/run.sh
-RUN chmod 0755 /opt/rajex/*.sh && mkdir -p /backups && chown postgres:postgres /backups
+RUN chmod 0755 /opt/rajex/*.sh && mkdir -p /backups /backup-status && chown postgres:postgres /backups /backup-status
 LABEL org.opencontainers.image.title="rajex-backup"
 USER postgres
 WORKDIR /backups

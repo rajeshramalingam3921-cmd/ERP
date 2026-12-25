@@ -18,6 +18,7 @@ on:
           - web
           - api
           - both
+          - backup
 
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
   deploy:
     name: Deploy to Hostinger VPS (/opt/pro-erp)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
@@ -146,12 +147,12 @@ jobs:
           fi
 
           # The commit each service was last deployed from successfully is kept outside the checkout (mode 700).
-          # Without a record (first run with this script), the checkout's commit before this run is recorded for both
-          # services *before* anything is built, so a failure in this very run is still remembered by the next one.
+          # Without a record (first run with this script), the checkout's commit before this run is recorded for every
+          # service *before* anything is built, so a failure in this very run is still remembered by the next one.
           STATE_DIR="${APP_DIR%/}-deploy-state"
           mkdir -p "${STATE_DIR}"
           chmod 700 "${STATE_DIR}"
-          for svc in web api; do
+          for svc in web api backup; do
             [ -s "${STATE_DIR}/${svc}.sha" ] || echo "${PREV_SHA}" > "${STATE_DIR}/${svc}.sha"
           done
           last_deployed() {
@@ -174,6 +175,7 @@ jobs:
 
           BUILD_WEB=false
           BUILD_API=false
+          BUILD_BACKUP=false
 
           case "${DEPLOY_TARGET}" in
             web)
@@ -186,16 +188,25 @@ jobs:
               BUILD_WEB=true
               BUILD_API=true
               ;;
+            backup)
+              BUILD_BACKUP=true
+              ;;
             auto)
               # Compare each service with the commit it was last deployed from *successfully*, not with the checkout:
               # when a deploy fails part-way (say the web was rebuilt but the API build ran out of memory), the checkout
               # is already at the target, and a re-run must still rebuild the service that did not make it.
               WEB_BASE="$(last_deployed web)"
               API_BASE="$(last_deployed api)"
-              echo "==> Web last deployed from ${WEB_BASE}; API last deployed from ${API_BASE}"
+              BACKUP_BASE="$(last_deployed backup)"
+              echo "==> Web last deployed from ${WEB_BASE}; API last deployed from ${API_BASE}; backup service from ${BACKUP_BASE}"
+              # The backup service is also set up again when it is not running at all.
+              if changed_since "${BACKUP_BASE}" docker-compose.yml deploy/backup scripts/backup.sh scripts/backup-drill.sh \
+                scripts/restore.sh scripts/verify-restore.sh || [ -z "$(docker compose --profile backup ps -q backup)" ]; then
+                BUILD_BACKUP=true
+              fi
               if [ "${WEB_BASE}" = "${TARGET_SHA}" ] && [ "${API_BASE}" = "${TARGET_SHA}" ]; then
                 # Manual dispatch or re-run when everything is already on the latest commit: rebuild web.
-                BUILD_WEB=true
+                [ "${BUILD_BACKUP}" = "true" ] || BUILD_WEB=true
               else
                 if changed_since "${WEB_BASE}" frontend docker-compose.yml; then
                   BUILD_WEB=true
@@ -288,11 +299,40 @@ jobs:
             sleep 2
           done
 
+          # The nightly backup service (docker-compose.yml, "backup") comes last: when this part fails, the site already runs
+          # the new version, the deploy is reported as failed, and the next run repeats only this part.
+          if [ "${BUILD_BACKUP}" = "true" ]; then
+            echo "==> Building the nightly backup service..."
+            backup_compose() { docker compose --profile backup "$@" < /dev/null; }
+            backup_compose build backup
+            # It runs as user 999, which has to own its folder on this server and the status volume it shares with the API.
+            backup_compose run --rm --no-deps -T --user root --cap-add CHOWN --cap-add FOWNER --entrypoint sh backup \
+              -c 'chown 999:999 /backups /backup-status && chmod 700 /backups && chmod 755 /backup-status'
+            # The new version has to make a backup before it replaces the running one.
+            echo "==> Making a backup with it..."
+            backup_compose run --rm --no-deps -T backup backup-now
+            # Restore it into a scratch copy, which is removed again. Only the verdict is printed: this log is public.
+            echo "==> Testing that a backup can be restored..."
+            RESTORE_TEST=passed
+            backup_compose run --rm --no-deps -T backup drill-now | grep -E '^(DRILL|FAIL) ' || RESTORE_TEST=failed
+            backup_compose up -d --no-deps backup
+            if [ "${RESTORE_TEST}" != "passed" ]; then
+              echo "ERROR: the nightly backup service runs and has made a backup, but the restore test did not pass." >&2
+              echo "The whole report is on the server: ${APP_DIR%/}-backups/nightly/drills/last-drill.log. The site is not affected." >&2
+              exit 1
+            fi
+            mark_deployed backup
+            echo "==> The nightly backup service is running."
+          else
+            echo "==> Skipping the backup service (no changes)."
+          fi
+
           # Reclaim old dangling layers (>7 days) without touching tagged backups or other apps.
           docker image prune -f --filter "until=168h" >/dev/null 2>&1 || true
 
           echo "==> ERP container status:"
-          docker compose ps
+          docker compose --profile backup ps
+          echo "==> Free disk space: $(df -h --output=avail,size "${APP_DIR}" | tail -n 1 | awk '{ print $1 " of " $2 }')"
           echo "==> Deploy script completed."
           }
           REMOTE_EOF

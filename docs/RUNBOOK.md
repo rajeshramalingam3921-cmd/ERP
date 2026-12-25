@@ -86,6 +86,43 @@ resent automatically.
 5. Tell users the recovery point (the set's timestamp): anything entered after it must be re-entered. Keep the damaged
    database untouched until the cause is understood.
 
+**On the VPS** (`docs/DEPLOYMENT.md` §7) the backup service has the scripts and the sets. Steps 1–3, with the site running:
+```bash
+cd /opt/pro-erp
+dc() { docker compose --profile backup "$@"; }
+dc exec backup ls /backups/sets                          # choose a set; the time in its name is UTC
+set=rajex_20261224T203015Z
+dc exec backup /opt/rajex/restore.sh /backups/sets/$set rajex_restored /backups/restored
+dc exec backup /opt/rajex/verify-restore.sh rajex_restored --manifest /backups/sets/$set/manifest.txt --storage /backups/restored
+```
+Only `OK` lines? Then switch over. The site is down until the last command has finished:
+```bash
+dc stop api
+dc exec db psql -U rajex -d postgres -c 'ALTER DATABASE rajex RENAME TO rajex_damaged'
+dc exec db psql -U rajex -d postgres -c 'ALTER DATABASE rajex_restored RENAME TO rajex'
+dc up -d --wait api
+```
+When attachment files are lost or damaged as well (downloads fail, §3.3), put the set's files back before the last command.
+Stored files never change, so this adds what is missing and leaves newer files alone:
+```bash
+docker run --rm -v pro-erp_files:/files -v /opt/pro-erp-backups/nightly/sets/$set:/set:ro postgres:16-alpine \
+  tar -xzf /set/files.tar.gz -C /files
+```
+Afterwards remove `/opt/pro-erp-backups/nightly/restored`, and `rajex_damaged` once it is no longer needed.
+
+### 3.6b No backup on the VPS
+System health shows the backup as Stale, or `dc ps` shows the service as unhealthy. `dc logs --tail 50 backup` names the reason:
+- **Not enough disk space**: see what fills the disk (`df -h`, `docker system df`) and free some. Old sets are removed only
+  after a new one was made, so when they are the reason, move the oldest ones elsewhere and lower `BACKUP_KEEP_DAYS`.
+- **The database did not answer**: §3.1.
+- The service tries again every 30 minutes. At once, by hand: `dc exec backup /opt/rajex/run.sh backup-now`.
+- **DRILL FAILED**: the backups are made but one could not be restored or did not match. Read
+  `/opt/pro-erp-backups/nightly/drills/last-drill.log`; repeat with `dc exec backup /opt/rajex/run.sh drill-now`. Do not
+  change or migrate anything until a drill passes.
+- The service is missing (`dc ps -a` does not list it): `dc up -d --build backup`, or run the deploy workflow with `backup`.
+- A drill that was cut off (power loss) can leave a database `rajex_drill_…` and a folder `nightly/tmp/rajex-drill-files.…`;
+  both can be removed.
+
 ### 3.7 Roll back a deployment
 `scripts/deploy.sh` rolls back by itself when a new version does not become healthy. To roll back later by hand, deploy the
 previous tag again: `scripts/deploy.sh <env> <previous tag>` (it takes a fresh backup first). If the release applied migrations, check whether they are
@@ -115,7 +152,7 @@ logged.
 ## 5. Routine
 | When | What |
 |---|---|
-| Nightly | `scripts/backup.sh` (with `RAJEX_STORAGE_PATH`), copy the set off the server |
-| Weekly | `scripts/backup-drill.sh`, keep the output |
+| Nightly | `scripts/backup.sh` (with `RAJEX_STORAGE_PATH`; the `backup` service does it), copy the set off the server |
+| Weekly | `scripts/backup-drill.sh` (the `backup` service does it); look at Administration → System health: backup Healthy, drill not older than a week |
 | Monthly | Review alerts and failed e-mails; check disk growth; apply OS and image updates |
 | Before each release | Backup, apply migrations, deploy, check `/health/ready`, smoke test; keep the previous image tag |
