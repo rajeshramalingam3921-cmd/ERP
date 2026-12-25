@@ -1033,7 +1033,10 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   schedule and the disk limit are tested in `scripts/tests/backup-scripts-test.sh`; `scripts/tests/deploy-test.sh` checks System health as well.
 - **Verified locally on 2026-12-24**: `vps-deploy-test.sh` 38 passed, `deploy-test.sh` 30 passed, `backup-scripts-test.sh` 44 passed, none failed; the
   deployment from the version that is live now (`main` at 032cdb2) to this one, on a throwaway copy; System health opened in a browser in English
-  and Tamil. On the VPS itself nothing has run yet: that needs the deployment.
+  and Tamil.
+- **On the VPS since 2026-12-25** (deployment of `main` at 3116b5b): the service was built and started, its first backup was made and the restore
+  drill of a backup passed; the site and the API answered before and after. The first run at the nightly time and System health there have still to be
+  looked at.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

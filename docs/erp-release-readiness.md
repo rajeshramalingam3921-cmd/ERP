@@ -148,7 +148,8 @@ Every item below was directly verified in source files on `dev/erp-master-build`
 - [ ] **`SEC-1`:** VPS `/opt/pro-erp` Compose configuration hardened (`read_only`, `cap_drop: [ALL]`, `no-new-privileges`, JSON log rotation, `Logging__Format=json`, `web` not exposed publicly outside Caddy) **without touching `deploy-caddy-1`, `DineCorePOS`, `Connectmee`, or `pgdata`/`files` volumes**.
 - [ ] **`SEC-2`:** `ForwardedHeaders__KnownNetworks` and `ForwardedHeaders__ForwardLimit=2` verified on VPS; confirmed real external client IP (not Docker bridge IP) appears in `audit_logs` and `user_sessions`, and rate limits isolate per client IP.
 - [x] **`SEC-5` (repository):** Nightly scheduled backup (`scripts/backup.sh` covering DB + `/data/attachments` + `.dataprotection-keys`), weekly restore drill (`scripts/backup-drill.sh`), and read-only mount of `.last-backup` / `.last-drill`, so `System Health` reports `Backup: Healthy` (not `Unknown`). Covered by `scripts/tests/vps-deploy-test.sh` and `scripts/tests/backup-scripts-test.sh`.
-- [ ] **`SEC-5` (server):** the deployment with the `backup` service has run on the VPS and `System Health` there shows `Backup: Healthy`; an encrypted copy of the sets is made off the server.
+- [x] **`SEC-5` (server):** the deployment with the `backup` service has run on the VPS (2026-12-25: first backup made, restore drill passed).
+- [ ] **`SEC-5` (still open):** `System Health` on the VPS shows `Backup: Healthy` after the first nightly run; an encrypted copy of the sets is made off the server.
 - [ ] `./scripts/preflight-v1.sh <vps-env-file> --production` passes with **0 `[FAIL]`**; `BOOTSTRAP_ADMIN_*` removed; `Swagger__Enabled=false`; `DataProtection__KeysPath` persistent and readable by backup group `1654`.
 - [ ] Live `deploy-caddy-1` config for `vornloerp.com` confirmed free of restrictive CSP headers blocking Google Fonts (`DM Sans`/`Manrope`), `/_next/static/media/vornlo-logo.*.png`, or inline theme script.
 
