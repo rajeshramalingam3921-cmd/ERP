@@ -100,6 +100,7 @@ type RescheduleModalState = {
 
 const ORDER_STATUS_TONE: Record<string, "neutral" | "info" | "warn" | "good" | "bad"> = {
   Draft: "neutral",
+  PendingApproval: "warn",
   Released: "info",
   InProgress: "warn",
   Completed: "good",
@@ -108,6 +109,7 @@ const ORDER_STATUS_TONE: Record<string, "neutral" | "info" | "warn" | "good" | "
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
   Draft: "Draft",
+  PendingApproval: "Pending approval",
   Released: "Released",
   InProgress: "In progress",
   Completed: "Completed",

@@ -107,7 +107,7 @@ public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastruc
 
     [HttpPost("{id:guid}/amendments/{amendmentId:guid}/approve")]
     public Task<PurchaseOrderAmendmentView> ApproveAmendment(Guid companyId, Guid id, Guid amendmentId, CancellationToken ct) =>
-        amendments.ApproveAsync(Actor, id, amendmentId, ct);
+        amendments.ApproveAsync(Actor, id, amendmentId, ct: ct);
 
     [HttpPost("{id:guid}/amendments/{amendmentId:guid}/reject")]
     public Task<PurchaseOrderAmendmentView> RejectAmendment(Guid companyId, Guid id, Guid amendmentId, ReasonBody b, CancellationToken ct) =>
@@ -141,7 +141,7 @@ public class PurchaseOrdersController(PurchaseOrderService svc, Rajex.Infrastruc
 
     [HttpPut("{id:guid}")] public Task<PurchaseOrderView> Update(Guid companyId, Guid id, PurchaseOrderInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/submit")] public Task<PurchaseOrderView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
-    [HttpPost("{id:guid}/approve")] public Task<PurchaseOrderView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<PurchaseOrderView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct: ct);
     [HttpPost("{id:guid}/reject")] public Task<PurchaseOrderView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     /// <summary>Cancels (no receipts) or short-closes (has receipts) the order.</summary>
     [HttpPost("{id:guid}/cancel")] public Task<PurchaseOrderView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
@@ -192,7 +192,7 @@ public class SupplierInvoicesController(SupplierInvoiceService svc) : Purchasing
     [HttpPut("{id:guid}")] public Task<SupplierInvoiceView> Update(Guid companyId, Guid id, SupplierInvoiceInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     /// <summary>Posts a matched invoice, or routes a match exception for approval.</summary>
     [HttpPost("{id:guid}/post")] public Task<SupplierInvoiceView> Post(Guid companyId, Guid id, CancellationToken ct) => svc.PostAsync(Actor, id, ct);
-    [HttpPost("{id:guid}/approve")] public Task<SupplierInvoiceView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<SupplierInvoiceView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct: ct);
     [HttpPost("{id:guid}/reject")] public Task<SupplierInvoiceView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<SupplierInvoiceView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
 }

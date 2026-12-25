@@ -11,6 +11,7 @@ import type { Journal } from "@/lib/types";
 import { Alert, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { JournalForm } from "@/components/JournalForm";
 import { Attachments } from "@/components/Attachments";
+import { ApprovalChainCard, useApprovalChain } from "@/components/ApprovalChain";
 import { rich, useT } from "@/lib/i18n";
 
 export default function JournalDetail() {
@@ -25,16 +26,17 @@ export default function JournalDetail() {
   const [revDate, setRevDate] = useState(todayIso());
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
+  const chain = useApprovalChain("Journal", j);
 
   if (loading && !j) return <Loading />;
   if (error || !j) return <Alert>{error ?? tl("Journal not found.")}</Alert>;
 
   const isMaker = j.createdBy === me?.user.id || j.submittedBy === me?.user.id;
-  const call = (action: string, body?: unknown, message?: string) => act.run(async () => {
+  const call = (action: string, body?: unknown, message?: string | ((r: Journal) => string)) => act.run(async () => {
     const r = await api<Journal>(`${c.base}/journals/${j.id}/${action}`, { method: "POST", body: body ?? {} });
     setDialog(null); setReason("");
     if (action === "reverse") { setNotice(tl("Reversal {number} posted.", { number: r.number })); setData(await api<Journal>(`${c.base}/journals/${j.id}`)); }
-    else { setData(r); setNotice(message ?? null); }
+    else { setData(r); setNotice(typeof message === "function" ? message(r) : message ?? null); }
   });
 
   if (editing) return (
@@ -45,7 +47,7 @@ export default function JournalDetail() {
   );
 
   const draft = j.status === "Draft", pending = j.status === "PendingApproval", posted = j.status === "Posted";
-  const needsApproval = c.company.requireJournalApproval;
+  const needsApproval = c.company.requireJournalApproval || chain.applies;
 
   return (
     <>
@@ -55,9 +57,9 @@ export default function JournalDetail() {
         actions={<>
           {draft && c.has("journal.create") && <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>}
           {draft && needsApproval && c.has("journal.create") && <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, tl("Submitted for approval."))}>{tl("Submit for approval")}</Button>}
-          {draft && !needsApproval && c.has("journal.post") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, tl("Journal posted to the ledger."))}>{tl("Post")}</Button>}
-          {pending && c.has("journal.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, tl("Approved and posted."))}>{tl("Approve & post")}</Button>
+          {draft && !needsApproval && chain.known && c.has("journal.post") && <Button variant="primary" busy={act.busy} onClick={() => void call("post", undefined, tl("Journal posted to the ledger."))}>{tl("Post")}</Button>}
+          {chain.decides(c.has("journal.approve") && !isMaker) && <>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, (r) => chain.approved(r.status, tl("Approved and posted.")))}>{chain.approveLabel(tl("Approve & post"))}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {(draft || pending) && c.has("journal.create") && <Button variant="ghost" onClick={() => setDialog("cancel")}>{tl("Cancel journal")}</Button>}
@@ -73,6 +75,7 @@ export default function JournalDetail() {
       {j.reversedById && <Alert kind="info">{rich(tl("This journal was reversed by {entry}. Both remain in the ledger."), { entry: <Link href={`${c.path}/journals/${j.reversedById}`}>{tl("the reversing entry")}</Link> })}</Alert>}
       {j.autoReverseOn && !j.reversedById && <Alert kind="info">{tl("Accrual: set to reverse on {date}.", { date: date(j.autoReverseOn) })}{j.status === "Posted" && <>{" "}<Link href={`${c.path}/accruals`}>{tl("Accruals")}</Link></>}</Alert>}
       {j.reversalOfId && <Alert kind="info">{rich(tl("This entry reverses {entry}."), { entry: <Link href={`${c.path}/journals/${j.reversalOfId}`}>{j.reference ?? tl("the original journal")}</Link> })}</Alert>}
+      <ApprovalChainCard of={chain} status={j.status} />
 
       <div className="grid grid-3">
         <div className="card">

@@ -26,7 +26,8 @@ public record PurchaseOrderAmendmentView(Guid Id, Guid PurchaseOrderId, int Amen
 /// their quantity and rate (their reservations are not re-done). Applied with the approval rules of a new order; the database lets an
 /// approved order change only inside the transaction that applies an approved amendment.
 /// </summary>
-public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit, Tax.TaxPolicy tax)
+public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit, Tax.TaxPolicy tax,
+    WorkflowService workflow)
 {
     public async Task<List<PurchaseOrderAmendmentView>> ListAsync(Actor actor, Guid poId, CancellationToken ct = default)
     {
@@ -99,9 +100,9 @@ public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport 
 
         db.PurchaseOrderAmendments.Add(a);
         audit.Add(actor.CompanyId, "purchase_order.amendment_requested", nameof(PurchaseOrder), po.Id,
-            new { amendment = a.AmendmentNo, a.Reason, a.OldTotal, a.NewTotal, lines = a.Lines.Count });
+            new { amendmentId = a.Id, amendment = a.AmendmentNo, a.Reason, a.OldTotal, a.NewTotal, lines = a.Lines.Count });
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        if (!company.RequirePurchaseApproval)
+        if (!company.RequirePurchaseApproval && !await workflow.AppliesAsync(actor.CompanyId, nameof(PurchaseOrderAmendment), Math.Max(a.NewTotal, a.OldTotal), ct))
         {
             await db.SaveChangesAsync(ct);
             await ApplyAsync(actor, po, a, ct);
@@ -119,9 +120,9 @@ public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport 
         return (View(a), false);
     }
 
-    public async Task<PurchaseOrderAmendmentView> ApproveAsync(Actor actor, Guid poId, Guid id, CancellationToken ct = default)
+    public async Task<PurchaseOrderAmendmentView> ApproveAsync(Actor actor, Guid poId, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PurchaseOrderAmendment), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var po = await LockAsync(actor, poId, ct);
         var a = await AmendmentAsync(po, id, ct);
@@ -129,10 +130,13 @@ public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport 
         if (a.Status != PurchaseOrderAmendmentStatus.PendingApproval)
             throw new BusinessRuleException("po_amend.state", $"Only amendments awaiting approval can be approved (current: {a.Status}).");
         if (a.CreatedBy == actor.UserId) throw new ForbiddenException("Maker-checker: you cannot approve an amendment you requested.");
-        PurchasingSupport.EnsureWithinLimit(actor, Math.Max(a.NewTotal, po.TotalAmount), "Purchase order");
         if (po.Status != PurchaseOrderStatus.Approved)
             throw new BusinessRuleException("po_amend.state", $"The order is now {po.Status}; it can no longer be amended.");
-        await ApplyAsync(actor, po, a, ct);
+        if (await workflow.ApproveAsync(actor, nameof(PurchaseOrderAmendment), a.Id, note, ct))
+        {
+            PurchasingSupport.EnsureWithinLimit(actor, Math.Max(a.NewTotal, po.TotalAmount), "Purchase order");
+            await ApplyAsync(actor, po, a, ct);
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return View(a);
@@ -140,11 +144,12 @@ public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport 
 
     public async Task<PurchaseOrderAmendmentView> RejectAsync(Actor actor, Guid poId, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PurchaseOrderAmendment), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("po_amend.reason", "A rejection reason is required.");
-        return await DecideAsync(actor, poId, id, a =>
+        return await DecideAsync(actor, poId, id, async a =>
         {
             if (a.CreatedBy == actor.UserId) throw new ForbiddenException("Maker-checker: you cannot reject an amendment you requested; withdraw it instead.");
+            await workflow.RejectAsync(actor, nameof(PurchaseOrderAmendment), a.Id, reason, ct);
             a.Status = PurchaseOrderAmendmentStatus.Rejected; a.RejectionReason = reason.Trim()[..Math.Min(500, reason.Trim().Length)];
             return "purchase_order.amendment_rejected";
         }, ct);
@@ -153,19 +158,19 @@ public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport 
     public async Task<PurchaseOrderAmendmentView> WithdrawAsync(Actor actor, Guid poId, Guid id, CancellationToken ct = default)
     {
         actor.Require(Permissions.PurchaseCreate);
-        return await DecideAsync(actor, poId, id, a => { a.Status = PurchaseOrderAmendmentStatus.Withdrawn; return "purchase_order.amendment_withdrawn"; }, ct);
+        return await DecideAsync(actor, poId, id, a => { a.Status = PurchaseOrderAmendmentStatus.Withdrawn; return Task.FromResult("purchase_order.amendment_withdrawn"); }, ct);
     }
 
-    private async Task<PurchaseOrderAmendmentView> DecideAsync(Actor actor, Guid poId, Guid id, Func<PurchaseOrderAmendment, string> decide, CancellationToken ct)
+    private async Task<PurchaseOrderAmendmentView> DecideAsync(Actor actor, Guid poId, Guid id, Func<PurchaseOrderAmendment, Task<string>> decide, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var po = await LockAsync(actor, poId, ct);
         var a = await AmendmentAsync(po, id, ct);
         if (a.Status != PurchaseOrderAmendmentStatus.PendingApproval)
             throw new BusinessRuleException("po_amend.state", $"Only amendments awaiting approval can be decided (current: {a.Status}).");
-        var action = decide(a);
+        var action = await decide(a);
         a.DecidedBy = actor.UserId; a.DecidedAt = DateTimeOffset.UtcNow;
-        audit.Add(actor.CompanyId, action, nameof(PurchaseOrder), po.Id, new { amendment = a.AmendmentNo, a.RejectionReason });
+        audit.Add(actor.CompanyId, action, nameof(PurchaseOrder), po.Id, new { amendmentId = a.Id, amendment = a.AmendmentNo, reason = a.RejectionReason });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return View(a);
@@ -200,7 +205,7 @@ public class PurchaseOrderAmendmentService(RajexDbContext db, PurchasingSupport 
         po.TaxableAmount = po.Lines.Sum(l => l.TaxableAmount); po.TaxAmount = po.Lines.Sum(l => l.TaxAmount); po.TotalAmount = po.TaxableAmount + po.TaxAmount;
         po.AmendmentNo = a.AmendmentNo;
         a.NewTotal = po.TotalAmount;
-        audit.Add(actor.CompanyId, "purchase_order.amended", nameof(PurchaseOrder), po.Id, new { amendment = a.AmendmentNo, a.OldTotal, a.NewTotal, a.Reason });
+        audit.Add(actor.CompanyId, "purchase_order.amended", nameof(PurchaseOrder), po.Id, new { amendmentId = a.Id, amendment = a.AmendmentNo, a.OldTotal, a.NewTotal, amendmentReason = a.Reason });
     }
 
     private static void Validate(PurchaseOrder po, PurchaseOrderAmendment a)

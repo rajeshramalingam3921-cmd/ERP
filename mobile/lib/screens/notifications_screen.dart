@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
-import '../api/rajex_api.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'approval_detail_screen.dart';
@@ -28,9 +27,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (n.unread) {
       try { await api.markRead(companyId, n.id); } catch (_) {}
     }
-    final target = n.approvalTarget(RajexApi.approvalKinds);
-    if (target != null && mounted) {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ApprovalDetailScreen(kind: target.kind, id: target.id)));
+    try {
+      final target = await api.approvalOf(companyId, n);
+      if (!mounted) return;
+      if (target != null) {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ApprovalDetailScreen(kind: target.kind, id: target.id)));
+      } else if (n.kind == 'ApprovalRequest') {
+        showMessage(context, 'There is nothing to decide here in the app.');
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e));
     }
     if (mounted) setState(() => _generation++);
   }

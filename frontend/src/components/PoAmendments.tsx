@@ -8,6 +8,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import type { PoAmendment, PurchaseOrder } from "@/lib/types";
 import { Alert, Button, Field, Modal, StatusBadge } from "@/components/ui";
 import { ReasonModal } from "@/components/purchasing";
+import { ApprovalChainCard, useApprovalChain } from "@/components/ApprovalChain";
 import { useT } from "@/lib/i18n";
 
 type NewLine = { description: string; accountId: string; quantity: string; rate: string; gstRate: string };
@@ -26,6 +27,8 @@ export function PoAmendments({ po, onChanged }: { po: PurchaseOrder; onChanged: 
   const [edits, setEdits] = useState<Record<string, { quantity: string; rate: string }>>({});
   const [added, setAdded] = useState<NewLine[]>([]);
   const act = useAction();
+  const waiting = data?.find((a) => a.status === "PendingApproval");
+  const chain = useApprovalChain("PurchaseOrderAmendment", waiting);
   const key = useRef(newIdempotencyKey());
   const expenseAccounts = c.accounts.filter((a) => !a.isGroup && a.isActive && (a.type === "Expense" || a.type === "Asset"));
   const start = () => {
@@ -43,17 +46,19 @@ export function PoAmendments({ po, onChanged }: { po: PurchaseOrder; onChanged: 
       body: { reason, expectedDate: expected || null, terms: terms || null, lines, newLines } });
     setOpen(false); done();
     return a;
-  });
-  const decide = (id: string, action: string, body?: unknown) => act.run(async () => {
-    await api(`${c.base}/purchase-orders/${po.id}/amendments/${id}/${action}`, { method: "POST", body: body ?? {} });
+  }, (a) => (a.status === "PendingApproval" ? tl("Submitted for approval.") : tl("Amendment applied.")));
+  const decide = (id: string, action: string, body?: unknown, msg?: (a: PoAmendment) => string) => act.run(async () => {
+    const a = await api<PoAmendment>(`${c.base}/purchase-orders/${po.id}/amendments/${id}/${action}`, { method: "POST", body: body ?? {} });
     setRejecting(null); done();
-  });
+    return a;
+  }, msg);
   const canAmend = po.status === "Approved" && c.has("purchase.create") && !po.amendmentPending;
   return (
     <div className="card" aria-label={tl("Amendments")}>
       <div className="card-head"><h2>{tl("Amendments")}{po.amendmentNo ? tl(" · current amendment {amendmentNo}", { amendmentNo: po.amendmentNo }) : ""}</h2>
         {canAmend && <Button onClick={start}>{tl("Amend order")}</Button>}</div>
       <Alert>{!open && act.error}</Alert>
+      <Alert kind="success">{act.notice}</Alert>
       {!data || data.length === 0 ? <div className="card-body muted">{tl("Not amended.")}</div> : (
         <div className="table-wrap"><table data-testid="po-amendments">
           <thead><tr><th>{tl("No.")}</th><th>{tl("Requested")}</th><th>{tl("Reason")}</th><th>{tl("Changes")}</th><th className="num">{tl("Old total")}</th><th className="num">{tl("New total")}</th><th>{tl("Status")}</th><th></th></tr></thead>
@@ -68,8 +73,8 @@ export function PoAmendments({ po, onChanged }: { po: PurchaseOrder; onChanged: 
               </td>
               <td className="num">{money(a.oldTotal)}</td><td className="num">{money(a.newTotal)}</td><td><StatusBadge status={a.status} /></td>
               <td>{a.status === "PendingApproval" && <div className="row gap-sm">
-                {c.has("purchase.approve") && a.createdBy !== me?.user.id && <>
-                  <Button variant="primary" busy={act.busy} onClick={() => void decide(a.id, "approve")}>{tl("Approve")}</Button>
+                {chain.decides(c.has("purchase.approve") && a.createdBy !== me?.user.id) && <>
+                  <Button variant="primary" busy={act.busy} onClick={() => void decide(a.id, "approve", undefined, (x) => chain.approved(x.status, tl("Amendment applied.")))}>{chain.approveLabel(tl("Approve"))}</Button>
                   <Button variant="danger" onClick={() => setRejecting(a.id)}>{tl("Reject")}</Button></>}
                 {c.has("purchase.create") && a.createdBy === me?.user.id && <Button variant="ghost" busy={act.busy} onClick={() => void decide(a.id, "withdraw")}>{tl("Withdraw")}</Button>}
               </div>}</td>
@@ -77,6 +82,7 @@ export function PoAmendments({ po, onChanged }: { po: PurchaseOrder; onChanged: 
           ))}</tbody>
         </table></div>
       )}
+      {waiting && <ApprovalChainCard of={chain} status={waiting.status} />}
       <Modal title={tl("Amend {number}", { number: po.number })} open={open} onClose={() => setOpen(false)} size="lg"
         footer={<><Button onClick={() => setOpen(false)}>{tl("Back")}</Button><Button variant="primary" busy={act.busy} disabled={!reason.trim()} onClick={() => void submit()}>
           {c.company.requirePurchaseApproval ? tl("Send for approval") : tl("Apply amendment")}</Button></>}>
@@ -111,6 +117,7 @@ export function PoAmendments({ po, onChanged }: { po: PurchaseOrder; onChanged: 
         <div className="form-grid">
           <Field label="Expected date"><input type="date" value={expected} min={po.orderDate} onChange={(e) => setExpected(e.target.value)} /></Field>
           <Field label="Terms" wide><textarea value={terms} maxLength={2000} onChange={(e) => setTerms(e.target.value)} /></Field>
+          {!c.company.requirePurchaseApproval && <p className="muted small field wide">{tl("It applies at once, unless an approval chain covers the value of the order: then it waits for approval.")}</p>}
           <Field label="Reason for amendment" wide><textarea value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></Field>
         </div>
       </Modal>

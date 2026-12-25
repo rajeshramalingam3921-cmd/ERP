@@ -25,6 +25,20 @@ class Me {
   final List<Membership> companies;
 }
 
+/// The step of its approval chain a document waits for.
+class ApprovalStep {
+  ApprovalStep.fromJson(Map<String, dynamic> j)
+      : number = j['number'] as int,
+        of = j['of'] as int,
+        label = j['label'] as String,
+        roleName = j['roleName'] as String,
+        yourTurn = j['yourTurn'] as bool;
+  final int number, of;
+  final String label, roleName;
+  final bool yourTurn;
+  bool get isLast => number >= of;
+}
+
 class ApprovalItem {
   ApprovalItem.fromJson(Map<String, dynamic> j)
       : kind = j['kind'] as String,
@@ -40,12 +54,20 @@ class ApprovalItem {
         createdByName = j['createdByName'] as String?,
         createdAt = _date(j['createdAt'])!,
         createdByMe = j['createdByMe'] as bool,
-        attachmentType = j['attachmentType'] as String?;
+        attachmentType = j['attachmentType'] as String?,
+        step = j['step'] == null ? null : ApprovalStep.fromJson(j['step'] as Map<String, dynamic>),
+        pageId = j['pageId'] as String?;
   final String kind, kindLabel, id, reference, title, status;
   final DateTime date, createdAt;
   final String? subtitle, branchCode, createdByName, attachmentType;
   final num? amount;
   final bool createdByMe;
+
+  /// Null when the document takes the ordinary approval by one person.
+  final ApprovalStep? step;
+
+  /// The document it belongs to, when that is another one (an amendment's purchase order).
+  final String? pageId;
   bool get isPending => status == 'PendingApproval' || status == 'Pending';
 }
 
@@ -75,13 +97,14 @@ class NotificationItem {
   NotificationItem.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
         kind = j['kind'] as String,
+        event = j['event'] as String? ?? '',
         title = j['title'] as String,
         body = j['body'] as String?,
         link = j['link'] as String?,
         createdAt = _date(j['createdAt'])!,
         readAt = _date(j['readAt']),
         resolvedAt = _date(j['resolvedAt']);
-  final String id, kind, title;
+  final String id, kind, event, title;
   final String? body, link;
   final DateTime createdAt;
   final DateTime? readAt, resolvedAt;

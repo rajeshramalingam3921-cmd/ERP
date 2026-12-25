@@ -21,7 +21,7 @@ public record PurchaseOrderView(Guid Id, string? Number, Guid BranchId, Guid Sup
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<PurchaseOrderLineView> Lines,
     int AmendmentNo = 0, bool AmendmentPending = false);
 
-public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit, Tax.TaxPolicy tax)
+public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, AuditWriter audit, Tax.TaxPolicy tax, WorkflowService workflow)
 {
     public const string DocType = "PURCHASE_ORDER";
     public const string Prefix = "PO";
@@ -108,7 +108,7 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         await support.SupplierAsync(actor.CompanyId, po.SupplierId, requireActive: true, ct);
         po.SubmittedBy = actor.UserId; po.SubmittedAt = DateTimeOffset.UtcNow; po.RejectionReason = null;
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        if (company.RequirePurchaseApproval) po.Status = PurchaseOrderStatus.PendingApproval;
+        if (company.RequirePurchaseApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(PurchaseOrder), po.TotalAmount, ct)) po.Status = PurchaseOrderStatus.PendingApproval;
         else await ApproveCoreAsync(actor, po, ct);
         audit.Add(actor.CompanyId, "purchase_order.submitted", nameof(PurchaseOrder), po.Id, new { po.Status });
         await db.SaveChangesAsync(ct);
@@ -116,18 +116,22 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
         return (await ViewsAsync([po], ct))[0];
     }
 
-    public async Task<PurchaseOrderView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    /// <summary>Approves the order. Under an approval chain it takes effect with the last step; before it the order keeps waiting.</summary>
+    public async Task<PurchaseOrderView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PurchaseOrder), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var po = await LockAsync(actor, id, ct);
         if (po.Status == PurchaseOrderStatus.Approved && po.ApprovedBy == actor.UserId) return (await ViewsAsync([po], ct))[0];
         if (po.Status != PurchaseOrderStatus.PendingApproval)
             throw new BusinessRuleException("purchase_order.state", $"Only purchase orders awaiting approval can be approved (current: {po.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, po, "purchase order");
-        PurchasingSupport.EnsureWithinLimit(actor, po.TotalAmount, "Purchase order");
-        await ApproveCoreAsync(actor, po, ct);
-        audit.Add(actor.CompanyId, "purchase_order.approved", nameof(PurchaseOrder), po.Id, new { po.TotalAmount });
+        if (await workflow.ApproveAsync(actor, nameof(PurchaseOrder), po.Id, note, ct))
+        {
+            PurchasingSupport.EnsureWithinLimit(actor, po.TotalAmount, "Purchase order");
+            await ApproveCoreAsync(actor, po, ct);
+            audit.Add(actor.CompanyId, "purchase_order.approved", nameof(PurchaseOrder), po.Id, new { po.TotalAmount });
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await ViewsAsync([po], ct))[0];
@@ -135,13 +139,14 @@ public class PurchaseOrderService(RajexDbContext db, PurchasingSupport support, 
 
     public async Task<PurchaseOrderView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PurchaseOrder), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("purchase_order.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var po = await LockAsync(actor, id, ct);
         if (po.Status != PurchaseOrderStatus.PendingApproval)
             throw new BusinessRuleException("purchase_order.state", $"Only purchase orders awaiting approval can be rejected (current: {po.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, po, "purchase order");
+        await workflow.RejectAsync(actor, nameof(PurchaseOrder), po.Id, reason, ct);
         po.Status = PurchaseOrderStatus.Draft; po.RejectionReason = reason.Trim();
         audit.Add(actor.CompanyId, "purchase_order.rejected", nameof(PurchaseOrder), po.Id, new { reason });
         await db.SaveChangesAsync(ct);

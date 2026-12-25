@@ -56,7 +56,7 @@ public record ExecutiveDashboard(DateOnly From, DateOnly To, Guid? BranchId, Dat
 /// figures from production orders, shop-floor confirmations, quality records and maintenance work orders.
 /// </summary>
 public class MisService(RajexDbContext db, ReportService reports, SalesReportService salesReports, PurchaseReportService purchaseReports,
-    BudgetService budgets, ShopFloorService shopFloor, QualityService quality, MaintenanceService maintenance)
+    BudgetService budgets, ShopFloorService shopFloor, QualityService quality, MaintenanceService maintenance, WorkflowService workflow)
 {
     private const int MaxDays = 732;
 
@@ -292,7 +292,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         var orders = db.ProductionOrders.AsNoTracking().Where(o => o.CompanyId == actor.CompanyId);
         if (branches is not null) orders = orders.Where(o => branches.Contains(o.BranchId));
         var open = await orders
-            .Where(o => o.Status == ProductionOrderStatus.Draft || o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress)
+            .Where(o => o.Status != ProductionOrderStatus.Completed && o.Status != ProductionOrderStatus.Cancelled)
             .Select(o => new { o.Status, o.OnHold, o.ActualMaterialCost })
             .ToListAsync(ct);
         var completedInPeriod = await orders.CountAsync(o => o.Status == ProductionOrderStatus.Completed && o.CompletedDate >= from && o.CompletedDate <= to, ct);
@@ -305,7 +305,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         decimal? avgOee = oees.Count == 0 ? null : decimal.Round(oees.Average(), 1);
         var openWip = open.Where(o => o.Status == ProductionOrderStatus.InProgress).Sum(o => o.ActualMaterialCost);
         return new ManufacturingOverviewSection(
-            open.Count(o => o.Status == ProductionOrderStatus.Draft),
+            open.Count(o => o.Status is ProductionOrderStatus.Draft or ProductionOrderStatus.PendingApproval),
             open.Count(o => o.Status == ProductionOrderStatus.Released),
             open.Count(o => o.Status == ProductionOrderStatus.InProgress),
             open.Count(o => o.OnHold && (o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress)),
@@ -351,26 +351,26 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         {
             if (actor.Has(permission)) list.Add(new ApprovalCount(kind, label, await count()));
         }
+        // Where an approval chain decides, a document waits for the people of its next step only, and they need not hold the approval permission.
+        async Task AddChained(string permission, string entityType, string kind, string label)
+        {
+            var n = (await workflow.WaitingAsync(actor, entityType, br, ct)).Count;
+            if (n > 0 || actor.Has(permission)) list.Add(new ApprovalCount(kind, label, n));
+        }
 
-        await Add(Permissions.JournalApprove, "journals", "Journals", () =>
-            db.Journals.CountAsync(x => x.CompanyId == c && x.Status == JournalStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await AddChained(Permissions.JournalApprove, nameof(Journal), "journals", "Journals");
         await Add(Permissions.PurchaseApprove, "purchase-requisitions", "Purchase requisitions", () =>
             db.PurchaseRequisitions.CountAsync(x => x.CompanyId == c && x.Status == RequisitionStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
-        await Add(Permissions.PurchaseApprove, "purchase-orders", "Purchase orders", () =>
-            db.PurchaseOrders.CountAsync(x => x.CompanyId == c && x.Status == PurchaseOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
-        await Add(Permissions.PurchaseApprove, "po-amendments", "Purchase order amendments", () =>
-            (from a in db.PurchaseOrderAmendments join po in db.PurchaseOrders on a.PurchaseOrderId equals po.Id
-             where a.CompanyId == c && a.Status == PurchaseOrderAmendmentStatus.PendingApproval && (br == null || br.Contains(po.BranchId)) select a).CountAsync(ct));
-        await Add(Permissions.PurchaseApprove, "supplier-invoices", "Supplier bills (match exceptions)", () =>
-            db.SupplierInvoices.CountAsync(x => x.CompanyId == c && x.Status == SupplierInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await AddChained(Permissions.PurchaseApprove, nameof(PurchaseOrder), "purchase-orders", "Purchase orders");
+        await AddChained(Permissions.PurchaseApprove, nameof(PurchaseOrderAmendment), "po-amendments", "Purchase order amendments");
+        await AddChained(Permissions.PurchaseApprove, nameof(SupplierInvoice), "supplier-invoices", "Supplier bills");
         await Add(Permissions.PaymentsApprove, "supplier-payments", "Supplier payments", () =>
             db.SupplierPayments.CountAsync(x => x.CompanyId == c && x.Status == PaymentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PaymentsApprove, "payment-proposals", "Payment proposals", () =>
             db.PaymentProposals.CountAsync(x => x.CompanyId == c && x.Status == PaymentProposalStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PaymentsApprove, "tds-challans", "TDS challans", () =>
             db.TdsChallans.CountAsync(x => x.CompanyId == c && x.Status == TdsChallanStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
-        await Add(Permissions.SalesApprove, "sales-orders", "Sales orders", () =>
-            db.SalesOrders.CountAsync(x => x.CompanyId == c && x.Status == SalesOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await AddChained(Permissions.SalesApprove, nameof(SalesOrder), "sales-orders", "Sales orders");
         await Add(Permissions.SalesApprove, "sales-invoices", "Sales invoices (credit limit)", () =>
             db.SalesInvoices.CountAsync(x => x.CompanyId == c && x.Status == SalesInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.SalesApprove, "customer-notes", "Credit and debit notes", () =>
@@ -383,6 +383,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             db.CustomerRefunds.CountAsync(x => x.CompanyId == c && x.Status == RefundStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.InventoryApprove, "stock-adjustments", "Stock adjustments", () =>
             db.StockAdjustments.CountAsync(x => x.CompanyId == c && x.Status == StockAdjustmentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        if (!disabled.Contains("PP")) await AddChained(Permissions.InventoryApprove, nameof(ProductionOrder), "production-orders", "Production orders");
         if (!disabled.Contains("PLM"))
         {
             await Add(Permissions.PlmApprove, "engineering-changes", "Engineering changes", () =>

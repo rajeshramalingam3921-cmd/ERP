@@ -195,6 +195,64 @@ void main() {
     expect(find.byKey(const Key('approve')), findsNothing); // no longer pending
   });
 
+  testWidgets('under an approval chain each step is decided on its own', (tester) async {
+    Map<String, dynamic> step(int number, String label, String role, bool yourTurn) =>
+        {'chain': 'Large journals', 'number': number, 'of': 2, 'label': label, 'roleName': role, 'yourTurn': yourTurn};
+    final mine = {...item(), 'step': step(1, 'Department head', 'Approver', true)};
+    final next = {...item(), 'step': step(2, 'Finance head', 'Finance Head', false)};
+    final s = server();
+    s.get('$base/approvals', (_) => {'items': [mine], 'webOnly': [], 'truncated': false});
+    s.get('$base/approvals/journals/$jid', (_) => {...detail(), 'item': mine});
+    s.post('$base/approvals/journals/$jid/approve', (_) => {...detail(), 'item': next});
+    await pumpApp(tester, s, refreshToken: 'refresh-1');
+    await tester.tap(find.text('Approvals'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 2: Department head'), findsOneWidget);
+    await tester.tap(find.text('Owner capital'));
+    await tester.pumpAndSettle();
+    expect(find.text('Approve step 1 of 2'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('approve')));
+    await tester.pumpAndSettle();
+    expect(find.text('The document then waits for step 2 of 2.'), findsOneWidget);
+    expect(find.text('Approving may post it to the books at once.'), findsNothing);
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your approval is recorded. The document now waits for the next step.'), findsOneWidget);
+    // It still waits, but for somebody else: nothing to press.
+    expect(find.text('Pending approval'), findsOneWidget);
+    expect(find.text('Step 2 of 2 waits for someone with the role Finance Head.'), findsOneWidget);
+    expect(find.byKey(const Key('approve')), findsNothing);
+    expect(find.byKey(const Key('reject')), findsNothing);
+  });
+
+  testWidgets('the notification of an amendment opens the amendment, not its purchase order', (tester) async {
+    const po = '44444444-4444-4444-4444-444444444444', am = '55555555-5555-5555-5555-555555555555';
+    final amendment = {...item(), 'kind': 'po-amendments', 'kindLabel': 'Purchase order amendment', 'id': am, 'reference': 'PO-0003 / 1', 'pageId': po, 'attachmentType': null};
+    final s = server();
+    var waiting = true;
+    s.get('$base/notifications', (_) => {
+          'page': {'items': [{'id': 'n1', 'kind': 'ApprovalRequest', 'event': 'purchase_order.amendment_requested', 'title': 'Amendment 1 of purchase order PO-0003 awaits your approval',
+                              'body': null, 'link': 'purchase-orders/$po', 'createdAt': '2026-12-01T09:00:00Z', 'readAt': null, 'resolvedAt': null}],
+                   'page': 1, 'pageSize': 30, 'total': 1},
+          'unread': 1,
+        });
+    s.get('$base/approvals', (r) => {'items': r.url.queryParameters['kind'] == 'po-amendments' && !waiting ? [] : [amendment], 'webOnly': [], 'truncated': false});
+    s.get('$base/approvals/po-amendments/$am', (_) => {...detail(), 'item': amendment});
+    await pumpApp(tester, s, refreshToken: 'refresh-1');
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Amendment 1 of purchase order'));
+    await tester.pumpAndSettle();
+    expect(find.text('Purchase order amendment PO-0003 / 1'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    waiting = false; // decided meanwhile
+    await tester.tap(find.textContaining('Amendment 1 of purchase order'));
+    await tester.pumpAndSettle();
+    expect(find.text('There is nothing to decide here in the app.'), findsOneWidget);
+    expect(s.requests.any((r) => r.url.path.contains('/approvals/purchase-orders/')), isFalse);
+  });
+
   testWidgets('approve shows the server refusal when the user prepared the document', (tester) async {
     final s = server();
     s.get('$base/approvals', (_) => {'items': [item(mine: true)], 'webOnly': [], 'truncated': false});

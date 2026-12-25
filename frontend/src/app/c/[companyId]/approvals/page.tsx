@@ -15,7 +15,7 @@ const DOC_PAGE: Record<string, (id: string) => string> = {
   journals: (id) => `journals/${id}`, "purchase-requisitions": (id) => `purchase-requisitions/${id}`, "purchase-orders": (id) => `purchase-orders/${id}`,
   "supplier-invoices": (id) => `supplier-invoices/${id}`, "supplier-payments": (id) => `supplier-payments/${id}`, "tds-challans": (id) => `tds-challans/${id}`,
   "sales-orders": (id) => `sales-orders/${id}`, "sales-invoices": (id) => `sales-invoices/${id}`, "customer-notes": (id) => `customer-notes/${id}`,
-  "stock-adjustments": (id) => `stock-adjustments/${id}`, payroll: (id) => `payroll/${id}`,
+  "stock-adjustments": (id) => `stock-adjustments/${id}`, "production-orders": (id) => `production-orders/${id}`, "po-amendments": (id) => `purchase-orders/${id}`, payroll: (id) => `payroll/${id}`,
   leave: () => "attendance", advances: () => "payroll", reimbursements: () => "payroll", "asset-transactions": () => "assets",
 };
 const WEB_ONLY_PAGE: Record<string, string> = {
@@ -29,6 +29,7 @@ export default function MyApprovalsPage() {
   const { data, error, loading, reload } = useApi<ApprovalInbox>(`${c.base}/approvals`, { written: true });
   const [kind, setKind] = useState<string>("all");
   const [open, setOpen] = useState<ApprovalItem | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const kinds = useMemo(() => {
     const m = new Map<string, { label: string; count: number }>();
@@ -42,6 +43,7 @@ export default function MyApprovalsPage() {
       <PageHeader title="My Approvals"
         subtitle="Documents waiting for your decision, oldest first. Only documents you are allowed to approve, in your branches, are listed." />
       <Alert>{error}</Alert>
+      <Alert kind="success">{notice}</Alert>
       {data?.truncated && <Alert kind="info">{tl("Some document types have more waiting than shown here. Decide these first, or open the document list to see the rest.")}</Alert>}
       {data && data.webOnly.length > 0 && (
         <div className="card">
@@ -78,11 +80,12 @@ export default function MyApprovalsPage() {
                     <td>{tl(i.kindLabel)}</td>
                     <td>{i.reference}</td>
                     <td>{date(i.date)}</td>
-                    <td>{i.title === i.kindLabel ? tl(i.title) : i.title}{i.subtitle && <div className="muted small">{i.subtitle}</div>}</td>
+                    <td>{i.title === i.kindLabel ? tl(i.title) : i.title}{i.subtitle && <div className="muted small">{i.subtitle}</div>}
+                      {i.step && <div className="small"><Badge tone="info">{tl("Step {n} of {of}", { n: i.step.number, of: i.step.of })}</Badge> {i.step.label}</div>}</td>
                     <td>{i.branchCode ?? "—"}</td>
                     <td>{i.createdByMe ? <Badge tone="info">{tl("You")}</Badge> : (i.createdByName ?? "—")}</td>
                     <td className="num">{i.amount === null ? "—" : money(i.amount)}</td>
-                    <td><Button onClick={() => setOpen(i)} aria-label={tl("Review {kindLabel} {reference}", { kindLabel: tl(i.kindLabel), reference: i.reference })}>{tl("Review")}</Button></td>
+                    <td><Button onClick={() => { setNotice(null); setOpen(i); }} aria-label={tl("Review {kindLabel} {reference}", { kindLabel: tl(i.kindLabel), reference: i.reference })}>{tl("Review")}</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -90,12 +93,12 @@ export default function MyApprovalsPage() {
           </div>
         )}
       </div>
-      {open && <Review item={open} onClose={() => setOpen(null)} onDecided={() => { setOpen(null); window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); void reload(); }} />}
+      {open && <Review item={open} onClose={() => setOpen(null)} onDecided={(message) => { setOpen(null); setNotice(message ?? null); window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); void reload(); }} />}
     </div>
   );
 }
 
-function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () => void; onDecided: () => void }) {
+function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () => void; onDecided: (message?: string) => void }) {
   const tl = useT();
   const c = useCompany();
   const url = `${c.base}/approvals/${item.kind}/${item.id}`;
@@ -103,9 +106,13 @@ function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () 
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const act = useAction();
-  const page = DOC_PAGE[item.kind]?.(item.id);
+  const page = DOC_PAGE[item.kind]?.(item.pageId ?? item.id);
+  const step = data?.item.step ?? item.step;
 
-  const approve = () => void act.run(async () => { await api(`${url}/approve`, { method: "POST", body: { note: note.trim() || null } }); onDecided(); });
+  const approve = () => void act.run(async () => {
+    const d = await api<ApprovalDetail>(`${url}/approve`, { method: "POST", body: { note: note.trim() || null } });
+    onDecided(d.item.status === "PendingApproval" ? tl("Your approval is recorded. The document now waits for the next step.") : undefined);
+  });
   const reject = () => void act.run(async () => { await api(`${url}/reject`, { method: "POST", body: { reason: note.trim() } }); onDecided(); });
 
   return (
@@ -116,7 +123,7 @@ function Review({ item, onClose, onDecided }: { item: ApprovalItem; onClose: () 
         {rejecting
           ? <Button variant="danger" busy={act.busy} disabled={!note.trim()} onClick={reject}>{tl("Confirm reject")}</Button>
           : <Button busy={act.busy} onClick={() => setRejecting(true)}>{tl("Reject…")}</Button>}
-        <Button variant="primary" busy={act.busy} disabled={rejecting} onClick={approve}>{tl("Approve")}</Button>
+        <Button variant="primary" busy={act.busy} disabled={rejecting} onClick={approve}>{step && step.number < step.of ? tl("Approve step {n} of {of}", { n: step.number, of: step.of }) : tl("Approve")}</Button>
       </>}>
       <div className="stack">
         <Alert>{error ?? act.error}</Alert>

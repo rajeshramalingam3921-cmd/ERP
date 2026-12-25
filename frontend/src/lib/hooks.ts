@@ -37,18 +37,18 @@ export function useApi<T>(path: string | null, { written = false } = {}) {
   return { data, error, loading, reload, setData };
 }
 
-/** Runs a mutation, tracking busy/error state. Prevents double submission while busy. */
+/** Runs a mutation, tracking busy/error state. Prevents double submission while busy. The success message can depend on the answer. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const running = useRef(false);
-  const run = useCallback(async <T,>(fn: () => Promise<T>, successMessage?: string): Promise<T | undefined> => {
+  const run = useCallback(async <T,>(fn: () => Promise<T>, successMessage?: string | ((result: T) => string)): Promise<T | undefined> => {
     if (running.current) return undefined;
     running.current = true; setBusy(true); setError(null); setNotice(null);
     try {
       const res = await fn();
-      if (successMessage) setNotice(successMessage);
+      if (successMessage) setNotice(typeof successMessage === "string" ? successMessage : successMessage(res));
       return res;
     }
     catch (e) { setError(e instanceof ApiError ? e.message : "Could not reach the server."); return undefined; }

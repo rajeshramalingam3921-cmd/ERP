@@ -44,7 +44,7 @@ export type Bom = {
   id: string; code: string; name: string; finishedItemId: string; finishedCode: string; finishedName: string; uom: string;
   outputQuantity: number; standardOverhead: number; isActive: boolean; notes: string | null; lines: BomLine[]; revision: number; changeControlled: boolean;
 };
-export type ProductionOrderStatus = "Draft" | "Released" | "InProgress" | "Completed" | "Cancelled";
+export type ProductionOrderStatus = "Draft" | "PendingApproval" | "Released" | "InProgress" | "Completed" | "Cancelled";
 export type ProductionOrderComponent = {
   id: string; lineNo: number; componentItemId: string; componentCode: string; componentName: string; uom: string;
   plannedQuantity: number; issuedQuantity: number; batchNo: string | null; serialNos: string[]; actualCost: number;
@@ -60,6 +60,8 @@ export type ProductionOrder = {
   status: ProductionOrderStatus; issueJournalId: string | null; completionJournalId: string | null; notes: string | null; createdAt: string;
   components: ProductionOrderComponent[];
   onHold: boolean; holdReason: string | null; heldAt: string | null; rescheduleCount: number; backflushed?: boolean;
+  createdBy: string | null; submittedBy: string | null; submittedAt: string | null; approvedBy: string | null; approvedAt: string | null;
+  rejectionReason: string | null; plannedCost: number | null;
 };
 export type MrpRow = {
   itemId: string; itemCode: string; itemName: string; uom: string; hasBom: boolean; bomCode: string | null;
@@ -74,8 +76,10 @@ export type WarehouseBin = {
   rack: string | null; bin: string | null; maxCapacity: number | null; isActive: boolean; notes: string | null; assignedItemCount: number;
 };
 
-export type WorkflowStep = { id: string; stepOrder: number; roleId: string; roleName: string; label: string };
-export type ApprovalWorkflow = { id: string; documentType: string; name: string; minAmount: number; maxAmount: number | null; isActive: boolean; steps: WorkflowStep[] };
+/** people: active users who hold the role now. */
+export type WorkflowStep = { id: string; stepOrder: number; roleId: string; roleName: string; label: string; people: number };
+/** warnings: why documents could wait for nobody. */
+export type ApprovalWorkflow = { id: string; documentType: string; name: string; minAmount: number; maxAmount: number | null; isActive: boolean; steps: WorkflowStep[]; warnings: string[] };
 
 // P2.13 standard costing
 export type StandardCostStatus = "Draft" | "Released" | "Cancelled";

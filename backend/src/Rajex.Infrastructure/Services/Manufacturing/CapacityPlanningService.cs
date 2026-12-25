@@ -135,7 +135,7 @@ public class CapacityPlanningService(RajexDbContext db)
         var wcMap = workCentres.ToDictionary(w => w.Id);
 
         ProductionOrderStatus[] statuses = includeDrafts
-            ? [ProductionOrderStatus.Draft, ProductionOrderStatus.Released, ProductionOrderStatus.InProgress]
+            ? [ProductionOrderStatus.Draft, ProductionOrderStatus.PendingApproval, ProductionOrderStatus.Released, ProductionOrderStatus.InProgress]
             : [ProductionOrderStatus.Released, ProductionOrderStatus.InProgress];
 
         var orderQuery = db.ProductionOrders.AsNoTracking()

@@ -10,6 +10,7 @@ import type { SupplierInvoice } from "@/lib/types";
 import { Alert, Button, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { CancelModal, docAction, JournalLink, MatchBadge, ReasonModal } from "@/components/purchasing";
 import { Attachments } from "@/components/Attachments";
+import { ApprovalChainCard, useApprovalChain } from "@/components/ApprovalChain";
 import { useT } from "@/lib/i18n";
 
 export default function SupplierInvoiceDetail() {
@@ -22,6 +23,7 @@ export default function SupplierInvoiceDetail() {
   const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
+  const chain = useApprovalChain("SupplierInvoice", inv);
   if (loading && !inv) return <Loading />;
   if (error || !inv) return <Alert>{error ?? tl("Invoice not found.")}</Alert>;
   const call = (action: string, body?: unknown, msg?: (x: SupplierInvoice) => string) => act.run(async () => {
@@ -30,6 +32,7 @@ export default function SupplierInvoiceDetail() {
   });
   const isMaker = inv.createdBy === me?.user.id;
   const posted = inv.status === "Posted";
+  const exception = inv.matchStatus === "Exception";      // otherwise it waits because an approval chain covers it
   const accName = (aid: string) => { const a = c.accounts.find((x) => x.id === aid); return a ? `${a.code} · ${a.name}` : ""; };
   return (
     <>
@@ -37,9 +40,10 @@ export default function SupplierInvoiceDetail() {
         subtitle={<><StatusBadge status={inv.status} /> <MatchBadge status={inv.matchStatus} /> &nbsp;{tl("{supplier} · bill {number} dated {date}", { supplier: inv.supplierName, number: inv.supplierInvoiceNumber, date: date(inv.invoiceDate) })}</>}
         actions={<>
           {inv.status === "Draft" && c.has("purchase.invoice") && <Button variant="primary" busy={act.busy}
-            onClick={() => void call("post", undefined, (x) => (x.status === "Posted" ? tl("Invoice posted.") : tl("Match exception: sent for approval.")))}>{tl("Post invoice")}</Button>}
-          {inv.status === "PendingApproval" && c.has("purchase.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Exception approved; invoice posted."))}>{tl("Approve & post")}</Button>
+            onClick={() => void call("post", undefined, (x) => (x.status === "Posted" ? tl("Invoice posted.") : x.matchStatus === "Exception" ? tl("Match exception: sent for approval.") : tl("Submitted for approval.")))}>
+            {chain.applies ? tl("Submit for approval") : tl("Post invoice")}</Button>}
+          {chain.decides(c.has("purchase.approve") && !isMaker) && <>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, (x) => chain.approved(x.status, exception ? tl("Exception approved; invoice posted.") : tl("Approved and posted.")))}>{chain.approveLabel(tl("Approve & post"))}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {posted && inv.outstanding > 0 && c.has("payments.create") && <Button onClick={() => router.push(`${c.path}/supplier-payments/new?supplier=${inv.supplierId}&invoice=${inv.id}`)}>{tl("Pay")}</Button>}
@@ -49,9 +53,10 @@ export default function SupplierInvoiceDetail() {
         </>} />
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error}</Alert>
-      {inv.matchStatus === "Exception" && inv.matchNotes && <Alert kind="warning"><strong>{tl("Three-way match exceptions")}</strong><ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{inv.matchNotes.split("\n").map((n) => <li key={n}>{n}</li>)}</ul></Alert>}
-      {inv.status === "PendingApproval" && isMaker && <Alert kind="info">{tl("Awaiting approval by another user with purchase approval rights.")}</Alert>}
+      {exception && inv.matchNotes && <Alert kind="warning"><strong>{tl("Three-way match exceptions")}</strong><ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{inv.matchNotes.split("\n").map((n) => <li key={n}>{n}</li>)}</ul></Alert>}
+      {inv.status === "PendingApproval" && isMaker && !chain.step && <Alert kind="info">{tl("Awaiting approval by another user with purchase approval rights.")}</Alert>}
       {inv.rejectionReason && inv.status === "Draft" && <Alert kind="warning">{tl("Returned by approver:")}{" "}{inv.rejectionReason}</Alert>}
+      <ApprovalChainCard of={chain} status={inv.status} />
       <div className="grid grid-3">
         <div className="card">
           <div className="table-wrap"><table>
@@ -90,7 +95,7 @@ export default function SupplierInvoiceDetail() {
               {inv.debitNoteAmount > 0 && <><dt>{tl("Debit notes")}</dt><dd><Link href={`${c.path}/supplier-debit-notes?invoiceId=${inv.id}`}>{money(inv.debitNoteAmount)}</Link></dd></>}
               <dt>{tl("Outstanding")}</dt><dd><strong>{money(inv.outstanding)}</strong></dd></>}
             <dt>{tl("Created")}</dt><dd className="small">{dateTime(inv.createdAt)}</dd>
-            {inv.approvedAt && <><dt>{tl("Exception approved")}</dt><dd className="small">{dateTime(inv.approvedAt)}</dd></>}
+            {inv.approvedAt && <><dt>{exception ? tl("Exception approved") : tl("Approved")}</dt><dd className="small">{dateTime(inv.approvedAt)}</dd></>}
           </dl>
           <p><JournalLink id={inv.journalId} /></p>
           <p><Link href={`${c.path}/reports/supplier-ledger?supplier=${inv.supplierId}`}>{tl("Supplier ledger")}</Link></p>

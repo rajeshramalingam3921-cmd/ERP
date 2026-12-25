@@ -400,7 +400,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Menu | Route (/c/{companyId}/…) | Sub-screens | Permission | Source | Status | E2E specs |
 |---|---|---|---|---|---|---|
 | Company setup | `settings` |  | `company.view` | `…/settings/page.tsx` | Screen + API, E2E-covered | 7 |
-| Approval workflows | `workflows` |  | `company.view` | `…/workflows/page.tsx` | Screen + API, no E2E | 0 |
+| Approval workflows | `workflows` |  | `company.view` | `…/workflows/page.tsx` | Screen + API + E2E (`approval-chain.spec.ts`) | 1 |
 | Bulk CSV import | `import` |  | `items.manage|customers.manage|suppliers.manage|accounts.manage` | `…/import/page.tsx` | Screen + API, no E2E | 0 |
 | Tally XML exchange | `tally-xml` |  | `reports.view|items.manage|customers.manage` | `…/tally-xml/page.tsx` | Screen + API, E2E-covered | 1 |
 | Users & roles | `users` |  | `users.view` | `…/users/page.tsx` | Screen + API, E2E-covered | 5 |
@@ -647,7 +647,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Users, roles, permissions | EXISTING & VERIFIED | Users & roles; `PermissionSweepTests` | — |
 | Module / menu / action access | EXISTING & VERIFIED | Module switches (backend 403 `module.disabled`); E2E enterprise-p6 | — |
 | SoD | EXISTING & VERIFIED | Second-person approval on journals, payments, payroll | — |
-| Workflow / approval configuration | EXISTING & VERIFIED (backend) | `WorkflowService`; T Phase10 tests | The Workflows page has no E2E |
+| Workflow / approval configuration | EXISTING & VERIFIED | `WorkflowService`; `ApprovalChainTests`; E2E approval-chain | Chains decide on the documents since 2026-12-25 |
 | Master data governance | PARTIAL | Audit on masters | No approval flow for master changes (needed for bank details) — P1 together with vendor bank |
 | Document numbering | PARTIAL | `DocumentSequence` per branch, read-only in UI (`settings/page.tsx:110`) | Prefix configuration screen — P3 |
 | Notifications and templates | PARTIAL | Notification settings | No editable templates — P3 |

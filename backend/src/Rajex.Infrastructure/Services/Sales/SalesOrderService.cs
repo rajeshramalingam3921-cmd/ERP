@@ -19,7 +19,7 @@ public record SalesOrderView(Guid Id, string? Number, Guid BranchId, Guid Custom
     bool FullyDelivered, bool FullyInvoiced, IReadOnlyList<SalesLineView> Lines);
 
 public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWriter audit, Inventory.StockReservationService reservations,
-    Inventory.StockEngine stock)
+    Inventory.StockEngine stock, WorkflowService workflow)
 {
     public const string DocType = "SALES_ORDER";
     public const string Prefix = "SO";
@@ -102,7 +102,8 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
         o.SubmittedBy = actor.UserId; o.SubmittedAt = DateTimeOffset.UtcNow; o.RejectionReason = null;
         o.CreditHoldNote = await support.CreditCheckAsync(customer, o.TotalAmount, includeOpenOrders: true, o.Id, ct);
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        if (o.CreditHoldNote is not null || company.RequireSalesOrderApproval) o.Status = SalesOrderStatus.PendingApproval;
+        if (o.CreditHoldNote is not null || company.RequireSalesOrderApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(SalesOrder), o.TotalAmount, ct))
+            o.Status = SalesOrderStatus.PendingApproval;
         else { o.Status = SalesOrderStatus.Approved; o.ApprovedAt = DateTimeOffset.UtcNow; await ReserveContractsAsync(o, ct); }
         await reservations.ReserveAsync(actor, o, stock, ct);
         audit.Add(actor.CompanyId, "sales_order.submitted", nameof(SalesOrder), o.Id, new { o.Status, o.CreditHoldNote });
@@ -111,20 +112,24 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
         return (await ViewsAsync([o], ct))[0];
     }
 
-    public async Task<SalesOrderView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    /// <summary>Approves the order. Under an approval chain it takes effect with the last step; before it the order keeps waiting.</summary>
+    public async Task<SalesOrderView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.SalesApprove);
+        await workflow.RequireApproverAsync(actor, nameof(SalesOrder), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var o = await LockAsync(actor, id, ct);
         if (o.Status == SalesOrderStatus.Approved && o.ApprovedBy == actor.UserId) return (await ViewsAsync([o], ct))[0];
         if (o.Status != SalesOrderStatus.PendingApproval)
             throw new BusinessRuleException("sales_order.state", $"Only sales orders awaiting approval can be approved (current: {o.Status}).");
         SalesSupport.EnsureNotMaker(actor, o, "sales order");
-        SalesSupport.EnsureWithinLimit(actor, o.TotalAmount, "Sales order");
-        o.Status = SalesOrderStatus.Approved; o.ApprovedBy = actor.UserId; o.ApprovedAt = DateTimeOffset.UtcNow;
-        await ReserveContractsAsync(o, ct);
-        await reservations.ReserveAsync(actor, o, stock, ct);
-        audit.Add(actor.CompanyId, "sales_order.approved", nameof(SalesOrder), o.Id, new { o.TotalAmount, creditOverride = o.CreditHoldNote });
+        if (await workflow.ApproveAsync(actor, nameof(SalesOrder), o.Id, note, ct))
+        {
+            SalesSupport.EnsureWithinLimit(actor, o.TotalAmount, "Sales order");
+            o.Status = SalesOrderStatus.Approved; o.ApprovedBy = actor.UserId; o.ApprovedAt = DateTimeOffset.UtcNow;
+            await ReserveContractsAsync(o, ct);
+            await reservations.ReserveAsync(actor, o, stock, ct);
+            audit.Add(actor.CompanyId, "sales_order.approved", nameof(SalesOrder), o.Id, new { o.TotalAmount, creditOverride = o.CreditHoldNote });
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await ViewsAsync([o], ct))[0];
@@ -132,13 +137,14 @@ public class SalesOrderService(RajexDbContext db, SalesSupport support, AuditWri
 
     public async Task<SalesOrderView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.SalesApprove);
+        await workflow.RequireApproverAsync(actor, nameof(SalesOrder), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("sales_order.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var o = await LockAsync(actor, id, ct);
         if (o.Status != SalesOrderStatus.PendingApproval)
             throw new BusinessRuleException("sales_order.state", $"Only sales orders awaiting approval can be rejected (current: {o.Status}).");
         SalesSupport.EnsureNotMaker(actor, o, "sales order");
+        await workflow.RejectAsync(actor, nameof(SalesOrder), o.Id, reason, ct);
         o.Status = SalesOrderStatus.Draft; o.RejectionReason = reason.Trim();
         audit.Add(actor.CompanyId, "sales_order.rejected", nameof(SalesOrder), o.Id, new { reason });
         await db.SaveChangesAsync(ct);

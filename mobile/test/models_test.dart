@@ -24,6 +24,7 @@ void main() {
     const id = '3f2b8a51-0c4e-4d43-9a57-0b0f2a9e1c11';
     expect(n('journals/$id').approvalTarget(RajexApi.approvalKinds), (kind: 'journals', id: id));
     expect(n('leave-applications/$id').approvalTarget(RajexApi.approvalKinds), (kind: 'leave', id: id));
+    expect(n('production-orders/$id').approvalTarget(RajexApi.approvalKinds), (kind: 'production-orders', id: id));
     expect(n('inventory/availability').approvalTarget(RajexApi.approvalKinds), isNull);
     expect(n('budgets/$id').approvalTarget(RajexApi.approvalKinds), isNull);
     expect(n(null).approvalTarget(RajexApi.approvalKinds), isNull);

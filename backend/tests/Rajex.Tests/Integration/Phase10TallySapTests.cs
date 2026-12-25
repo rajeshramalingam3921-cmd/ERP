@@ -1,15 +1,14 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
-using Npgsql;
 
 namespace Rajex.Tests.Integration;
 
 /// <summary>
 /// Phase 10 integration tests covering Tally + SAP enterprise upgrades:
 /// RCM &amp; TCS, GSTR-1 JSON, GSTR-3B, GSTR-2B reconciliation, Price Lists, Document PDFs, Bulk CSV Import,
-/// Multi-Currency &amp; Forex Gain/Loss, Cost Centre P&amp;L, Manufacturing (BOM, Work Orders, WIP, MRP),
-/// Multi-Level Approval Workflows (incl. append-only DB trigger), and Warehouse Bins.
+/// Multi-Currency &amp; Forex Gain/Loss, Cost Centre P&amp;L, Manufacturing (BOM, Work Orders, WIP, MRP) and Warehouse Bins.
+/// Approval chains: <see cref="ApprovalChainTests"/>.
 /// </summary>
 [Collection("api")]
 public class Phase10TallySapTests(ApiFixture fx)
@@ -279,55 +278,15 @@ public class Phase10TallySapTests(ApiFixture fx)
     }
 
     [PgFact]
-    public async Task MultiLevelWorkflows_And_WarehouseBins_EnforceIntegrity()
+    public async Task WarehouseBins_AreCreatedInAWarehouse()
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
         var mainWh = Id(OkBody(await co.Admin.GetAsync($"{co.Base}/warehouses")).AsArray().Single(w => S(w!, "code") == "MAIN")!);
 
-        // 1. Warehouse Bin.
         var bin = OkBody(await co.Admin.PostAsync($"{co.Base}/warehouse-bins", new
         {
             warehouseId = mainWh, code = "Z1-A01-R01-B01", zone = "Z1", aisle = "A01", rack = "R01", bin = "B01", maxCapacity = 500m
         }));
         Assert.Equal("Z1-A01-R01-B01", S(bin, "code"));
-
-        // 2. Multi-level Approval Workflow (2 levels) + append-only DB trigger check.
-        var roles = OkBody(await co.Admin.GetAsync($"{co.Base}/roles")).AsArray();
-        var acctRole = Id(roles.First(r => S(r!, "name") == "Accountant")!);
-        var apprRole = Id(roles.First(r => S(r!, "name") == "Approver")!);
-
-        var wf = OkBody(await co.Admin.PostAsync($"{co.Base}/workflows", new
-        {
-            documentType = "PurchaseOrder", name = "High Value PO", minAmount = 10000m, maxAmount = (decimal?)null, isActive = true,
-            steps = new[]
-            {
-                new { stepOrder = 1, roleId = acctRole, label = "Finance Check" },
-                new { stepOrder = 2, roleId = apprRole, label = "Director Sign-off" },
-            }
-        }));
-        Assert.Equal(2, wf["steps"]!.AsArray().Count);
-
-        var acctUser = (await co.UserAsync("Accountant")).Api;
-        var apprUser = (await co.UserAsync("Approver")).Api;
-        var docId = Guid.NewGuid();
-
-        // Approver cannot skip step 1!
-        var skipAttempt = await apprUser.PostAsync($"{co.Base}/workflows/document/PurchaseOrder/{docId}/decide", new { documentAmount = 25000m, decision = "Approved", comment = "Skip" });
-        Assert.Equal(HttpStatusCode.Forbidden, skipAttempt.Status);
-
-        var step1 = OkBody(await acctUser.PostAsync($"{co.Base}/workflows/document/PurchaseOrder/{docId}/decide", new { documentAmount = 25000m, decision = "Approved", comment = "Checked" }));
-        Assert.False(step1["allStepsApproved"]!.GetValue<bool>());
-        Assert.Equal(2, step1["nextPendingStepOrder"]!.GetValue<int>());
-
-        var step2 = OkBody(await apprUser.PostAsync($"{co.Base}/workflows/document/PurchaseOrder/{docId}/decide", new { documentAmount = 25000m, decision = "Approved", comment = "Approved" }));
-        Assert.True(step2["allStepsApproved"]!.GetValue<bool>());
-
-        // Verify PostgreSQL append-only trigger rejects direct SQL DELETE on document_approval_records.
-        await using var conn = new NpgsqlConnection(fx.ConnectionString);
-        await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand("DELETE FROM document_approval_records WHERE entity_id = @id", conn);
-        cmd.Parameters.AddWithValue("id", docId);
-        var pgEx = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
-        Assert.Contains("ledger_integrity", pgEx.Message);
     }
 }

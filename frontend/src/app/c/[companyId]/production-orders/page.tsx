@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 const TONE: Record<string, "neutral" | "info" | "warn" | "good" | "bad"> = {
-  Draft: "neutral", Released: "info", InProgress: "warn", Completed: "good", Cancelled: "bad",
+  Draft: "neutral", PendingApproval: "warn", Released: "info", InProgress: "warn", Completed: "good", Cancelled: "bad",
 };
 
 export default function ProductionOrdersPage() {
@@ -24,8 +24,8 @@ export default function ProductionOrdersPage() {
       <PageHeader title="Production orders" subtitle="Issue raw materials to WIP (1148) and receive finished goods into stock"
         actions={c.has("inventory.adjust") && <Link href={`${c.path}/production-orders/new`}><Button variant="primary">{tl("New production order")}</Button></Link>} />
       <div className="row gap-sm">
-        {["", "Draft", "Released", "InProgress", "Completed", "Cancelled"].map((s) => (
-          <Button key={s || "all"} variant={status === s ? "primary" : "secondary"} onClick={() => setStatus(s)}>{s ? words(s) : tl("All")}</Button>
+        {["", "Draft", "PendingApproval", "Released", "InProgress", "Completed", "Cancelled"].map((s) => (
+          <Button key={s || "all"} variant={status === s ? "primary" : "secondary"} onClick={() => setStatus(s)}>{s ? tl(words(s)) : tl("All")}</Button>
         ))}
       </div>
       {error && <Alert>{error}</Alert>}

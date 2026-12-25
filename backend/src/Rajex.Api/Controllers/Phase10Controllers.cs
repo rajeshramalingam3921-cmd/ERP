@@ -153,6 +153,12 @@ public class ManufacturingController(ManufacturingService svc) : PurchasingContr
     [HttpPost("orders/{id:guid}/release")]
     public Task<ProductionOrderView> ReleaseOrder(Guid companyId, Guid id, CancellationToken ct) => svc.ReleaseAsync(Actor, id, ct);
 
+    [HttpPost("orders/{id:guid}/approve")]
+    public Task<ProductionOrderView> ApproveOrder(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct: ct);
+
+    [HttpPost("orders/{id:guid}/reject")]
+    public Task<ProductionOrderView> RejectOrder(Guid companyId, Guid id, Rajex.Api.Contracts.ReasonBody body, CancellationToken ct) => svc.RejectAsync(Actor, id, body.Reason, ct);
+
     [HttpPost("orders/{id:guid}/issue")]
     public Task<ProductionOrderView> IssueMaterials(Guid companyId, Guid id, [FromBody] IssueMaterialsInput? body, CancellationToken ct) => svc.IssueMaterialsAsync(Actor, id, body, ct);
 
@@ -208,11 +214,11 @@ public class WarehouseBinsController(WarehouseBinService svc) : PurchasingContro
     }
 }
 
-// -------------------- Multi-Level Approval Workflows (SAP Release Strategy) --------------------
+// -------------------- Approval chains --------------------
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/workflows")]
-public class WorkflowsController(WorkflowService svc) : PurchasingControllerBase
+public class WorkflowsController(WorkflowService svc, ApprovalInboxService inbox) : PurchasingControllerBase
 {
     [HttpGet]
     public Task<List<ApprovalWorkflowView>> List(Guid companyId, [FromQuery] string? documentType, CancellationToken ct) => svc.ListAsync(Actor, documentType, ct);
@@ -223,11 +229,17 @@ public class WorkflowsController(WorkflowService svc) : PurchasingControllerBase
     [HttpPut("{id:guid}")]
     public Task<ApprovalWorkflowView> Update(Guid companyId, Guid id, ApprovalWorkflowInput body, CancellationToken ct) => svc.SaveAsync(Actor, id, body, ct);
 
+    /// <summary>The chain of one document: Journal, PurchaseOrder, PurchaseOrderAmendment, SupplierInvoice, SalesOrder or ProductionOrder.</summary>
     [HttpGet("document/{entityType}/{entityId:guid}")]
-    public Task<DocumentWorkflowStatus> Status(Guid companyId, string entityType, Guid entityId, [FromQuery] decimal amount, CancellationToken ct) =>
-        svc.StatusAsync(Actor, entityType, entityId, amount, ct);
+    public Task<DocumentWorkflowStatus> Status(Guid companyId, string entityType, Guid entityId, CancellationToken ct) => svc.StatusAsync(Actor, entityType, entityId, ct);
 
+    /// <summary>Decides on the document itself, like its own approve and reject addresses: the last approval makes it effective.</summary>
     [HttpPost("document/{entityType}/{entityId:guid}/decide")]
-    public Task<DocumentWorkflowStatus> Decide(Guid companyId, string entityType, Guid entityId, RecordWorkflowDecisionInput body, CancellationToken ct) =>
-        svc.RecordDecisionAsync(Actor, entityType, entityId, body, ct);
+    public async Task<DocumentWorkflowStatus> Decide(Guid companyId, string entityType, Guid entityId, RecordWorkflowDecisionInput body, CancellationToken ct)
+    {
+        var kind = ApprovalInboxService.KindOf(entityType);
+        if (body.Decision == Rajex.Domain.Workflows.ApprovalDecision.Approved) await inbox.ApproveAsync(Actor, kind, entityId, new(body.Comment), ct);
+        else await inbox.RejectAsync(Actor, kind, entityId, body.Comment, ct);
+        return await svc.StatusAsync(Actor, entityType, entityId, ct);
+    }
 }
