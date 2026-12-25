@@ -8,10 +8,11 @@ import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre, FinancialYear } from "@/lib/types";
 import { disabledSet, locate, visibleModules } from "@/lib/modules";
 import { setDisplaySettings, type DisplaySettings } from "@/lib/format";
-import { LanguageSelect, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CommandPalette, type CommandEntry } from "@/components/CommandPalette";
+import { UserMenu } from "@/components/UserMenu";
 
 const COLLAPSED_KEY = "vornlo-sidebar-collapsed";
 const CLOSED_GROUPS_KEY = "vornlo-nav-closed";
@@ -33,7 +34,6 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   const [collapsed, setCollapsed] = useState(false);
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
-  const [theme, setTheme] = useState<string>("system");
   const [year, setYear] = useState<FinancialYear | null>(null);
 
   const membership = me?.companies.find((c) => c.id === companyId);
@@ -73,7 +73,6 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   useEffect(() => {
-    setTheme(localStorage.getItem("rajex-theme") ?? "system");
     setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
     setClosedGroups(readClosedGroups());
   }, []);
@@ -83,11 +82,6 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     [membership, ctx]
   );
 
-  const changeTheme = (t: string) => {
-    setTheme(t);
-    if (t === "system") { localStorage.removeItem("rajex-theme"); delete document.documentElement.dataset.theme; }
-    else { localStorage.setItem("rajex-theme", t); document.documentElement.dataset.theme = t; }
-  };
   const toggleCollapsed = () => {
     setCollapsed((c) => { localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1"); return !c; });
   };
@@ -181,7 +175,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
             <button className="icon-btn menu-toggle" onClick={() => setMenuOpen(true)} aria-label={t("Open menu")}>☰</button>
             <div className="company-switch">
               <label className="sr-only" htmlFor="company-select">{t("Company")}</label>
-              <select id="company-select" value={companyId} onChange={(e) => router.push(`/c/${e.target.value}/dashboard`)}>
+              <select id="company-select" dir="auto" value={companyId} onChange={(e) => router.push(`/c/${e.target.value}/dashboard`)}>
                 {me.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
@@ -194,13 +188,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
             <Link href={`/c/${companyId}/modules`} className="icon-btn hide-sm" aria-label={t("All modules")} title={t("All modules")}>▦</Link>
             <CommandPalette navItems={navEntries} />
             <NotificationBell />
-            <LanguageSelect className="hide-sm" />
-            <label className="sr-only" htmlFor="theme-select">{t("Theme")}</label>
-            <select id="theme-select" className="hide-sm" style={{ width: "auto" }} value={theme} onChange={(e) => changeTheme(e.target.value)}>
-              <option value="system">{t("System theme")}</option><option value="light">{t("Light")}</option><option value="dark">{t("Dark")}</option>
-            </select>
-            <Link className="muted hide-sm topbar-user" href="/account" title={t("Account and signed-in devices")}>{me.user.fullName}</Link>
-            <button className="btn btn-ghost" onClick={() => void logout()}>{t("Sign out")}</button>
+            <UserMenu name={me.user.fullName} onSignOut={() => void logout()} />
           </header>
           {here && here.item.href !== "dashboard" && (
             <nav className="breadcrumbs" aria-label={t("Breadcrumb")}>

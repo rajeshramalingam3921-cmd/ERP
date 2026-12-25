@@ -78,6 +78,10 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row { display: flex; align-items: center; }
 .wrap { flex-wrap: wrap; }
+/* A line of buttons goes on in the next line when the window (or a longer language) leaves too little room; on a phone so does any other line,
+   except a field with its button and a tick box with its text. Not in tables: they scroll sideways. */
+.row:not(td .row, :has(> :not(.btn, .row, .badge))) { flex-wrap: wrap; }
+@media (max-width: 640px) { .row:not(td .row, label, :has(> :is(input, select, textarea))) { flex-wrap: wrap; } }
 .gap-sm { gap: 8px; } .gap { gap: 12px; } .gap-lg { gap: 20px; }
 .spacer { flex: 1; }
 .stack > * + * { margin-top: 16px; }
@@ -132,7 +136,7 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .skip-link { position: absolute; inset-inline-start: 8px; top: -100px; z-index: 50; background: var(--surface); padding: 8px 12px; border-radius: var(--radius-sm); }
 .skip-link:focus { top: 8px; }
 /* Module launcher */
-.module-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.module-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .module-card { display: flex; flex-direction: column; scroll-margin-top: 72px; }
 .module-card:target { outline: 2px solid var(--gold); }
 .module-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; }
@@ -146,14 +150,37 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 20px; position: sticky; top: 0; z-index: 5; }
 .content { padding: 24px; max-width: 1400px; width: 100%; }
-.menu-toggle { display: none; }
 .company-switch select { font-weight: 600; min-width: 0; }
-/* Keep the top bar inside the screen in every language: the company and language pickers shrink, the user's name truncates, buttons never wrap. */
+/* Keep the top bar inside the screen in every language: the pickers and the user's name shrink, buttons keep their size and never wrap. */
 .company-switch { min-width: 110px; flex: 0 1 auto; }
 .company-switch select { max-width: 100%; }
-.topbar #language-select, .topbar #theme-select { max-width: 130px; }
-.topbar-user { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .btn, .topbar .context-chip { white-space: nowrap; flex-shrink: 0; }
+.topbar .icon-btn, .bell { flex: none; }
+.topbar .menu-toggle { display: none; }
+.topbar-user { min-width: 56px; max-width: 160px; color: var(--text-2); }
+.topbar-user-name, .user-menu-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Language, theme, account and sign out: in the bar itself while there is room, a menu behind the user's name in a narrower window. */
+.user-menu, .user-menu-panel { display: contents; }
+.user-menu-panel select { min-width: 88px; max-width: 140px; }
+.user-menu-btn, .topbar-user-page { display: none; }
+@media (max-width: 1366px) { .goto-btn kbd { display: none; } }
+@media (max-width: 1280px) {
+  .user-menu { display: block; position: relative; flex: 0 1 auto; min-width: 58px; max-width: 220px; }
+  .user-menu-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+  .user-menu-btn:hover, .user-menu.open .user-menu-btn { background: var(--surface-2); color: var(--text); }
+  .user-initial { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; }
+  .user-menu-caret { font-size: 10px; }
+  .user-menu-panel { position: absolute; top: 44px; inset-inline-end: 0; width: min(280px, calc(100vw - 24px)); padding: 14px; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 20; }
+  .user-menu:not(.open) .user-menu-panel { display: none; }
+  .user-menu.open .user-menu-panel { display: grid; }
+  .user-menu-panel .sr-only { position: static; width: auto; height: auto; clip: auto; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+  .user-menu-panel select { width: 100% !important; max-width: none; margin-bottom: 8px; }
+  .user-menu-panel .topbar-user { max-width: none; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); font-weight: 600; }
+  .user-menu-panel .btn { justify-content: flex-start; padding: 0; border: 0; }
+  .user-menu-panel .btn:hover { background: none; text-decoration: underline; }
+  .topbar-user-name { display: none; }
+  .topbar-user-page { display: inline; }
+}
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
   .shell-collapsed { grid-template-columns: 1fr; }
@@ -163,17 +190,20 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
   [dir="rtl"] .sidebar { inset: 0 0 0 auto; transform: translateX(100%); }
   [dir="rtl"] .sidebar.open { transform: none; }
   .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 35%); z-index: 15; }
-  .menu-toggle { display: inline-flex; }
+  .topbar .menu-toggle { display: inline-grid; }
   .content { padding: 16px; }
   .topbar { padding: 0 12px; }
   .company-switch { min-width: 0; }
-  .company-switch select { max-width: 46vw; }
+  .user-menu { min-width: 0; flex: none; }
+  .user-menu-btn { justify-content: center; width: 36px; padding: 0; border-color: transparent; }
+  .user-menu-name, .user-menu-caret { display: none; }
   .hide-sm { display: none !important; }
 }
 
 /* ---------- Page ---------- */
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-header p { margin: 4px 0 0; }
+@media (max-width: 640px) { .page-header { overflow-wrap: anywhere; hyphens: auto; } }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card-body { padding: 16px 18px; }
@@ -192,8 +222,14 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: 2fr 1fr; }
-@media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-3 { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .grid-4, .grid-2 { grid-template-columns: 1fr; } }
+/* Two cards stand side by side, two thirds and one third, as long as both fit; a second card without enough room goes below the first. */
+@media screen and (min-width: 1101px) {
+  .grid-3:has(> :nth-child(2):last-child) { display: flex; flex-wrap: wrap; }
+  .grid-3:has(> :nth-child(2):last-child) > * { flex: 1 1 0; max-width: 100%; }
+  .grid-3:has(> :nth-child(2):last-child) > :first-child { flex-grow: 2; }
+}
+@media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .grid-4, .grid-2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Stat tiles ---------- */
 .stat { padding: 16px 18px; }
@@ -223,7 +259,9 @@ input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; accent-color:
 .filters .field.grow { flex: 1 1 220px; }
 
 /* ---------- Buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm); font: inherit; font-weight: 600; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+/* A button keeps its label on one line; only a label wider than the place for the button (a phone, a narrow column) takes a second one. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; max-width: 100%; min-height: 36px; padding: 4px 14px; border-radius: var(--radius-sm); font: inherit; font-weight: 600; text-align: center; cursor: pointer; border: 1px solid transparent; }
+td .btn { white-space: nowrap; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
@@ -238,6 +276,7 @@ input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; accent-color:
 
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; }
+@media screen { :is(.card, .card-body):has(> table) { overflow-x: auto; } }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 th { font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--surface-2); position: sticky; top: 0; white-space: nowrap; }
@@ -277,7 +316,7 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { margin: 0; }
 .modal-body { padding: 18px; max-height: 70vh; overflow-y: auto; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
 
 /* ---------- Auth pages ---------- */
 .auth-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
@@ -290,6 +329,7 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .lines-table .amount input { text-align: right; font-variant-numeric: tabular-nums; }
 .totals { display: flex; gap: 24px; justify-content: flex-end; padding: 12px 16px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .meta-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+@media (max-width: 640px) { .meta-list { grid-template-columns: fit-content(45%) minmax(0, 1fr); overflow-wrap: anywhere; } }
 .meta-list dt { color: var(--text-2); }
 .meta-list dd { margin: 0; }
 
@@ -333,7 +373,9 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .bell { position: relative; }
 .bell .icon-btn { position: relative; }
 .bell-count { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
-.bell-panel { position: absolute; right: 0; top: 40px; width: min(360px, 90vw); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 20; overflow: hidden; }
+.bell-panel { position: absolute; inset-inline-end: 0; top: 40px; width: min(360px, 90vw); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 20; overflow: hidden; }
+/* On a phone the list takes the width of the screen: the bell stands too far from the edge to hang it there. */
+@media (max-width: 600px) { .bell { position: static; } .bell-panel { inset-inline: 12px; top: 52px; width: auto; } }
 .bell-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .bell-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
 .bell-list li + li { border-top: 1px solid var(--border); }

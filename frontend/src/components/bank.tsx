@@ -178,7 +178,7 @@ export function MatchWorkspace({ accountId, from, to, tick, onChanged }: { accou
       <Alert kind="success">{notice}</Alert>
       <Alert>{act.error ?? ws.error}</Alert>
       {canMatch && (
-        <div className="row gap-sm">
+        <div className="row wrap gap-sm">
           <Button busy={act.busy} onClick={() => void act.run(async () => {
             setSuggestions(await api<MatchSuggestion[]>(`${c.base}/bank/accounts/${accountId}/suggestions${qs({ from, to })}`)); setNotice(null);
           })}>{tl("Suggest matches")}</Button>

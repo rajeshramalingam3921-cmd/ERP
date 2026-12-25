@@ -2,10 +2,11 @@
 import Link from "@/components/Link";
 import { useI18n } from "@/lib/i18n";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { dateTime } from "@/lib/format";
+import { usePopover } from "@/lib/usePopover";
 import type { NotificationSummary } from "@/lib/types";
 
 const POLL_MS = 60_000;
@@ -18,8 +19,7 @@ export function NotificationBell() {
   const { t, reader } = useI18n();
   const pathname = usePathname();
   const [data, setData] = useState<NotificationSummary | null>(null);
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const { open, setOpen, box } = usePopover();
 
   useEffect(() => {
     let live = true;
@@ -29,14 +29,6 @@ export function NotificationBell() {
     window.addEventListener(NOTIFICATIONS_CHANGED, load);
     return () => { live = false; window.clearInterval(t); window.removeEventListener(NOTIFICATIONS_CHANGED, load); };
   }, [c.base, pathname, reader]);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
-  }, [open]);
 
   const unread = data?.unread ?? 0;
   const read = (id: string) => {
