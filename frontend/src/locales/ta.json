@@ -349,6 +349,7 @@
  "8 digits": "8 இலக்கங்கள்",
  "A backup completed in the last 26 hours.": "கடந்த 26 மணிநேரத்தில் ஒரு காப்புப்பிரதி முடிந்தது.",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "கடந்த 26 மணிநேரத்தில் ஒரு காப்புப்பிரதி முடிந்தது. சரிபார்க்கப்பட்ட மீட்பு ஒத்திகை எதுவும் பதிவாகவில்லை.",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "ஜர்னலுக்கான சங்கிலி கையால் பதிவிட்ட ஜர்னல்களை மட்டுமே முடிவு செய்யும். மற்ற ஆவணங்கள் பதிவு செய்யும் கணக்குப் பதிவுகள் அந்த ஆவணங்களின் ஒப்புதலைப் பின்பற்றும்.",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "மாற்றம் உடனே நடைமுறைக்கு வரும்; ஏற்கெனவே காத்திருக்கும் ஆவணங்களுக்கும் அது பொருந்தும். சங்கிலி நிறுத்தப்பட்டால், அவற்றுக்கு வேறொரு நபரின் வழக்கமான ஒப்புதல் தேவை.",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "ஒரு மாற்றத்துக்கு இரண்டு பேர் தேவை: ஒருவர் கோருவார், வேறொரு கட்டண ஒப்புதலாளர் ஒப்புதல் அளிப்பார். ஒப்புதல் பெற்ற கணக்கு மட்டுமே பணம் செலுத்தப் பயன்படும்.",
  "A Complete Manufacturing ERP Suite": "முழுமையான உற்பத்தி ERP தொகுப்பு",

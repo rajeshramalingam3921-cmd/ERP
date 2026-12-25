@@ -135,6 +135,8 @@ Until 2026-12-25 chains could be set up, but nothing asked for them: a document 
   high enough approval limit. The page warns when that becomes true later, or when fewer active people hold a role than it has steps.
 - **Which chain** decides is worked out by the server from the document's own amount (journal: total debit; orders and bills: total; amendment: the
   larger of old and new value; production order: planned cost). Several matches: the highest minimum, then the lowest maximum, then the name.
+- **Journals** means journals entered by hand. The entries that other documents post follow the approval of those documents; reversing a posted
+  journal needs `journal.reverse` and no approval, as before.
 - **A document under a chain waits for approval even where the company asks for none**, and takes effect only with the last step, in the same
   transaction, with the checks and postings of the ordinary approval.
 - **Who decides a step**: a person who holds its role for the document's branch, may view the document, did not prepare or submit it, and decided no

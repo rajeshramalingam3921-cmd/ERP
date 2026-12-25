@@ -349,6 +349,7 @@
  "8 digits",
  "A backup completed in the last 26 hours.",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.",
  "A Complete Manufacturing ERP Suite",

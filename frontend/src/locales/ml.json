@@ -349,6 +349,7 @@
  "8 digits": "8 അക്കങ്ങൾ",
  "A backup completed in the last 26 hours.": "കഴിഞ്ഞ 26 മണിക്കൂറിൽ ഒരു ബാക്കപ്പ് പൂർത്തിയായി.",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "കഴിഞ്ഞ 26 മണിക്കൂറിൽ ഒരു ബാക്കപ്പ് പൂർത്തിയായി. പരിശോധിച്ച പുനഃസ്ഥാപന പരിശീലനം രേഖപ്പെടുത്തിയിട്ടില്ല.",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "ജേണലിനുള്ള ശൃംഖല കൈകൊണ്ട് ചേർത്ത ജേണൽ എൻട്രികളിൽ മാത്രം തീരുമാനിക്കുന്നു. മറ്റു രേഖകൾ പോസ്റ്റ് ചെയ്യുന്ന എൻട്രികൾ ആ രേഖകളുടെ അംഗീകാരം പിന്തുടരുന്നു.",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "മാറ്റം ഉടൻ പ്രാബല്യത്തിൽ വരും, ഇതിനകം കാത്തിരിക്കുന്ന രേഖകൾക്കും. ഒരു ശൃംഖല നിർത്തിയാൽ, അവയ്ക്ക് മറ്റൊരാളുടെ സാധാരണ അംഗീകാരം വേണം.",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "മാറ്റത്തിന് രണ്ട് പേർ വേണം: ഒരാൾ ആവശ്യപ്പെടുന്നു, മറ്റൊരു പേയ്മെന്റ് അംഗീകാരി അംഗീകരിക്കുന്നു. പേയ്മെന്റിന് അംഗീകരിച്ച അക്കൗണ്ട് മാത്രം ഉപയോഗിക്കുന്നു.",
  "A Complete Manufacturing ERP Suite": "സമ്പൂർണ്ണ നിർമ്മാണ ERP സ്യൂട്ട്",

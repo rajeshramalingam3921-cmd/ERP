@@ -349,6 +349,7 @@
  "8 digits": "8 अंक",
  "A backup completed in the last 26 hours.": "पिछले 26 घंटों में एक बैकअप पूरा हुआ।",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "पिछले 26 घंटों में एक बैकअप पूरा हुआ। कोई सत्यापित पुनर्स्थापना अभ्यास दर्ज नहीं है।",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "जर्नल की शृंखला केवल हाथ से दर्ज किए गए जर्नल पर निर्णय करती है। दूसरे दस्तावेज़ों से पोस्ट होने वाली प्रविष्टियाँ उन्हीं दस्तावेज़ों के अनुमोदन के अनुसार चलती हैं।",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "बदलाव तुरंत लागू होता है, पहले से प्रतीक्षा कर रहे दस्तावेज़ों पर भी। शृंखला बंद करने पर उन्हें किसी एक अन्य व्यक्ति का सामान्य अनुमोदन चाहिए।",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "बदलाव के लिए दो लोग चाहिए: एक अनुरोध करता है, दूसरा भुगतान अनुमोदक अनुमोदित करता है। भुगतान के लिए केवल अनुमोदित खाता उपयोग होता है।",
  "A Complete Manufacturing ERP Suite": "संपूर्ण विनिर्माण ERP सुइट",

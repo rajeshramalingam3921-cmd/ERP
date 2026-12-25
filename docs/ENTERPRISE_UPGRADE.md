@@ -1099,17 +1099,20 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   drops the columns. Verified up → down → up on a scratch database.
 - **When it is deployed**: a chain that is already active starts to decide at once, also on documents that already wait. Look at Administration →
   Approval workflows afterwards: a chain with a warning can be corrected or switched off there; documents that wait then take the ordinary approval.
-- **Rollback**: deploy the previous version; it ignores the new columns, but does not know a production order that waits for approval, so approve or
-  reject those first (or run the migration's `Down`).
+- **Rollback**: deploy the previous version; it ignores the new columns and everything else works as before. It does not know a production order that
+  waits for approval: while a company has one, its list of production orders answers with an error. So approve or reject those first, or set them back
+  to Draft as the migration's `Down` does.
 - **Not built**: deputies, reminders and escalation after a time limit, chains for other document types.
-- **Texts**: 39 new sentences on the pages and 17 from the server in the 13 languages; the mobile app stays in English.
+- **Texts**: 40 new sentences on the pages and 17 from the server in the 13 languages; the mobile app stays in English.
 - **Tests**: `ApprovalChainTests` (15: order of steps, own documents, second step by the same person, rejection and new round, one posting only, planned
   cost, larger value of an amendment, chain changed while documents wait, several matching chains, role for one branch, two people at the same moment,
   notifications, dashboard, refused and flagged chains); `ServerTextTests`; browser test `approval-chain.spec.ts` (set-up page, a journal through both
   steps and back, production order, amendment, Tamil); mobile flow and model tests, and a chain through the real API in `test/live`.
 - **Verified locally on 2026-12-25**: backend 534 tests passed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server);
   mobile 48 passed, and 12 of 13 live tests against a local API (the 13th needs a server with a minimum app version, set in CI). Pages looked at in
-  English, Tamil and German at 1360 and 390 px. Not looked at on the VPS yet.
+  English, Tamil and German at 1360 and 390 px. Upgrade drill with documents made by the version that was live: nothing was lost; orders and journals
+  that were waiting followed the chains; a chain that could not finish was flagged, switched off, and the ordinary approval posted its journal; going
+  back to the live version and forward again worked, with the one limit described under Rollback. Not looked at on the VPS yet.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

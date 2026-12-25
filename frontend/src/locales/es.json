@@ -349,6 +349,7 @@
  "8 digits": "8 dígitos",
  "A backup completed in the last 26 hours.": "Se completó una copia de seguridad en las últimas 26 horas.",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "Se completó una copia de seguridad en las últimas 26 horas. No hay ningún simulacro de restauración verificado registrado.",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "Una cadena para asientos decide solo sobre los asientos introducidos a mano. Los asientos que generan otros documentos siguen la aprobación de esos documentos.",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "Un cambio vale de inmediato, también para los documentos que ya esperan. Si se desactiva una cadena, necesitan la aprobación normal de otra persona.",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "Un cambio necesita dos personas: una lo solicita y otro aprobador de pagos lo aprueba. Solo la cuenta aprobada se usa para los pagos.",
  "A Complete Manufacturing ERP Suite": "Una suite ERP completa para la fabricación",

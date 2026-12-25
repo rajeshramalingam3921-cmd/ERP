@@ -65,6 +65,7 @@ export default function WorkflowsPage() {
         <summary className="card-head"><h2>{tl("How approval chains work")}</h2></summary>
         <ul className="card-body small" style={{ paddingInlineStart: 36 }}>
           <li>{tl("An active chain decides on every document of its type whose amount lies in its range. When several chains match, the one with the highest minimum counts.")}</li>
+          <li>{tl("A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.")}</li>
           <li>{tl("The steps follow one another. The document takes effect only with the last step; a rejection at any step returns it to the person who prepared it.")}</li>
           <li>{tl("Each step is decided by a different person, and nobody decides on a document they prepared or submitted.")}</li>
           <li>{tl("Every role must be allowed to open the documents. The role of the last step also needs the approval permission and a high enough approval limit.")}</li>

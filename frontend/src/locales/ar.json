@@ -349,6 +349,7 @@
  "8 digits": "8 أرقام",
  "A backup completed in the last 26 hours.": "اكتملت نسخة احتياطية خلال آخر 26 ساعة.",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "اكتملت نسخة احتياطية خلال آخر 26 ساعة. لا يوجد اختبار استعادة موثّق مسجَّل.",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "سلسلة القيود اليومية تقرر في القيود المدخلة يدويًا فقط. أما القيود التي ترحّلها مستندات أخرى فتتبع اعتماد تلك المستندات.",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "يسري التغيير فورًا، حتى على المستندات المنتظرة. وعند إيقاف السلسلة تحتاج هذه المستندات إلى الاعتماد العادي من شخص آخر واحد.",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "يحتاج التغيير إلى شخصين: أحدهما يطلبه، ومعتمد مدفوعات آخر يعتمده. لا يُستخدم في الدفع إلا الحساب المعتمد.",
  "A Complete Manufacturing ERP Suite": "منظومة ERP متكاملة للتصنيع",

@@ -349,6 +349,7 @@
  "8 digits": "8 位",
  "A backup completed in the last 26 hours.": "过去 26 小时内完成了一次备份。",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "过去 26 小时内完成了一次备份。没有经验证的恢复演练记录。",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "日记账的审批链只决定手工录入的分录。由其他单据过账的分录遵循该单据自己的审批。",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "更改立即生效，也适用于已在等待的单据。停用审批链后，这些单据需要由另一人进行普通审批。",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "变更需要两人完成：一人申请，另一位付款审批人批准。付款仅使用已批准的账户。",
  "A Complete Manufacturing ERP Suite": "完整的制造业 ERP 套件",

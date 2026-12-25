@@ -349,6 +349,7 @@
  "8 digits": "8 అంకెలు",
  "A backup completed in the last 26 hours.": "గత 26 గంటల్లో ఒక బ్యాకప్ పూర్తయింది.",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "గత 26 గంటల్లో ఒక బ్యాకప్ పూర్తయింది. ధృవీకరించిన రీస్టోర్ డ్రిల్ నమోదు కాలేదు.",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "జర్నల్ శ్రేణి చేతితో నమోదు చేసిన జర్నల్ ఎంట్రీలపై మాత్రమే నిర్ణయిస్తుంది. ఇతర పత్రాలు పోస్ట్ చేసే ఎంట్రీలు ఆ పత్రాల ఆమోదాన్ని అనుసరిస్తాయి.",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "మార్పు వెంటనే అమలవుతుంది, ఇప్పటికే వేచి ఉన్న పత్రాలకు కూడా. శ్రేణిని ఆపివేస్తే, వాటికి మరొక వ్యక్తి సాధారణ ఆమోదం అవసరం.",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "మార్పుకు ఇద్దరు కావాలి: ఒకరు కోరతారు, మరో చెల్లింపు ఆమోదకుడు ఆమోదిస్తారు. చెల్లింపులకు ఆమోదించిన ఖాతా మాత్రమే వాడబడుతుంది.",
  "A Complete Manufacturing ERP Suite": "సంపూర్ణ తయారీ ERP సూట్",

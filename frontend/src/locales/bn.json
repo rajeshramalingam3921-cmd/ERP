@@ -349,6 +349,7 @@
  "8 digits": "8 অঙ্ক",
  "A backup completed in the last 26 hours.": "গত 26 ঘণ্টায় একটি ব্যাকআপ সম্পন্ন হয়েছে।",
  "A backup completed in the last 26 hours. No verified restore drill is recorded.": "গত 26 ঘণ্টায় একটি ব্যাকআপ সম্পন্ন হয়েছে। যাচাইকৃত কোনো রিস্টোর মহড়া নথিভুক্ত নেই।",
+ "A chain for journals decides only on journals entered by hand. Entries that other documents post follow the approval of those documents.": "জাবেদার শৃঙ্খল শুধু হাতে লেখা জাবেদা এন্ট্রির সিদ্ধান্ত নেয়। অন্য নথি থেকে পোস্ট হওয়া এন্ট্রি সেই নথির অনুমোদন অনুসরণ করে।",
  "A change counts at once, also for documents that already wait. When a chain is switched off, they need the ordinary approval by one other person.": "পরিবর্তন সঙ্গে সঙ্গে কার্যকর হয়, যেসব নথি আগে থেকেই অপেক্ষায় আছে সেগুলির জন্যও। শৃঙ্খল বন্ধ করলে সেগুলির জন্য অন্য একজনের সাধারণ অনুমোদন লাগে।",
  "A change needs two people: one requests it, a different payment approver approves it. Only the approved account is used for payments.": "পরিবর্তনে দুজন লাগে: একজন অনুরোধ করেন, আরেকজন পরিশোধ অনুমোদনকারী অনুমোদন করেন। পরিশোধে শুধু অনুমোদিত হিসাব ব্যবহার হয়।",
  "A Complete Manufacturing ERP Suite": "সম্পূর্ণ উৎপাদন ERP স্যুট",
