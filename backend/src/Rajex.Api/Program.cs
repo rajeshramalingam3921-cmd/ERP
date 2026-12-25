@@ -54,6 +54,7 @@ if (string.Equals(config["Logging:Format"], "json", StringComparison.OrdinalIgno
     builder.Logging.AddJsonConsole(o => { o.IncludeScopes = true; o.UseUtcTimestamp = true; o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ"; });
 }
 builder.Services.Configure<Rajex.Infrastructure.Services.Notifications.NotificationOptions>(config.GetSection("Notifications"));
+builder.Services.Configure<Rajex.Infrastructure.Services.Admin.BackupOptions>(config.GetSection("Backup"));
 var smtp = config.GetSection("Email:Smtp").Get<Rajex.Infrastructure.Services.Notifications.SmtpOptions>() ?? new();
 smtp.Validate();
 if (smtp.IsSet)

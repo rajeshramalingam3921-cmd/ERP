@@ -286,7 +286,9 @@ to a rule (approval request with the permission and whether approval limits appl
 state (`LoadAsync`, one case per document type), resolves recipients through `PermissionService` (permission, branch scope, approval
 limit, never the maker) and inserts `notifications` plus the `notification_sources` row in one transaction. A partial unique index
 (`user_id`, `dedup_key`) where unresolved prevents duplicates. Requests are resolved when an entry for the same document shows it is no
-longer pending. `ScanConditionsAsync` runs condition checks (low stock) hourly. E-mail: `IEmailSender` (default
+longer pending. Once an hour `ScanConditionsAsync` checks stock against reorder levels and `ScanBackupsAsync` the times the backup
+service has left for this server (`BackupMonitor`, also used by System health; nothing is raised in the first
+`BackupGraceMinutes`, 120, after a start). E-mail: `IEmailSender` (default
 `UnconfiguredEmailSender`; `SmtpEmailSender` when `Email:Smtp:Host` is set) and an `email_messages` outbox drained by
 `EmailDispatcher` with `FOR UPDATE SKIP LOCKED`, exponential retry and a failed state. Processed-entry bookkeeping older than a day is pruned.
 

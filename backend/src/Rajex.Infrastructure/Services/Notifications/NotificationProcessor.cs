@@ -23,6 +23,8 @@ public sealed class NotificationOptions
     public bool WorkerEnabled { get; set; } = true;
     public int PollSeconds { get; set; } = 15;
     public int ConditionScanMinutes { get; set; } = 60;
+    /// <summary>For how long after a start nobody is warned about backups: the backup service first makes up for what it missed while the server was off.</summary>
+    public int BackupGraceMinutes { get; set; } = 120;
     /// <summary>How far back unprocessed audit entries are picked up. Longer than any transaction can run.</summary>
     public int LookbackMinutes { get; set; } = 15;
     /// <summary>Public address of the web app, used for links in e-mails (e.g. https://erp.example.com). No link without it.</summary>
@@ -41,7 +43,7 @@ internal sealed record RequestRule(string Permission, bool LimitApplies, Notific
 /// the same transaction as the notifications. A global advisory lock keeps two API instances from doing the same work.
 /// </summary>
 public class NotificationProcessor(RajexDbContext db, PermissionService permissions, IEmailSender email, Microsoft.Extensions.Options.IOptions<NotificationOptions> options,
-    CompanyLanguages languages)
+    CompanyLanguages languages, Admin.BackupMonitor backups)
 {
     private static readonly Dictionary<string, RequestRule> Requests = new()
     {
@@ -205,6 +207,47 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
             }
         }
         await QueueEmailsAsync(created, ct);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return created.Count;
+    }
+
+    /// <summary>
+    /// Tells everyone who may open System health when backups or restore drills stop. Each problem has one open notification per person and
+    /// company until it is solved, and counts as new again after a week. Only where the backup service reports to this server.
+    /// </summary>
+    /// <param name="warn">False shortly after a start: then only what is solved is cleared away.</param>
+    /// <param name="only">These companies; all of them when null.</param>
+    public async Task<int> ScanBackupsAsync(bool warn, IReadOnlyCollection<Guid>? only = null, CancellationToken ct = default)
+    {
+        var problems = backups.Read().Problems;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtext('rajex_notifications'), 2)", ct);
+        var now = DateTimeOffset.UtcNow;
+        var open = await db.Notifications.Where(n => n.Event.StartsWith("backup.") && n.ResolvedAt == null && (only == null || only.Contains(n.CompanyId))).ToListAsync(ct);
+        foreach (var n in open.Where(n => problems.All(p => p.Event != n.Event))) n.ResolvedAt = now;
+        var created = new List<Notification>();
+        if (warn && problems.Count > 0)
+            foreach (var c in await db.Companies.AsNoTracking().Where(c => c.IsActive && (only == null || only.Contains(c.Id))).Select(c => c.Id).ToListAsync(ct))
+            foreach (var u in await MembersAsync(c, ct))
+            {
+                if (await ActorAsync(u, c, ct) is not { } a || !a.Has(Permissions.CompanyManage)) continue;
+                foreach (var p in problems)
+                {
+                    var n = open.Find(n => n.UserId == u && n.CompanyId == c && n.Event == p.Event);
+                    if (n is null)
+                        db.Notifications.Add(n = new Notification
+                        {
+                            CompanyId = c, UserId = u, Kind = NotificationKind.Exception, Event = p.Event, DedupKey = $"{p.Event}:{c}", CreatedAt = now,
+                            Title = p.Title, Body = p.Body, Link = "system-health",
+                        });
+                    else if (n.CreatedAt > now.AddDays(-7)) continue;
+                    else (n.CreatedAt, n.ReadAt) = (now, null);
+                    created.Add(n);
+                }
+            }
+        // All companies are on the same server: one e-mail for each person, not one for each of their companies.
+        await QueueEmailsAsync(created.DistinctBy(n => (n.UserId, n.Event)).ToList(), ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return created.Count;

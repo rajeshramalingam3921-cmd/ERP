@@ -9,7 +9,8 @@ public sealed class NotificationWorker(IServiceScopeFactory scopes, IOptions<Not
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var o = options.Value;
-        var nextScan = DateTimeOffset.UtcNow.AddSeconds(30);
+        var started = DateTimeOffset.UtcNow;
+        var nextScan = started.AddSeconds(30);
         while (!stop.IsCancellationRequested)
         {
             try
@@ -19,7 +20,9 @@ public sealed class NotificationWorker(IServiceScopeFactory scopes, IOptions<Not
                 await sp.GetRequiredService<NotificationProcessor>().RunOnceAsync(stop);
                 if (DateTimeOffset.UtcNow >= nextScan)
                 {
-                    await sp.GetRequiredService<NotificationProcessor>().ScanConditionsAsync(null, stop);
+                    var conditions = sp.GetRequiredService<NotificationProcessor>();
+                    await conditions.ScanBackupsAsync(DateTimeOffset.UtcNow >= started.AddMinutes(o.BackupGraceMinutes), null, stop);
+                    await conditions.ScanConditionsAsync(null, stop);
                     nextScan = DateTimeOffset.UtcNow.AddMinutes(Math.Max(1, o.ConditionScanMinutes));
                 }
                 await sp.GetRequiredService<EmailDispatcher>().SendDueAsync(stop);

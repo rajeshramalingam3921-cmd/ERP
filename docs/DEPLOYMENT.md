@@ -105,7 +105,8 @@ pages. `.env` and `docker-compose.override.yml` on the server are never touched.
 | Kept | 30 days. Sets are removed only after a new one was made |
 | Restore drill | Once a week, in the night from Sunday to Monday: restores a fresh set into a scratch database and folder, compares row counts, ledger totals, triggers and file hashes, and removes the copy. The report is `/opt/pro-erp-backups/nightly/drills/last-drill.log` |
 | Disk | No backup when it could leave less than 2 GB free: the database and the other applications need that space |
-| Shown in | Administration → System health: Healthy, or Stale when the last backup is older than 26 hours |
+| Shown in | Administration → System health: Healthy, or Stale when the last backup is older than 26 hours or the last restore drill older than 9 days |
+| Warning | A notification in the app (🔔) to everyone who may open System health, when one of the two is Stale or the app cannot see it; not in the first 2 hours after the app starts, and again after a week while it lasts. What to do: `docs/RUNBOOK.md` §3.6b |
 
 The deployment sets the service up after the site has been checked: it builds the new version, makes a backup with it, and only
 then replaces the running one; it also runs a restore drill. If any of that fails, the deployment is reported as failed, the

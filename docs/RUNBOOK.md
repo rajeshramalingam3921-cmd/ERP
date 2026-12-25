@@ -38,8 +38,10 @@ Readiness checks (descriptions are fixed texts; error details are only in the lo
 | `rajex_storage_configured` | 1 when attachments are on | `== 0` in production |
 | `rajex_process_working_set_bytes`, `rajex_dotnet_gc_heap_bytes`, `rajex_threadpool_queue_length`, `rajex_uptime_seconds` | Process health; uptime resetting means restarts | restarts > 3 in 30 min |
 
-Also alert on: the backup job not producing a set in 26 h, the weekly drill not printing `DRILL PASSED`, disk usage of the
-database volume and the attachment volume above 80%, and TLS certificate expiry within 14 days.
+Also alert on: disk usage of the database volume and the attachment volume above 80%, and TLS certificate expiry within 14 days.
+The app itself tells administrators when backups or restore drills stop (§3.6b), where the backup service reports to it
+(`Backup__StatusFile`, set in both compose files); without that, alert on the backup job not producing a set in 26 h and on the weekly
+drill not printing `DRILL PASSED`.
 
 ## 3. Recovery procedures
 
@@ -111,7 +113,9 @@ docker run --rm -v pro-erp_files:/files -v /opt/pro-erp-backups/nightly/sets/$se
 Afterwards remove `/opt/pro-erp-backups/nightly/restored`, and `rajex_damaged` once it is no longer needed.
 
 ### 3.6b No backup on the VPS
-System health shows the backup as Stale, or `dc ps` shows the service as unhealthy. `dc logs --tail 50 backup` names the reason:
+Everyone who may open System health is told in the app (🔔) when no backup has completed in 26 hours, when no restore drill has passed in
+9 days, or when the app cannot see the time of the last backup. System health then shows Stale or Unknown, and `dc ps` the service as unhealthy.
+The app tells nobody when it is down itself: watch `/health/ready` from outside (§1). `dc logs --tail 50 backup` names the reason:
 - **Not enough disk space**: see what fills the disk (`df -h`, `docker system df`) and free some. Old sets are removed only
   after a new one was made, so when they are the reason, move the oldest ones elsewhere and lower `BACKUP_KEEP_DAYS`.
 - **The database did not answer**: §3.1.
