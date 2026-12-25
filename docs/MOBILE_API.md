@@ -89,14 +89,21 @@ One inbox for everything the signed-in user may decide, under `/api/v1/companies
 
 | Call | Answer |
 |---|---|
-| `GET ?kind=` | `{ items, webOnly, truncated }`. `items`: documents waiting for a decision that this user may approve, newest first, at most 50 per kind (`truncated` when more exist), each with `kind`, `kindLabel`, `id`, `reference`, `date`, `title`, `subtitle`, `amount`, `status`, `branchCode`, `createdByName`, `createdAt`, `createdByMe` and `attachmentType` (the attachment `entityType`, or null). `webOnly`: counts of approvals that are decided in the web app only (budgets, depreciation runs, year-end closing) |
+| `GET ?kind=` | `{ items, webOnly, truncated }`. `items`: documents waiting for a decision that this user may approve, oldest first, at most 50 per kind (`truncated` when more exist), each with `kind`, `kindLabel`, `id`, `reference`, `date`, `title`, `subtitle`, `amount`, `status`, `branchCode`, `createdByName`, `createdAt`, `createdByMe`, `attachmentType` (the attachment `entityType`, or null), `step` and `pageId` (see below). `webOnly`: counts of approvals that are decided in the web app only (budgets, depreciation runs, year-end closing) |
 | `GET {kind}/{id}` | `{ item, fields: [{label, value}], lines: [{description, detail, amount}] }`: the summary the app shows before a decision. Values are already formatted text |
-| `POST {kind}/{id}/approve` | Optional body `{ "note": "..." }` (kept for leave, advances, claims and asset transactions). Answers the detail after the decision |
+| `POST {kind}/{id}/approve` | Optional body `{ "note": "..." }` (kept for leave, advances, claims, asset transactions and every step of an approval chain). Answers the detail after the decision |
 | `POST {kind}/{id}/reject` | Body `{ "reason": "..." }`, required for every kind (400 `validation` without it). Answers the detail |
 
-Kinds: `journals`, `purchase-requisitions`, `purchase-orders`, `supplier-invoices`, `supplier-payments`, `tds-challans`,
-`sales-orders`, `sales-invoices`, `customer-notes`, `stock-adjustments`, `leave`, `advances`, `reimbursements`,
-`asset-transactions`, `payroll`.
+Kinds: `journals`, `purchase-requisitions`, `purchase-orders`, `po-amendments`, `supplier-invoices`, `supplier-payments`,
+`tds-challans`, `sales-orders`, `sales-invoices`, `customer-notes`, `stock-adjustments`, `production-orders`, `leave`, `advances`,
+`reimbursements`, `asset-transactions`, `payroll`. More kinds may be added; an app can show and decide any kind it finds in `items`.
+
+`step` is null for the ordinary approval by one person. Under an approval chain it is `{ chain, number, of, label, roleName, yourTurn }`: the step
+the document waits for. The list holds only documents whose next step is this user's. Approving a step that is not the last answers the detail with
+`status` still `PendingApproval` and the next `step`, usually with `yourTurn: false`: then only people with `roleName` decide.
+
+`pageId` is the document the item belongs to when that is another one (for `po-amendments` the purchase order), otherwise null. The notification of
+an amendment links to its purchase order, so the app looks up the waiting amendment by `pageId`.
 
 The inbox adds no rules of its own: each decision goes through the same service as the web app's button, so permissions,
 branch access, maker-checker (for example `403` when the person who prepared a journal tries to approve it), period locks and

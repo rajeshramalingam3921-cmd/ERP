@@ -58,7 +58,7 @@ export default function ProductionOrderDetailPage() {
             {!o.onHold && (o.status === "Released" || o.status === "InProgress") && c.has("inventory.adjust") && <Button onClick={() => setHoldOpen(true)}>{tl("Put on hold")}</Button>}
             {(o.status === "Draft" || o.status === "Released" || o.status === "InProgress") && c.has("inventory.adjust") &&
               <Button variant="ghost" onClick={() => setResched({ date: o.plannedDate ?? o.orderDate, reason: "" })}>{tl("Reschedule")}</Button>}
-            {o.status === "Draft" && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy} 
+            {o.status === "Draft" && c.has("inventory.adjust") && <Button variant="primary" busy={act.busy}
               onClick={() => void runAction("release", undefined, (x) => (x.status === "Released" ? tl("Production order released.") : tl("Submitted for approval.")))}>{chain.applies ? tl("Submit for approval") : tl("Release order")}</Button>}
             {chain.decides(c.has("inventory.approve") && !isMaker) && <>
               <Button variant="primary" busy={act.busy}

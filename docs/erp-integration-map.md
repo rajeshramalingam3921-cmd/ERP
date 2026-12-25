@@ -101,7 +101,7 @@ flowchart TB
 
 | Link | Actual Code State at `bf2336f` |
 | :--- | :--- |
-| **`WorkflowService` (`approval_workflows`) → Document Posting Services** | **Unwired:** Multi-step workflow configuration and immutable decision recording (`/workflows/*`) exist, but `JournalService`, `PurchaseOrderService`, `SupplierInvoiceService`, `SalesOrderService`, and `ManufacturingService` do **not** inject or check `WorkflowService`. Active approvals use single-step maker-checker + `UserCompanyRole.ApprovalLimit`. |
+| **`WorkflowService` (`approval_workflows`) → Document Posting Services** | **Wired since 2026-12-25:** `JournalService`, `PurchaseOrderService`, `PurchaseOrderAmendmentService`, `SupplierInvoiceService`, `SalesOrderService` and `ManufacturingService` ask the chain inside their transaction; the document takes effect only with its last step (`docs/erp-approval-matrix.md` §4.2). |
 | **Warehouse Bins (`warehouse_bins`) → `StockEngine`** | **Hint-only:** `items.default_bin_id` and `pick_list_lines.bin_id` reference bins, but `StockEngine` tracks balances strictly by `(item_id, warehouse_id)` without bin-level stock quantities or bin-to-bin movements. |
 | **MRP (`ManufacturingService.MrpAsync`) → PR / Production Order Creation** | **Read-only plan:** MRP calculates multi-level net shortages and recommends `Purchase` or `Manufacture`, but has no backend endpoint to auto-create Draft PRs or Draft MOs from MRP rows. |
 | **Standard Cost & Shop Floor Variance → General Ledger** | **Analytical reports only:** `StandardCostService.VarianceAsync` and `ShopFloorService.VarianceAsync` compute Purchase Price Variance, Production Variance, and Conversion Variance for reporting; neither posts variance journals to GL. |
