@@ -6,6 +6,7 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Organization;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Domain.Tax;
@@ -63,7 +64,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
         new("payroll", "Payroll run", Permissions.PayrollApprove, CompanyWide: true),
     ];
 
-    public static IReadOnlyCollection<string> KindNames => Kinds.Select(k => k.Kind).ToList();
+    public static IReadOnlySet<string> KindNames { get; } = Kinds.Select(k => k.Kind).ToHashSet();
 
     private static KindDef Def(string kind) => Kinds.FirstOrDefault(k => k.Kind == kind) ?? throw new NotFoundException("Unknown approval type.");
 
@@ -82,36 +83,12 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
                 catch (NotFoundException) { } // decided or hidden between the two reads
             }
         }
-        var webOnly = new List<ApprovalCount>();
-        var c = actor.CompanyId;
-        var br = actor.BranchScope;
-        if (kind is null && actor.Has(Permissions.BudgetApprove))
+        List<ApprovalCount> webOnly = [];
+        if (kind is null)
         {
-            var n = await db.Budgets.CountAsync(x => x.CompanyId == c && x.Status == Rajex.Domain.Planning.BudgetStatus.PendingApproval
-                                                     && (br == null || (x.BranchId != null && br.Contains(x.BranchId.Value))), ct);
-            if (n > 0) webOnly.Add(new ApprovalCount("budgets", "Budgets", n));
-        }
-        if (kind is null && actor.Has(Permissions.AssetsApprove) && br is null)
-        {
-            var n = await db.DepreciationRuns.CountAsync(x => x.CompanyId == c && x.Status == DepreciationRunStatus.Draft, ct);
-            if (n > 0) webOnly.Add(new ApprovalCount("depreciation", "Depreciation runs to post", n));
-        }
-        if (kind is null && actor.Has(Permissions.PurchaseApprove))
-        {
-            var n = await db.SupplierDebitNotes.CountAsync(x => x.CompanyId == c && x.Status == DebitNoteStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct);
-            if (n > 0) webOnly.Add(new ApprovalCount("supplier-debit-notes", "Supplier debit notes", n));
-        }
-        if (kind is null && actor.Has(Permissions.PaymentsApprove))
-        {
-            var n = await db.ContraVouchers.CountAsync(x => x.CompanyId == c && x.Status == Rajex.Domain.Banking.ContraStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct);
-            if (n > 0) webOnly.Add(new ApprovalCount("contra-vouchers", "Contra vouchers", n));
-            var r = await db.CustomerRefunds.CountAsync(x => x.CompanyId == c && x.Status == RefundStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct);
-            if (r > 0) webOnly.Add(new ApprovalCount("customer-refunds", "Customer refunds", r));
-        }
-        if (kind is null && actor.Has(Permissions.JournalApprove) && br is null)
-        {
-            var n = await db.YearEndClosings.CountAsync(x => x.CompanyId == c && x.Status == YearEndClosingStatus.PendingApproval, ct);
-            if (n > 0) webOnly.Add(new ApprovalCount("year-end", "Year-end closings", n));
+            var disabled = ModuleSwitches.Parse(await db.Companies.AsNoTracking().Where(x => x.Id == actor.CompanyId).Select(x => x.DisabledModules).FirstAsync(ct));
+            var others = await PendingApprovalCounts.ListAsync(db, actor, actor.BranchScope, null, disabled, KindNames, ct);
+            webOnly = others.Where(x => x.Count > 0).ToList();
         }
         return new ApprovalInbox(items.OrderBy(i => i.CreatedAt).ToList(), webOnly, truncated);
     }

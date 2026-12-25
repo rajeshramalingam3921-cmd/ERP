@@ -3,6 +3,7 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Sales;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Sales;
 
 namespace Rajex.Infrastructure.Services;
 
@@ -15,9 +16,10 @@ public record MarginReport(DateOnly From, DateOnly To, Guid? BranchId, MarginGro
 
 /// <summary>
 /// Gross margin on sales: taxable value of posted invoices (excluding GST, as booked to income) against the cost of the goods that left stock
-/// for them. A line billed from a delivery challan carries the challan line's dispatch cost, pro rata to the quantity billed. Posted credit
-/// notes (by note date) reduce revenue, and sales returns put their returned cost back; debit notes add revenue. Lines with no stock cost
-/// (services, non-stock items) are shown separately as uncosted revenue so a 100% margin is never mistaken for a costed one.
+/// for them. A line billed from a delivery challan carries the challan line's dispatch cost, pro rata to the quantity billed; a retail POS
+/// line, which has no challan, carries the cost of the stock issued at the counter. Posted credit notes (by note date) reduce revenue, and
+/// sales returns put their returned cost back; debit notes add revenue. Lines with no stock cost (services, non-stock items) are shown
+/// separately as uncosted revenue so a 100% margin is never mistaken for a costed one.
 /// </summary>
 public class SalesMarginService(RajexDbContext db)
 {
@@ -50,13 +52,22 @@ public class SalesMarginService(RajexDbContext db)
                            from dl in dls.DefaultIfEmpty()
                            select new
                            {
-                               i.Id, i.Number, i.CustomerId, l.ItemId, l.Description, l.Quantity, l.UnitFactor, l.TaxableAmount,
+                               i.Id, i.Number, i.CustomerId, LineId = l.Id, l.ItemId, l.Description, l.Quantity, l.UnitFactor, l.TaxableAmount,
                                DeliveryQty = dl == null ? (decimal?)null : dl.Quantity, DeliveryCost = dl == null ? 0m : dl.CostValue,
                            }).ToListAsync(ct);
+        // Counter sales issue stock straight from the invoice line, one movement for each cost layer or batch.
+        var posCosts = await (from m in db.StockMovements.AsNoTracking()
+                              join i in invoices on m.SourceId equals i.Id
+                              where m.CompanyId == actor.CompanyId && m.SourceType == PosService.CogsSource && m.SourceLineId != null
+                                    && i.InvoiceDate >= @from && i.InvoiceDate <= to
+                              group m.Value by m.SourceLineId!.Value into g
+                              select new { LineId = g.Key, Cost = -g.Sum() }).ToDictionaryAsync(x => x.LineId, x => x.Cost, ct);
         var facts = lines.Select(x =>
         {
-            var costed = x.DeliveryQty is > 0 && x.DeliveryCost > 0;
-            var cost = costed ? Math.Round(x.DeliveryCost * x.Quantity / x.DeliveryQty!.Value, 2, MidpointRounding.AwayFromZero) : 0m;
+            var cost = x.DeliveryQty is > 0 && x.DeliveryCost > 0
+                ? Math.Round(x.DeliveryCost * x.Quantity / x.DeliveryQty.Value, 2, MidpointRounding.AwayFromZero)
+                : posCosts.GetValueOrDefault(x.LineId);
+            var costed = x.DeliveryQty is > 0 ? x.DeliveryCost > 0 : cost > 0;
             return new Fact(x.Id, x.Number, x.CustomerId, x.ItemId, x.Description, x.Quantity * x.UnitFactor, x.TaxableAmount, cost, costed);
         }).ToList();
 
@@ -66,7 +77,9 @@ public class SalesMarginService(RajexDbContext db)
                            join i in invoices on n.SalesInvoiceId equals i.Id
                            where n.Status == NoteStatus.Posted && n.NoteDate >= @from && n.NoteDate <= to
                            join il in db.SalesInvoiceLines.AsNoTracking() on nl.SalesInvoiceLineId equals il.Id
-                           select new { n.Kind, n.Reason, i.Id, i.Number, i.CustomerId, nl.ItemId, nl.Description, nl.Quantity, il.UnitFactor, nl.TaxableAmount, nl.CostValue, Costed = il.DeliveryLineId != null })
+                           select new { n.Kind, n.Reason, i.Id, i.Number, i.CustomerId, nl.ItemId, nl.Description, nl.Quantity, il.UnitFactor, nl.TaxableAmount, nl.CostValue,
+                               Costed = il.DeliveryLineId != null || db.StockMovements.Any(m => m.CompanyId == actor.CompanyId && m.SourceType == PosService.CogsSource
+                                                                                               && m.SourceId == i.Id && m.SourceLineId == il.Id && m.Value < 0) })
             .ToListAsync(ct);
         decimal creditRevenue = 0, returnedCost = 0;
         foreach (var n in notes)

@@ -74,6 +74,8 @@ export const money = (n: number | null | undefined) => (n === null || n === unde
 /** Blank for zero — keeps debit/credit columns readable. */
 export const moneyOrBlank = (n: number) => (n === 0 ? "" : inr.format(n));
 export const moneyCompact = (n: number) => `₹${compact.format(n)}`;
+/** The same for a quantity, without the rupee sign. */
+export const qtyCompact = (n: number) => compact.format(n);
 
 export const date = (iso: string | null | undefined) => {
   if (!iso) return "";

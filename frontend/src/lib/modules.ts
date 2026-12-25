@@ -3,7 +3,8 @@
 // that are not built yet are listed under `planned` with no link, so the launcher can show them
 // honestly instead of rendering placeholder pages.
 
-export type Perm = string | string[];
+/** One permission, any of a list, or every one of `all` (pages whose API asks for more than one). */
+export type Perm = string | string[] | { all: string[] };
 export type FeatureStatus = "implemented" | "partial" | "planned";
 
 /**
@@ -209,7 +210,7 @@ export const MODULES: ErpModule[] = [
       sec("5.10", "Sales Reports", [
         { href: "reports/sales-register", label: "Sales register", icon: "☰", perm: "sales.view" },
         { href: "reports/pending-orders", label: "Pending orders", icon: "⧖", perm: "sales.view" },
-        { href: "reports/sales-margin", label: "Sales margin", icon: "%", perm: "reports.view", keywords: "gross margin profit per item customer invoice cogs profitability" },
+        { href: "reports/sales-margin", label: "Sales margin", icon: "%", perm: { all: ["reports.view", "inventory.view"] }, keywords: "gross margin profit per item customer invoice cogs profitability" },
       ]),
     ],
   }),
@@ -258,7 +259,7 @@ export const MODULES: ErpModule[] = [
       sec("8.7", "Non-Conformance (NCR)", [{ href: "ncrs", label: "Non-conformances & CAPA", icon: "⚠", perm: "quality.view", keywords: "ncr capa corrective preventive root cause" }]),
       sec("8.8", "Corrective & Preventive (CAPA)", [{ href: "ncrs", label: "CAPA actions", icon: "✓", perm: "quality.view", alias: true, keywords: "capa corrective preventive action" }]),
       sec("8.9", "Supplier / Customer Complaints", [{ href: "complaints", label: "Complaints", icon: "☹", perm: "quality.view", module: "QM", keywords: "customer complaint supplier complaint claim defect ncr" }]),
-      sec("8.10", "Quality Reports", [{ href: "reports/rejection-rate", label: "Rejection rate", icon: "✕", perm: "reports.view", keywords: "reject rate supplier item ppm quality performance ncr" }]),
+      sec("8.10", "Quality Reports", [{ href: "reports/rejection-rate", label: "Rejection rate", icon: "✕", perm: { all: ["reports.view", "quality.view"] }, keywords: "reject rate supplier item ppm quality performance ncr" }]),
     ],
     planned: [{ label: "Sampling plans (AQL tables)" }],
   }),
@@ -412,7 +413,8 @@ export const MODULES: ErpModule[] = [
 
 export function allowed(perm: Perm | undefined, has: (p: string) => boolean): boolean {
   if (!perm) return true;
-  return Array.isArray(perm) ? perm.some(has) : has(perm);
+  if (typeof perm === "string") return has(perm);
+  return Array.isArray(perm) ? perm.some(has) : perm.all.every(has);
 }
 
 /** Catalogue modules that a company can switch off, mapped to the switch code the API enforces. Others are always on. */

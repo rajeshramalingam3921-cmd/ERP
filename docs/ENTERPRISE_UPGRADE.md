@@ -397,7 +397,7 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 - **Cancel**: drafts and pending proposals by the maker; approved ones need `payments.approve` and a reason. Executed proposals cannot be cancelled (cancel the individual payments, which re-opens the bills as before).
 - **Database**: `payment_proposals`, `payment_proposal_lines` (amount > 0, one line per bill per proposal); check `ck_payment_proposals_state`; guard triggers make executed/cancelled proposals final, an executed proposal's lines unchangeable and proposals undeletable (`ledger_integrity`).
 - **UI**: Purchasing → **Payment proposals**: list; new proposal from the due list (tick bills, edit amounts, running total); proposal screen with per-supplier totals, approve / reject / execute / cancel, and links to the posted payments.
-- **Not yet**: bank payment file (NEFT/RTGS bulk upload) export, TDS deduction at payment time, proposals in the approval inbox.
+- **Not yet**: bank payment file (NEFT/RTGS bulk upload) export, TDS deduction at payment time, approving a proposal inside the approval inbox (it is counted there and decided on its own page).
 - **Migration** `P2PaymentProposals`: verified up → down → up on a scratch database, no pending model changes. Down drops both tables and triggers (proposal history is lost; the payments it created remain).
 - **Tests**: `PaymentProposalTests` (due list and order, permission, auto-fill, idempotency, one live proposal per bill, over-payment, edit only in draft, maker-checker, execute once per supplier, retry safety, outstanding after payment, DB guard, stale proposal pays nothing, cancel with reason frees the bills, reject back to draft); E2E `payment-proposal.spec.ts`.
 
@@ -446,12 +446,12 @@ Work follows the audit's priority list (section 7 there). Each item is listed he
 
 ### P2.7 Sales margin report (Implemented)
 - `GET reports/sales-margin?from&to&branchId&groupBy=Item|Customer|Invoice&format` (`reports.view` **and** `inventory.view`, because stock cost is shown; up to a year; branch scope applied).
-- **Revenue** = taxable value of posted invoices in the period (GST excluded, as booked to income). **Cost** = dispatch cost of the delivery-challan line billed, pro rata to the quantity billed (`CostValue × billed / dispatched`). Posted credit notes (by note date) reduce revenue; sales returns also put their returned cost back; debit notes add revenue.
+- **Revenue** = taxable value of posted invoices in the period (GST excluded, as booked to income). **Cost** = dispatch cost of the delivery-challan line billed, pro rata to the quantity billed (`CostValue × billed / dispatched`); for a retail POS line, the cost of the stock issued at the counter (the `PosCogs` movements of the line). Posted credit notes (by note date) reduce revenue; sales returns also put their returned cost back; debit notes add revenue.
 - Lines with no stock cost (services, non-stock items) are reported as **uncosted revenue** and left out of margin % (margin % is on costed revenue only, `null` when there is none), so a service line never shows as a 100% margin.
 - Totals carry credit-note revenue and returned cost. CSV/Excel/PDF export.
 - **UI**: Reports → **Sales margin** (group by item / customer / invoice, totals, uncosted revenue).
 - **Not yet**: margin by salesperson or item group; landed-cost adjustments made after dispatch are not reflected in the dispatch cost.
-- No schema change. **Tests**: `SalesMarginTests` (pro-rata cost 6/10, return and credit note netting, service line uncosted, groupings, empty period, range, permissions, export); E2E `sales-margin.spec.ts`.
+- No schema change. **Tests**: `SalesMarginTests` (pro-rata cost 6/10, return and credit note netting, service line uncosted, groupings, empty period, range, permissions, export; counter sales with a price reduction); E2E `sales-margin.spec.ts`.
 
 ### P2.8 Financial ratios (Implemented)
 - `GET reports/financial-ratios?from&to&branchId&format` (`reports.view`; up to a year; branch scope applied). Built on the balance sheet as at `to` and the profit and loss for the period, so it always agrees with those reports.

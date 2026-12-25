@@ -193,4 +193,76 @@ public class ApprovalInboxTests(ApiFixture fx)
         Assert.Equal("Rejected", rej.Body!["item"]!["status"]!.GetValue<string>());
         Assert.Empty(Items(await appr.GetAsync($"{co.Base}/approvals")));
     }
+
+    [PgFact]
+    public async Task Everything_the_dashboard_counts_is_also_in_the_inbox()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var maker = co.Admin;
+        var (approver, _) = await co.UserAsync("Approver", "Engineering");
+        async Task<Guid> Created(string path, object body)
+        {
+            var r = await maker.PostAsync($"{co.Base}/{path}", body);
+            Assert.True(r.Status is HttpStatusCode.Created or HttpStatusCode.OK, $"{path}: {(int)r.Status} {r.Body?.ToJsonString()}");
+            return Id(r.Body!);
+        }
+        async Task Ok(string path) => (await maker.PostAsync($"{co.Base}/{path}")).EnsureOk();
+
+        // One of each kind that is decided on its own page: supplier bank account, payment proposal, purchase order amendment,
+        // standard cost and engineering change. The requisition is decided in the inbox itself.
+        var supplier = await co.SupplierAsync();
+        await Created($"suppliers/{supplier}/bank-accounts", new { accountName = "Steel Traders", accountNumber = "50100123456789", ifsc = "HDFC0001234", bankName = "HDFC Bank", branchName = "Guindy" });
+        var bill = await Created("supplier-invoices", new
+        {
+            branchId = co.HeadOffice, supplierId = supplier, supplierInvoiceNumber = "B-1", invoiceDate = "2026-05-01", postingDate = "2026-05-01",
+            lines = new[] { new { accountId = co.Accounts["5200"], description = "Work", quantity = 1, rate = 1000m, gstRate = 18 } },
+        });
+        await Ok($"supplier-invoices/{bill}/post");
+        var proposal = await Created("payment-proposals", new
+        {
+            branchId = co.HeadOffice, proposalDate = "2026-06-01", paymentDate = "2026-06-02", dueOnOrBefore = "2026-06-01", paidFromAccountId = co.Accounts["1121"], mode = "BankTransfer",
+        });
+        await Ok($"payment-proposals/{proposal}/submit");
+        var po = await Created("purchase-orders", new
+        {
+            branchId = co.HeadOffice, supplierId = supplier, orderDate = "2026-05-01", expectedDate = "2026-05-15",
+            lines = new[] { new { description = "Castings", accountId = co.Accounts["5200"], quantity = 10m, uom = "nos", rate = 100m, gstRate = 18m } },
+        });
+        await Ok($"purchase-orders/{po}/submit");
+        var approved = await approver.PostAsync($"{co.Base}/purchase-orders/{po}/approve");
+        approved.EnsureOk();
+        await Created($"purchase-orders/{po}/amendments", new { reason = "More needed", expectedDate = "2026-05-25", lines = new[] { new { lineId = Id(approved.Body!["lines"]![0]!), quantity = 12m, rate = 100m } } });
+        var nos = Id((await maker.GetAsync($"{co.Base}/units")).Body!.AsArray().Single(u => u!["code"]!.GetValue<string>() == "NOS")!);
+        var seal = await Created("items", new { code = "SEAL", name = "Seal", unitId = nos, type = "Stock", hsnCode = "8484", gstRate = 18m });
+        var pump = await Created("items", new { code = "PUMP", name = "Pump", unitId = nos, type = "Stock", hsnCode = "8413", gstRate = 18m });
+        await Created("standard-costs", new { itemId = seal, effectiveFrom = "2026-04-01", materialCost = 5m, conversionCost = 0m, overheadCost = 0m });
+        var bom = await Created("manufacturing/boms", new
+        {
+            code = "BOM-PUMP", name = "Pump", finishedItemId = pump, outputQuantity = 1m, isActive = true, lines = new[] { new { componentItemId = seal, quantity = 2m, scrapPercent = 0m } },
+        });
+        var eco = await Created("engineering-changes", new
+        {
+            branchId = co.HeadOffice, bomId = bom, title = "Viton seal", reason = "Leaks", priority = "Normal", effectiveDate = "2026-06-01", proposedOutputQuantity = 1m,
+            lines = new[] { new { componentItemId = seal, quantity = 2m, scrapPercent = 1m } },
+        });
+        await Ok($"engineering-changes/{eco}/submit");
+        await SubmittedRequisitionAsync(co, maker);
+
+        static Dictionary<string, int> Waiting(JsonNode counts) => counts.AsArray()
+            .Select(x => (Kind: x!["kind"]!.GetValue<string>(), Count: x["count"]!.GetValue<int>())).Where(x => x.Count > 0).ToDictionary(x => x.Kind, x => x.Count);
+        var inbox = await approver.GetAsync($"{co.Base}/approvals");
+        var own = Waiting(inbox.Body!["webOnly"]!);
+        Assert.Equal(["engineering-changes", "payment-proposals", "po-amendments", "standard-costs", "supplier-banks"], own.Keys.Order().ToArray());
+        Assert.All(own.Values, n => Assert.Equal(1, n));
+        foreach (var g in Items(inbox).GroupBy(i => i!["kind"]!.GetValue<string>())) own.Add(g.Key, g.Count());
+        var dashboard = await approver.GetAsync($"{co.Base}/reports/executive?from=2026-04-01&to=2027-03-31");
+        dashboard.EnsureOk();
+        Assert.Equal(Waiting(dashboard.Body!["approvals"]!).OrderBy(x => x.Key), own.OrderBy(x => x.Key));
+
+        // Only what the user may decide, and nothing of a module the company has switched off.
+        var (hr, _) = await co.UserAsync("HR");
+        Assert.Empty((await hr.GetAsync($"{co.Base}/approvals")).Body!["webOnly"]!.AsArray());
+        (await maker.PutAsync($"{co.Base}/modules", new { disabled = new[] { "PLM" } })).EnsureOk();
+        Assert.DoesNotContain("engineering-changes", Waiting((await approver.GetAsync($"{co.Base}/approvals")).Body!["webOnly"]!).Keys);
+    }
 }

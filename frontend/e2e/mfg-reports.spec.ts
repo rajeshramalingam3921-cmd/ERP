@@ -41,7 +41,8 @@ async function pick(select: import("@playwright/test").Locator, text: string) {
   await select.selectOption(value!);
 }
 
-test("manufacturing and quality reports", async ({ page }) => {
+test("manufacturing and quality reports", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const code = `MF${Date.now().toString(36).toUpperCase()}`;
   const companyId = await newCompany(page, code, "E2E Mfg reports");
   const call = await apiClient(page.request, companyId);
@@ -101,4 +102,43 @@ test("manufacturing and quality reports", async ({ page }) => {
   await expect(page.getByTestId("total-rejection")).toHaveText("20.00%");
   await page.getByLabel("Group by").selectOption("Item");
   await expect(page.getByTestId("rejection-rows").getByRole("row", { name: /PANEL/ })).toContainText("20.00%");
+
+  // The planning chart is in quantities: no rupee sign on its axis or in the details of a month.
+  await page.goto(`/c/${companyId}/production-planning`);
+  await page.getByRole("textbox", { name: "Month" }).fill("2026-05");
+  const chart = page.getByRole("region", { name: "Planned vs completed quantity by month" });
+  await chart.getByRole("listitem", { name: "May 26: Planned 6, Completed 4" }).hover();
+  await expect(chart.locator(".chart-tip")).toContainText("Planned6");
+  await expect(chart).not.toContainText("₹");
+
+  // The menu offers a page only to those who may open it, and a page asks only for what its reader may see.
+  const roles = await call("GET", "/roles") as { id: string; name: string }[];
+  const signIn = async (role: string) => {
+    const user = `${role.toLowerCase()}-${code.toLowerCase()}@e2e.test`;
+    await call("POST", "/users", { email: user, fullName: `${role} user`, initialPassword: "Department-Pass-1", roles: [{ roleId: roles.find((r) => r.name === role)!.id }] });
+    const p = await (await browser.newContext()).newPage();
+    await p.goto("/login");
+    await p.getByLabel("Email").fill(user);
+    await p.getByLabel("Password", { exact: true }).fill("Department-Pass-1");
+    await p.getByRole("button", { name: "Sign in" }).click();
+    await p.waitForURL((u) => !u.pathname.startsWith("/login"));
+    return p;
+  };
+  const approver = await signIn("Approver"); // reports.view without quality.view
+  await approver.goto(`/c/${companyId}/reports`);
+  await expect(approver.locator("main").getByRole("link", { name: "Sales margin" })).toBeVisible();
+  await expect(approver.getByRole("link", { name: "Rejection rate" })).toHaveCount(0);
+  await approver.context().close();
+  const viewer = await signIn("Viewer"); // both
+  await viewer.goto(`/c/${companyId}/reports`);
+  await expect(viewer.locator("main").getByRole("link", { name: "Rejection rate" })).toBeVisible();
+  await viewer.context().close();
+  const sales = await signIn("Sales"); // no suppliers.view
+  const refused: string[] = [];
+  sales.on("response", (r) => { if (r.status() === 403) refused.push(r.url()); });
+  await sales.goto(`/c/${companyId}/job-work`);
+  await expect(sales.getByText("No job work challans yet.")).toBeVisible();
+  await sales.waitForLoadState("networkidle");
+  expect(refused).toEqual([]);
+  await sales.context().close();
 });
