@@ -29,7 +29,7 @@ public class ProductionOverviewService(RajexDbContext db)
         var start = p.MonthStarts[0];
         var orders = db.ProductionOrders.AsNoTracking().Where(o => o.CompanyId == c && (br == null || br.Contains(o.BranchId)));
 
-        var planned = await orders.Where(o => o.Status != ProductionOrderStatus.Cancelled && o.Status != ProductionOrderStatus.Draft
+        var planned = await orders.Where(o => o.Status != ProductionOrderStatus.Cancelled && o.Status != ProductionOrderStatus.Draft && o.Status != ProductionOrderStatus.PendingApproval
                 && (o.PlannedDate ?? o.OrderDate) >= start && (o.PlannedDate ?? o.OrderDate) <= p.To)
             .Select(o => new { Date = o.PlannedDate ?? o.OrderDate, o.PlannedQuantity }).ToListAsync(ct);
         var done = await orders.Where(o => o.Status == ProductionOrderStatus.Completed && o.CompletedDate >= start && o.CompletedDate <= p.To)

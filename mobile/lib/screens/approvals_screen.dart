@@ -52,9 +52,10 @@ class ApprovalTile extends StatelessWidget {
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${item.kindLabel} · ${item.reference} · ${day(item.date)}${item.branchCode == null ? '' : ' · ${item.branchCode}'}'),
         if (item.subtitle != null) Text(item.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (item.step case final s?) Text('Step ${s.number} of ${s.of}: ${s.label}', style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.primary)),
         if (item.createdByMe) Text('You prepared this', style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.tertiary)),
       ]),
-      isThreeLine: item.subtitle != null || item.createdByMe,
+      isThreeLine: item.subtitle != null || item.step != null || item.createdByMe,
       trailing: item.amount == null ? null : Text(money(item.amount), style: t.titleSmall),
     );
   }

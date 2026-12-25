@@ -209,6 +209,12 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .card-body { padding: 16px 18px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
 .card-head h2 { margin: 0; }
+/* The head of a box that opens and closes. */
+summary.card-head { cursor: pointer; list-style: none; }
+summary.card-head::-webkit-details-marker { display: none; }
+summary.card-head::after { content: "▾"; color: var(--text-2); }
+details[open] > summary.card-head::after { content: "▴"; }
+details:not([open]) > summary.card-head { border-bottom: 0; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .card-head .row-actions { margin-top: 0; }
 @media screen {

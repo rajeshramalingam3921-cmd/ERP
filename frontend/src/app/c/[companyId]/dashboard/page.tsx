@@ -147,7 +147,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div className="table-wrap"><table><tbody>
-                    <tr><td><Link href={`${c.path}/production-orders`}>{tl("Draft / Released / In progress")}</Link></td>
+                    <tr><td><Link href={`${c.path}/production-orders`}>{tl("Not released / Released / In progress")}</Link></td>
                       <td className="num">{mfg.draftOrders} / {mfg.releasedOrders} / {mfg.inProgressOrders}</td></tr>
                     <tr><td>{tl("On hold")}</td>
                       <td className="num">{mfg.onHoldOrders > 0 ? <Badge tone="warn">{mfg.onHoldOrders}</Badge> : 0}</td></tr>

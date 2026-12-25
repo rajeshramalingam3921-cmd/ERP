@@ -614,7 +614,12 @@ export type RfqEvaluation = { rfqId: string; status: RfqStatus; technicalWeight:
 export type ApprovalItem = {
   kind: string; kindLabel: string; id: string; reference: string; date: string; title: string; subtitle: string | null; amount: number | null;
   status: string; branchCode: string | null; createdByName: string | null; createdAt: string; createdByMe: boolean; attachmentType: string | null;
+  /** The step of its approval chain it waits for; null when it takes the ordinary approval. */
+  step: ApprovalStep | null;
+  /** The document whose page shows this one (an amendment: its purchase order). */
+  pageId: string | null;
 };
+export type ApprovalStep = { chain: string; number: number; of: number; label: string; roleName: string; yourTurn: boolean };
 export type ApprovalDetail = { item: ApprovalItem; fields: { label: string; value: string }[]; lines: { description: string; detail: string | null; amount: number | null }[] };
 export type ApprovalInbox = { items: ApprovalItem[]; webOnly: { kind: string; label: string; count: number }[]; truncated: boolean };
 

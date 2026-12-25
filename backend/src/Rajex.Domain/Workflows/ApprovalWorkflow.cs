@@ -5,7 +5,8 @@ namespace Rajex.Domain.Workflows;
 public enum ApprovalDecision { Approved, Rejected }
 
 /// <summary>
-/// Configurable multi-level approval workflow (SAP-style release strategy) per document type and amount threshold.
+/// An approval chain: the roles that approve a document of one type one after another, for amounts from <see cref="MinAmount"/> up to and
+/// including <see cref="MaxAmount"/>.
 /// </summary>
 public class ApprovalWorkflow : Entity, ICompanyOwned
 {
@@ -28,7 +29,10 @@ public class ApprovalWorkflowStep
     public string Label { get; set; } = "";
 }
 
-/// <summary>Immutable log of each approval step recorded on a specific business document.</summary>
+/// <summary>
+/// One decision in an approval chain. Never changed or deleted (the database refuses it). Whether it still counts is worked out from the
+/// chain and the document as they are now.
+/// </summary>
 public class DocumentApprovalRecord : Entity, ICompanyOwned
 {
     public Guid CompanyId { get; set; }
@@ -37,6 +41,8 @@ public class DocumentApprovalRecord : Entity, ICompanyOwned
     public Guid WorkflowId { get; set; }
     public int StepOrder { get; set; }
     public Guid RoleId { get; set; }
+    /// <summary>What the step was called when it was decided. Null in entries from before chains decided on documents: those never count.</summary>
+    public string? Label { get; set; }
     public Guid DecidedBy { get; set; }
     public DateTimeOffset DecidedAt { get; set; }
     public ApprovalDecision Decision { get; set; }

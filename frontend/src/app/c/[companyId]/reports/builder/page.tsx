@@ -84,7 +84,7 @@ const SOURCE_STATUSES: Record<string, string[]> = {
   "supplier-invoices": ["Draft", "PendingApproval", "Posted", "Cancelled"],
   "purchase-orders": ["Draft", "PendingApproval", "Approved", "Closed", "Cancelled"],
   "sales-orders": ["Draft", "PendingApproval", "Approved", "Closed", "Cancelled"],
-  "production-orders": ["Draft", "Released", "InProgress", "Completed", "Cancelled"],
+  "production-orders": ["Draft", "PendingApproval", "Released", "InProgress", "Completed", "Cancelled"],
   employees: ["Active", "Exited"],
   shipments: ["Planned", "InTransit", "Delivered", "Cancelled"],
   projects: ["Planned", "Active", "OnHold", "Completed", "Cancelled"],
