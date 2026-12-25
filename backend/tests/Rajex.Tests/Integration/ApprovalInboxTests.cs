@@ -208,8 +208,8 @@ public class ApprovalInboxTests(ApiFixture fx)
         }
         async Task Ok(string path) => (await maker.PostAsync($"{co.Base}/{path}")).EnsureOk();
 
-        // One of each kind that is decided on its own page: supplier bank account, payment proposal, purchase order amendment,
-        // standard cost and engineering change. The requisition is decided in the inbox itself.
+        // One of each kind that is decided on its own page: supplier bank account, payment proposal, standard cost and engineering change.
+        // The amendment and the requisition are decided in the inbox itself.
         var supplier = await co.SupplierAsync();
         await Created($"suppliers/{supplier}/bank-accounts", new { accountName = "Steel Traders", accountNumber = "50100123456789", ifsc = "HDFC0001234", bankName = "HDFC Bank", branchName = "Guindy" });
         var bill = await Created("supplier-invoices", new
@@ -252,8 +252,9 @@ public class ApprovalInboxTests(ApiFixture fx)
             .Select(x => (Kind: x!["kind"]!.GetValue<string>(), Count: x["count"]!.GetValue<int>())).Where(x => x.Count > 0).ToDictionary(x => x.Kind, x => x.Count);
         var inbox = await approver.GetAsync($"{co.Base}/approvals");
         var own = Waiting(inbox.Body!["webOnly"]!);
-        Assert.Equal(["engineering-changes", "payment-proposals", "po-amendments", "standard-costs", "supplier-banks"], own.Keys.Order().ToArray());
+        Assert.Equal(["engineering-changes", "payment-proposals", "standard-costs", "supplier-banks"], own.Keys.Order().ToArray());
         Assert.All(own.Values, n => Assert.Equal(1, n));
+        Assert.Equal(["po-amendments", "purchase-requisitions"], Items(inbox).Select(i => i!["kind"]!.GetValue<string>()).Order().ToArray());
         foreach (var g in Items(inbox).GroupBy(i => i!["kind"]!.GetValue<string>())) own.Add(g.Key, g.Count());
         var dashboard = await approver.GetAsync($"{co.Base}/reports/executive?from=2026-04-01&to=2027-03-31");
         dashboard.EnsureOk();

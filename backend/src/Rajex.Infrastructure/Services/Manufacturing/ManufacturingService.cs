@@ -43,7 +43,9 @@ public record ProductionOrderView(Guid Id, string? Number, Guid BranchId, Guid B
     string? FinishedBatchNo, DateOnly? FinishedExpiryDate, IReadOnlyList<string> FinishedSerialNos,
     ProductionOrderStatus Status, Guid? IssueJournalId, Guid? CompletionJournalId, string? Notes, DateTimeOffset CreatedAt,
     IReadOnlyList<ProductionOrderComponentView> Components,
-    bool OnHold = false, string? HoldReason = null, DateTimeOffset? HeldAt = null, int RescheduleCount = 0, bool Backflushed = false);
+    bool OnHold = false, string? HoldReason = null, DateTimeOffset? HeldAt = null, int RescheduleCount = 0, bool Backflushed = false,
+    Guid? CreatedBy = null, Guid? SubmittedBy = null, DateTimeOffset? SubmittedAt = null, Guid? ApprovedBy = null, DateTimeOffset? ApprovedAt = null,
+    string? RejectionReason = null, decimal? PlannedCost = null);
 public record RescheduleInput(DateOnly PlannedDate, [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(500)] string Reason);
 
 public record MrpRequirementRow(Guid ItemId, string ItemCode, string ItemName, string Uom, bool HasBom, string? BomCode,
@@ -57,7 +59,8 @@ public record MrpReport(DateOnly AsOf, int ShortageCount, IReadOnlyList<MrpRequi
 /// through StockEngine (FIFO/Weighted Avg/Batches/Serials), and Material Requirements Planning (MRP).
 /// </summary>
 public class ManufacturingService(RajexDbContext db, PurchasingSupport support, StockEngine stock, JournalService journals, AuditWriter audit,
-    Quality.QualityService quality, Services.Inventory.MaterialReservationService materials, Services.Inventory.StockReservationService hardReservations)
+    Quality.QualityService quality, Services.Inventory.MaterialReservationService materials, Services.Inventory.StockReservationService hardReservations,
+    WorkflowService workflow, PlannedCostService plannedCost)
 {
     public const string DocType = "PRODUCTION_ORDER";
     public const string Prefix = "MO";
@@ -257,19 +260,79 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         return ((await OrderViewsAsync(actor.CompanyId, [order], ct))[0], false);
     }
 
+    /// <summary>Releases the order to the shop floor, or sends it for approval when an approval chain covers its planned cost.</summary>
     public async Task<ProductionOrderView> ReleaseAsync(Actor actor, Guid id, CancellationToken ct = default)
     {
         actor.Require(Permissions.InventoryAdjust);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var o = await LockOrderAsync(actor, id, ct);
-        if (o.Status == ProductionOrderStatus.Released) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+        if (o.Status is ProductionOrderStatus.Released or ProductionOrderStatus.PendingApproval) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
         if (o.Status != ProductionOrderStatus.Draft) throw new BusinessRuleException("production.state", $"Only drafts can be released (current: {o.Status}).");
-        o.Number = await support.NumberAsync(actor.CompanyId, o.BranchId, o.OrderDate, DocType, Prefix, ct);
-        o.Status = ProductionOrderStatus.Released;
-        audit.Add(actor.CompanyId, "production_order.released", nameof(ProductionOrder), o.Id, new { o.Number });
+        o.RejectionReason = null;
+        var cost = await plannedCost.ForAsync(actor.CompanyId, o.Id, ct);
+        if (await workflow.AppliesAsync(actor.CompanyId, nameof(ProductionOrder), cost.Total, ct))
+        {
+            o.Status = ProductionOrderStatus.PendingApproval;
+            o.SubmittedBy = actor.UserId; o.SubmittedAt = DateTimeOffset.UtcNow; o.PlannedCost = cost.Total;
+            audit.Add(actor.CompanyId, "production_order.submitted", nameof(ProductionOrder), o.Id,
+                new { o.PlannedCost, withoutCost = cost.Lines.Where(l => l.UnitCost is null).Select(l => l.ItemCode).ToList() });
+        }
+        else await ReleaseCoreAsync(actor, o, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
+    private async Task ReleaseCoreAsync(Actor actor, ProductionOrder o, CancellationToken ct)
+    {
+        o.Number = await support.NumberAsync(actor.CompanyId, o.BranchId, o.OrderDate, DocType, Prefix, ct);
+        o.Status = ProductionOrderStatus.Released;
+        audit.Add(actor.CompanyId, "production_order.released", nameof(ProductionOrder), o.Id, new { o.Number });
+    }
+
+    /// <summary>Approves the release of an order that waits for it. Under an approval chain it is released with the last step; before it the order keeps waiting.</summary>
+    public async Task<ProductionOrderView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
+    {
+        await workflow.RequireApproverAsync(actor, nameof(ProductionOrder), ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var o = await LockOrderAsync(actor, id, ct);
+        if (o.Status == ProductionOrderStatus.Released && o.ApprovedBy == actor.UserId) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+        if (o.Status != ProductionOrderStatus.PendingApproval)
+            throw new BusinessRuleException("production.state", $"Only production orders awaiting approval can be approved (current: {o.Status}).");
+        EnsureNotMaker(actor, o);
+        if (await workflow.ApproveAsync(actor, nameof(ProductionOrder), o.Id, note, ct))
+        {
+            PurchasingSupport.EnsureWithinLimit(actor, o.PlannedCost ?? 0, "Production order");
+            o.ApprovedBy = actor.UserId; o.ApprovedAt = DateTimeOffset.UtcNow;
+            audit.Add(actor.CompanyId, "production_order.approved", nameof(ProductionOrder), o.Id, new { o.PlannedCost });
+            await ReleaseCoreAsync(actor, o, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
+    public async Task<ProductionOrderView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
+    {
+        await workflow.RequireApproverAsync(actor, nameof(ProductionOrder), ct);
+        var why = PurchasingSupport.Clean(reason, 500) ?? throw new BusinessRuleException("production.reason_required", "A rejection reason is required.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var o = await LockOrderAsync(actor, id, ct);
+        if (o.Status != ProductionOrderStatus.PendingApproval)
+            throw new BusinessRuleException("production.state", $"Only production orders awaiting approval can be rejected (current: {o.Status}).");
+        EnsureNotMaker(actor, o);
+        await workflow.RejectAsync(actor, nameof(ProductionOrder), o.Id, why, ct);
+        o.Status = ProductionOrderStatus.Draft; o.RejectionReason = why;
+        audit.Add(actor.CompanyId, "production_order.rejected", nameof(ProductionOrder), o.Id, new { reason = why });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
+    }
+
+    private static void EnsureNotMaker(Actor actor, ProductionOrder o)
+    {
+        if (o.CreatedBy == actor.UserId || o.SubmittedBy == actor.UserId)
+            throw new ForbiddenException("Maker-checker: you cannot approve or reject a production order you created or submitted.");
     }
 
     /// <summary>Issues raw materials from SourceWarehouse into Work-in-Progress: Dr 1148 WIP / Cr Raw Material Inventory.</summary>
@@ -490,7 +553,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var o = await LockOrderAsync(actor, id, ct);
         if (o.Status == ProductionOrderStatus.Cancelled) return (await OrderViewsAsync(actor.CompanyId, [o], ct))[0];
-        if (o.Status is ProductionOrderStatus.Draft or ProductionOrderStatus.Released)
+        if (o.Status is ProductionOrderStatus.Draft or ProductionOrderStatus.PendingApproval or ProductionOrderStatus.Released)
         {
             actor.Require(Permissions.InventoryAdjust);
             o.Status = ProductionOrderStatus.Cancelled;
@@ -695,7 +758,8 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                     return new ProductionOrderComponentView(c.Id, c.LineNo, c.ComponentItemId, ci?.Code ?? "", ci?.Name ?? "",
                         ci is not null ? units.GetValueOrDefault(ci.UnitId, "NOS") : "NOS",
                         c.PlannedQuantity, c.IssuedQuantity, c.BatchNo, c.SerialNos, c.ActualCost);
-                }).ToList(), o.OnHold, o.HoldReason, o.HeldAt, o.RescheduleCount, o.Backflushed);
+                }).ToList(), o.OnHold, o.HoldReason, o.HeldAt, o.RescheduleCount, o.Backflushed,
+                o.CreatedBy, o.SubmittedBy, o.SubmittedAt, o.ApprovedBy, o.ApprovedAt, o.RejectionReason, o.PlannedCost);
         }).ToList();
     }
 }

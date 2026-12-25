@@ -138,6 +138,8 @@ internal static class Phase10Model
             e.Property(x => x.ActualMaterialCost).HasPrecision(18, 2);
             e.Property(x => x.TotalProductionCost).HasPrecision(18, 2);
             e.Property(x => x.HoldReason).HasMaxLength(500);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+            e.Property(x => x.PlannedCost).HasPrecision(18, 2);
             e.ToTable(t => t.HasCheckConstraint("ck_production_orders_hold",
                 "NOT on_hold OR (status IN ('Released', 'InProgress') AND hold_reason IS NOT NULL AND held_at IS NOT NULL)"));
             e.Property(x => x.FinishedBatchNo).HasMaxLength(40);
@@ -200,6 +202,7 @@ internal static class Phase10Model
             e.HasOne<ApprovalWorkflow>().WithMany().HasForeignKey(x => x.WorkflowId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.EntityType).HasMaxLength(40);
+            e.Property(x => x.Label).HasMaxLength(100);
             e.Property(x => x.Decision).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Comment).HasMaxLength(500);
         });

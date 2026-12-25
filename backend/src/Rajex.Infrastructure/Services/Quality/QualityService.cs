@@ -168,7 +168,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
             var po = await db.ProductionOrders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == poId && o.CompanyId == actor.CompanyId, ct)
                 ?? throw new BusinessRuleException("inspection.production_order", "Production order not found.");
             if (po.FinishedItemId != item.Id) throw new BusinessRuleException("inspection.production_item", "The item is not the order's finished item.");
-            if (po.Status is Domain.Manufacturing.ProductionOrderStatus.Draft or Domain.Manufacturing.ProductionOrderStatus.Cancelled)
+            if (po.Status is Domain.Manufacturing.ProductionOrderStatus.Draft or Domain.Manufacturing.ProductionOrderStatus.PendingApproval or Domain.Manufacturing.ProductionOrderStatus.Cancelled)
                 throw new BusinessRuleException("inspection.production_order", $"A {po.Status} production order cannot be inspected.");
             branchId = po.BranchId;
             if (input.Origin == InspectionOrigin.Final && po.Status == Domain.Manufacturing.ProductionOrderStatus.Completed) warehouseId = po.TargetWarehouseId;

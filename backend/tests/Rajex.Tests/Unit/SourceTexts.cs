@@ -71,7 +71,7 @@ internal sealed class SourceTexts
             .Where(x => x.c.ArgumentList?.Arguments.Count > x.at).Select(x => x.c.ArgumentList!.Arguments[x.at].Expression)
             .Concat(nodes.OfType<PrimaryConstructorBaseTypeSyntax>().Where(b => b.Parent?.Parent is ClassDeclarationSyntax { Identifier.Text: "UpdateRequiredException" }).Select(b => b.ArgumentList.Arguments[0].Expression)));
         Explanations = Said(Flagged().Concat(Titles(nodes)));
-        Notices = Said(calls["WordingAsync"].SelectMany(c => c.ArgumentList.Arguments.Skip(3).Take(2)).Select(a => a.Expression));
+        Notices = Said(code.GetSymbolsWithName("Notification", SymbolFilter.Type).OfType<INamedTypeSymbol>().SelectMany(t => t.GetMembers("Title").Concat(t.GetMembers("Body"))).SelectMany(Values));
         var said = Templates().ToList();
         Phrases = said.GroupBy(x => x.Template).ToDictionary(g => g.Key, g => At(g.First().Call));
         // a method that only passes its values on hands over one array; those who call it are here themselves

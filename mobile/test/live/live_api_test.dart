@@ -155,6 +155,29 @@ void main() {
       expect(s.finance!['cashAndBankTotal'], 5000);
     });
 
+    test('an approval chain asks for its steps one after another', () async {
+      await admin.client.post('/api/v1/companies/$co/workflows', {
+        'documentType': 'Journal', 'name': 'Large journals', 'minAmount': 100000, 'maxAmount': null, 'isActive': true,
+        'steps': [
+          {'stepOrder': 1, 'roleId': roles['Approver'], 'label': 'Department head'},
+          {'stepOrder': 2, 'roleId': roles['Administrator'], 'label': 'Managing director'},
+        ],
+      });
+      final j = await journal(accountant, 250000, 'Live chain $run');
+      final first = (await approver.approvals(co)).items.singleWhere((i) => i.id == j);
+      expect((first.step!.number, first.step!.of, first.step!.label, first.step!.yourTurn), (1, 2, 'Department head', true));
+      // The person of the last step cannot go first.
+      expect((await admin.approvals(co)).items.where((i) => i.id == j), isEmpty);
+      await expectLater(admin.approve(co, 'journals', j), throwsA(isA<ApiException>().having((e) => e.status, 'status', 403)));
+      final between = await approver.approve(co, 'journals', j, note: 'Agreed');
+      expect(between.item.isPending, isTrue);
+      expect((between.item.step!.number, between.item.step!.yourTurn), (2, false));
+      expect((await approver.approvals(co)).items.where((i) => i.id == j), isEmpty);
+      expect((await admin.approvals(co)).items.singleWhere((i) => i.id == j).step!.yourTurn, isTrue);
+      final last = await admin.approve(co, 'journals', j);
+      expect(last.item.status, 'Posted');
+    });
+
     test('the approver is notified and can mark it read', () async {
       // The worker reads each document as it is when it runs (every 15 s by default), so the request must still be open.
       final j3 = await journal(accountant, 300, 'Live pending $run');

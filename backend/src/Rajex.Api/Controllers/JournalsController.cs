@@ -46,7 +46,7 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
     public async Task<JournalView> Submit(Guid companyId, Guid id, CancellationToken ct) => await ViewAsync(await journals.SubmitAsync(Actor, id, ct), ct);
 
     [HttpPost("{id:guid}/approve")]
-    public async Task<JournalView> Approve(Guid companyId, Guid id, CancellationToken ct) => await ViewAsync(await journals.ApproveAsync(Actor, id, ct), ct);
+    public async Task<JournalView> Approve(Guid companyId, Guid id, CancellationToken ct) => await ViewAsync(await journals.ApproveAsync(Actor, id, ct: ct), ct);
 
     [HttpPost("{id:guid}/reject")]
     public async Task<JournalView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => await ViewAsync(await journals.RejectAsync(Actor, id, b.Reason, ct), ct);

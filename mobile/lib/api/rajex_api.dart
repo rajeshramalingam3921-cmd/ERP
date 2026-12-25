@@ -10,8 +10,9 @@ class RajexApi {
   final ApiClient client;
 
   static const approvalKinds = {
-    'journals', 'purchase-requisitions', 'purchase-orders', 'supplier-invoices', 'supplier-payments', 'tds-challans', 'sales-orders',
-    'sales-invoices', 'customer-notes', 'stock-adjustments', 'leave', 'advances', 'reimbursements', 'asset-transactions', 'payroll',
+    'journals', 'purchase-requisitions', 'purchase-orders', 'po-amendments', 'supplier-invoices', 'supplier-payments', 'tds-challans',
+    'sales-orders', 'sales-invoices', 'customer-notes', 'stock-adjustments', 'production-orders', 'leave', 'advances', 'reimbursements',
+    'asset-transactions', 'payroll',
   };
 
   String _c(String companyId) => '/api/v1/companies/$companyId';
@@ -27,8 +28,17 @@ class RajexApi {
   Future<DashboardSummary> dashboard(String companyId, DateTime from, DateTime to) async => DashboardSummary.fromJson(
       await client.get('${_c(companyId)}/reports/executive', query: {'from': _d(from), 'to': _d(to)}) as Map<String, dynamic>);
 
-  Future<ApprovalInbox> approvals(String companyId) async =>
-      ApprovalInbox.fromJson(await client.get('${_c(companyId)}/approvals') as Map<String, dynamic>);
+  Future<ApprovalInbox> approvals(String companyId, {String? kind}) async => ApprovalInbox.fromJson(
+      await client.get('${_c(companyId)}/approvals', query: kind == null ? null : {'kind': kind}) as Map<String, dynamic>);
+
+  /// The approval a notification is about, or null when there is none to open. The notification of an amendment points at its purchase
+  /// order, so the amendment that waits is looked up.
+  Future<({String kind, String id})?> approvalOf(String companyId, NotificationItem n) async {
+    final target = n.approvalTarget(approvalKinds);
+    if (target == null || !n.event.startsWith('purchase_order.amend')) return target;
+    final a = (await approvals(companyId, kind: 'po-amendments')).items.where((i) => i.pageId == target.id).firstOrNull;
+    return a == null ? null : (kind: a.kind, id: a.id);
+  }
 
   Future<ApprovalDetail> approval(String companyId, String kind, String id) async =>
       ApprovalDetail.fromJson(await client.get('${_c(companyId)}/approvals/$kind/$id') as Map<String, dynamic>);

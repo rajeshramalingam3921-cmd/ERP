@@ -230,7 +230,7 @@ No API or database changes in this step.
 
 ### System health (Implemented)
 - Page and `GET /companies/{id}/system/health` (`company.manage`): the same checks as `/health/ready`, database connection, applied and pending migrations, the number of integrity-guard triggers, and backup status.
-- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed.
+- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed. A backup older than 26 hours or a restore drill older than 9 days is **Stale**, and the people who may open this page are told in the app (see "Backup warnings in the app").
 - The server and database are shared by every company on the installation, so server version, database size, environment and migration names are shown only to system administrators. Company administrators see the overall status.
 
 ### Business assistant (Partial)
@@ -1026,8 +1026,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   tried again after 30 minutes, and a backup and a deployment at the same moment wait for each other.
 - **The scripts**: an unfinished set is removed instead of looking like a backup; two runs in one second no longer clash;
   `RAJEX_BACKUP_MIN_FREE_MB` stops backups before they fill the disk the database works on (a drill counts the space for the restored copy as well).
-- **Not covered**: the sets are on the same server. A copy elsewhere, encrypted, needs a decision on where. Nobody is told by e-mail when backups
-  stop; System health shows it.
+- **Not covered**: the sets are on the same server. A copy elsewhere, encrypted, needs a decision on where. A backup that
+  stops was only visible in System health; since 2026-12-25 the app tells administrators (next section).
 - **Rollback**: `docker compose --profile backup rm -sf backup` stops the service and leaves the sets. No migration, no change to stored data.
 - **Tests**: `scripts/tests/vps-deploy-test.sh` (new, in the CI job "deploy") runs the real deploy script against a throwaway copy of the stack; the
   schedule and the disk limit are tested in `scripts/tests/backup-scripts-test.sh`; `scripts/tests/deploy-test.sh` checks System health as well.
@@ -1037,6 +1037,27 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **On the VPS since 2026-12-25** (deployment of `main` at 3116b5b): the service was built and started, its first backup was made and the restore
   drill of a backup passed; the site and the API answered before and after. The first run at the nightly time and System health there have still to be
   looked at.
+
+### Backup warnings in the app (built 2026-12-25)
+- **Before**: when the nightly backup or the weekly restore drill stopped, only System health showed it, to somebody who opened that page. An old
+  restore drill was not marked there at all.
+- **What changed**: everyone who may open System health (`company.manage`) gets a notification in the app (🔔) when no backup has completed in 26
+  hours, when no restore drill has passed in 9 days, or when the app cannot see the time of the last backup. It opens System health, is written in
+  the reader's language (14 languages), and disappears by itself when the problem is solved. System health marks an old drill as Stale as well.
+- **How often**: checked once an hour. One open notification per person, company and problem; it counts as new again after a week while the problem
+  lasts. Nobody is warned in the first 2 hours after the app starts (`Notifications:BackupGraceMinutes`), because the backup service first makes
+  up for what it missed while the server was off.
+- **One rule**: `BackupMonitor` decides what is too old for both System health and the warnings, so the two cannot disagree. It reads the two times
+  the backup service writes (`Backup:StatusFile`, `Backup:DrillStatusFile`); where the first is not configured nobody is warned.
+- **Not covered**: the app cannot warn while it is down itself; that needs a check from outside (`docs/RUNBOOK.md` §1). E-mail goes out only once an
+  SMTP relay is configured (none is) and the person has turned on e-mail notifications: one for each person, not one for each company.
+- **Rollback**: deploy the previous version. No migration and no new setting on the server; notifications already created stay readable.
+- **Tests**: `BackupMonitorTests` (limits, missing and unreadable files), `NotificationTests` (who is told, once, again after a week, solved, one
+  e-mail per person); `ServerTextTests` now finds every notification text in the code, wherever it is written.
+- **Verified locally on 2026-12-25**: backend 519 tests passed; browser suite 88 passed, and the password reset by e-mail, which needs a mail server
+  and is skipped in CI, passed with a local one. On a running copy with old backup times the warnings appeared, opened System health and went away
+  after a new backup, also in Tamil and Arabic and at 360 px; nobody was warned right after a start; an owner of two companies got one e-mail per
+  problem. Not looked at on the VPS yet.
 
 ### Narrow windows, tablets and phones (built 2026-12-25)
 - **What was wrong**: below about 1280 px the app's top bar was wider than the window. At 1024 px theme, account and "Sign out" lay outside it in
@@ -1056,6 +1077,42 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   1024 and 1280 px, and 93 document pages and forms (every kind) in English, Tamil, Malayalam, Arabic and German at 360, 641, 1101 and 1280 px:
   none is wider than the window. At 1440 px the pages look as before in English, Tamil and Malayalam, except where something did not fit.
 - **No** new texts, API change or migration. **Rollback**: revert the commit.
+
+### Approval chains decide on documents (built 2026-12-25)
+- **Before**: under Administration → Approval workflows a company could set up chains ("department head, then managing director, from ₹50,000"), but
+  no document asked for them. Every document was approved by one other person as if there were no chain. Changing an existing chain always failed
+  with 409.
+- **What changed**: an active chain now decides on journals, purchase orders, amendments of approved purchase orders, supplier bills, sales orders
+  and production orders. The server picks the chain from the document's own amount; each step is decided by a different person who holds its role for
+  the branch; nobody decides on a document they prepared; the document is posted, approved or released only with the last step. A rejection returns
+  it to its preparer and the chain starts again. All rules: `docs/erp-approval-matrix.md` §4.2.
+- **Without a chain nothing changes**: the company's own approval settings, permissions and limits work as before, for every document type.
+- **Production orders** can wait for approval for the first time (status *Pending approval*), and only under a chain. The amount is the planned cost:
+  components at moving average, else the last receipt, else the released standard cost, plus overhead. A component without any cost counts as nothing
+  and is named to the approver.
+- **On the pages**: each of these documents shows its chain, whose turn it is, who decided what and when, and earlier rounds. The buttons follow the
+  turn ("Approve step 1 of 2"). My approvals lists only what the reader can decide now, amendments and production orders included. The set-up page
+  explains the rules, counts the active people of each role and warns about a chain that could get stuck. People of the next step get the
+  notification, not everybody with the approval permission. The dashboard and the mobile app follow the same rules.
+- **Migration** `20261225072948_ApprovalChains`: six nullable columns on `production_orders` (submitted, approved, rejection reason, planned cost)
+  and the nullable `label` on `document_approval_records`. No existing row changes. `Down` first sets waiting production orders back to Draft, then
+  drops the columns. Verified up → down → up on a scratch database.
+- **When it is deployed**: a chain that is already active starts to decide at once, also on documents that already wait. Look at Administration →
+  Approval workflows afterwards: a chain with a warning can be corrected or switched off there; documents that wait then take the ordinary approval.
+- **Rollback**: deploy the previous version; it ignores the new columns and everything else works as before. It does not know a production order that
+  waits for approval: while a company has one, its list of production orders answers with an error. So approve or reject those first, or set them back
+  to Draft as the migration's `Down` does.
+- **Not built**: deputies, reminders and escalation after a time limit, chains for other document types.
+- **Texts**: 40 new sentences on the pages and 17 from the server in the 13 languages; the mobile app stays in English.
+- **Tests**: `ApprovalChainTests` (15: order of steps, own documents, second step by the same person, rejection and new round, one posting only, planned
+  cost, larger value of an amendment, chain changed while documents wait, several matching chains, role for one branch, two people at the same moment,
+  notifications, dashboard, refused and flagged chains); `ServerTextTests`; browser test `approval-chain.spec.ts` (set-up page, a journal through both
+  steps and back, production order, amendment, Tamil); mobile flow and model tests, and a chain through the real API in `test/live`.
+- **Verified locally on 2026-12-25**: backend 534 tests passed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server);
+  mobile 48 passed, and 12 of 13 live tests against a local API (the 13th needs a server with a minimum app version, set in CI). Pages looked at in
+  English, Tamil and German at 1360 and 390 px. Upgrade drill with documents made by the version that was live: nothing was lost; orders and journals
+  that were waiting followed the chains; a chain that could not finish was flagged, switched off, and the ordinary approval posted its journal; going
+  back to the live version and forward again worked, with the one limit described under Rollback. Not looked at on the VPS yet.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

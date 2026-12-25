@@ -12,6 +12,7 @@ import { Alert, Button, Loading, Modal, PageHeader, StatusBadge } from "@/compon
 import { docAction, ReasonModal } from "@/components/purchasing";
 import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
 import { Attachments } from "@/components/Attachments";
+import { ApprovalChainCard, useApprovalChain } from "@/components/ApprovalChain";
 import { PdfButton } from "@/components/ExportButtons";
 import { PoAmendments } from "@/components/PoAmendments";
 import { usePrintInEnglish, useT } from "@/lib/i18n";
@@ -29,11 +30,13 @@ export default function PurchaseOrderDetail() {
   const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
+  const chain = useApprovalChain("PurchaseOrder", po);
   if (loading && !po) return <Loading />;
   if (error || !po) return <Alert>{error ?? tl("Purchase order not found.")}</Alert>;
 
-  const call = (action: string, body?: unknown, msg?: string) => act.run(async () => {
-    setData(await docAction<PurchaseOrder>(`${c.base}/purchase-orders/${po.id}/${action}`, body)); setDialog(null); setNotice(msg ?? null);
+  const call = (action: string, body?: unknown, msg?: string | ((x: PurchaseOrder) => string)) => act.run(async () => {
+    const x = await docAction<PurchaseOrder>(`${c.base}/purchase-orders/${po.id}/${action}`, body);
+    setData(x); setDialog(null); setNotice(typeof msg === "function" ? msg(x) : msg ?? null);
   });
   if (editing) return <>
     <PageHeader title={tl("Edit {number}", { number: po.number })} actions={<Button onClick={() => setEditing(false)}>{tl("Cancel")}</Button>} />
@@ -50,10 +53,10 @@ export default function PurchaseOrderDetail() {
           <PdfButton path={`${c.base}/purchase-orders/${po.id}/pdf`} name={`purchase-order_${(po.number ?? "draft").replace(/\//g, "-")}.pdf`} />
           {po.status === "Draft" && c.has("purchase.create") && <>
             <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, c.company.requirePurchaseApproval ? tl("Submitted for approval.") : "Approved.")}>{tl("Submit")}</Button>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Approved" ? tl("Approved.") : tl("Submitted for approval.")))}>{tl("Submit")}</Button>
           </>}
-          {po.status === "PendingApproval" && c.has("purchase.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, "Approved.")}>{tl("Approve")}</Button>
+          {chain.decides(c.has("purchase.approve") && !isMaker) && <>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, (x) => chain.approved(x.status, tl("Approved.")))}>{chain.approveLabel(tl("Approve"))}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {openToReceive && c.has("purchase.receive") && <Button variant="primary" onClick={() => router.push(`${c.path}/goods-receipts/new?po=${po.id}`)}>{tl("Receive goods")}</Button>}
@@ -67,6 +70,7 @@ export default function PurchaseOrderDetail() {
       <Alert>{act.error}</Alert>
       {po.rejectionReason && po.status === "Draft" && <Alert kind="warning">{tl("Returned by approver:")}{" "}{po.rejectionReason}</Alert>}
       {po.status === "PendingApproval" && isMaker && <Alert kind="info">{tl("Awaiting approval by another user.")}</Alert>}
+      <ApprovalChainCard of={chain} status={po.status} />
       <div className="card"><div className="table-wrap"><table>
         <thead><tr><th>#</th><th>{tl("Description")}</th><th className="num">{tl("Qty")}</th><th>{tl("UoM")}</th><th className="num">{tl("Rate")}</th><th className="num">{tl("GST %")}</th><th className="num">{tl("Taxable")}</th><th className="num">{tl("GST")}</th><th className="num">{tl("Received")}</th><th className="num">{tl("Invoiced")}</th></tr></thead>
         <tbody>{po.lines.map((l) => (

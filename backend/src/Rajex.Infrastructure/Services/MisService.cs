@@ -52,7 +52,7 @@ public record ExecutiveDashboard(DateOnly From, DateOnly To, Guid? BranchId, Dat
 /// figures from production orders, shop-floor confirmations, quality records and maintenance work orders.
 /// </summary>
 public class MisService(RajexDbContext db, ReportService reports, SalesReportService salesReports, PurchaseReportService purchaseReports,
-    BudgetService budgets, ShopFloorService shopFloor, QualityService quality, MaintenanceService maintenance)
+    BudgetService budgets, ShopFloorService shopFloor, QualityService quality, MaintenanceService maintenance, WorkflowService workflow)
 {
     private const int MaxDays = 732;
 
@@ -129,7 +129,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
 
         var inventory = actor.Has(Permissions.InventoryView) ? await InventoryAsync(actor, to, branchId, ct) : null;
         var tax = actor.Has(Permissions.TaxView) ? await TaxAsync(actor, to, branchId, ct) : null;
-        var approvals = await PendingApprovalCounts.ListAsync(db, actor, branches, branchId, disabled, ct: ct);
+        var approvals = await PendingApprovalCounts.ListAsync(db, workflow, actor, branches, branchId, disabled, ct: ct);
 
         // Budget versus actual, where an approved budget covers the period: whole months of the financial year that contains 'to'.
         BudgetSection? budget = null;
@@ -288,7 +288,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         var orders = db.ProductionOrders.AsNoTracking().Where(o => o.CompanyId == actor.CompanyId);
         if (branches is not null) orders = orders.Where(o => branches.Contains(o.BranchId));
         var open = await orders
-            .Where(o => o.Status == ProductionOrderStatus.Draft || o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress)
+            .Where(o => o.Status != ProductionOrderStatus.Completed && o.Status != ProductionOrderStatus.Cancelled)
             .Select(o => new { o.Status, o.OnHold, o.ActualMaterialCost })
             .ToListAsync(ct);
         var completedInPeriod = await orders.CountAsync(o => o.Status == ProductionOrderStatus.Completed && o.CompletedDate >= from && o.CompletedDate <= to, ct);
@@ -301,7 +301,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         decimal? avgOee = oees.Count == 0 ? null : decimal.Round(oees.Average(), 1);
         var openWip = open.Where(o => o.Status == ProductionOrderStatus.InProgress).Sum(o => o.ActualMaterialCost);
         return new ManufacturingOverviewSection(
-            open.Count(o => o.Status == ProductionOrderStatus.Draft),
+            open.Count(o => o.Status is ProductionOrderStatus.Draft or ProductionOrderStatus.PendingApproval),
             open.Count(o => o.Status == ProductionOrderStatus.Released),
             open.Count(o => o.Status == ProductionOrderStatus.InProgress),
             open.Count(o => o.OnHold && (o.Status == ProductionOrderStatus.Released || o.Status == ProductionOrderStatus.InProgress)),

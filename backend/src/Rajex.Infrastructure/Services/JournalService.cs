@@ -19,7 +19,7 @@ public record JournalFilter(JournalStatus? Status, Guid? BranchId, DateOnly? Fro
 
 public record JournalCreateResult(Journal Journal, bool Replayed);
 
-public class JournalService(RajexDbContext db, AuditWriter audit, SequenceService sequences)
+public class JournalService(RajexDbContext db, AuditWriter audit, SequenceService sequences, WorkflowService workflow)
 {
     public const string DocumentType = "JOURNAL";
     public const string Prefix = "JV";
@@ -132,12 +132,13 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
 
     public async Task<Journal> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.JournalApprove);
+        await workflow.RequireApproverAsync(actor, nameof(Journal), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("journal.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var j = await LockAsync(actor, id, ct);
         if (j.Status != JournalStatus.PendingApproval) throw new BusinessRuleException("journal.state", $"Only journals awaiting approval can be rejected (current: {j.Status}).");
         EnsureNotMaker(actor, j);
+        await workflow.RejectAsync(actor, nameof(Journal), j.Id, reason, ct);
         j.Status = JournalStatus.Draft; j.RejectionReason = reason.Trim();
         audit.Add(actor.CompanyId, "journal.rejected", nameof(Journal), j.Id, new { reason });
         await db.SaveChangesAsync(ct);
@@ -162,25 +163,32 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
 
     // ------------------------------------------------------------------ posting
 
-    /// <summary>Approver (a different user from the maker) approves a submitted journal; it is posted in the same transaction.</summary>
-    public async Task<Journal> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    /// <summary>
+    /// Approver (a different user from the maker) approves a submitted journal; it is posted in the same transaction. Under an approval chain that
+    /// happens with the last step; before it the journal keeps waiting.
+    /// </summary>
+    public async Task<Journal> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.JournalApprove);
+        await workflow.RequireApproverAsync(actor, nameof(Journal), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var j = await LockAsync(actor, id, ct);
         if (j.Status == JournalStatus.Posted && j.ApprovedBy == actor.UserId) return j; // repeated request
         if (j.Status != JournalStatus.PendingApproval)
             throw new BusinessRuleException("journal.state", $"Only journals awaiting approval can be approved (current: {j.Status}).");
         EnsureNotMaker(actor, j);
-        if (!actor.HasUnlimitedApproval && (actor.ApprovalLimit is null || j.TotalDebit > actor.ApprovalLimit))
-            throw new ForbiddenException($"Journal value {j.TotalDebit:0.00} exceeds your approval limit.");
-        j.ApprovedBy = actor.UserId; j.ApprovedAt = DateTimeOffset.UtcNow;
-        await PostInternalAsync(actor, j, ct);
+        if (await workflow.ApproveAsync(actor, nameof(Journal), j.Id, note, ct))
+        {
+            if (!actor.HasUnlimitedApproval && (actor.ApprovalLimit is null || j.TotalDebit > actor.ApprovalLimit))
+                throw new ForbiddenException($"Journal value {j.TotalDebit:0.00} exceeds your approval limit.");
+            j.ApprovedBy = actor.UserId; j.ApprovedAt = DateTimeOffset.UtcNow;
+            await PostInternalAsync(actor, j, ct);
+        }
+        else await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return j;
     }
 
-    /// <summary>Direct posting, allowed only when the company does not require journal approval.</summary>
+    /// <summary>Direct posting, allowed only when neither the company nor an approval chain asks for approval.</summary>
     public async Task<Journal> PostAsync(Actor actor, Guid id, CancellationToken ct = default)
     {
         actor.Require(Permissions.JournalPost);
@@ -192,6 +200,8 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
             throw new BusinessRuleException("journal.approval_required", "This company requires approval: submit the journal for approval instead.");
         if (j.Status != JournalStatus.Draft)
             throw new BusinessRuleException("journal.state", $"Only drafts can be posted (current: {j.Status}).");
+        if (await workflow.AppliesAsync(actor.CompanyId, nameof(Journal), j.TotalDebit, ct))
+            throw new BusinessRuleException("journal.approval_required", "An approval chain applies to this journal: submit it for approval instead.");
         await PostInternalAsync(actor, j, ct);
         await tx.CommitAsync(ct);
         return j;

@@ -22,7 +22,7 @@ public static class PendingApprovalCounts
 {
     /// <summary>Counts for the kinds the user may approve, in the user's branches, without the kinds in <paramref name="except"/>.
     /// Company-wide queues (supplier bank accounts, standard costs, year-end closings, payroll and depreciation runs) are counted only without a branch filter.</summary>
-    public static async Task<List<ApprovalCount>> ListAsync(RajexDbContext db, Actor actor, IReadOnlyCollection<Guid>? br, Guid? branchId,
+    public static async Task<List<ApprovalCount>> ListAsync(RajexDbContext db, WorkflowService workflow, Actor actor, IReadOnlyCollection<Guid>? br, Guid? branchId,
         IReadOnlySet<string> disabled, IReadOnlySet<string>? except = null, CancellationToken ct = default)
     {
         var c = actor.CompanyId;
@@ -31,26 +31,27 @@ public static class PendingApprovalCounts
         {
             if (actor.Has(permission) && except?.Contains(kind) != true) list.Add(new ApprovalCount(kind, label, await count()));
         }
+        // Where an approval chain decides, a document waits for the people of its next step only, and they need not hold the approval permission.
+        async Task AddChained(string permission, string entityType, string kind, string label)
+        {
+            if (except?.Contains(kind) == true) return;
+            var n = (await workflow.WaitingAsync(actor, entityType, br, ct)).Count;
+            if (n > 0 || actor.Has(permission)) list.Add(new ApprovalCount(kind, label, n));
+        }
 
-        await Add(Permissions.JournalApprove, "journals", "Journals", () =>
-            db.Journals.CountAsync(x => x.CompanyId == c && x.Status == JournalStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await AddChained(Permissions.JournalApprove, nameof(Journal), "journals", "Journals");
         await Add(Permissions.PurchaseApprove, "purchase-requisitions", "Purchase requisitions", () =>
             db.PurchaseRequisitions.CountAsync(x => x.CompanyId == c && x.Status == RequisitionStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
-        await Add(Permissions.PurchaseApprove, "purchase-orders", "Purchase orders", () =>
-            db.PurchaseOrders.CountAsync(x => x.CompanyId == c && x.Status == PurchaseOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
-        await Add(Permissions.PurchaseApprove, "po-amendments", "Purchase order amendments", () =>
-            (from a in db.PurchaseOrderAmendments join po in db.PurchaseOrders on a.PurchaseOrderId equals po.Id
-             where a.CompanyId == c && a.Status == PurchaseOrderAmendmentStatus.PendingApproval && (br == null || br.Contains(po.BranchId)) select a).CountAsync(ct));
-        await Add(Permissions.PurchaseApprove, "supplier-invoices", "Supplier bills (match exceptions)", () =>
-            db.SupplierInvoices.CountAsync(x => x.CompanyId == c && x.Status == SupplierInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await AddChained(Permissions.PurchaseApprove, nameof(PurchaseOrder), "purchase-orders", "Purchase orders");
+        await AddChained(Permissions.PurchaseApprove, nameof(PurchaseOrderAmendment), "po-amendments", "Purchase order amendments");
+        await AddChained(Permissions.PurchaseApprove, nameof(SupplierInvoice), "supplier-invoices", "Supplier bills");
         await Add(Permissions.PaymentsApprove, "supplier-payments", "Supplier payments", () =>
             db.SupplierPayments.CountAsync(x => x.CompanyId == c && x.Status == PaymentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PaymentsApprove, "payment-proposals", "Payment proposals", () =>
             db.PaymentProposals.CountAsync(x => x.CompanyId == c && x.Status == PaymentProposalStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.PaymentsApprove, "tds-challans", "TDS challans", () =>
             db.TdsChallans.CountAsync(x => x.CompanyId == c && x.Status == TdsChallanStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
-        await Add(Permissions.SalesApprove, "sales-orders", "Sales orders", () =>
-            db.SalesOrders.CountAsync(x => x.CompanyId == c && x.Status == SalesOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        await AddChained(Permissions.SalesApprove, nameof(SalesOrder), "sales-orders", "Sales orders");
         await Add(Permissions.SalesApprove, "sales-invoices", "Sales invoices (credit limit)", () =>
             db.SalesInvoices.CountAsync(x => x.CompanyId == c && x.Status == SalesInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.SalesApprove, "customer-notes", "Credit and debit notes", () =>
@@ -63,6 +64,7 @@ public static class PendingApprovalCounts
             db.CustomerRefunds.CountAsync(x => x.CompanyId == c && x.Status == RefundStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
         await Add(Permissions.InventoryApprove, "stock-adjustments", "Stock adjustments", () =>
             db.StockAdjustments.CountAsync(x => x.CompanyId == c && x.Status == StockAdjustmentStatus.PendingApproval && (br == null || br.Contains(x.BranchId)), ct));
+        if (!disabled.Contains("PP")) await AddChained(Permissions.InventoryApprove, nameof(ProductionOrder), "production-orders", "Production orders");
         if (!disabled.Contains("PLM"))
         {
             await Add(Permissions.PlmApprove, "engineering-changes", "Engineering changes", () =>

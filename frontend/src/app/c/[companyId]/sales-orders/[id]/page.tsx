@@ -14,6 +14,7 @@ import { SalesLinesTable } from "@/components/sales";
 import { SalesDocForm } from "@/components/SalesDocForm";
 import { PdfButton } from "@/components/ExportButtons";
 import { Attachments } from "@/components/Attachments";
+import { ApprovalChainCard, useApprovalChain } from "@/components/ApprovalChain";
 import { rich, usePrintInEnglish, useT } from "@/lib/i18n";
 
 export default function SalesOrderDetail() {
@@ -30,6 +31,7 @@ export default function SalesOrderDetail() {
   const [dialog, setDialog] = useState<null | "reject" | "cancel">(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
+  const chain = useApprovalChain("SalesOrder", o);
   if (loading && !o) return <Loading />;
   if (error || !o) return <Alert>{error ?? tl("Sales order not found.")}</Alert>;
   const call = (action: string, body?: unknown, msg?: (x: SalesOrder) => string) => act.run(async () => {
@@ -54,8 +56,8 @@ export default function SalesOrderDetail() {
             <Button onClick={() => setEditing(true)}>{tl("Edit")}</Button>
             <Button variant="primary" busy={act.busy} onClick={() => void call("submit", undefined, (x) => (x.status === "Approved" ? tl("Order approved.") : tl("Submitted for approval.")))}>{tl("Submit")}</Button>
           </>}
-          {o.status === "PendingApproval" && c.has("sales.approve") && !isMaker && <>
-            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, () => tl("Order approved."))}>{tl("Approve")}</Button>
+          {chain.decides(c.has("sales.approve") && !isMaker) && <>
+            <Button variant="primary" busy={act.busy} onClick={() => void call("approve", undefined, (x) => chain.approved(x.status, tl("Order approved.")))}>{chain.approveLabel(tl("Approve"))}</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}>{tl("Reject")}</Button>
           </>}
           {o.status === "Approved" && !o.fullyDelivered && c.has("sales.deliver") && <Button variant="primary" onClick={() => router.push(`${c.path}/deliveries/new?order=${o.id}`)}>{tl("Create delivery")}</Button>}
@@ -70,7 +72,8 @@ export default function SalesOrderDetail() {
       <Alert>{act.error}</Alert>
       {o.creditHoldNote && o.status === "PendingApproval" && <Alert kind="warning"><strong>{tl("Credit hold:")}</strong> {o.creditHoldNote}</Alert>}
       {o.rejectionReason && o.status === "Draft" && <Alert kind="warning">{tl("Returned by approver:")}{" "}{o.rejectionReason}</Alert>}
-      {o.status === "PendingApproval" && isMaker && <Alert kind="info">{tl("Awaiting approval by another user with sales approval rights.")}</Alert>}
+      {o.status === "PendingApproval" && isMaker && !chain.step && <Alert kind="info">{tl("Awaiting approval by another user with sales approval rights.")}</Alert>}
+      <ApprovalChainCard of={chain} status={o.status} />
       <div className="card">
         <SalesLinesTable lines={o.lines} doc={o} progress="order" />
         {o.lines.some((l) => (l.reservedQuantity ?? 0) > 0 || (l.unitFactor ?? 1) !== 1) && <div className="card-body small">

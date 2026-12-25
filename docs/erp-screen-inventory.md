@@ -215,7 +215,7 @@
 | `/c/[companyId]/job-work` | List / Workspace | ✔ | ✔ | ✔ | — | Create / Dispatch / Receive FG / Export ITC-04 | CSV/XLSX/PDF | `inventory.view`, `inventory.adjust` | `/job-work`, `/suppliers`, `/warehouses` | ⚠ **No UI E2E** (API tests only) |
 | `/c/[companyId]/mrp` | List / Workspace | ✔ | — | — | — | Run Multi-Level MRP Explosion | CSV/XLSX/PDF | `inventory.view` | `/manufacturing/mrp` | `backflush-mrp.spec.ts` |
 | `/c/[companyId]/production-orders` | List / Workspace | ✔ | ✔ | ✔ | ✔ | Register / Navigate | — | `inventory.view`, `inventory.adjust` | `/manufacturing/orders` | `backflush-mrp.spec.ts`, `enterprise-p4.spec.ts` (+2) |
-| `/c/[companyId]/production-orders/[id]` | Detail / Action | ✔ | — | ✔ | ✔ | Release / Reserve / Hold-Resume / Reschedule / Issue / Confirm / Backflush / Complete / Cancel | Attach | `inventory.view`, `inventory.adjust`, `inventory.approve` | `/manufacturing/orders`, `/manufacturing/boms`, `/manufacturing/work-centres` | `backflush-mrp.spec.ts`, `enterprise-p4.spec.ts` (+2) |
+| `/c/[companyId]/production-orders/[id]` | Detail / Action | ✔ | — | ✔ | ✔ | Release or submit for approval / Approve / Reject / Reserve / Hold-Resume / Reschedule / Issue / Confirm / Backflush / Complete / Cancel | Attach | `inventory.view`, `inventory.adjust`, `inventory.approve` | `/manufacturing/orders`, `/manufacturing/boms`, `/manufacturing/work-centres` | `backflush-mrp.spec.ts`, `enterprise-p4.spec.ts` (+2) |
 | `/c/[companyId]/production-orders/new` | Create Form | — | ✔ | ✔ | — | Draft / Create | — | `inventory.view` | `/manufacturing/boms`, `/warehouses`, `/manufacturing/orders` | `backflush-mrp.spec.ts`, `enterprise-p4.spec.ts` (+2) |
 | `/c/[companyId]/reports/batch-genealogy` | Report / Inquiry | ✔ | — | ✔ | ✔ | Read-Only Inquiry | CSV/XLSX/PDF | `reports.view` | `/reports/batch-genealogy`, `/items`, `/warehouses` | `mfg-reports.spec.ts` |
 | `/c/[companyId]/reports/production-yield` | Report / Inquiry | ✔ | ✔ | — | ✔ | Read-Only Inquiry | CSV/XLSX/PDF, Print | `reports.view` | `/reports/production-yield` | `mfg-reports.spec.ts` |
@@ -351,7 +351,7 @@
 | `/c/[companyId]/system-health` | Config / Utility | ✔ | — | — | — | Live Checks / DB Migrations / Guard Count / Backup Status | — | `company.manage` | `/system/health` | `enterprise-p6.spec.ts` |
 | `/c/[companyId]/tally-xml` | Config / Utility | ✔ | ✔ | ✔ | — | Load Sample / Dry-Run Validate / Import / Export XML | XML | `reports.view`, `items.manage`, `customers.manage` | `/tally-xml/import`, `/tally-xml/export` | `p10-12-enterprise.spec.ts` |
 | `/c/[companyId]/users` | Config / Utility | ✔ | — | ✔ | — | Add-Remove Users / Grant Roles / Revoke Devices / Reset 2FA / CRUD Custom Roles | — | `users.view`, `roles.manage`, `users.manage` | `/users`, `/roles`, `/permissions` | `budgets.spec.ts`, `hr-assets.spec.ts` (+2) |
-| `/c/[companyId]/workflows` | Config / Utility | ✔ | — | ✔ | — | Create / Edit Multi-Level Approval Rules | — | `company.view`, `company.manage`, `users.view` | `/workflows`, `/roles` | ⚠ **No UI E2E** (API tests only) |
+| `/c/[companyId]/workflows` | Config / Utility | ✔ | — | ✔ | — | Create / Edit Multi-Level Approval Rules | — | `company.view`, `company.manage`, `users.view` | `/workflows`, `/roles` | `approval-chain.spec.ts` |
 
 ## 3. Flagged Screen, Navigation & QA Gaps
 

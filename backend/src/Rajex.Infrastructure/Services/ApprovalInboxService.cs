@@ -6,7 +6,7 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
-using Rajex.Domain.Organization;
+using Rajex.Domain.Manufacturing;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Domain.Tax;
@@ -14,15 +14,20 @@ using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services.Assets;
 using Rajex.Infrastructure.Services.Hr;
 using Rajex.Infrastructure.Services.Inventory;
+using Rajex.Infrastructure.Services.Manufacturing;
 using Rajex.Infrastructure.Services.Purchasing;
 using Rajex.Infrastructure.Services.Sales;
 using Rajex.Infrastructure.Services.Tax;
 
 namespace Rajex.Infrastructure.Services;
 
-/// <summary>A document waiting for the caller's decision. <see cref="AttachmentType"/> is set where the document takes attachments.</summary>
+/// <summary>
+/// A document waiting for the caller's decision. <see cref="AttachmentType"/> is set where the document takes attachments, <see cref="Step"/> while it
+/// waits for a step of an approval chain, <see cref="PageId"/> where another document's page shows it (an amendment: its purchase order).
+/// </summary>
 public record ApprovalItem(string Kind, string KindLabel, Guid Id, string Reference, DateOnly Date, string Title, string? Subtitle, decimal? Amount,
-    string Status, string? BranchCode, string? CreatedByName, DateTimeOffset CreatedAt, bool CreatedByMe, string? AttachmentType);
+    string Status, string? BranchCode, string? CreatedByName, DateTimeOffset CreatedAt, bool CreatedByMe, string? AttachmentType, ApprovalStep? Step = null,
+    Guid? PageId = null);
 public record ApprovalField(string Label, string Value);
 public record ApprovalLine(string Description, string? Detail, decimal? Amount);
 public record ApprovalDetail(ApprovalItem Item, IReadOnlyList<ApprovalField> Fields, IReadOnlyList<ApprovalLine> Lines);
@@ -33,30 +38,36 @@ public record ApprovalDecision([System.ComponentModel.DataAnnotations.MaxLength(
 /// <summary>
 /// One inbox over every document type a user may approve, for the mobile app. It finds pending documents and then reads and
 /// decides each one through its own service, so permissions, branch scope, maker-checker and posting rules are exactly those of
-/// the web screens: this class adds no rules of its own.
+/// the web screens: this class adds no rules of its own. Documents under an approval chain are listed for those who decide their next
+/// step, whether or not they hold the approval permission.
 /// </summary>
 public class ApprovalInboxService(RajexDbContext db, JournalService journals, RequisitionService requisitions, PurchaseOrderService purchaseOrders,
     SupplierInvoiceService supplierInvoices, SupplierPaymentService supplierPayments, TdsService tds, SalesOrderService salesOrders,
     SalesInvoiceService salesInvoices, CustomerNoteService customerNotes, StockAdjustmentService stockAdjustments, AttendanceService attendance,
-    PayrollService payroll, AssetService assets)
+    PayrollService payroll, AssetService assets, PurchaseOrderAmendmentService amendments, ManufacturingService manufacturing, PlannedCostService plannedCost,
+    WorkflowService workflow)
 {
     /// <summary>At most this many documents of one kind are listed (oldest first); <see cref="ApprovalInbox.Truncated"/> says when more wait.</summary>
     public const int PerKind = 50;
 
-    private sealed record KindDef(string Kind, string Label, string Permission, bool CompanyWide = false);
+    /// <param name="Chain">The entity type, where approval chains decide on it (see <see cref="WorkflowService"/>).</param>
+    /// <param name="Module">The optional module that owns the document: nothing of it can be read or decided while that is switched off.</param>
+    private sealed record KindDef(string Kind, string Label, string Permission, bool CompanyWide = false, string? Chain = null, string? Module = null);
 
     private static readonly KindDef[] Kinds =
     [
-        new("journals", "Journal", Permissions.JournalApprove),
+        new("journals", "Journal", Permissions.JournalApprove, Chain: nameof(Journal)),
         new("purchase-requisitions", "Purchase requisition", Permissions.PurchaseApprove),
-        new("purchase-orders", "Purchase order", Permissions.PurchaseApprove),
-        new("supplier-invoices", "Supplier bill", Permissions.PurchaseApprove),
+        new("purchase-orders", "Purchase order", Permissions.PurchaseApprove, Chain: nameof(PurchaseOrder)),
+        new("po-amendments", "Purchase order amendment", Permissions.PurchaseApprove, Chain: nameof(PurchaseOrderAmendment)),
+        new("supplier-invoices", "Supplier bill", Permissions.PurchaseApprove, Chain: nameof(SupplierInvoice)),
         new("supplier-payments", "Supplier payment", Permissions.PaymentsApprove),
         new("tds-challans", "TDS challan", Permissions.PaymentsApprove),
-        new("sales-orders", "Sales order", Permissions.SalesApprove),
+        new("sales-orders", "Sales order", Permissions.SalesApprove, Chain: nameof(SalesOrder)),
         new("sales-invoices", "Sales invoice", Permissions.SalesApprove),
         new("customer-notes", "Credit/debit note", Permissions.SalesApprove),
         new("stock-adjustments", "Stock adjustment", Permissions.InventoryApprove),
+        new("production-orders", "Production order", Permissions.InventoryApprove, Chain: nameof(ProductionOrder), Module: "PP"),
         new("leave", "Leave application", Permissions.HrApprove),
         new("advances", "Employee advance", Permissions.PayrollApprove),
         new("reimbursements", "Reimbursement claim", Permissions.PayrollApprove),
@@ -73,40 +84,47 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
         actor.Require(Permissions.CompanyView);
         var items = new List<ApprovalItem>();
         var truncated = false;
-        foreach (var k in Kinds.Where(k => (kind is null || k.Kind == kind) && actor.Has(k.Permission) && (!k.CompanyWide || actor.BranchScope is null)))
+        var off = await db.ModulesOffAsync(actor.CompanyId, ct);
+        foreach (var k in Kinds.Where(k => (kind is null || k.Kind == kind) && (!k.CompanyWide || actor.BranchScope is null) && (k.Module is null || !off.Contains(k.Module))))
         {
-            var ids = await PendingAsync(actor, k.Kind, ct);
-            if (ids.Count > PerKind) { truncated = true; ids = ids.Take(PerKind).ToList(); }
-            foreach (var id in ids)
+            var waiting = k.Chain is { } type ? await workflow.WaitingAsync(actor, type, actor.BranchScope, ct)
+                : actor.Has(k.Permission) ? (await PendingAsync(actor, k.Kind, ct)).Select(id => new WaitingDocument(id, null)).ToList() : [];
+            truncated |= waiting.Count > PerKind;
+            foreach (var w in waiting.Take(PerKind))
             {
-                try { items.Add((await DetailAsync(actor, k.Kind, id, ct)).Item); }
+                try { items.Add((await DetailAsync(actor, k.Kind, w.Id, ct)).Item with { Step = w.Step }); }
                 catch (NotFoundException) { } // decided or hidden between the two reads
             }
         }
         List<ApprovalCount> webOnly = [];
         if (kind is null)
         {
-            var disabled = ModuleSwitches.Parse(await db.Companies.AsNoTracking().Where(x => x.Id == actor.CompanyId).Select(x => x.DisabledModules).FirstAsync(ct));
-            var others = await PendingApprovalCounts.ListAsync(db, actor, actor.BranchScope, null, disabled, KindNames, ct);
+            var others = await PendingApprovalCounts.ListAsync(db, workflow, actor, actor.BranchScope, null, off, KindNames, ct);
             webOnly = others.Where(x => x.Count > 0).ToList();
         }
         return new ApprovalInbox(items.OrderBy(i => i.CreatedAt).ToList(), webOnly, truncated);
     }
 
-    /// <summary>Ids of pending documents of a kind in the actor's branches, oldest first (one more than the page, to detect truncation).</summary>
+    /// <summary>The kind of document, when the actor decides on such documents at all and its module is on.</summary>
+    private async Task<KindDef> OpenAsync(Actor actor, string kind, CancellationToken ct)
+    {
+        var def = Def(kind);
+        if (def.Chain is { } type) await workflow.RequireApproverAsync(actor, type, ct);
+        else actor.Require(def.Permission);
+        if (def.Module is { } module) await db.RequireModuleAsync(actor.CompanyId, module, ct);
+        return def;
+    }
+
+    /// <summary>Ids of pending documents of a kind without approval chains, in the actor's branches, oldest first (one more than the page, to detect truncation).</summary>
     private async Task<List<Guid>> PendingAsync(Actor actor, string kind, CancellationToken ct)
     {
         var c = actor.CompanyId;
         var br = actor.BranchScope;
         IQueryable<Entity> source = kind switch
         {
-            "journals" => db.Journals.Where(x => x.CompanyId == c && x.Status == JournalStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
             "purchase-requisitions" => db.PurchaseRequisitions.Where(x => x.CompanyId == c && x.Status == RequisitionStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
-            "purchase-orders" => db.PurchaseOrders.Where(x => x.CompanyId == c && x.Status == PurchaseOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
-            "supplier-invoices" => db.SupplierInvoices.Where(x => x.CompanyId == c && x.Status == SupplierInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
             "supplier-payments" => db.SupplierPayments.Where(x => x.CompanyId == c && x.Status == PaymentStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
             "tds-challans" => db.TdsChallans.Where(x => x.CompanyId == c && x.Status == TdsChallanStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
-            "sales-orders" => db.SalesOrders.Where(x => x.CompanyId == c && x.Status == SalesOrderStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
             "sales-invoices" => db.SalesInvoices.Where(x => x.CompanyId == c && x.Status == SalesInvoiceStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
             "customer-notes" => db.CustomerNotes.Where(x => x.CompanyId == c && x.Status == NoteStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
             "stock-adjustments" => db.StockAdjustments.Where(x => x.CompanyId == c && x.Status == StockAdjustmentStatus.PendingApproval && (br == null || br.Contains(x.BranchId))),
@@ -125,27 +143,39 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
 
     public async Task<ApprovalDetail> GetAsync(Actor actor, string kind, Guid id, CancellationToken ct = default)
     {
-        var def = Def(kind);
-        actor.Require(def.Permission);
-        return await DetailAsync(actor, kind, id, ct);
+        var def = await OpenAsync(actor, kind, ct);
+        return await WithStepAsync(actor, def, await DetailAsync(actor, kind, id, ct), ct);
     }
+
+    /// <summary>Adds the step of the approval chain the document waits for.</summary>
+    private async Task<ApprovalDetail> WithStepAsync(Actor actor, KindDef def, ApprovalDetail d, CancellationToken ct)
+    {
+        if (def.Chain is null || await workflow.StepAsync(actor, def.Chain, d.Item.Id, ct) is not { } s) return d;
+        var field = new ApprovalField("Approval step", ServerText.Say("{0} of {1}: {2} ({3})", s.Number, s.Of, s.Label, s.RoleName));
+        return d with { Item = d.Item with { Step = s }, Fields = [.. d.Fields, field] };
+    }
+
+    /// <summary>The kind of an entity that approval chains decide on, for the address of its decisions.</summary>
+    public static string KindOf(string entityType) => Kinds.FirstOrDefault(k => k.Chain == entityType)?.Kind ?? throw new NotFoundException("Document not found.");
 
     /// <summary>Approves through the document's own service and returns the document as it now stands.</summary>
     public async Task<ApprovalDetail> ApproveAsync(Actor actor, string kind, Guid id, ApprovalDecision d, CancellationToken ct = default)
     {
-        Def(kind);
+        var def = await OpenAsync(actor, kind, ct);
         switch (kind)
         {
-            case "journals": await journals.ApproveAsync(actor, id, ct); break;
+            case "journals": await journals.ApproveAsync(actor, id, d.Note, ct); break;
             case "purchase-requisitions": await requisitions.ApproveAsync(actor, id, ct); break;
-            case "purchase-orders": await purchaseOrders.ApproveAsync(actor, id, ct); break;
-            case "supplier-invoices": await supplierInvoices.ApproveAsync(actor, id, ct); break;
+            case "purchase-orders": await purchaseOrders.ApproveAsync(actor, id, d.Note, ct); break;
+            case "po-amendments": await amendments.ApproveAsync(actor, await AmendedOrderAsync(actor, id, ct), id, d.Note, ct); break;
+            case "supplier-invoices": await supplierInvoices.ApproveAsync(actor, id, d.Note, ct); break;
             case "supplier-payments": await supplierPayments.ApproveAsync(actor, id, ct); break;
             case "tds-challans": await tds.ApproveAsync(actor, id, ct); break;
-            case "sales-orders": await salesOrders.ApproveAsync(actor, id, ct); break;
+            case "sales-orders": await salesOrders.ApproveAsync(actor, id, d.Note, ct); break;
             case "sales-invoices": await salesInvoices.ApproveAsync(actor, id, ct); break;
             case "customer-notes": await customerNotes.ApproveAsync(actor, id, ct); break;
             case "stock-adjustments": await stockAdjustments.ApproveAsync(actor, id, ct); break;
+            case "production-orders": await manufacturing.ApproveAsync(actor, id, d.Note, ct); break;
             case "leave": await attendance.ApproveAsync(actor, id, new LeaveDecisionInput(d.Note), ct); break;
             case "advances": await payroll.ApproveAdvanceAsync(actor, id, new DecisionInput(d.Note), ct); break;
             case "reimbursements": await payroll.DecideReimbursementAsync(actor, id, true, new DecisionInput(d.Note), ct); break;
@@ -153,13 +183,17 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "payroll": await payroll.ApproveAsync(actor, id, ct); break;
         }
         db.ChangeTracker.Clear();
-        return await DetailAsync(actor, kind, id, ct);
+        return await WithStepAsync(actor, def, await DetailAsync(actor, kind, id, ct), ct);
     }
+
+    private async Task<Guid> AmendedOrderAsync(Actor actor, Guid amendment, CancellationToken ct) =>
+        await db.PurchaseOrderAmendments.Where(a => a.Id == amendment && a.CompanyId == actor.CompanyId).Select(a => (Guid?)a.PurchaseOrderId).FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException("Amendment not found.");
 
     /// <summary>Rejects (returns to the preparer) with a reason, which every document type in the inbox requires.</summary>
     public async Task<ApprovalDetail> RejectAsync(Actor actor, string kind, Guid id, string? reason, CancellationToken ct = default)
     {
-        Def(kind);
+        await OpenAsync(actor, kind, ct);
         var r = reason?.Trim();
         if (string.IsNullOrEmpty(r)) throw new BusinessRuleException("approval.reason", "Give a reason for rejecting.");
         switch (kind)
@@ -167,6 +201,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "journals": await journals.RejectAsync(actor, id, r, ct); break;
             case "purchase-requisitions": await requisitions.RejectAsync(actor, id, r, ct); break;
             case "purchase-orders": await purchaseOrders.RejectAsync(actor, id, r, ct); break;
+            case "po-amendments": await amendments.RejectAsync(actor, await AmendedOrderAsync(actor, id, ct), id, r, ct); break;
             case "supplier-invoices": await supplierInvoices.RejectAsync(actor, id, r, ct); break;
             case "supplier-payments": await supplierPayments.RejectAsync(actor, id, r, ct); break;
             case "tds-challans": await tds.RejectAsync(actor, id, r, ct); break;
@@ -174,6 +209,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "sales-invoices": await salesInvoices.RejectAsync(actor, id, r, ct); break;
             case "customer-notes": await customerNotes.RejectAsync(actor, id, r, ct); break;
             case "stock-adjustments": await stockAdjustments.RejectAsync(actor, id, r, ct); break;
+            case "production-orders": await manufacturing.RejectAsync(actor, id, r, ct); break;
             case "leave": await attendance.RejectAsync(actor, id, new LeaveDecisionInput(r), ct); break;
             case "advances": await payroll.RejectAdvanceAsync(actor, id, new DecisionInput(r), ct); break;
             case "reimbursements": await payroll.DecideReimbursementAsync(actor, id, false, new DecisionInput(r), ct); break;
@@ -253,6 +289,24 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine(l.Description, $"{Q(l.Quantity)} {l.Uom} × {M(l.Rate)} + GST {Q(l.GstRate)}%", l.TaxableAmount + l.TaxAmount)));
                 break;
             }
+            case "po-amendments":
+            {
+                var orderId = await AmendedOrderAsync(actor, id, ct);
+                var po = await purchaseOrders.GetAsync(actor, orderId, ct);
+                var v = (await amendments.ListAsync(actor, orderId, ct)).First(a => a.Id == id);
+                item = await ItemAsync(actor, kind, v.Id, po.Number, DateOnly.FromDateTime(v.CreatedAt.UtcDateTime), po.SupplierName, v.Reason, v.NewTotal, v.Status, po.BranchId, v.CreatedBy, v.CreatedAt, null, ct)
+                    with { PageId = orderId };
+                Add(f, "Supplier", po.SupplierName); Add(f, "Reason", v.Reason); Add(f, "Old total", M(v.OldTotal)); Add(f, "New total", M(v.NewTotal));
+                if (v.NewExpectedDate != v.OldExpectedDate)
+                {
+                    Add(f, "Old expected date", v.OldExpectedDate is { } was ? D(was) : "—"); Add(f, "New expected date", v.NewExpectedDate is { } will ? D(will) : "—");
+                }
+                if (v.NewTerms != v.OldTerms) { Add(f, "Old terms", v.OldTerms ?? "—"); Add(f, "New terms", v.NewTerms ?? "—"); }
+                Add(f, "Rejection reason", v.RejectionReason);
+                lines.AddRange(v.Lines.Select(l => new ApprovalLine(l.Description, l.IsNew ? $"+ {Q(l.NewQuantity)} {l.Uom} × {M(l.NewRate)} + GST {Q(l.GstRate)}%"
+                    : $"{Q(l.OldQuantity)} {l.Uom} × {M(l.OldRate)} → {Q(l.NewQuantity)} {l.Uom} × {M(l.NewRate)} + GST {Q(l.GstRate)}%", null)));
+                break;
+            }
             case "supplier-invoices":
             {
                 var v = await supplierInvoices.GetAsync(actor, id, ct);
@@ -319,6 +373,23 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine($"{l.ItemCode} · {l.ItemName}",
                     $"{Q(l.Quantity)} {l.Unit}" + (l.BookQuantity is { } b ? $" ({ServerText.Say("book {0}", Q(b))})" : "") + (l.UnitCost is { } uc ? $" × {M(uc)}" : "") + (l.BatchNo is null ? "" : " · " + ServerText.Say("batch {0}", l.BatchNo)),
                     l.UnitCost is { } c2 ? Math.Round(l.Quantity * c2, 2) : null)));
+                break;
+            }
+            case "production-orders":
+            {
+                var v = await manufacturing.GetOrderAsync(actor, id, ct);
+                var cost = await plannedCost.ForAsync(actor.CompanyId, v.Id, ct);
+                var unit = await (from i in db.Items join u in db.Units on i.UnitId equals u.Id where i.Id == v.FinishedItemId select u.Code).FirstAsync(ct);
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.OrderDate, $"{v.FinishedCode} · {v.FinishedName}", $"{Q(v.PlannedQuantity)} {unit} · {v.BomCode}", v.PlannedCost ?? cost.Total, v.Status,
+                    v.BranchId, v.CreatedBy, v.CreatedAt, null, ct);
+                Add(f, "Item", $"{v.FinishedCode} · {v.FinishedName}"); Add(f, "Quantity", $"{Q(v.PlannedQuantity)} {unit}"); Add(f, "BOM", v.BomCode);
+                Add(f, "Planned date", v.PlannedDate is { } due ? D(due) : null); Add(f, "Material from", v.SourceWarehouseCode); Add(f, "Goods to", v.TargetWarehouseCode);
+                Add(f, "Planned cost", M(v.PlannedCost ?? cost.Total));
+                if (v.PlannedCost is { } then && then != cost.Total) Add(f, "At today's cost", M(cost.Total));      // prices moved since it was submitted
+                Add(f, "Overhead", M(cost.Overhead)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
+                var unknown = cost.Lines.Where(l => l.UnitCost is null).Select(l => l.ItemCode).Distinct().ToList();
+                if (unknown.Count > 0) Add(f, "Cost not known", string.Join(", ", unknown));
+                lines.AddRange(cost.Lines.Select(l => new ApprovalLine($"{l.ItemCode} · {l.ItemName}", $"{Q(l.Quantity)} {l.Uom}" + (l.UnitCost is { } uc ? $" × {M(uc)}" : ""), l.Amount)));
                 break;
             }
             case "leave":

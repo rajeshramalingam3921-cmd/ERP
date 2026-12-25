@@ -27,7 +27,8 @@ public record SupplierInvoiceView(Guid Id, string? Number, Guid BranchId, Guid S
 
 public record InvoiceFilter(SupplierInvoiceStatus? Status, Guid? SupplierId, MatchStatus? Match, bool? OpenOnly, string? Search);
 
-public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support, JournalService journals, AuditWriter audit, Tax.TaxPolicy tax, Tax.TdsService tds)
+public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support, JournalService journals, AuditWriter audit, Tax.TaxPolicy tax, Tax.TdsService tds,
+    WorkflowService workflow)
 {
     public const string DocType = "PURCHASE_INVOICE";
     public const string Prefix = "PI";
@@ -109,8 +110,8 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
     }
 
     /// <summary>
-    /// Runs the three-way match again under lock. A clean (or non-PO) invoice posts immediately; a match exception is routed
-    /// to a different user holding purchase.approve.
+    /// Runs the three-way match again under lock. A match exception is routed to a different user holding purchase.approve, and every invoice an
+    /// approval chain covers waits for that chain; any other (or non-PO) invoice posts immediately.
     /// </summary>
     public async Task<SupplierInvoiceView> PostAsync(Actor actor, Guid id, CancellationToken ct = default)
     {
@@ -126,27 +127,35 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
             inv.Status = SupplierInvoiceStatus.PendingApproval;
             audit.Add(actor.CompanyId, "supplier_invoice.match_exception", nameof(SupplierInvoice), inv.Id, new { inv.MatchNotes });
         }
+        else if (await workflow.AppliesAsync(actor.CompanyId, nameof(SupplierInvoice), inv.TotalAmount, ct))
+        {
+            inv.Status = SupplierInvoiceStatus.PendingApproval;
+            audit.Add(actor.CompanyId, "supplier_invoice.submitted", nameof(SupplierInvoice), inv.Id, new { inv.TotalAmount });
+        }
         else await PostCoreAsync(actor, inv, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await ViewsAsync([inv], ct))[0];
     }
 
-    /// <summary>Approves a match exception and posts the invoice (maker-checker and approval limit apply).</summary>
-    public async Task<SupplierInvoiceView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    /// <summary>Approves a waiting invoice and posts it (maker-checker and approval limit apply); under an approval chain it is posted with the last step.</summary>
+    public async Task<SupplierInvoiceView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(SupplierInvoice), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var inv = await LockAsync(actor, id, ct);
         if (inv.Status == SupplierInvoiceStatus.Posted && inv.ApprovedBy == actor.UserId) return (await ViewsAsync([inv], ct))[0];
         if (inv.Status != SupplierInvoiceStatus.PendingApproval)
             throw new BusinessRuleException("supplier_invoice.state", $"Only invoices awaiting approval can be approved (current: {inv.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, inv, "supplier invoice");
-        PurchasingSupport.EnsureWithinLimit(actor, inv.TotalAmount, "Invoice");
-        await EvaluateMatchAsync(actor, inv, lockRows: true, ct); // quantities may have changed since submission
-        inv.ApprovedBy = actor.UserId; inv.ApprovedAt = DateTimeOffset.UtcNow;
-        await PostCoreAsync(actor, inv, ct);
-        audit.Add(actor.CompanyId, "supplier_invoice.approved", nameof(SupplierInvoice), inv.Id, new { inv.MatchNotes });
+        if (await workflow.ApproveAsync(actor, nameof(SupplierInvoice), inv.Id, note, ct))
+        {
+            PurchasingSupport.EnsureWithinLimit(actor, inv.TotalAmount, "Invoice");
+            await EvaluateMatchAsync(actor, inv, lockRows: true, ct); // quantities may have changed since submission
+            inv.ApprovedBy = actor.UserId; inv.ApprovedAt = DateTimeOffset.UtcNow;
+            await PostCoreAsync(actor, inv, ct);
+            audit.Add(actor.CompanyId, "supplier_invoice.approved", nameof(SupplierInvoice), inv.Id, new { inv.MatchNotes });
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await ViewsAsync([inv], ct))[0];
@@ -154,13 +163,14 @@ public class SupplierInvoiceService(RajexDbContext db, PurchasingSupport support
 
     public async Task<SupplierInvoiceView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(SupplierInvoice), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("supplier_invoice.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var inv = await LockAsync(actor, id, ct);
         if (inv.Status != SupplierInvoiceStatus.PendingApproval)
             throw new BusinessRuleException("supplier_invoice.state", $"Only invoices awaiting approval can be rejected (current: {inv.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, inv, "supplier invoice");
+        await workflow.RejectAsync(actor, nameof(SupplierInvoice), inv.Id, reason, ct);
         inv.Status = SupplierInvoiceStatus.Draft; inv.RejectionReason = reason.Trim();
         audit.Add(actor.CompanyId, "supplier_invoice.rejected", nameof(SupplierInvoice), inv.Id, new { reason });
         await db.SaveChangesAsync(ct);

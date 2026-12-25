@@ -7,6 +7,7 @@ using Rajex.Api.Infrastructure;
 using Rajex.Domain.Identity;
 using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Admin;
 
 namespace Rajex.Api.Controllers;
 
@@ -15,13 +16,13 @@ namespace Rajex.Api.Controllers;
 /// and the backup status. Nothing here is estimated: a value the API cannot see is reported as unknown.
 /// </summary>
 [ApiController, Authorize, CompanyAccess, Route("api/v1/companies/{companyId:guid}/system")]
-public class SystemController(RajexDbContext db, HealthCheckService health, AppMetrics metrics, IConfiguration config, IWebHostEnvironment env,
+public class SystemController(RajexDbContext db, HealthCheckService health, AppMetrics metrics, BackupMonitor backups, IWebHostEnvironment env,
     ILogger<SystemController> log) : ControllerBase
 {
     public record CheckView(string Name, string Status, [property: ServerText] string? Description);
     public record DatabaseView(bool Connected, string? ServerVersion, string? Size, int AppliedMigrations, string? LastMigration, IReadOnlyList<string> PendingMigrations,
         int IntegrityGuards);
-    public record BackupView(string Status, DateTimeOffset? LastBackupAt, DateTimeOffset? LastRestoreDrillAt, [property: ServerText] string Explanation);
+    public record BackupView(string Status, DateTimeOffset? LastBackupAt, DateTimeOffset? LastRestoreDrillAt, [property: ServerText] string Explanation, string RestoreDrillStatus);
     public record HealthView(string Overall, string Version, string Environment, DateTimeOffset ServerTime, DateTimeOffset StartedAt, IReadOnlyList<CheckView> Checks,
         DatabaseView Database, BackupView Backup, bool ServerDetails);
 
@@ -57,33 +58,12 @@ public class SystemController(RajexDbContext db, HealthCheckService health, AppM
 
         var overall = report.Status == HealthStatus.Healthy && database.Connected && database.PendingMigrations.Count == 0 ? "Healthy"
             : report.Status == HealthStatus.Unhealthy || !database.Connected ? "Unhealthy" : "Degraded";
+        var b = backups.Read();
+        var backup = new BackupView(b.Backups.ToString(), b.LastBackupAt, b.LastDrillAt, b.Explanation, b.Drills.ToString());
         var version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
         if (!systemAdmin)
             return new(overall, "hidden", "hidden", DateTimeOffset.UtcNow, metrics.StartedAt, checks,
-                database with { ServerVersion = null, Size = null, LastMigration = null, PendingMigrations = [] }, Backup(), false);
-        return new(overall, version.Split('+')[0], env.EnvironmentName, DateTimeOffset.UtcNow, metrics.StartedAt, checks, database, Backup(), true);
-    }
-
-    /// <summary>
-    /// The backup service writes the time of its last backup and last verified restore drill to status files. The API reads them only
-    /// when those files are mounted and configured (Backup:StatusFile, Backup:DrillStatusFile); otherwise the status is unknown.
-    /// </summary>
-    private BackupView Backup()
-    {
-        var file = config["Backup:StatusFile"];
-        if (string.IsNullOrWhiteSpace(file) || !System.IO.File.Exists(file))
-            return new("Unknown", null, null, "The backup status file is not visible to this server, so the app cannot confirm backups. " +
-                "Check the backup service on the host, and run a restore drill before relying on a backup.");
-        static DateTimeOffset? Read(string? path) =>
-            !string.IsNullOrWhiteSpace(path) && System.IO.File.Exists(path) && long.TryParse(System.IO.File.ReadAllText(path).Trim(), out var s)
-                ? DateTimeOffset.FromUnixTimeSeconds(s) : null;
-        var last = Read(file);
-        var drill = Read(config["Backup:DrillStatusFile"]);
-        if (last is null) return new("Unknown", null, drill, "The backup status file could not be read.");
-        var age = DateTimeOffset.UtcNow - last.Value;
-        var status = age < TimeSpan.FromHours(26) ? "Healthy" : "Stale";
-        return new(status, last, drill, status == "Healthy"
-            ? "A backup completed in the last 26 hours." + (drill is null ? " No verified restore drill is recorded." : "")
-            : $"The last backup is {(int)age.TotalHours} hours old; backups are expected daily.");
+                database with { ServerVersion = null, Size = null, LastMigration = null, PendingMigrations = [] }, backup, false);
+        return new(overall, version.Split('+')[0], env.EnvironmentName, DateTimeOffset.UtcNow, metrics.StartedAt, checks, database, backup, true);
     }
 }

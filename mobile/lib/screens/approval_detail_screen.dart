@@ -46,7 +46,11 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
           : await api.reject(context.companyId, widget.kind, widget.id, input);
       if (!mounted) return;
       setState(() { _detail = d; _decided = true; });
-      showMessage(context, approve ? 'Approved. Status: ${d.item.status}.' : 'Rejected and returned to the preparer.');
+      showMessage(context, !approve
+          ? 'Rejected and returned to the preparer.'
+          : d.item.isPending
+              ? 'Your approval is recorded. The document now waits for the next step.'
+              : 'Approved. Status: ${d.item.status}.');
     } catch (e) {
       if (mounted) showMessage(context, errorText(e));
     } finally {
@@ -71,7 +75,11 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                         FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
                       ]))
             : RefreshIndicator(onRefresh: _load, child: _content(d)),
-        bottomNavigationBar: d == null || !d.item.isPending ? null : _actions(d.item),
+        bottomNavigationBar: d == null || !d.item.isPending
+            ? null
+            : d.item.step?.yourTurn == false
+                ? _waiting(d.item.step!)
+                : _actions(d.item),
       ),
     );
   }
@@ -119,6 +127,14 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
     ]);
   }
 
+  /// Under an approval chain only the people of the next step decide.
+  Widget _waiting(ApprovalStep s) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text('Step ${s.number} of ${s.of} waits for someone with the role ${s.roleName}.', key: const Key('waiting'), textAlign: TextAlign.center),
+        ),
+      );
+
   Widget _actions(ApprovalItem i) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -141,7 +157,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                 child: FilledButton(
                   key: const Key('approve'),
                   onPressed: _busy ? null : () => _decide(approve: true),
-                  child: _busy ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Approve'),
+                  child: _busy ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_approveLabel(i.step)),
                 ),
               ),
             ]),
@@ -149,6 +165,9 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
         ),
       );
 }
+
+/// Names the step while others follow it.
+String _approveLabel(ApprovalStep? s) => s == null || s.isLast ? 'Approve' : 'Approve step ${s.number} of ${s.of}';
 
 /// Asks for confirmation; a reason is required to reject, a note is optional to approve. Returns null when cancelled.
 class _DecisionDialog extends StatefulWidget {
@@ -175,7 +194,10 @@ class _DecisionDialogState extends State<_DecisionDialog> {
       title: Text(widget.approve ? 'Approve?' : 'Reject?'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${i.kindLabel} ${i.reference}${i.amount == null ? '' : ' for ${money(i.amount)}'}'),
-        if (widget.approve) const Text('Approving may post it to the books at once.'),
+        if (widget.approve)
+          Text(i.step == null || i.step!.isLast
+              ? 'Approving may post it to the books at once.'
+              : 'The document then waits for step ${i.step!.number + 1} of ${i.step!.of}.'),
         const SizedBox(height: 12),
         TextField(
           key: const Key('decision-text'),
@@ -195,7 +217,7 @@ class _DecisionDialogState extends State<_DecisionDialog> {
         FilledButton(
           key: const Key('confirm'),
           onPressed: ok ? () => Navigator.pop(context, _text.text.trim()) : null,
-          child: Text(widget.approve ? 'Approve' : 'Reject'),
+          child: Text(widget.approve ? _approveLabel(i.step) : 'Reject'),
         ),
       ],
     );

@@ -2,7 +2,7 @@ using Rajex.Domain.Common;
 
 namespace Rajex.Domain.Manufacturing;
 
-public enum ProductionOrderStatus { Draft, Released, InProgress, Completed, Cancelled }
+public enum ProductionOrderStatus { Draft, PendingApproval, Released, InProgress, Completed, Cancelled }
 
 /// <summary>Bill of Materials: raw-material components required to manufacture a finished stock item.</summary>
 public class Bom : Entity, ICompanyOwned
@@ -78,6 +78,14 @@ public class ProductionOrder : Entity, IBranchDocument
     public int RescheduleCount { get; set; }
     /// <summary>Completed with backflush: components were issued automatically at completion for the quantity produced plus scrap.</summary>
     public bool Backflushed { get; set; }
+    /// <summary>Set when an approval chain has to agree to the release; an order without one is released by its preparer.</summary>
+    public Guid? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? RejectionReason { get; set; }
+    /// <summary>Components at their cost on the day of submission, plus overhead: the amount the chain and the approval limit are checked against.</summary>
+    public decimal? PlannedCost { get; set; }
     public Guid? IssueJournalId { get; set; }
     public Guid? CompletionJournalId { get; set; }
     public string? Notes { get; set; }
