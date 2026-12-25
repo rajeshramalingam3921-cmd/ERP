@@ -6,7 +6,7 @@ public enum EmailStatus { Pending, Sent, Failed }
 /// <summary>
 /// An in-app message to one user of one company. Created by the notification processor from audit entries (a document
 /// waiting for the user's approval, a decision on the user's own document) and from condition checks (stock at or below
-/// its reorder level). A request is resolved automatically once the document is no longer waiting.
+/// its reorder level, backups that stopped). It is resolved automatically once the document is no longer waiting or the condition is over.
 /// </summary>
 public class Notification
 {

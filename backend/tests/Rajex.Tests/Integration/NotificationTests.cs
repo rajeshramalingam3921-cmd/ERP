@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rajex.Domain.Notifications;
 using Rajex.Infrastructure.Persistence;
@@ -218,5 +220,120 @@ public class NotificationTests(ApiFixture fx)
         Assert.Contains($"journals/{j}", (await ListAsync(approver, co))["page"]!["items"]![0]!["link"]!.GetValue<string>());
         var admin = Ok(await co.Admin.GetAsync($"{co.Base}/notifications/settings"));
         Assert.Equal(1, admin["outbox"]!["sent"]!.GetValue<int>());
+    }
+
+    /// <summary>The API next to a backup service: the times that service has left are what a test says.</summary>
+    private sealed class BackedUp(ApiFixture fx, IEmailSender? mail = null) : IAsyncDisposable
+    {
+        private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("backup-status-");
+        private WebApplicationFactory<Program>? app;
+        private WebApplicationFactory<Program> App => app ??= fx.Factory.WithWebHostBuilder(b =>
+        {
+            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+                { ["Backup:StatusFile"] = Path.Combine(folder.FullName, "backup"), ["Backup:DrillStatusFile"] = Path.Combine(folder.FullName, "drill") }));
+            if (mail is not null) b.ConfigureTestServices(s => s.AddSingleton(mail));
+        });
+
+        public void Reports(double backupHoursAgo, double drillHoursAgo)
+        {
+            foreach (var (file, hours) in new[] { ("backup", backupHoursAgo), ("drill", drillHoursAgo) })
+                File.WriteAllText(Path.Combine(folder.FullName, file), DateTimeOffset.UtcNow.AddHours(-hours).ToUnixTimeSeconds() + "\n");
+        }
+        public async Task<int> ScanAsync(bool warn, params Guid[] companies)
+        {
+            using var scope = App.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<NotificationProcessor>().ScanBackupsAsync(warn, companies);
+        }
+        public async Task<JsonNode> HealthAsync(Api user, CompanyCtx co)
+        {
+            var http = App.CreateClient();
+            http.DefaultRequestHeaders.Authorization = user.Http.DefaultRequestHeaders.Authorization;
+            return Ok(await new Api(http).GetAsync($"{co.Base}/system/health"))["backup"]!;
+        }
+        public async ValueTask DisposeAsync()
+        {
+            if (app is not null) await app.DisposeAsync();
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [PgFact]
+    public async Task Administrators_are_told_when_backups_or_restore_drills_stop()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+        var (owner, _) = await co.UserAsync("Administrator");
+        var (viewer, _) = await co.UserAsync("Viewer");
+        await using var server = new BackedUp(fx);
+        static string S(JsonNode n, string field) => n[field]!.GetValue<string>();
+        async Task<JsonNode> LastAsync() => Items(await ListAsync(owner, co))[0]!;
+
+        server.Reports(backupHoursAgo: 20, drillHoursAgo: 100);
+        Assert.Equal(0, await server.ScanAsync(true, co.Id));
+
+        server.Reports(backupHoursAgo: 30, drillHoursAgo: 100);
+        Assert.Equal(0, await server.ScanAsync(false, co.Id));      // just started: the backup service may still be making up for it
+        Assert.Empty(Items(await ListAsync(owner, co)));
+        Assert.Equal(2, await server.ScanAsync(true, co.Id));       // the owner and the administrator who created the company
+        Assert.Equal(0, await server.ScanAsync(true, co.Id));       // told once
+        var n = Assert.Single(Items(await ListAsync(owner, co)))!;
+        Assert.Equal(("Exception", "backup.stale", "No backup in the last 26 hours", "system-health"), (S(n, "kind"), S(n, "event"), S(n, "title"), S(n, "link")));
+        Assert.Equal("A backup is expected every day. Open System health and check the backup service on the server.", S(n, "body"));
+        Assert.Empty(Items(await ListAsync(viewer, co)));           // may not open System health
+        var summary = Ok(await owner.GetAsync($"{co.Base}/notifications/summary"));
+        Assert.Equal((1, 0), (summary["unread"]!.GetValue<int>(), summary["openRequests"]!.GetValue<int>()));       // nothing to approve
+        var health = await server.HealthAsync(owner, co);
+        Assert.Equal(("Stale", "Healthy", "The last backup is 30 hours old; backups are expected daily."),
+            (S(health, "status"), S(health, "restoreDrillStatus"), S(health, "explanation")));
+
+        // Read and then forgotten: the same notification is new again after a week.
+        (await owner.PostAsync($"{co.Base}/notifications/{Id(n)}/read")).EnsureStatus(HttpStatusCode.NoContent);
+        Assert.Equal(0, await server.ScanAsync(true, co.Id));
+        Assert.NotNull((await LastAsync())["readAt"]);
+        using (var scope = fx.Factory.Services.CreateScope())
+        {
+            var id = Id(n);
+            await scope.ServiceProvider.GetRequiredService<RajexDbContext>().Notifications.Where(x => x.Id == id)
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.CreatedAt, DateTimeOffset.UtcNow.AddDays(-8)));
+        }
+        Assert.Equal(1, await server.ScanAsync(true, co.Id));
+        n = Assert.Single(Items(await ListAsync(owner, co)))!;
+        Assert.Null(n["readAt"]);
+        Assert.True(n["createdAt"]!.GetValue<DateTimeOffset>() > DateTimeOffset.UtcNow.AddMinutes(-5));
+
+        // The next backup solves it, right after a start too. The drill is a matter of its own.
+        server.Reports(backupHoursAgo: 1, drillHoursAgo: 245);
+        Assert.Equal(0, await server.ScanAsync(false, co.Id));
+        Assert.NotNull((await LastAsync())["resolvedAt"]);
+        Assert.Equal(2, await server.ScanAsync(true, co.Id));
+        n = await LastAsync();
+        Assert.Equal(("backup.drill", "No verified restore drill in the last 9 days"), (S(n, "event"), S(n, "title")));
+        Assert.Null(n["resolvedAt"]);
+        Assert.Equal(1, (await ListAsync(owner, co))["unread"]!.GetValue<int>());
+        health = await server.HealthAsync(owner, co);
+        Assert.Equal(("Healthy", "Stale"), (S(health, "status"), S(health, "restoreDrillStatus")));
+
+        server.Reports(backupHoursAgo: 1, drillHoursAgo: 1);
+        Assert.Equal(0, await server.ScanAsync(true, co.Id));
+        Assert.Equal(0, (await ListAsync(owner, co))["unread"]!.GetValue<int>());
+    }
+
+    [PgFact]
+    public async Task A_warning_about_backups_is_mailed_once_however_many_companies_someone_manages()
+    {
+        var one = await fx.NewCompanyAsync();
+        var two = await fx.NewCompanyAsync();
+        var email = $"u{Guid.NewGuid():N}@test.rajex";
+        foreach (var co in new[] { one, two })
+            (await co.Admin.PostAsync($"{co.Base}/users", new { email, fullName = "Owner", initialPassword = ApiFixture.UserPassword, roles = new[] { new { roleId = co.Roles["Administrator"] } } })).EnsureOk();
+        var owner = await fx.LoginAsync(email, ApiFixture.UserPassword);
+        (await owner.PutAsync($"{one.Base}/notifications/settings", new { emailEnabled = true })).EnsureOk();
+
+        await using var server = new BackedUp(fx, new CapturingSender());
+        server.Reports(backupHoursAgo: 48, drillHoursAgo: 48);
+        Assert.Equal(4, await server.ScanAsync(true, one.Id, two.Id));      // the owner and the administrator, in both companies
+        foreach (var co in new[] { one, two }) Assert.Single(Items(await ListAsync(owner, co)));
+        using var scope = fx.Factory.Services.CreateScope();
+        var mail = await scope.ServiceProvider.GetRequiredService<RajexDbContext>().EmailMessages.AsNoTracking().SingleAsync(m => m.ToAddress == email);
+        Assert.EndsWith("No backup in the last 26 hours", mail.Subject);
     }
 }

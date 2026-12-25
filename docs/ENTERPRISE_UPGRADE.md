@@ -230,7 +230,7 @@ No API or database changes in this step.
 
 ### System health (Implemented)
 - Page and `GET /companies/{id}/system/health` (`company.manage`): the same checks as `/health/ready`, database connection, applied and pending migrations, the number of integrity-guard triggers, and backup status.
-- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed.
+- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed. A backup older than 26 hours or a restore drill older than 9 days is **Stale**, and the people who may open this page are told in the app (see "Backup warnings in the app").
 - The server and database are shared by every company on the installation, so server version, database size, environment and migration names are shown only to system administrators. Company administrators see the overall status.
 
 ### Business assistant (Partial)
@@ -1026,8 +1026,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   tried again after 30 minutes, and a backup and a deployment at the same moment wait for each other.
 - **The scripts**: an unfinished set is removed instead of looking like a backup; two runs in one second no longer clash;
   `RAJEX_BACKUP_MIN_FREE_MB` stops backups before they fill the disk the database works on (a drill counts the space for the restored copy as well).
-- **Not covered**: the sets are on the same server. A copy elsewhere, encrypted, needs a decision on where. Nobody is told by e-mail when backups
-  stop; System health shows it.
+- **Not covered**: the sets are on the same server. A copy elsewhere, encrypted, needs a decision on where. A backup that
+  stops was only visible in System health; since 2026-12-25 the app tells administrators (next section).
 - **Rollback**: `docker compose --profile backup rm -sf backup` stops the service and leaves the sets. No migration, no change to stored data.
 - **Tests**: `scripts/tests/vps-deploy-test.sh` (new, in the CI job "deploy") runs the real deploy script against a throwaway copy of the stack; the
   schedule and the disk limit are tested in `scripts/tests/backup-scripts-test.sh`; `scripts/tests/deploy-test.sh` checks System health as well.
@@ -1037,6 +1037,27 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **On the VPS since 2026-12-25** (deployment of `main` at 3116b5b): the service was built and started, its first backup was made and the restore
   drill of a backup passed; the site and the API answered before and after. The first run at the nightly time and System health there have still to be
   looked at.
+
+### Backup warnings in the app (built 2026-12-25)
+- **Before**: when the nightly backup or the weekly restore drill stopped, only System health showed it, to somebody who opened that page. An old
+  restore drill was not marked there at all.
+- **What changed**: everyone who may open System health (`company.manage`) gets a notification in the app (🔔) when no backup has completed in 26
+  hours, when no restore drill has passed in 9 days, or when the app cannot see the time of the last backup. It opens System health, is written in
+  the reader's language (14 languages), and disappears by itself when the problem is solved. System health marks an old drill as Stale as well.
+- **How often**: checked once an hour. One open notification per person, company and problem; it counts as new again after a week while the problem
+  lasts. Nobody is warned in the first 2 hours after the app starts (`Notifications:BackupGraceMinutes`), because the backup service first makes
+  up for what it missed while the server was off.
+- **One rule**: `BackupMonitor` decides what is too old for both System health and the warnings, so the two cannot disagree. It reads the two times
+  the backup service writes (`Backup:StatusFile`, `Backup:DrillStatusFile`); where the first is not configured nobody is warned.
+- **Not covered**: the app cannot warn while it is down itself; that needs a check from outside (`docs/RUNBOOK.md` §1). E-mail goes out only once an
+  SMTP relay is configured (none is) and the person has turned on e-mail notifications: one for each person, not one for each company.
+- **Rollback**: deploy the previous version. No migration and no new setting on the server; notifications already created stay readable.
+- **Tests**: `BackupMonitorTests` (limits, missing and unreadable files), `NotificationTests` (who is told, once, again after a week, solved, one
+  e-mail per person); `ServerTextTests` now finds every notification text in the code, wherever it is written.
+- **Verified locally on 2026-12-25**: backend 519 tests passed; browser suite 88 passed, and the password reset by e-mail, which needs a mail server
+  and is skipped in CI, passed with a local one. On a running copy with old backup times the warnings appeared, opened System health and went away
+  after a new backup, also in Tamil and Arabic and at 360 px; nobody was warned right after a start; an owner of two companies got one e-mail per
+  problem. Not looked at on the VPS yet.
 
 ### Narrow windows, tablets and phones (built 2026-12-25)
 - **What was wrong**: below about 1280 px the app's top bar was wider than the window. At 1024 px theme, account and "Sign out" lay outside it in
