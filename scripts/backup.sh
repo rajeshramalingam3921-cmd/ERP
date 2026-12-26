@@ -78,7 +78,15 @@ wait "$psql_pid" 2>/dev/null || true
 # includes every file the dump refers to (and possibly a few newer ones, which is harmless).
 if [[ -n "${RAJEX_STORAGE_PATH:-}" ]]; then
   [[ -d "$RAJEX_STORAGE_PATH" ]] || { echo "RAJEX_STORAGE_PATH is not a directory: $RAJEX_STORAGE_PATH" >&2; exit 2; }
-  tar -C "$RAJEX_STORAGE_PATH" --exclude='*.tmp-*' -czf "$set_dir/files.tar.gz" .
+  # The application goes on working meanwhile. It adds files, and its health check puts a small one here every few seconds and
+  # removes it again. tar then ends with status 1 and says that a folder has changed, which harms nothing: the files of the dump
+  # were all there before. Everything else it says is an error, also that a file has changed.
+  tar_status=0
+  said="$(LC_ALL=C tar -C "$RAJEX_STORAGE_PATH" --exclude='*.tmp-*' --exclude='*.tmp' --exclude='.health-*' -czf "$set_dir/files.tar.gz" . 2>&1)" || tar_status=$?
+  while (( tar_status )) && IFS= read -r line; do
+    name="${line#tar: }"; name="${name%: file changed as we read it}"
+    [[ "$line" == "tar: $name: file changed as we read it" && -d "$RAJEX_STORAGE_PATH/$name" ]] || { printf '%s\n' "$said" >&2; exit 1; }
+  done <<< "$said"
   echo "files $(tar -tzf "$set_dir/files.tar.gz" | grep -vc '/$')" >> "$manifest"
 else
   echo "files none" >> "$manifest"

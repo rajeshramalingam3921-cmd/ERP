@@ -120,6 +120,8 @@ The app tells nobody when it is down itself: watch `/health/ready` from outside 
 - **Not enough disk space**: see what fills the disk (`df -h`, `docker system df`) and free some. Old sets are removed only
   after a new one was made, so when they are the reason, move the oldest ones elsewhere and lower `BACKUP_KEEP_DAYS`.
 - **The database did not answer**: §3.1.
+- **`file changed as we read it`**: somebody or something was writing to the file it names. The application never changes a file that
+  it has stored, so find out what does. (That a folder changes is normal and does not stop a backup.)
 - The service tries again every 30 minutes. At once, by hand: `dc exec backup /opt/rajex/run.sh backup-now`.
 - **DRILL FAILED**: the backups are made but one could not be restored or did not match. Read
   `/opt/pro-erp-backups/nightly/drills/last-drill.log`; repeat with `dc exec backup /opt/rajex/run.sh drill-now`. Do not
@@ -193,6 +195,14 @@ The API does not see the users' own addresses, only the address of a proxy or co
    itself only sees a `172.…` address, Docker hides the callers from it: that is a setting of Docker or of the proxy container.
 3. From outside, without signing in: an API answer over https carries `Strict-Transport-Security` only when the API believes the proxy
    (`curl -sI https://<site>/api/v1/companies`).
+
+### 3.10 An upload fails with "Read-only file system" or "No space left on device"
+The containers can write to their volumes and to temporary folders in memory only (`docs/DEPLOYMENT.md` §7). The API keeps files
+larger than 64 KB in `/tmp` while they come in, and removes them when the request ends.
+1. `docker compose exec api df -h /tmp /data/attachments` shows how full both are. `/tmp` full: many large uploads at the same moment;
+   try again, or restart the API, which empties it. The volume full: the disk of the server is full (`df -h`, `docker system df`).
+2. "Read-only file system" for `/tmp`: the container runs without its temporary folder, for example because of a changed
+   `docker-compose.override.yml`. `docker compose config api` shows what applies; `docker compose up -d --no-deps api` applies a correction.
 
 ## 4. Logs
 On the VPS Docker keeps at most 5 files of 20 MB per container (`docker-compose.yml`): `docker compose logs --tail 200 api`.
