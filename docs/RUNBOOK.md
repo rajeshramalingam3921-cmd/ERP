@@ -146,7 +146,20 @@ backward compatible (they add tables/columns; the older build ignores them). If 
   device-side measure: if a phone may be in the wrong hands, sign its session out (above) — that is enforced by the server.
 - Suspected credential leak: rotate the key, deactivate the affected users in Users & roles, review `Audit log`.
 
+### 3.9 "Too many requests" for everybody, or the same address for all users
+The API does not see the users' own addresses, only the address of a proxy or container (Account → Signed-in devices → Last address:
+`172.…`, `192.168.…` or `10.…`). All users then share one sign-in limit, and one of them, or a stranger, can use it up for everybody.
+1. `docker compose exec api printenv ForwardedHeaders__KnownNetworks` has to list the network of the container that sends the
+   requests (`docker network inspect <network>` shows it). It comes from `docker-compose.yml`, `TRUSTED_PROXY_NETWORKS` in `.env` or
+   `docker-compose.override.yml`; `docker compose up -d --no-deps api` applies a change.
+2. The proxy in front has to send `X-Forwarded-For` with the address of the user as the last entry (Caddy does by itself). When Caddy
+   itself only sees a `172.…` address, Docker hides the callers from it: that is a setting of Docker or of the proxy container.
+3. From outside, without signing in: an API answer over https carries `Strict-Transport-Security` only when the API believes the proxy
+   (`curl -sI https://<site>/api/v1/companies`).
+
 ## 4. Logs
+On the VPS Docker keeps at most 5 files of 20 MB per container (`docker-compose.yml`): `docker compose logs --tail 200 api`.
+
 One line per request: method, route template (not the raw path — ids and query strings are not logged), status and
 duration, inside the `CorrelationId` scope; the same id is returned in `X-Correlation-Id`, in every error response
 (`correlationId`), and shown in the web app as "Reference: …" on server errors, so a support report can be traced. Requests slower than `Monitoring__SlowRequestMs` (2000) are warnings.
