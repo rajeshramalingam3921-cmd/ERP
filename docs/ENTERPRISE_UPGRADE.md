@@ -1114,6 +1114,34 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   that were waiting followed the chains; a chain that could not finish was flagged, switched off, and the ordinary approval posted its journal; going
   back to the live version and forward again worked, with the one limit described under Rollback. Not looked at on the VPS yet.
 
+### Users' own addresses and limited logs on the VPS (built 2026-12-26)
+- **Before**: on the VPS every request reaches the API from the web container, and the API did not believe the address that the Caddy in front
+  passes on. So all users had one address (the container's, `172.…`): in the audit log, in the list of signed-in devices, and for the sign-in limit.
+  20 sign-ins a minute was the limit for everybody together; one person, or a stranger, could use it up and nobody else could sign in. The logs of
+  the containers had no size limit.
+- **What changed** (`docker-compose.yml`): the API believes `X-Forwarded-For` and `X-Forwarded-Proto` when they come from one of the private
+  networks Docker uses (`TRUSTED_PROXY_NETWORKS` in `.env`, optional), and takes the last entry only, the one Caddy writes. The web, API and database
+  containers keep 5 log files of 20 MB each.
+- **Limits per address**: an IPv6 line has a whole network of addresses, so its network (/64) counts as one caller. IPv4 addresses are recorded as
+  `203.0.113.7`, no longer as `::ffff:203.0.113.7`.
+- **The port of the site**: `docker compose up` now opens it on `127.0.0.1` only, because a header sent straight to the web container is passed on
+  unchecked. On the VPS it was closed to others already. Whoever wants to open it elsewhere sets `WEB_PORT`.
+- **A side effect**: the API now knows that the connection is https and tells browsers to use https only for this name for 30 days
+  (`Strict-Transport-Security`; the reference stack does this for a year). It also shows from outside that the setting works.
+- **When it is deployed**: web and API containers are replaced as in every deployment, their old logs go with them. The database container is not
+  touched; it gets its log limit when it is replaced by hand (`docs/DEPLOYMENT.md` §7). Addresses recorded before stay as they are.
+- **Rollback**: deploy the previous version, or `TRUSTED_PROXY_NETWORKS=` in `.env` and `docker compose up -d --no-deps api` for the old behaviour.
+  No migration, no change to stored data.
+- **Tests**: `ClientAddressTests` (whose address is recorded, made-up entries, unknown senders, limits per address and IPv6 network);
+  `scripts/tests/vps-deploy-test.sh` signs in through a real Caddy in front of a copy of the VPS stack: own address recorded, a claimed one not, 25
+  wrong sign-ins of one user lock nobody else out, log limits of all four containers, the port closed by default.
+- **Verified locally on 2026-12-26**: on a copy of the VPS stack with Caddy in front, the version that is live recorded `172.18.0.4` for every user, and after 25
+  wrong sign-ins of one user another one with the right password was refused; with this version each user's own address is recorded and the other one
+  signs in. `vps-deploy-test.sh` 50 passed, `deploy-test.sh` 30 passed; backend 536 tests passed; browser suite 90 passed, 1 skipped (password reset
+  by e-mail, needs a mail server). The deployment from the live version to this one, on a throwaway copy: the database container stayed as it was,
+  the session of a signed-in user went on; the database container was then replaced by hand, no data was lost. On the live site an API answer has
+  no `Strict-Transport-Security` yet, which confirms the problem there. Not deployed yet.
+
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
 - **Permissions**: `ehs.view` (includes injury details, so it is *not* given to the Viewer role), `ehs.manage`, `ehs.approve`. New template roles **EHS officer** (view, manage) and **EHS manager** (view, manage, approve) for new companies; existing companies' Administrator role gets all three in the migration, other roles are assigned by the company.

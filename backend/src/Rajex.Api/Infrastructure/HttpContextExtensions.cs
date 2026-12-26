@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Claims;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services;
@@ -15,7 +17,25 @@ public static class HttpContextExtensions
     public static Actor GetActor(this HttpContext ctx) =>
         ctx.Items[ActorKey] as Actor ?? throw new InvalidOperationException("Endpoint is missing [CompanyAccess].");
 
-    public static string? ClientIp(this HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString();
+    /// <summary>The caller's address, for the audit log and the session list.</summary>
+    public static string? ClientIp(this HttpContext ctx) => Address(ctx)?.ToString();
+
+    /// <summary>
+    /// What the limits per caller count by: the address, or for IPv6 its network (/64). Every IPv6 line gets at least one such
+    /// network, so counting single addresses would let a caller take a new one for each attempt.
+    /// </summary>
+    public static string CallerKey(this HttpContext ctx)
+    {
+        if (Address(ctx) is not { } ip) return "unknown";
+        if (ip.AddressFamily != AddressFamily.InterNetworkV6) return ip.ToString();
+        var network = ip.GetAddressBytes();
+        Array.Clear(network, 8, 8);
+        return $"{new IPAddress(network)}/64";
+    }
+
+    // An IPv4 caller on a socket that takes both kinds arrives as ::ffff:a.b.c.d.
+    private static IPAddress? Address(HttpContext ctx) =>
+        ctx.Connection.RemoteIpAddress is { IsIPv4MappedToIPv6: true } mapped ? mapped.MapToIPv4() : ctx.Connection.RemoteIpAddress;
 }
 
 public class HttpCurrentUserAccessor(IHttpContextAccessor accessor) : ICurrentUserAccessor

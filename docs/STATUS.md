@@ -690,8 +690,8 @@ audit trail, and trial balance / P&L / balance sheet / ledger / dashboard reconc
 - **PostCSS override:** Next.js 15 bundles a PostCSS with published advisories; we pin `postcss@^8.5.34`
   through npm `overrides` instead of a breaking upgrade to Next 16. Revisit when upgrading Next.js.
 - **Forwarded headers:** trusted only from `ForwardedHeaders__KnownNetworks`/`KnownProxies` (the stack's private
-  network in `deploy/compose.yml`). Behind another proxy, set these to it, or rate limits and audit addresses will name
-  the proxy instead of the user.
+  network in `deploy/compose.yml`, Docker's private ranges in the root `docker-compose.yml`). Behind another proxy, set
+  these to it, or rate limits and audit addresses will name the proxy instead of the user.
 - **Password reset by e-mail** and **two-factor sign-in** (authenticator app) were delivered in Phase 9. Reset e-mails
   stay queued until an SMTP relay is configured. Two-factor secrets need persistent Data Protection keys
   (`DataProtection__KeysPath`); losing them means an administrator reset for every user with two-factor.

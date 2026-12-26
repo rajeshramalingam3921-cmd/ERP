@@ -62,6 +62,7 @@ docker compose up --build
 # open http://localhost:3000 and sign in with BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD
 ```
 After the first start, remove `BOOTSTRAP_ADMIN_PASSWORD` from `.env` (the admin is only created when the database has no users).
+The site answers on this computer only; for others put a proxy with TLS in front of it, or open the port with `WEB_PORT` (`.env.example`).
 
 ### Option B — run the processes directly
 ```bash
@@ -114,7 +115,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Monitoring__MetricsToken` | Bearer token for `GET /metrics` (Prometheus format). **Unset = no metrics endpoint** (404). From the secret store |
 | `Monitoring__SlowRequestMs` / `WorkerStallSeconds` | Slow-request warning threshold (2000 ms); worker reported stalled after this many seconds without a good cycle (120) |
 | `Logging__Format` | `json` = one JSON log object per line (for log collectors); default is plain console text |
-| `ForwardedHeaders__KnownNetworks` / `KnownProxies` / `ForwardLimit` | Proxies whose `X-Forwarded-For/Proto` are trusted (CIDR list / IP list; default loopback only, limit 1). The deploy stack sets its private network and 2 |
+| `ForwardedHeaders__KnownNetworks` / `KnownProxies` / `ForwardLimit` | Proxies whose `X-Forwarded-For/Proto` are trusted (CIDR list / IP list; default loopback only, limit 1). Behind a proxy that is not named here every user has the proxy's address and shares one sign-in limit. Both Compose files set it: `deploy/compose.yml` to its private network (limit 2), the root `docker-compose.yml` to the private ranges Docker uses (`TRUSTED_PROXY_NETWORKS`) |
 | `Jwt__RefreshReuseGraceSeconds` | Seconds a just-rotated refresh token may still refresh once (default 30, max 120, 0 = off), so reloads and parallel tabs do not sign users out |
 | `Jwt__WebSessionDays` / `Jwt__MobileSessionDays` / `Jwt__MobileRefreshTokenDays` | Absolute session lifetime for browsers (30) and the app (90); lifetime of each app refresh token (30) |
 | `Jwt__MaxSessionsPerUser` | Live sessions (browsers + devices) per user, default 20; beyond it the least recently used ends. 0 = no limit |
@@ -123,7 +124,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Mobile__AppLockMinutes` | Longest time the app stays unlocked while away or untouched, 1–60 (default 5); users may choose less |
 | `Mobile__AllowScreenshots` | `true` allows screenshots and screen recording of the app on Android (default `false`) |
 | `Swagger__Enabled` | Expose `/swagger` (default: Development only) |
-| `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits: 20 sign-ins and 120 refreshes per client address, 600 requests per signed-in user (per address before sign-in), per minute. Test stacks that run the whole browser suite as one user raise them (see CI) |
+| `RateLimits__AuthPerMinute` / `RefreshPerMinute` / `GlobalPerMinute` | Rate limits: 20 sign-ins and 120 refreshes per client address (IPv6: per /64 network), 600 requests per signed-in user (per address before sign-in), per minute. Test stacks that run the whole browser suite as one user raise them (see CI) |
 | `RAJEX_API_URL` (web) | API base URL the web server proxies `/api` to (build time) |
 
 Secrets are only ever read from the environment / secret store. Nothing secret is committed.

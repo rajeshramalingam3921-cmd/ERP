@@ -96,6 +96,20 @@ One server, shared with other applications, runs the root `docker-compose.yml` f
 checks a database dump before the API is rebuilt (`/opt/pro-erp-predeploy-backups/`, the newest ten), and checks the live
 pages. `.env` and `docker-compose.override.yml` on the server are never touched.
 
+**Addresses of the users** — the shared Caddy writes the address of each user into `X-Forwarded-For`, the web container hands it
+on, and the API believes it because it comes from one of Docker's private networks. The sign-in limit then counts every address
+by itself, and the audit log and the device list record it.
+- **The site's port has to stay closed** to everybody but Caddy, as it is (`WEB_PORT` in `.env`; `docker compose port web 3000`
+  names a `127.0.0.1` address): the web container does not check the header, so whoever reaches the port directly can claim any
+  address. Set `TRUSTED_PROXY_NETWORKS=` (empty) in `.env` when it is ever opened without a proxy in front.
+- **To check**: sign in and look at Account → Signed-in devices → Last address. It has to be your own public address. An address
+  that starts with `172.`, `192.168.` or `10.` belongs to a container: `docs/RUNBOOK.md` §3.9.
+- API answers over https now also tell the browser to use https only for this name, for 30 days (`Strict-Transport-Security`).
+
+**Logs** — Docker keeps 5 files of 20 MB for each of the containers web, api and db (backup: 3 of 10 MB) and drops the oldest.
+The deployment replaces web and api. It never touches the database container, which gets its limit when somebody replaces it at a
+quiet moment, with a few seconds without database and no change to the data: `docker compose up -d --no-deps db`.
+
 **Nightly backup** — the `backup` service (`deploy/backup/`, the same as in the stack above):
 | | |
 |---|---|

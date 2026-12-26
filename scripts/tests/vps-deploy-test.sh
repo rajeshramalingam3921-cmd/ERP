@@ -2,7 +2,8 @@
 # Test of the VPS deployment: runs the script that .github/workflows/deploy-vps.yml sends to the server, here on this
 # machine's Docker, for a throwaway checkout with the root docker-compose.yml (own Compose project, port 28081, own
 # folders). Covers the nightly backup service: first deployment, backup and restore test, the nightly run by itself, a
-# broken version, a deployment without changes, and restoring the database the way docs/RUNBOOK.md describes it.
+# broken version, a deployment without changes, and restoring the database the way docs/RUNBOOK.md describes it. Also, with
+# a proxy in front as on the server (port 28082): whose address is recorded and counted, and the size limits of the logs.
 # Everything it creates is removed at the end.
 #
 # Usage: scripts/tests/vps-deploy-test.sh <built-tag>     (images from scripts/build-images.sh <built-tag>)
@@ -24,6 +25,7 @@ inside() { stack exec -T backup "$@"; }
 sql() { stack exec -T db psql -U rajex -d "${2:-rajex}" -Atc "$1"; }
 sets() { inside sh -c 'ls /backups/sets | wc -l'; }
 cleanup() {
+  docker rm -f "$COMPOSE_PROJECT_NAME-front" > /dev/null 2>&1
   stack down -v --remove-orphans > /dev/null 2>&1
   docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups > /dev/null 2>&1   # files of the container's user
   docker rmi -f "$COMPOSE_PROJECT_NAME-api" "$COMPOSE_PROJECT_NAME-web" "$COMPOSE_PROJECT_NAME-backup" > /dev/null 2>&1
@@ -43,7 +45,7 @@ POSTGRES_PASSWORD=$(openssl rand -hex 16)
 JWT_SIGNING_KEY=$(openssl rand -base64 48)
 BOOTSTRAP_ADMIN_EMAIL=vps-admin@local.test
 BOOTSTRAP_ADMIN_PASSWORD=$admin_pass
-WEB_PORT=$port
+WEB_PORT=127.0.0.1:$port
 BACKUP_AT_UTC=$(date -u -d "+12 hours" +%H:%M)
 EOF
 for i in api web; do docker tag "rajex-$i:$base" "$COMPOSE_PROJECT_NAME-$i"; done
@@ -93,7 +95,29 @@ stack exec -T api sh -c 'echo 1 > /backup-status/.last-backup' > /dev/null 2>&1 
 api -H "authorization: Bearer $token" -d "{\"password\":\"$admin_pass\"}" "$url/auth/2fa/setup" | grep -q secret && pass "two-factor set-up" || fail "two-factor set-up"
 stack exec -T api sh -c 'mkdir -p /data/attachments/vps && echo "an attachment" > /data/attachments/vps/file'
 
-# ---- 3. a broken version neither replaces the running service nor touches the site; the next run repeats only this part
+# ---- 3. the users' own addresses, with a proxy in front as on the server; every 127.0.0.x is a user of its own
+printf '{\n admin off\n auto_https off\n}\n:%s {\n reverse_proxy 127.0.0.1:%s\n}\n' "$((port + 1))" "$port" > "$work/Caddyfile"
+docker run -d --name "$COMPOSE_PROJECT_NAME-front" --network host -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine > /dev/null
+front="http://127.0.0.1:$((port + 1))/api/v1"
+for _ in $(seq 1 30); do curl -s -o /dev/null --max-time 5 "$front/auth/login" && break; sleep 1; done
+login() { api -o /dev/null -w '%{http_code}' --interface "$1" -d "{\"email\":\"vps-admin@local.test\",\"password\":\"$2\"}" "${@:3}" "$front/auth/login"; }
+recorded() { sql "SELECT ip_address FROM audit_logs WHERE action = 'auth.login' ORDER BY id DESC LIMIT 1"; }
+check "a user signs in through the proxy" "$(login 127.0.0.2 "$admin_pass")" "200"
+check "their own address is recorded" "$(recorded)" "127.0.0.2"
+check "a user who claims another address signs in" "$(login 127.0.0.3 "$admin_pass" -H 'X-Forwarded-For: 203.0.113.9')" "200"
+check "the claim is not recorded" "$(recorded)" "127.0.0.3"
+wrong="$(for _ in $(seq 1 25); do api -o /dev/null -w '%{http_code}\n' --interface 127.0.0.4 -d '{"email":"nobody@local.test","password":"wrong"}' "$front/auth/login"; done | sort | uniq -c | xargs)"
+[[ "$wrong" == *" 429" ]] && pass "many wrong sign-ins are stopped ($wrong)" || fail "many wrong sign-ins are stopped ($wrong)"
+check "and lock nobody else out" "$(login 127.0.0.5 "$admin_pass")" "200"
+check "https in front of the site is recognised" "$(api -o /dev/null -D- -H 'X-Forwarded-Proto: https' "$url/companies" | grep -ci '^strict-transport-security:')" "1"
+grep -v '^WEB_PORT=' "$app/.env" > "$work/env"
+check "without a setting only this machine reaches the site" "$(cd "$app" && docker compose --env-file "$work/env" config | grep -c 'host_ip: 127.0.0.1')" "1"
+for s in db api web backup; do
+  limit="$(docker inspect --format '{{index .HostConfig.LogConfig.Config "max-size"}} x {{index .HostConfig.LogConfig.Config "max-file"}}' "$(stack ps -q "$s")")"
+  [[ "$limit" =~ ^[0-9]+m\ x\ [0-9]+$ ]] && pass "the log of $s is limited ($limit)" || fail "the log of $s is limited (got '$limit')"
+done
+
+# ---- 4. a broken version neither replaces the running service nor touches the site; the next run repeats only this part
 before="$(sets)"
 sed -i 's/^pg_dump /false \&\& pg_dump /' "$origin/scripts/backup.sh"; broken="$(commit "broken backup script")"
 deploy "$broken" && fail "a broken version fails the deployment" || pass "a broken version fails the deployment"
@@ -113,7 +137,7 @@ said "and only that" "Skipping web rebuild"
 inside sh -c 'tar -tzf "$(ls -d /backups/sets/* | tail -n 1)/files.tar.gz"' > "$work/files"
 grep -q 'dataprotection-keys/key-' "$work/files" && grep -q 'vps/file' "$work/files" && pass "the set has the key ring and the attachments" || fail "the set has the key ring and the attachments" "$(cat "$work/files")"
 
-# ---- 4. nothing changed: the service is left alone; removed by hand: it comes back
+# ---- 5. nothing changed: the service is left alone; removed by hand: it comes back
 service="$(stack ps -q backup)"
 echo "A line." >> "$origin/README.md"; docs="$(commit "only documentation")"
 deploy "$docs" && pass "a deployment without backup changes" || fail "a deployment without backup changes" "$(tail -n 40 "$work/out")"
@@ -124,7 +148,7 @@ deploy "$docs" && pass "the same deployment after the service was removed" || fa
 check "brings it back" "$(stack ps --status running -q backup | wc -l)" "1"
 said "without rebuilding the site" "Skipping web rebuild"
 
-# ---- 5. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
+# ---- 6. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
 nightly=$(( ($(date -u +%s) + 75) / 60 * 60 ))
 sed -i "s/^BACKUP_AT_UTC=.*/BACKUP_AT_UTC=$(date -u -d "@$nightly" +%H:%M)/" "$app/.env"
 stack up -d --no-build --no-deps backup > /dev/null 2>&1
@@ -135,7 +159,7 @@ late="$(inside sh -c 'ls /backups/sets | tail -n 1')"
 [[ "$(sets)" == "$((before + 1))" && "$late" > "rajex_$(date -u -d "@$((nightly - 1))" +%Y%m%dT%H%M%SZ)" ]] && pass "the nightly backup runs by itself ($late)" \
   || fail "the nightly backup runs by itself (nightly time $(date -u -d "@$nightly" +%T), newest set $late)" "$(stack logs --no-color --tail 20 backup)"
 
-# ---- 6. restoring the nightly set, as in docs/RUNBOOK.md §3.6
+# ---- 7. restoring the nightly set, as in docs/RUNBOOK.md §3.6
 sql "UPDATE companies SET name = 'damaged after the backup'" > /dev/null
 stack exec -T api sh -c 'rm /data/attachments/vps/file; echo "added after the backup" > /data/attachments/vps/newer'
 inside /opt/rajex/restore.sh "/backups/sets/$late" rajex_restored /backups/restored > "$work/out" 2>&1 \
