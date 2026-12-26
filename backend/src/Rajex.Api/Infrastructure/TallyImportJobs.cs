@@ -36,10 +36,22 @@ public sealed class TallyImportJobs(IServiceScopeFactory scopes, IHttpContextAcc
         // The audit log names the user, address and request that started the import, which are gone when the request ends.
         var context = new DefaultHttpContext { User = request.User };
         context.Connection.RemoteIpAddress = request.Connection.RemoteIpAddress;
-        context.Items[HttpContextExtensions.CorrelationKey] = request.Items[HttpContextExtensions.CorrelationKey];
+        // An own reference per import, since a client may send the same one with every request: undoing the import finds what it created by it.
+        context.Items[HttpContextExtensions.CorrelationKey] = $"{request.Items[HttpContextExtensions.CorrelationKey]}.{Guid.NewGuid():N}";
         // Without the flow of the request's context: setting the accessor below would otherwise take the context away from the request itself.
         using (ExecutionContext.SuppressFlow()) _ = Task.Run(() => RunAsync(actor, context, file));
         return running;
+    }
+
+    /// <summary>Before the import into the company is undone, and after it.</summary>
+    public void Forget(Guid companyId)
+    {
+        lock (states)
+        {
+            if (states.TryGetValue(companyId, out var now) && now.State == "Running")
+                throw new ConflictException("tally_backup.running", "A Tally backup is already being imported into this company.");
+            states.TryRemove(companyId, out _);
+        }
     }
 
     private async Task RunAsync(Actor actor, HttpContext context, ReadOnlyMemory<byte> file)

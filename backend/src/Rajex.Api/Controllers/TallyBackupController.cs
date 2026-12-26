@@ -6,10 +6,13 @@ using Rajex.Infrastructure.Services.Tally;
 
 namespace Rajex.Api.Controllers;
 
+/// <summary>Confirm: the code of the company, typed by the user.</summary>
+public record UndoBody(string? Confirm);
+
 /// <summary>Takes over the books from a TallyPrime backup file: first a look at what it holds, then the import, which runs on after the answer.</summary>
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/tally-xml/backup")]
-public class TallyBackupController(TallyBackupService svc, TallyImportJobs jobs) : PurchasingControllerBase
+public class TallyBackupController(TallyBackupService svc, TallyImportUndoService undo, TallyImportJobs jobs) : PurchasingControllerBase
 {
     private const long BodyCeiling = AttachmentsController.BodyCeiling;
 
@@ -31,6 +34,18 @@ public class TallyBackupController(TallyBackupService svc, TallyImportJobs jobs)
 
     [HttpGet("import")]
     public TallyImportStatus Status(Guid companyId) => jobs.Status(Actor);
+
+    /// <summary>The import that can be undone; no content when there is none.</summary>
+    [HttpGet("undo")]
+    public Task<TallyUndoPreview?> UndoPreview(Guid companyId, CancellationToken ct) => undo.PreviewAsync(Actor, ct);
+
+    [HttpPost("undo")]
+    public async Task<TallyUndoResult> Undo(Guid companyId, UndoBody b, CancellationToken ct)
+    {
+        TallyImportUndoService.Authorize(Actor);
+        jobs.Forget(companyId);
+        return await undo.UndoAsync(Actor, b.Confirm, ct);
+    }
 
     private static async Task<ReadOnlyMemory<byte>> BytesAsync(IFormFile? file, CancellationToken ct)
     {

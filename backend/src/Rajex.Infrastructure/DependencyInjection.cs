@@ -176,6 +176,7 @@ public static class DependencyInjection
         // Phase 12: Tally XML Import/Export, Job Work (ITC-04), Project Costing, Multi-Company Consolidation
         services.AddScoped<TallyXmlService>();
         services.AddScoped<Services.Tally.TallyBackupService>();
+        services.AddScoped<Services.Tally.TallyImportUndoService>();
         services.AddScoped<Services.Manufacturing.JobWorkService>();
         services.AddScoped<ProjectService>();
         services.AddScoped<ConsolidationService>();
