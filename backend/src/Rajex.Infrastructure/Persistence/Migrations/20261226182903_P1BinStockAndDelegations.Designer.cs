@@ -13,7 +13,7 @@ using Rajex.Infrastructure.Persistence;
 namespace Rajex.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(RajexDbContext))]
-    [Migration("20261226185229_P1BinStockAndDelegations")]
+    [Migration("20261226182903_P1BinStockAndDelegations")]
     partial class P1BinStockAndDelegations
     {
         /// <inheritdoc />
