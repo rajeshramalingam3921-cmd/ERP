@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n";
 import { useCompany } from "@/lib/company";
+import { allowed as permitted, type Perm } from "@/lib/modules";
 
 export type CommandEntry = {
   id: string;
@@ -11,7 +12,7 @@ export type CommandEntry = {
   href: string;
   keywords?: string;
   shortcut?: string;
-  perm?: string | string[];
+  perm?: Perm;
 };
 
 const QUICK_VOUCHERS: CommandEntry[] = [
@@ -53,10 +54,7 @@ export function CommandPalette({ navItems }: { navItems: CommandEntry[] }) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const allowed = useMemo(() => {
-    const can = (p?: string | string[]) => !p || (Array.isArray(p) ? p.some(c.has) : c.has(p));
-    return [...QUICK_VOUCHERS, ...navItems].filter((x) => can(x.perm));
-  }, [c, navItems]);
+  const allowed = useMemo(() => [...QUICK_VOUCHERS, ...navItems].filter((x) => permitted(x.perm, c.has)), [c, navItems]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

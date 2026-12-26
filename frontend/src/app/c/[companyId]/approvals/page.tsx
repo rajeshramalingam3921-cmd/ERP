@@ -9,6 +9,7 @@ import type { ApprovalDetail, ApprovalInbox, ApprovalItem } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { NOTIFICATIONS_CHANGED } from "@/components/NotificationBell";
 import { useT } from "@/lib/i18n";
+import { APPROVAL_PATH } from "@/lib/approvals";
 
 // Where each document kind is opened in full. Kinds whose id is not a page of its own open the list page.
 const DOC_PAGE: Record<string, (id: string) => string> = {
@@ -17,10 +18,6 @@ const DOC_PAGE: Record<string, (id: string) => string> = {
   "sales-orders": (id) => `sales-orders/${id}`, "sales-invoices": (id) => `sales-invoices/${id}`, "customer-notes": (id) => `customer-notes/${id}`,
   "stock-adjustments": (id) => `stock-adjustments/${id}`, "production-orders": (id) => `production-orders/${id}`, "po-amendments": (id) => `purchase-orders/${id}`, payroll: (id) => `payroll/${id}`,
   leave: () => "attendance", advances: () => "payroll", reimbursements: () => "payroll", "asset-transactions": () => "assets",
-};
-const WEB_ONLY_PAGE: Record<string, string> = {
-  budgets: "budgets", depreciation: "depreciation", "supplier-debit-notes": "supplier-debit-notes", "contra-vouchers": "contra-vouchers",
-  "customer-refunds": "customer-refunds", "year-end": "year-end",
 };
 
 export default function MyApprovalsPage() {
@@ -50,7 +47,7 @@ export default function MyApprovalsPage() {
           <div className="card-head"><h2>{tl("Also waiting (decided on their own page)")}</h2></div>
           <ul className="card-body quick-links" aria-label={tl("Also waiting")}>
             {data.webOnly.map((w) => (
-              <li key={w.kind}><Link href={`${c.path}/${WEB_ONLY_PAGE[w.kind] ?? "dashboard"}`}>{tl(w.label)}</Link> <Badge tone="warn">{w.count}</Badge></li>
+              <li key={w.kind}><Link href={`${c.path}/${APPROVAL_PATH[w.kind] ?? "dashboard"}`}>{tl(w.label)}</Link> <Badge tone="warn">{w.count}</Badge></li>
             ))}
           </ul>
         </div>

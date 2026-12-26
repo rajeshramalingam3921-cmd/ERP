@@ -9,6 +9,8 @@ using Rajex.Infrastructure.Persistence;
 
 namespace Rajex.Infrastructure.Services;
 
+/// <summary>A journal taken over from another system.</summary>
+internal sealed record ImportedJournal(DateOnly Date, JournalType Type, string Narration, string? Reference, IReadOnlyList<JournalLineInput> Lines);
 public record JournalInput(Guid BranchId, DateOnly JournalDate, string Narration, string? Reference, JournalType Type, IReadOnlyList<JournalLineInput> Lines,
     DateOnly? AutoReverseOn = null);
 public record AutoReversalRow(Guid JournalId, string? Number, Guid BranchId, DateOnly JournalDate, DateOnly AutoReverseOn, string Narration, decimal Amount, bool Due);
@@ -24,6 +26,8 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
     public const string DocumentType = "JOURNAL";
     public const string Prefix = "JV";
     public const string ManualSource = "ManualJournal";
+    /// <summary>Opening balances and vouchers taken over from a Tally backup.</summary>
+    public const string TallySource = "TallyImport";
 
     // ------------------------------------------------------------------ queries
 
@@ -214,7 +218,8 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("journal.reason_required", "A reversal reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var original = await LockAsync(actor, id, ct);
-        if (original.SourceType != ManualSource)
+        // An imported Tally voucher has no document in the ERP that could be cancelled instead.
+        if (original.SourceType is not (ManualSource or TallySource))
             throw new BusinessRuleException("journal.system_source",
                 $"This journal was posted by a {original.SourceType} document; cancel that document instead so both stay consistent.");
         var rev = await ReverseCoreAsync(actor, original, reversalDate, reason, ct);
@@ -293,6 +298,46 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         await db.SaveChangesAsync(ct);
         await PostInternalAsync(actor, j, ct);
         return j;
+    }
+
+    /// <summary>
+    /// Creates and posts many journals taken over from another system, numbered in the given order. The caller owns the transaction, has authorised the import, has
+    /// checked the accounts and parties of the lines and writes one audit entry for all. The lines, the open period and the balance (also by the database) are checked
+    /// as for any other journal. <paramref name="posted"/> is told how many are posted so far.
+    /// </summary>
+    internal async Task PostImportedAsync(Actor actor, Guid branchId, IReadOnlyList<ImportedJournal> journals, Action<int> posted, CancellationToken ct)
+    {
+        var periods = new Dictionary<DateOnly, (AccountingPeriod Period, FinancialYear Year)>();
+        foreach (var date in journals.Select(j => j.Date).Distinct().Order())
+            periods[date] = periods.Values.FirstOrDefault(p => p.Period.StartDate <= date && p.Period.EndDate >= date) is { Period: not null } known
+                ? known : await ResolveOpenPeriodAsync(actor.CompanyId, date, lockForPosting: true, ct);
+        var numbers = new Dictionary<Guid, Queue<string>>();
+        foreach (var year in journals.GroupBy(j => periods[j.Date].Year.Id))
+            numbers[year.Key] = new(await sequences.NextManyAsync(actor.CompanyId, branchId, year.Key, DocumentType, Prefix, year.Count(), ct));
+
+        var done = 0;
+        foreach (var some in journals.Chunk(200))
+        {
+            foreach (var x in some)
+            {
+                JournalRules.ValidateLines(x.Lines);
+                var (period, year) = periods[x.Date];
+                var j = new Journal
+                {
+                    CompanyId = actor.CompanyId, Status = JournalStatus.Draft, SourceType = TallySource,
+                    FinancialYearId = year.Id, PeriodId = period.Id, Number = numbers[year.Id].Dequeue(),
+                };
+                Apply(j, new JournalInput(branchId, x.Date, x.Narration.Truncate(1000), x.Reference?.Truncate(100), x.Type, x.Lines));
+                db.Journals.Add(j);
+            }
+            await db.SaveChangesAsync(ct);
+            var ids = db.ChangeTracker.Entries<Journal>().Select(e => e.Entity.Id).ToList();
+            db.ChangeTracker.Clear();
+            var now = DateTimeOffset.UtcNow;
+            await db.Journals.Where(j => ids.Contains(j.Id)).ExecuteUpdateAsync(u => u
+                .SetProperty(j => j.Status, JournalStatus.Posted).SetProperty(j => j.PostedBy, actor.UserId).SetProperty(j => j.PostedAt, now), ct);
+            posted(done += some.Length);
+        }
     }
 
     private async Task<Journal> ReverseCoreAsync(Actor actor, Journal original, DateOnly reversalDate, string reason, CancellationToken ct)

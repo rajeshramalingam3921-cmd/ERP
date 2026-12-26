@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { money, moneyCompact, monthShort } from "@/lib/format";
+import { money, moneyCompact, monthShort, qtyCompact, qtyFmt } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 type Point = { month: string; income: number; expenses: number };
@@ -21,10 +21,12 @@ function widest(texts: string[], fontSize: number) {
   return Math.max(0, ...texts.map((t) => c.measureText(t).width));
 }
 
-/** Grouped bars: two series per month (income vs expenses by default). Hover or focus a month for exact values; table view for accessibility. */
-export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net", title = "Monthly income and expenses" }:
-  { data: Point[]; labels?: [string, string]; net?: string | null; title?: string }) {
+/** Grouped bars: two series per month (income vs expenses by default), in rupees or in quantities. Hover or focus a month for exact values; table view for accessibility. */
+export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net", title = "Monthly income and expenses", unit = "money" }:
+  { data: Point[]; labels?: [string, string]; net?: string | null; title?: string; unit?: "money" | "quantity" }) {
   const tl = useT();
+  const isMoney = unit === "money";
+  const plain = isMoney ? money : qtyFmt, axis = isMoney ? moneyCompact : qtyCompact;
   const names = [tl(labels[0]), tl(labels[1])];
   const netName = net && tl(net);
   const SERIES = [{ key: "income", label: names[0], color: COLORS[0] }, { key: "expenses", label: names[1], color: COLORS[1] }] as const;
@@ -64,7 +66,7 @@ export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net",
         <div className="table-wrap">
           <table>
             <thead><tr><th>{tl("Month")}</th><th className="num">{names[0]}</th><th className="num">{names[1]}</th>{net && <th className="num">{netName}</th>}</tr></thead>
-            <tbody>{data.map((d) => <tr key={d.month}><td>{monthShort(d.month)}</td><td className="num">{money(d.income)}</td><td className="num">{money(d.expenses)}</td>{net && <td className="num">{money(d.income - d.expenses)}</td>}</tr>)}</tbody>
+            <tbody>{data.map((d) => <tr key={d.month}><td>{monthShort(d.month)}</td><td className="num">{plain(d.income)}</td><td className="num">{plain(d.expenses)}</td>{net && <td className="num">{plain(d.income - d.expenses)}</td>}</tr>)}</tbody>
           </table>
         </div>
       ) : (
@@ -74,14 +76,14 @@ export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net",
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeWidth={1} />
-                <text x={L - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--text-3)" style={{ fontVariantNumeric: "tabular-nums" }}>{moneyCompact(t)}</text>
+                <text x={L - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--text-3)" style={{ fontVariantNumeric: "tabular-nums" }}>{axis(t)}</text>
               </g>
             ))}
             {data.map((d, i) => {
               const cx = L + band * i + band / 2;
               const x1 = cx - barW - 1, x2 = cx + 1; // 2px gap between the pair
               return (
-                <g key={d.month} tabIndex={0} role="listitem" aria-label={`${monthShort(d.month)}: ${names[0]} ${money(d.income)}, ${names[1]} ${money(d.expenses)}`}
+                <g key={d.month} tabIndex={0} role="listitem" aria-label={`${monthShort(d.month)}: ${names[0]} ${plain(d.income)}, ${names[1]} ${plain(d.expenses)}`}
                   onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} style={{ outline: "none" }}>
                   <rect x={L + band * i} y={T} width={band} height={H - T - B} fill={hover === i ? "var(--surface-2)" : "transparent"} />
                   {bar(x1, d.income) && <path d={bar(x1, d.income)!} fill={SERIES[0].color} />}
@@ -95,8 +97,8 @@ export function TrendChart({ data, labels = ["Income", "Expenses"], net = "Net",
           {hover !== null && data[hover] && (
             <div className="chart-tip" style={{ left: `${((L + band * hover + band / 2) / W) * 100}%`, top: 0, transform: hover > data.length / 2 ? "translateX(-105%)" : "translateX(5%)" }}>
               <strong>{monthShort(data[hover].month)}</strong>
-              {SERIES.map((s) => <div key={s.key} className="row gap-sm"><i style={{ width: 10, height: 10, borderRadius: 2, background: s.color, display: "inline-block" }} />{s.label}<span className="spacer" /><span className="num">₹{money(data[hover][s.key])}</span></div>)}
-              {net && <div className="row gap-sm muted">{netName}<span className="spacer" /><span className="num">₹{money(data[hover].income - data[hover].expenses)}</span></div>}
+              {SERIES.map((s) => <div key={s.key} className="row gap-sm"><i style={{ width: 10, height: 10, borderRadius: 2, background: s.color, display: "inline-block" }} />{s.label}<span className="spacer" /><span className="num">{isMoney && "₹"}{plain(data[hover][s.key])}</span></div>)}
+              {net && <div className="row gap-sm muted">{netName}<span className="spacer" /><span className="num">{isMoney && "₹"}{plain(data[hover].income - data[hover].expenses)}</span></div>}
             </div>
           )}
         </div>

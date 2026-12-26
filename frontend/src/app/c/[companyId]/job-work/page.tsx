@@ -23,7 +23,8 @@ export default function JobWorkPage() {
   const { data: itc04, reload: reloadItc } = useApi<Itc04Report>(
     tab === "itc04" ? `${c.base}/job-work/itc04?from=${from}&to=${to}` : null
   );
-  const { data: suppliers } = useApi<Paged<Supplier>>(`${c.base}/suppliers?pageSize=200`);
+  // Only the new-challan form needs the suppliers; most people who read this page may not see them.
+  const { data: suppliers } = useApi<Paged<Supplier>>(c.has("inventory.adjust") && c.has("suppliers.view") ? `${c.base}/suppliers?pageSize=200` : null);
   const { data: warehouses } = useApi<Warehouse[]>(`${c.base}/warehouses`);
   const { data: items } = useApi<Paged<Item>>(`${c.base}/items?pageSize=200`);
 

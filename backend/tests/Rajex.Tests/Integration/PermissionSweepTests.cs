@@ -19,6 +19,10 @@ public class PermissionSweepTests(ApiFixture fx, ITestOutputHelper output)
     // marking one's own notifications read, and one's own e-mail notification preference.
     private static readonly string[] OwnDataWrites = ["/assistant/ask", "/notifications/read-all", "/notifications/settings"];
 
+    // File uploads accept only multipart bodies; routing answers 415 to a JSON body before anything else runs.
+    private static readonly string[] Uploads = ["/attachments", "/tally-xml/backup/preview", "/tally-xml/backup/import"];
+    private static bool IsRefusedUpload(ApiResult r, string template) => r.Status == HttpStatusCode.UnsupportedMediaType && Uploads.Any(template.EndsWith);
+
     private List<(string Method, string Template)> CompanyEndpoints()
     {
         var source = fx.Factory.Services.GetRequiredService<EndpointDataSource>();
@@ -50,12 +54,9 @@ public class PermissionSweepTests(ApiFixture fx, ITestOutputHelper output)
             var url = Fill(template, co.Id);
             var body = method is "GET" or "DELETE" ? null : new { };
             var anon = await anonymous.SendAsync(new HttpMethod(method), url, body);
-            // File uploads accept only multipart bodies; routing answers 415 to a JSON body before anything else runs.
-            if (anon.Status == HttpStatusCode.UnsupportedMediaType && template.EndsWith("/attachments")) anon = anon with { Status = HttpStatusCode.Unauthorized };
-            if (anon.Status != HttpStatusCode.Unauthorized) failures.Add($"anonymous {method} {template} -> {(int)anon.Status}");
+            if (anon.Status != HttpStatusCode.Unauthorized && !IsRefusedUpload(anon, template)) failures.Add($"anonymous {method} {template} -> {(int)anon.Status}");
             var cross = await outsider.SendAsync(new HttpMethod(method), url, body);
-            if (cross.Status is not (HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
-                && !(cross.Status == HttpStatusCode.UnsupportedMediaType && template.EndsWith("/attachments")))
+            if (cross.Status is not (HttpStatusCode.Forbidden or HttpStatusCode.NotFound) && !IsRefusedUpload(cross, template))
                 failures.Add($"other company's administrator {method} {template} -> {(int)cross.Status}");
         }
         output.WriteLine($"Checked {endpoints.Count} endpoints.");

@@ -402,7 +402,7 @@ From `frontend/src/lib/modules.ts`. "Linked" = has a screen; "Planned" = shown a
 | Company setup | `settings` |  | `company.view` | `…/settings/page.tsx` | Screen + API, E2E-covered | 7 |
 | Approval workflows | `workflows` |  | `company.view` | `…/workflows/page.tsx` | Screen + API + E2E (`approval-chain.spec.ts`) | 1 |
 | Bulk CSV import | `import` |  | `items.manage|customers.manage|suppliers.manage|accounts.manage` | `…/import/page.tsx` | Screen + API, no E2E | 0 |
-| Tally XML exchange | `tally-xml` |  | `reports.view|items.manage|customers.manage` | `…/tally-xml/page.tsx` | Screen + API, E2E-covered | 1 |
+| Tally import & export | `tally-xml` |  | `reports.view|items.manage|customers.manage` | `…/tally-xml/page.tsx` | Screen + API, E2E-covered | 1 |
 | Users & roles | `users` |  | `users.view` | `…/users/page.tsx` | Screen + API, E2E-covered | 5 |
 | Audit log | `audit` |  | `audit.view` | `…/audit/page.tsx` | Screen + API, no E2E | 0 |
 | Module switches | `module-switches` |  | `company.view` | `…/module-switches/page.tsx` | Screen + API, E2E-covered | 1 |
