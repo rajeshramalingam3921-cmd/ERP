@@ -1176,6 +1176,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   `backup-scripts-test.sh` 47, backend 542, none failed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server). 27
   deliberate faults in `offsite.sh` and `run.sh` were each found by a test. System health was looked at in English, Tamil and Arabic, on a wide
   screen and at the width of a phone. Not tried: Google itself.
+- **On the VPS since 2026-12-26** (PR #41, `main` at 081a0cf): the new service made a backup (1.3 MB, so a copy is one file) and the restore test
+  passed. Copies start when the owner has connected their Google Drive (`docs/DEPLOYMENT.md` §7); until then System health says "Not configured".
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
