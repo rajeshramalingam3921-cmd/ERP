@@ -54,9 +54,12 @@ test("Phases 10–12: Tally Go-To, CRM conversion, Tally XML import, Projects, a
   await expect(page.getByText("Customer ✓")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/p11-crm.png`, fullPage: true });
 
-  // 3. Phase 12 Tally XML Exchange: load sample XML -> dry-run -> atomic import.
-  await nav(page, "Tally XML exchange").click();
-  await expect(page.getByRole("heading", { name: /Tally XML Import & Export/i })).toBeVisible();
+  // 3. Tally backup: a file Tally did not write is refused with a reason. Phase 12 Tally XML: load sample XML -> dry-run -> atomic import.
+  await nav(page, "Tally import & export").click();
+  await expect(page.getByRole("heading", { name: "Tally import & export" })).toBeVisible();
+  await page.getByLabel(/^Tally backup file/).setInputFiles({ name: "TDBK1800_100005.001", mimeType: "application/octet-stream", buffer: Buffer.from("Apex Traders") });
+  await page.getByRole("button", { name: "Check the backup" }).click();
+  await expect(page.getByText(/This is not a Tally backup/)).toBeVisible();
   await page.getByRole("button", { name: "Load sample" }).click();
   await page.getByRole("button", { name: "Validate (Dry Run)" }).click();
   await expect(page.getByText("Dry-Run Validation Result")).toBeVisible();

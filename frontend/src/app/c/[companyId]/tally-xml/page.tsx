@@ -5,6 +5,7 @@ import { useCompany } from "@/lib/company";
 import { fyRange } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { TallyXmlImportResult } from "@/lib/phase12Types";
+import { TallyBackupImport } from "@/components/TallyBackupImport";
 import { Alert, Button, Field, PageHeader } from "@/components/ui";
 import { useT, rich } from "@/lib/i18n";
 
@@ -52,7 +53,8 @@ export default function TallyXmlPage() {
 
   return (
     <>
-      <PageHeader title="Tally XML Import & Export" subtitle="Direct TallyPrime / Tally.ERP 9 XML exchange for Masters and Vouchers" />
+      <PageHeader title="Tally import & export" subtitle="Take over a Tally backup, or exchange Masters and Vouchers as TallyPrime / Tally.ERP 9 XML" />
+      <TallyBackupImport />
       <Alert kind="error">{act.error}</Alert>
       <Alert kind="success">{act.notice}</Alert>
 

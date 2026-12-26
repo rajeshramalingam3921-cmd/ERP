@@ -388,7 +388,7 @@ export const MODULES: ErpModule[] = [
       sec("17.3", "Approval Workflows", [{ href: "workflows", label: "Approval workflows", icon: "⇶", perm: "company.view", keywords: "approval matrix" }]),
       sec("17.4", "Data Import & Exchange", [
         { href: "import", label: "Bulk CSV import", icon: "⇪", perm: ["items.manage", "customers.manage", "suppliers.manage", "accounts.manage"] },
-        { href: "tally-xml", label: "Tally XML exchange", icon: "⇆", perm: ["reports.view", "items.manage", "customers.manage"] },
+        { href: "tally-xml", label: "Tally import & export", icon: "⇆", perm: ["reports.view", "items.manage", "customers.manage"] },
       ]),
       sec("17.5", "Audit Log", [{ href: "audit", label: "Audit log", icon: "⌚", perm: "audit.view" }]),
       sec("17.6", "Module Switches", [{ href: "module-switches", label: "Module switches", icon: "⏻", perm: "company.view", keywords: "enable disable modules" }]),

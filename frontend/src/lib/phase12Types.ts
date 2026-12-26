@@ -9,6 +9,20 @@ export type TallyXmlImportResult = {
   errors: TallyXmlImportError[];
 };
 
+/** A closing balance: debit positive, credit negative. */
+export type TallyBalance = { name: string; balance: number };
+export type TallyBackupPreview = {
+  companyName: string; from: string; to: string; accounts: number; customers: number; suppliers: number; items: number;
+  vouchers: { type: string; count: number; amount: number }[]; cancelledVouchers: number; vouchersOutsideBooks: number;
+  groups: TallyBalance[]; cashAndBank: TallyBalance[]; openingDifference: number; openingStock: number;
+  itemsWithoutGstRate: number; itemsWithoutHsn: number; partiesWithOtherBills: number;
+  notes: { name: string; kind: string; value: string }[]; blocked: string | null;
+};
+export type TallyImportStatus = {
+  state: "None" | "Running" | "Done" | "Failed"; entered: number; total: number; error: string | null;
+  result: { accounts: number; customers: number; suppliers: number; items: number; vouchers: number; balancesCompared: number; openingDifference: number } | null;
+};
+
 export type JobWorkStatus = "Draft" | "Dispatched" | "PartiallyReceived" | "Completed" | "Cancelled";
 export type JobWorkMaterialKind = "Input" | "CapitalGoods";
 

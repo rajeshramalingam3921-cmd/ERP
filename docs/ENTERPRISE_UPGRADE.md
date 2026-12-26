@@ -38,7 +38,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | TM logistics | Partial | Carriers, shipments carrying dispatched deliveries, dispatch, proof of delivery confirming the deliveries, carrier performance (on time, transit days, freight) | Route planning, load optimisation |
 | CRM / service | Partial | Leads, activities, service tickets, warranty/AMC service contracts with covered serials, visits, second-person activation, renewal and expiry list | Field technician scheduling |
 | AI | Partial | Business assistant (rule-based, runs inside Vornlo, no external AI): answers about approvals, receivables, payables, stock, cash, profit, sales, contracts, shipments and maintenance within the asker's permissions and branches; drafts purchase requisitions for a person to submit. Demand forecasting via the supply-chain demand page | Free-form language-model questions, invoice/document extraction (need an approved AI service) |
-| Administration | Implemented | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML, per-company module switches (enforced by the API), system health (checks, database, migrations, integrity guards, backup status) | — |
+| Administration | Implemented | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML, take-over of a company from a Tally backup, per-company module switches (enforced by the API), system health (checks, database, migrations, integrity guards, backup status) | — |
 
 ## 3. Findings on `main` before this work
 

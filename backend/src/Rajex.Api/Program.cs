@@ -73,6 +73,7 @@ if (!string.IsNullOrWhiteSpace(storagePath))
     builder.Services.AddSingleton<Rajex.Infrastructure.Services.Attachments.IFileStorage>(new Rajex.Infrastructure.Services.Attachments.LocalFileStorage(storagePath));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
+builder.Services.AddSingleton<TallyImportJobs>();
 builder.Services.AddScoped<AuthService>();
 // Two-factor secrets are encrypted with ASP.NET Core Data Protection. The key ring must survive restarts and be shared by
 // every API instance: DataProtection__KeysPath (a persistent volume, backed up with the database). Development and Testing
