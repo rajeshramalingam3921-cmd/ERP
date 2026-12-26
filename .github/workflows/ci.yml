@@ -117,10 +117,12 @@ jobs:
           RAJEX_LIVE_ADMIN_EMAIL: e2e-admin@ci.test
           RAJEX_LIVE_ADMIN_PASSWORD: E2e-Admin-Pass-1
           RAJEX_LIVE_MIN_VERSION: "0.1.0"
-      - name: Backup, restore and verify drill on the e2e database
+      - name: Backup, restore and verify drill on the e2e database, and copies outside the server (Google is a stand-in)
         run: |
           sudo apt-get install -y postgresql-client-16 > /dev/null
           scripts/tests/backup-scripts-test.sh rajex_e2e
+          node --test scripts/tests/google-script-test.mjs
+          scripts/tests/offsite-copy-test.sh rajex_e2e
         env:
           PGHOST: localhost
           PGUSER: postgres
@@ -140,7 +142,8 @@ jobs:
 
   # Builds the three images and runs the deployment tests. For the stack in deploy/: preflight refusals, first deployment,
   # upgrade with a pre-deployment backup, automatic rollback of a broken release, restore drill and container hardening
-  # checks. For the VPS (root docker-compose.yml): the script of deploy-vps.yml with the nightly backup service.
+  # checks. For the VPS (root docker-compose.yml): the script of deploy-vps.yml with the nightly backup service, its copies
+  # outside the server, and a new server that starts from such a copy.
   deploy:
     needs: [backend, frontend]
     runs-on: ubuntu-latest

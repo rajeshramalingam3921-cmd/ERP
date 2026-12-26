@@ -230,7 +230,7 @@ No API or database changes in this step.
 
 ### System health (Implemented)
 - Page and `GET /companies/{id}/system/health` (`company.manage`): the same checks as `/health/ready`, database connection, applied and pending migrations, the number of integrity-guard triggers, and backup status.
-- Backup status is read from status files written by the host's backup job (`Backup:StatusFile`, `Backup:DrillStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed. A backup older than 26 hours or a restore drill older than 9 days is **Stale**, and the people who may open this page are told in the app (see "Backup warnings in the app").
+- Backup status is read from status files written by the backup service (`Backup:StatusFile`, `Backup:DrillStatusFile`, `Backup:OffsiteStatusFile`, Unix time). If the files are not mounted the status is **Unknown** with an explanation; it is never guessed. A backup older than 26 hours or a restore drill older than 9 days is **Stale**, and the people who may open this page are told in the app (see "Backup warnings in the app").
 - The server and database are shared by every company on the installation, so server version, database size, environment and migration names are shown only to system administrators. Company administrators see the overall status.
 
 ### Business assistant (Partial)
@@ -1026,8 +1026,9 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   tried again after 30 minutes, and a backup and a deployment at the same moment wait for each other.
 - **The scripts**: an unfinished set is removed instead of looking like a backup; two runs in one second no longer clash;
   `RAJEX_BACKUP_MIN_FREE_MB` stops backups before they fill the disk the database works on (a drill counts the space for the restored copy as well).
-- **Not covered**: the sets are on the same server. A copy elsewhere, encrypted, needs a decision on where. A backup that
-  stops was only visible in System health; since 2026-12-25 the app tells administrators (next section).
+- **Not covered**: the sets are on the same server; since 2026-12-26 a Google Drive can be connected that gets an encrypted copy of each (see
+  "An encrypted copy of every backup in Google Drive"). A backup that stops was only visible in System health; since 2026-12-25 the app tells
+  administrators (next section).
 - **Rollback**: `docker compose --profile backup rm -sf backup` stops the service and leaves the sets. No migration, no change to stored data.
 - **Tests**: `scripts/tests/vps-deploy-test.sh` (new, in the CI job "deploy") runs the real deploy script against a throwaway copy of the stack; the
   schedule and the disk limit are tested in `scripts/tests/backup-scripts-test.sh`; `scripts/tests/deploy-test.sh` checks System health as well.
@@ -1135,12 +1136,46 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Tests**: `ClientAddressTests` (whose address is recorded, made-up entries, unknown senders, limits per address and IPv6 network);
   `scripts/tests/vps-deploy-test.sh` signs in through a real Caddy in front of a copy of the VPS stack: own address recorded, a claimed one not, 25
   wrong sign-ins of one user lock nobody else out, log limits of all four containers, the port closed by default.
-- **Verified locally on 2026-12-26**: on a copy of the VPS stack with Caddy in front, the version that is live recorded `172.18.0.4` for every user, and after 25
-  wrong sign-ins of one user another one with the right password was refused; with this version each user's own address is recorded and the other one
-  signs in. `vps-deploy-test.sh` 50 passed, `deploy-test.sh` 30 passed; backend 536 tests passed; browser suite 90 passed, 1 skipped (password reset
-  by e-mail, needs a mail server). The deployment from the live version to this one, on a throwaway copy: the database container stayed as it was,
-  the session of a signed-in user went on; the database container was then replaced by hand, no data was lost. On the live site an API answer has
-  no `Strict-Transport-Security` yet, which confirms the problem there. Not deployed yet.
+- **Verified locally on 2026-12-26**: on a copy of the VPS stack with Caddy in front, the version before recorded `172.18.0.4` for every user, and
+  after 25 wrong sign-ins of one user another one with the right password was refused; with this version each user's own address is recorded and the
+  other one signs in. Sign-in, renewing the session and a page reload in a browser also work over real https. `vps-deploy-test.sh` 50 passed,
+  `deploy-test.sh` 30 passed; backend 536 tests passed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server). The
+  deployment from the version before to this one, on a throwaway copy: the database container stayed as it was, the session of a signed-in user went
+  on; the database container was then replaced by hand, no data was lost.
+- **On the VPS since 2026-12-26** (PR #40): API answers of the live site carry `Strict-Transport-Security`, which they did not before, so the API
+  believes the proxy. Public pages, refused sign-ins in every language and protected routes answer as before, and the backup made during the
+  deployment passed its restore drill. Still open: a signed-in user has to see their own public address under Account → Signed-in devices, and the
+  database container has no log limit until it is replaced by hand.
+
+### An encrypted copy of every backup in Google Drive (built 2026-12-26)
+- **Before**: the nightly backups were on the same server as the database. When the server is lost, both are.
+- **What changed**: the backup service can put an encrypted copy of every set into the owner's own Google Drive (`deploy/backup/offsite.sh`, in both
+  Compose files). It does nothing until the owner has set it up once: a small script in their Google account that receives the copies
+  (`deploy/backup/google-drive/`), and the command `offsite.sh setup` on the server. The steps are in `docs/DEPLOYMENT.md` §7.
+- **Why a script in the owner's account**: the server gets no Google password and no key to the Drive, only the address of the script. The script may
+  touch only the files it has made itself; whoever learns the address can add files to that folder, but neither read nor change a copy.
+- **Encryption**: AES-256 with `gpg` and a random passphrase of 25 characters, shown once at the set-up, which wants it typed back. Google never gets
+  it. Every copy is opened again and compared before it is sent, and Google Drive's own checksum is compared after it has arrived.
+- **How it runs**: within a minute after every backup; tried again after 30 minutes when it fails, with the same encrypted file, so nothing is stored
+  twice. Files larger than 4 MB go in parts. In Google Drive the copies of 35 days and the first one of each month for a year stay.
+- **In the app**: System health has a line "Last copy outside this server" (or "Not configured"), and whoever may open it is warned in the app (🔔) when
+  there has been no copy for 50 hours. Both in 14 languages.
+- **The server is lost**: `offsite.sh open` turns a downloaded copy into a backup set again, for the usual restore (`docs/RUNBOOK.md` §3.6c). A copy
+  also opens on any computer with `gpg` and `tar`.
+- **Limits**: Google's own side can only be tried with the owner's account. A copy that is sent takes disk space for one more backup set until it has
+  arrived. The server's own files of the last 30 days stay unencrypted, as before.
+- **Also corrected**: two restore drills that started in the same second used the same scratch database, and the one that was refused removed it from
+  under the other (seen in our tests only; the service makes one drill at a time). Every drill has a name of its own now, and one that is refused
+  removes nothing (`scripts/backup-drill.sh`).
+- **Rollback**: `offsite.sh off` ends the copies; or deploy the previous version, which ignores the settings. No migration, no change to stored data.
+- **Tests**: `scripts/tests/google-script-test.mjs` (the script on Google's side), `scripts/tests/offsite-copy-test.sh` (set-up, encryption, parts,
+  lost answers, no space here or there, damaged files, restore from a copy), `scripts/tests/vps-deploy-test.sh` (on a copy of the VPS stack: the
+  nightly copy by itself, then the server is lost and a new one starts from the copy), all with a stand-in for Google that runs the real script;
+  `scripts/tests/backup-scripts-test.sh` (two drills at once, a drill whose database name is taken); `BackupMonitorTests`, `NotificationTests`, `ServerTextTests`.
+- **Verified locally on 2026-12-26**: `vps-deploy-test.sh` 64 passed, `deploy-test.sh` 30, `offsite-copy-test.sh` 43, `google-script-test.mjs` 12,
+  `backup-scripts-test.sh` 47, backend 542, none failed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server). 27
+  deliberate faults in `offsite.sh` and `run.sh` were each found by a test. System health was looked at in English, Tamil and Arabic, on a wide
+  screen and at the width of a phone. Not tried: Google itself.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

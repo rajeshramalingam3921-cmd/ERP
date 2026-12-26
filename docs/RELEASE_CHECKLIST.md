@@ -131,7 +131,8 @@ Tick each item only when it has been done and checked on the real system.
       rules in `docs/RUNBOOK.md` §2.
 - [ ] Backups are set up:
       - the nightly backup sidecar runs and is healthy;
-      - backup sets are copied off-site and encrypted, to storage of your choice;
+      - backup sets are copied off-site and encrypted: a Google Drive is connected (`docs/DEPLOYMENT.md` §7) and its passphrase
+        written down, or another storage of your choice is arranged;
       - whether to add point-in-time recovery (WAL archiving) is decided;
       - the weekly restore drill result is checked.
 - [ ] People are named for the runbook procedures: outage, restore, rollback, lost phone and key rotation.

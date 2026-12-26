@@ -41,6 +41,7 @@ services:
       # Times of the last backup and restore drill, for the system health page.
       Backup__StatusFile: /backup-status/.last-backup
       Backup__DrillStatusFile: /backup-status/.last-drill
+      Backup__OffsiteStatusFile: /backup-status/.last-offsite
       # Every request comes from the web container. The user's own address, which the sign-in limit counts by and the audit log
       # records, is the last entry of X-Forwarded-For, written by the proxy in front (on the VPS the shared Caddy). It is
       # believed when the sender is in one of these networks: the private ranges that Docker takes its networks from.

@@ -735,7 +735,7 @@ API → UI → integration + e2e tests → docs.
 
 ## 11. Production readiness checklist (open items)
 The full list, with go-live steps, is `docs/RELEASE_CHECKLIST.md`. Summary:
-- [ ] Managed PostgreSQL (or a server) with scheduled `backup.sh`, weekly `backup-drill.sh`, off-site encrypted copies of backup sets, and point-in-time recovery decided
+- [ ] Managed PostgreSQL (or a server) with scheduled `backup.sh`, weekly `backup-drill.sh`, off-site encrypted copies of backup sets (the `backup` service does all three, once a Google Drive is connected: `docs/DEPLOYMENT.md` §7), and point-in-time recovery decided
 - [ ] Secrets in a secret manager; rotate the JWT signing key procedure documented
 - [ ] Production host name, DNS and certificate e-mail decided; TLS and HSTS verified on the real domain
 - [ ] Central logging and alerting connected to `/health/ready`, `/metrics` and JSON logs, using the rules in `docs/RUNBOOK.md`

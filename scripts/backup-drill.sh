@@ -11,7 +11,7 @@ db="${1:?usage: backup-drill.sh <database> [backup-dir] [--keep]}"
 out="./backups"; keep=0
 for a in "${@:2}"; do [[ "$a" == "--keep" ]] && keep=1 || out="$a"; done
 
-scratch_db="rajex_drill_$(date -u +%Y%m%d%H%M%S)"
+scratch_db="rajex_drill_$(date -u +%Y%m%d%H%M%S)_$$_$RANDOM"   # two drills may start in the same second
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/rajex-drill-files.XXXXXX")"
 created_db=0
 cleanup() {
@@ -35,7 +35,7 @@ set_dir="$(sed -n 's/^Backup set written: \(.*\) (.*$/\1/p' <<< "$backup_out")"
 echo "== Restore into '$scratch_db'"
 rmdir "$scratch_dir"   # restore.sh creates it; it must not already hold files
 created_db=1
-"$here/restore.sh" "$set_dir" "$scratch_db" "$scratch_dir"
+"$here/restore.sh" "$set_dir" "$scratch_db" "$scratch_dir" || { rc=$?; [[ $rc != 4 ]] || created_db=0; exit "$rc"; }   # 4: refused, nothing created
 mkdir -p "$scratch_dir"
 
 echo "== Verify"

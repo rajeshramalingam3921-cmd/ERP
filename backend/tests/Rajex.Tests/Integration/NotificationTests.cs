@@ -230,14 +230,15 @@ public class NotificationTests(ApiFixture fx)
         private WebApplicationFactory<Program> App => app ??= fx.Factory.WithWebHostBuilder(b =>
         {
             b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
-                { ["Backup:StatusFile"] = Path.Combine(folder.FullName, "backup"), ["Backup:DrillStatusFile"] = Path.Combine(folder.FullName, "drill") }));
+                { ["Backup:StatusFile"] = Path.Combine(folder.FullName, "backup"), ["Backup:DrillStatusFile"] = Path.Combine(folder.FullName, "drill"),
+                  ["Backup:OffsiteStatusFile"] = Path.Combine(folder.FullName, "copy") }));
             if (mail is not null) b.ConfigureTestServices(s => s.AddSingleton(mail));
         });
 
-        public void Reports(double backupHoursAgo, double drillHoursAgo)
+        public void Reports(double backupHoursAgo, double drillHoursAgo, double? copyHoursAgo = null)
         {
-            foreach (var (file, hours) in new[] { ("backup", backupHoursAgo), ("drill", drillHoursAgo) })
-                File.WriteAllText(Path.Combine(folder.FullName, file), DateTimeOffset.UtcNow.AddHours(-hours).ToUnixTimeSeconds() + "\n");
+            foreach (var (file, hours) in new[] { ("backup", backupHoursAgo), ("drill", drillHoursAgo), ("copy", copyHoursAgo) })
+                if (hours is { } h) File.WriteAllText(Path.Combine(folder.FullName, file), DateTimeOffset.UtcNow.AddHours(-h).ToUnixTimeSeconds() + "\n");
         }
         public async Task<int> ScanAsync(bool warn, params Guid[] companies)
         {
@@ -282,8 +283,9 @@ public class NotificationTests(ApiFixture fx)
         var summary = Ok(await owner.GetAsync($"{co.Base}/notifications/summary"));
         Assert.Equal((1, 0), (summary["unread"]!.GetValue<int>(), summary["openRequests"]!.GetValue<int>()));       // nothing to approve
         var health = await server.HealthAsync(owner, co);
-        Assert.Equal(("Stale", "Healthy", "The last backup is 30 hours old; backups are expected daily."),
-            (S(health, "status"), S(health, "restoreDrillStatus"), S(health, "explanation")));
+        Assert.Equal(("Stale", "Healthy", "NotConfigured", "The last backup is 30 hours old; backups are expected daily. The backups are only on this server; if it is lost, they are lost too."),
+            (S(health, "status"), S(health, "restoreDrillStatus"), S(health, "offsiteCopyStatus"), S(health, "explanation")));
+        Assert.Null(health["lastOffsiteCopyAt"]);
 
         // Read and then forgotten: the same notification is new again after a week.
         (await owner.PostAsync($"{co.Base}/notifications/{Id(n)}/read")).EnsureStatus(HttpStatusCode.NoContent);
@@ -313,6 +315,19 @@ public class NotificationTests(ApiFixture fx)
         Assert.Equal(("Healthy", "Stale"), (S(health, "status"), S(health, "restoreDrillStatus")));
 
         server.Reports(backupHoursAgo: 1, drillHoursAgo: 1);
+        Assert.Equal(0, await server.ScanAsync(true, co.Id));
+        Assert.Equal(0, (await ListAsync(owner, co))["unread"]!.GetValue<int>());
+
+        // Copies outside the server are up to the owner; once there were some, administrators are told when they stop.
+        server.Reports(backupHoursAgo: 1, drillHoursAgo: 1, copyHoursAgo: 60);
+        Assert.Equal(2, await server.ScanAsync(true, co.Id));
+        n = await LastAsync();
+        Assert.Equal(("backup.offsite", "No copy of the backups outside the server in the last 2 days", "system-health"), (S(n, "event"), S(n, "title"), S(n, "link")));
+        Assert.Equal("Every backup should get a copy in Google Drive, in case the server is lost. Open System health and check the backup service on the server.", S(n, "body"));
+        health = await server.HealthAsync(owner, co);
+        Assert.Equal(("Healthy", "Stale"), (S(health, "status"), S(health, "offsiteCopyStatus")));
+        Assert.Equal(60, (DateTimeOffset.UtcNow - health["lastOffsiteCopyAt"]!.GetValue<DateTimeOffset>()).TotalHours, 0.1);
+        server.Reports(backupHoursAgo: 1, drillHoursAgo: 1, copyHoursAgo: 1);
         Assert.Equal(0, await server.ScanAsync(true, co.Id));
         Assert.Equal(0, (await ListAsync(owner, co))["unread"]!.GetValue<int>());
     }

@@ -5,13 +5,16 @@ import { useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-type BackupState = "Healthy" | "Stale" | "Unknown";
+type BackupState = "Healthy" | "Stale" | "Unknown" | "NotConfigured";
 type Health = {
   overall: "Healthy" | "Degraded" | "Unhealthy"; version: string; environment: string; serverTime: string; startedAt: string;
   checks: { name: string; status: string; description: string | null }[];
   database: { connected: boolean; serverVersion: string | null; size: string | null; appliedMigrations: number; lastMigration: string | null; pendingMigrations: string[]; integrityGuards: number };
   serverDetails: boolean;
-  backup: { status: BackupState; lastBackupAt: string | null; lastRestoreDrillAt: string | null; explanation: string; restoreDrillStatus: BackupState };
+  backup: {
+    status: BackupState; lastBackupAt: string | null; lastRestoreDrillAt: string | null; explanation: string; restoreDrillStatus: BackupState;
+    lastOffsiteCopyAt: string | null; offsiteCopyStatus: BackupState;
+  };
 };
 const CHECK_LABEL: Record<string, string> = {
   database: "Database", migrations: "Migrations", storage: "File storage", notification_worker: "Notification worker", email_outbox: "E-mail outbox",
@@ -22,7 +25,8 @@ export default function SystemHealthPage() {
   const tl = useT();
   const c = useCompany();
   const { data: h, error, loading, reload } = useApi<Health>(`${c.base}/system/health`, { written: true });
-  const when = (at: string | null, status: BackupState) => <>{at ? dateTime(at) : tl("Unknown")}{status === "Stale" && <>{" "}<Badge tone={tone(status)}>{status}</Badge></>}</>;
+  const when = (at: string | null, status: BackupState) => status === "NotConfigured" ? tl("Not configured")
+    : <>{at ? dateTime(at) : tl("Unknown")}{status === "Stale" && <>{" "}<Badge tone={tone(status)}>{status}</Badge></>}</>;
   return (
     <>
       <PageHeader title="System health" subtitle="Live checks of this server, its database and backups. Values the server cannot see are shown as unknown."
@@ -57,6 +61,7 @@ export default function SystemHealthPage() {
           <dl className="form-grid">
             <div><dt>{tl("Last backup")}</dt><dd>{when(h.backup.lastBackupAt, h.backup.status)}</dd></div>
             <div><dt>{tl("Last verified restore drill")}</dt><dd>{when(h.backup.lastRestoreDrillAt, h.backup.restoreDrillStatus)}</dd></div>
+            <div><dt>{tl("Last copy outside this server")}</dt><dd>{when(h.backup.lastOffsiteCopyAt, h.backup.offsiteCopyStatus)}</dd></div>
           </dl>
           <p>{tl(h.backup.explanation)}</p>
         </div>
