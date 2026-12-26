@@ -1135,12 +1135,16 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Tests**: `ClientAddressTests` (whose address is recorded, made-up entries, unknown senders, limits per address and IPv6 network);
   `scripts/tests/vps-deploy-test.sh` signs in through a real Caddy in front of a copy of the VPS stack: own address recorded, a claimed one not, 25
   wrong sign-ins of one user lock nobody else out, log limits of all four containers, the port closed by default.
-- **Verified locally on 2026-12-26**: on a copy of the VPS stack with Caddy in front, the version that is live recorded `172.18.0.4` for every user, and after 25
-  wrong sign-ins of one user another one with the right password was refused; with this version each user's own address is recorded and the other one
-  signs in. `vps-deploy-test.sh` 50 passed, `deploy-test.sh` 30 passed; backend 536 tests passed; browser suite 90 passed, 1 skipped (password reset
-  by e-mail, needs a mail server). The deployment from the live version to this one, on a throwaway copy: the database container stayed as it was,
-  the session of a signed-in user went on; the database container was then replaced by hand, no data was lost. On the live site an API answer has
-  no `Strict-Transport-Security` yet, which confirms the problem there. Not deployed yet.
+- **Verified locally on 2026-12-26**: on a copy of the VPS stack with Caddy in front, the version before recorded `172.18.0.4` for every user, and
+  after 25 wrong sign-ins of one user another one with the right password was refused; with this version each user's own address is recorded and the
+  other one signs in. Sign-in, renewing the session and a page reload in a browser also work over real https. `vps-deploy-test.sh` 50 passed,
+  `deploy-test.sh` 30 passed; backend 536 tests passed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server). The
+  deployment from the version before to this one, on a throwaway copy: the database container stayed as it was, the session of a signed-in user went
+  on; the database container was then replaced by hand, no data was lost.
+- **On the VPS since 2026-12-26** (PR #40): API answers of the live site carry `Strict-Transport-Security`, which they did not before, so the API
+  believes the proxy. Public pages, refused sign-ins in every language and protected routes answer as before, and the backup made during the
+  deployment passed its restore drill. Still open: a signed-in user has to see their own public address under Account → Signed-in devices, and the
+  database container has no log limit until it is replaced by hand.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
