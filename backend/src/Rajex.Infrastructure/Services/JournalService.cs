@@ -340,6 +340,42 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
         }
     }
 
+    private IQueryable<Journal> Imported(Guid companyId) => db.Journals.Where(j => j.CompanyId == companyId && j.SourceType == TallySource);
+
+    /// <summary>Refuses unless the books hold nothing but journals taken over from another system, all in open periods.</summary>
+    internal async Task RequireImportedRemovableAsync(Actor actor, bool lockPeriods, CancellationToken ct)
+    {
+        if (await db.Journals.AnyAsync(j => j.CompanyId == actor.CompanyId && j.SourceType != TallySource && (j.Number != null || Journal.LedgerStatuses.Contains(j.Status)), ct))
+            throw new BusinessRuleException("tally_backup.other_entries", "This company has other entries since the import, so the import cannot be undone.");
+        foreach (var date in await Imported(actor.CompanyId).GroupBy(j => j.PeriodId).Select(g => g.Min(j => j.JournalDate)).OrderBy(d => d).ToListAsync(ct))
+            await ResolveOpenPeriodAsync(actor.CompanyId, date, lockPeriods, ct);
+    }
+
+    /// <summary>
+    /// Deletes the journals taken over from another system and gives their numbers back. Posted journals are never deleted otherwise: the database allows it for these
+    /// only, and only while the transaction names the company. The caller owns the transaction, has authorised the removal and writes the audit entry.
+    /// </summary>
+    internal async Task<int> RemoveImportedAsync(Actor actor, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Imported journals must be removed inside a transaction.");
+        // Nobody gets a number in this company until the transaction ends, so no entry can follow the check below.
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM document_sequences WHERE company_id = {actor.CompanyId} FOR UPDATE", ct);
+        await RequireImportedRemovableAsync(actor, lockPeriods: true, ct);
+        var series = await Imported(actor.CompanyId).GroupBy(j => new { j.BranchId, j.FinancialYearId }).Select(g => new { g.Key.BranchId, g.Key.FinancialYearId, Count = g.LongCount(j => j.Number != null) }).ToListAsync(ct);
+        foreach (var s in series) actor.RequireBranch(s.BranchId);
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('rajex.undo_tally_import', {actor.CompanyId.ToString()}, true)", ct);
+        await db.JournalLines.Where(l => Imported(actor.CompanyId).Any(j => j.Id == l.JournalId)).ExecuteDeleteAsync(ct);
+        var removed = await Imported(actor.CompanyId).ExecuteDeleteAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT set_config('rajex.undo_tally_import', '', true)", ct);
+        foreach (var s in series)
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE document_sequences SET last_number = last_number - {s.Count}, updated_at = now()
+                WHERE company_id = {actor.CompanyId} AND branch_id = {s.BranchId} AND financial_year_id = {s.FinancialYearId} AND document_type = {DocumentType}
+                """, ct);
+        return removed;
+    }
+
     private async Task<Journal> ReverseCoreAsync(Actor actor, Journal original, DateOnly reversalDate, string reason, CancellationToken ct)
     {
         if (original.Status == JournalStatus.Reversed && original.ReversedById is { } existingId)

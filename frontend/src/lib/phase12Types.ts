@@ -18,6 +18,9 @@ export type TallyBackupPreview = {
   itemsWithoutGstRate: number; itemsWithoutHsn: number; partiesWithOtherBills: number;
   notes: { name: string; kind: string; value: string }[]; blocked: string | null;
 };
+export type TallyUndoPreview = {
+  importedAt: string; importedBy: string | null; journals: number; accounts: number; customers: number; suppliers: number; items: number; changed: number; blocked: string | null;
+};
 export type TallyImportStatus = {
   state: "None" | "Running" | "Done" | "Failed"; entered: number; total: number; error: string | null;
   result: { accounts: number; customers: number; suppliers: number; items: number; vouchers: number; balancesCompared: number; openingDifference: number } | null;

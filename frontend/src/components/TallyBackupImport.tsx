@@ -6,6 +6,7 @@ import { date, moneyOrBlank, rupees } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { TallyBackupPreview, TallyBalance, TallyImportStatus } from "@/lib/phase12Types";
 import Link from "@/components/Link";
+import { TallyImportUndo } from "@/components/TallyImportUndo";
 import { Alert, Button, Field } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
@@ -52,6 +53,10 @@ export function TallyBackupImport() {
     return () => { left = true; clearInterval(timer); };
   }, [running, url, tl]);
 
+  // The imported ledgers can be used on every page at once.
+  const { reloadMasters } = c;
+  useEffect(() => { if (job?.state === "Done") void reloadMasters(); }, [job?.state, reloadMasters]);
+
   if (!allowed) return null;
 
   const send = <T,>(to: string) => { const form = new FormData(); form.append("file", file!); return api<T>(`${url}/${to}`, { method: "POST", body: form }); };
@@ -61,6 +66,7 @@ export function TallyBackupImport() {
   const p = preview;
 
   return (
+    <>
     <div className="card" style={{ marginBottom: 16 }}>
       <div className="card-head"><h2>{tl("Import a Tally backup")}</h2></div>
       <div className="card-body">
@@ -143,6 +149,8 @@ export function TallyBackupImport() {
         )}
       </div>
     </div>
+    <TallyImportUndo after={job?.state} onUndone={() => choose(null)} />
+    </>
   );
 }
 
