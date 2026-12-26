@@ -1207,8 +1207,11 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   failed. The whole browser suite ran against the protected containers themselves: 90 passed, 1 skipped (password reset by e-mail, needs a mail
   server), and no refused write in their logs. With any single part of the protection taken away the new checks fail, and with the backup script as it
   was the new backup test fails. Compared with the containers as they were: the pages come at the same speed. Besides temporary files the web server
-  used to write copies of its ready-made pages next to its program; that is refused now without a message, and it serves them from memory. Not on the
-  VPS yet.
+  used to write copies of its ready-made pages next to its program; that is refused now without a message, and it serves them from memory.
+- **On the VPS since 2026-12-26** (pull request #43, 20:27 UTC): API healthy, a backup made with the new script, its restore test passed, all four
+  containers running, home page and sign-in page without errors in a browser. The first attempt did not reach the server (port 22 did not answer for
+  two and a half minutes) and changed nothing. To see the protection itself, on the server:
+  `docker inspect --format '{{.Name}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}}' pro-erp-web-1 pro-erp-api-1` answers `true [ALL]` for both.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
