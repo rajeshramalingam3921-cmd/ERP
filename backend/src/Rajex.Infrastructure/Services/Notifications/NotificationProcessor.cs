@@ -228,8 +228,9 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
     }
 
     /// <summary>
-    /// Tells everyone who may open System health when backups or restore drills stop. Each problem has one open notification per person and
-    /// company until it is solved, and counts as new again after a week. Only where the backup service reports to this server.
+    /// Tells everyone who may open System health when backups, their copies outside the server or restore drills stop. Each problem has one
+    /// open notification per person and company until it is solved, and counts as new again after a week. Only where the backup service
+    /// reports to this server.
     /// </summary>
     /// <param name="warn">False shortly after a start: then only what is solved is cleared away.</param>
     /// <param name="only">These companies; all of them when null.</param>

@@ -25,8 +25,9 @@ internet ─443/80──► │ proxy (Caddy, TLS) ─► web (Next.js) ─► a
    Fill in every value. Generate secrets with `openssl rand -base64 48`. Set `BOOTSTRAP_ADMIN_*` for the first deployment
    only and remove them afterwards. `RAJEX_TLS` is an e-mail address for automatic certificates (Let's Encrypt);
    `internal` (private CA) is refused for production.
-4. Create the backup folder named in `RAJEX_BACKUP_DIR` on a disk with room for 30 days of sets, and arrange copying it off
-   the server (another region or provider). Backup sets are not encrypted: encrypt them in the off-site copy.
+4. Create the backup folder named in `RAJEX_BACKUP_DIR` on a disk with room for 30 days of sets. The sets are not encrypted,
+   and they are lost with the server: connect a Google Drive that gets an encrypted copy of each (§7, "A copy in Google
+   Drive"), or arrange another way to copy them, encrypted, off the server.
 
 ## 2. Build the images
 ```bash
@@ -68,7 +69,7 @@ then deploy the same tag to **production**.
 | Health | Docker health checks on every service; `depends_on` waits for health; `restart: unless-stopped` |
 | Logs | JSON lines, rotated (5 × 20 MB per container); `docker compose -p rajex-<env> logs api` |
 | Monitoring | `/health/ready` is reachable through the proxy for an uptime monitor; `/metrics` only inside the network (set `METRICS_TOKEN` and scrape `api:8080/metrics` from a container on it) — see `docs/RUNBOOK.md` |
-| Backups | The backup sidecar writes a set nightly (`BACKUP_AT_UTC`, default 20:30 UTC = 02:00 IST), keeps `BACKUP_KEEP_DAYS`, runs a restore drill weekly into a scratch database and reports unhealthy when the last backup is older than 26 hours. On demand: `docker compose -p rajex-<env> -f deploy/compose.yml --env-file deploy/env/<env>.env exec backup /opt/rajex/run.sh backup-now` (or `drill-now`) |
+| Backups | The backup sidecar writes a set nightly (`BACKUP_AT_UTC`, default 20:30 UTC = 02:00 IST), keeps `BACKUP_KEEP_DAYS`, runs a restore drill weekly into a scratch database and reports unhealthy when the last backup is older than 26 hours. A Google Drive that is connected (§7) gets an encrypted copy of every set. On demand: `docker compose -p rajex-<env> -f deploy/compose.yml --env-file deploy/env/<env>.env exec backup /opt/rajex/run.sh backup-now` (or `drill-now`) |
 
 ## 5. Tests of the deployment itself
 - `scripts/tests/deploy-test.sh <tag>` runs a throwaway environment on the local Docker: preflight refusals, first
@@ -79,14 +80,18 @@ then deploy the same tag to **production**.
   (`E2E_BASE_URL=https://… E2E_IGNORE_HTTPS_ERRORS=1` for a private test certificate).
 
 - `scripts/tests/vps-deploy-test.sh <tag>` does the same for §7: it runs the script of `deploy-vps.yml` against a throwaway
-  checkout and stack, with the nightly backup service, a broken backup version and a restore (same CI job).
+  checkout and stack, with the nightly backup service, its copies outside the server, a broken backup version, a restore, and
+  a new server that starts from such a copy (same CI job).
+- `scripts/tests/offsite-copy-test.sh <database>` tests the copies themselves, and `node --test
+  scripts/tests/google-script-test.mjs` the script on Google's side (CI job "e2e"). Google is a stand-in in all of these
+  tests: it runs the real script with an imitation of the Google services.
 
 ## 6. Not covered here (decisions for the hosting choice)
 - A managed secret store (the env file is the hand-over point), a container registry, and CI-driven deployment to real
   servers: they need accounts and credentials that only the owner can provide.
 - High availability (several API instances behind a load balancer work — notification processing is coordinated by a
-  database lock and attachments need shared storage — but a single-server Compose stack has no failover), managed
-  PostgreSQL with point-in-time recovery, and off-site backup copying.
+  database lock and attachments need shared storage — but a single-server Compose stack has no failover), and managed
+  PostgreSQL with point-in-time recovery.
 - Zero-downtime upgrades: containers are replaced in place, so expect a few seconds of unavailability per deployment.
 
 ## 7. The VPS behind vornloerp.com
@@ -115,17 +120,53 @@ quiet moment, with a few seconds without database and no change to the data: `do
 |---|---|
 | What | Database, attachments and the key ring that protects two-factor secrets, as one checked set |
 | When | Every night at 20:30 UTC (02:00 in India); a missed night is made up for when the server is back |
-| Where | `/opt/pro-erp-backups/nightly/sets/rajex_<UTC time>/`, readable for user 999 and root only |
+| Where | `/opt/pro-erp-backups/nightly/sets/rajex_<UTC time>/`, readable for user 999 and root only; and encrypted in your Google Drive, once it is connected (below) |
 | Kept | 30 days. Sets are removed only after a new one was made |
 | Restore drill | Once a week, in the night from Sunday to Monday: restores a fresh set into a scratch database and folder, compares row counts, ledger totals, triggers and file hashes, and removes the copy. The report is `/opt/pro-erp-backups/nightly/drills/last-drill.log` |
 | Disk | No backup when it could leave less than 2 GB free: the database and the other applications need that space |
-| Shown in | Administration → System health: Healthy, or Stale when the last backup is older than 26 hours or the last restore drill older than 9 days |
-| Warning | A notification in the app (🔔) to everyone who may open System health, when one of the two is Stale or the app cannot see it; not in the first 2 hours after the app starts, and again after a week while it lasts. What to do: `docs/RUNBOOK.md` §3.6b |
+| Shown in | Administration → System health: Healthy, or Stale when the last backup is older than 26 hours, the last restore drill older than 9 days, or the last copy outside the server older than 50 hours |
+| Warning | A notification in the app (🔔) to everyone who may open System health, when one of these is Stale or the app cannot see it; not in the first 2 hours after the app starts, and again after a week while it lasts. What to do: `docs/RUNBOOK.md` §3.6b |
 
 The deployment sets the service up after the site has been checked: it builds the new version, makes a backup with it, and only
 then replaces the running one; it also runs a restore drill. If any of that fails, the deployment is reported as failed, the
 site keeps running, and the next deployment repeats this part. Times, retention and the disk limit can be changed in `.env`
 (`.env.example`, "Nightly backup service"), then `docker compose --profile backup up -d backup`.
 
-**These sets are on the same server as the database.** They help against mistakes, a bad release and a damaged database, not
-against the loss of the server. A copy somewhere else, encrypted, still has to be arranged.
+**A copy in Google Drive** — the sets are on the same server as the database. They help against mistakes, a bad release and a
+damaged database, not against the loss of the server. For that the service can put an encrypted copy of every set into your own
+Google Drive. A small script in your Google account receives it. It may touch only the files it has made itself, and neither
+Google nor anybody who gets into the account can open a copy. Until this is set up, System health says "Not configured". Once:
+1. Sign in to the Google account that shall keep the copies, open <https://script.google.com>, choose **New project** and name it
+   `Vornlo backup copies`.
+2. **Project Settings** (⚙): tick **Show "appsscript.json" manifest file in editor**.
+3. **Editor** (`< >`): replace all of `Code.gs` and all of `appsscript.json` with the files of the same name in
+   `deploy/backup/google-drive/`, and save both.
+4. **Deploy → New deployment → ⚙ Web app**, execute as **Me**, who has access **Anyone**, then **Deploy** and **Authorize access**.
+   Google may say that it has not verified this app; it is your own script: **Advanced → Go to Vornlo backup copies**. Allow it to
+   use the files it makes (tick the box, if there is one).
+5. Copy the **web app URL**, which ends in `/exec`. Opened in a browser it shows `{"ok":true,"service":"vornlo-backup-copies","copies":0}`.
+   Keep it to yourself: whoever knows it can put files into that folder, but neither read nor change the copies.
+6. On the server:
+   ```bash
+   cd /opt/pro-erp && docker compose --profile backup exec backup /opt/rajex/offsite.sh setup
+   ```
+   It asks for the URL, shows a passphrase, asks for it again and sends the first copy. **Write the passphrase down, on paper or
+   in a password manager.** Nobody can open the copies without it, and when they are needed this server is gone. If something goes
+   wrong it says what, and nothing is changed.
+
+| | |
+|---|---|
+| In Google Drive | Folder `Vornlo backup copies`: one file `rajex_<UTC time>.<check>.tar.gpg` for each copy, a larger one in parts of 4 MB (`….001-of-007`). The folder can be renamed and moved |
+| Encryption | AES-256 (`gpg`), with a random passphrase of 25 characters that Google never gets. Every copy is opened again and compared before it is sent |
+| Kept there | Every copy of the last 35 days, and for a year the first one of each month; never fewer than the newest 35. The others go to the trash, which Google empties after 30 days |
+| It fails | It is tried again every 30 minutes; after 50 hours without a copy the app warns: `docs/RUNBOOK.md` §3.6b |
+| The server is lost | `docs/RUNBOOK.md` §3.6c |
+
+Later, with `docker compose --profile backup exec backup` in front as in step 6:
+- `cat /backups/offsite/passphrase` shows the passphrase again, as long as the server is there.
+- `/opt/rajex/offsite.sh setup` with another URL changes to that one. The passphrase stays the same.
+- `/opt/rajex/offsite.sh off` ends the copies. Those in Google Drive stay.
+- A new passphrase, because somebody else knows the old one: `offsite.sh off`, `rm /backups/offsite/passphrase`, `offsite.sh
+  setup`. The copies made before still open with the old one only.
+- When `Code.gs` changes: paste the new one, then **Deploy → Manage deployments → ✎ → Version: New version**. The URL stays.
+- Another server (the stack above, a test server) needs a script project of its own: the rules for old copies count per project.

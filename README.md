@@ -169,5 +169,6 @@ scripts/backup-drill.sh rajex ./backups                  # all three into a scra
 - `RAJEX_BACKUP_KEEP_DAYS=N` makes `backup.sh` remove this database's backup sets older than N days (off by default).
 - `RAJEX_BACKUP_MIN_FREE_MB=N` makes no backup when it could leave less than N MB free on that disk (off by default).
 - Schedule `backup.sh` (e.g. nightly) and `backup-drill.sh` (e.g. weekly); copy backup sets off the server. The `backup`
-  service of both Compose files does the scheduling (`deploy/backup/run.sh`).
+  service of both Compose files does the scheduling (`deploy/backup/run.sh`) and, once a Google Drive is connected, puts an
+  encrypted copy of every set there (`deploy/backup/offsite.sh`, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §7).
   `scripts/tests/backup-scripts-test.sh <database>` tests the scripts themselves (CI runs it on the e2e database).

@@ -22,7 +22,8 @@ public class SystemController(RajexDbContext db, HealthCheckService health, AppM
     public record CheckView(string Name, string Status, [property: ServerText] string? Description);
     public record DatabaseView(bool Connected, string? ServerVersion, string? Size, int AppliedMigrations, string? LastMigration, IReadOnlyList<string> PendingMigrations,
         int IntegrityGuards);
-    public record BackupView(string Status, DateTimeOffset? LastBackupAt, DateTimeOffset? LastRestoreDrillAt, [property: ServerText] string Explanation, string RestoreDrillStatus);
+    public record BackupView(string Status, DateTimeOffset? LastBackupAt, DateTimeOffset? LastRestoreDrillAt, [property: ServerText] string Explanation, string RestoreDrillStatus,
+        DateTimeOffset? LastOffsiteCopyAt, string OffsiteCopyStatus);
     public record HealthView(string Overall, string Version, string Environment, DateTimeOffset ServerTime, DateTimeOffset StartedAt, IReadOnlyList<CheckView> Checks,
         DatabaseView Database, BackupView Backup, bool ServerDetails);
 
@@ -59,7 +60,7 @@ public class SystemController(RajexDbContext db, HealthCheckService health, AppM
         var overall = report.Status == HealthStatus.Healthy && database.Connected && database.PendingMigrations.Count == 0 ? "Healthy"
             : report.Status == HealthStatus.Unhealthy || !database.Connected ? "Unhealthy" : "Degraded";
         var b = backups.Read();
-        var backup = new BackupView(b.Backups.ToString(), b.LastBackupAt, b.LastDrillAt, b.Explanation, b.Drills.ToString());
+        var backup = new BackupView(b.Backups.ToString(), b.LastBackupAt, b.LastDrillAt, b.Explanation, b.Drills.ToString(), b.LastCopyAt, b.Copies.ToString());
         var version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
         if (!systemAdmin)
             return new(overall, "hidden", "hidden", DateTimeOffset.UtcNow, metrics.StartedAt, checks,
