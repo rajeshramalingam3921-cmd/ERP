@@ -74,14 +74,14 @@ then deploy the same tag to **production**.
 ## 5. Tests of the deployment itself
 - `scripts/tests/deploy-test.sh <tag>` runs a throwaway environment on the local Docker: preflight refusals, first
   deployment, sign-in and data through the TLS proxy, upgrade with a backup set, a deliberately broken release that must
-  be rolled back automatically with data intact, the restore drill inside the stack, and the hardening checks (29 checks).
+  be rolled back automatically with data intact, the restore drill inside the stack, and the hardening checks (30 checks).
   CI runs it on every push (`deploy` job).
 - The full browser suite has been run against the containerised stack over HTTPS
   (`E2E_BASE_URL=https://… E2E_IGNORE_HTTPS_ERRORS=1` for a private test certificate).
 
 - `scripts/tests/vps-deploy-test.sh <tag>` does the same for §7: it runs the script of `deploy-vps.yml` against a throwaway
-  checkout and stack, with the nightly backup service, its copies outside the server, a broken backup version, a restore, and
-  a new server that starts from such a copy (same CI job).
+  checkout and stack, with the protection of the containers, the nightly backup service, its copies outside the server, a broken
+  backup version, a restore, and a new server that starts from such a copy (same CI job).
 - `scripts/tests/offsite-copy-test.sh <database>` tests the copies themselves, and `node --test
   scripts/tests/google-script-test.mjs` the script on Google's side (CI job "e2e"). Google is a stand-in in all of these
   tests: it runs the real script with an imitation of the Google services.
@@ -110,6 +110,13 @@ by itself, and the audit log and the device list record it.
 - **To check**: sign in and look at Account → Signed-in devices → Last address. It has to be your own public address. An address
   that starts with `172.`, `192.168.` or `10.` belongs to a container: `docs/RUNBOOK.md` §3.9.
 - API answers over https now also tell the browser to use https only for this name, for 30 days (`Strict-Transport-Security`).
+
+**Protection of the containers** — web, api and backup run as ordinary users, without any of the special rights of Linux, and
+cannot gain some. Their file systems are read-only, so nobody who breaks into one can change the program or leave something behind
+in it. They write to their volumes (attachments, backup sets) and to small temporary folders in memory only: `/tmp` (api 256 MB, web
+64 MB) and the pictures the web server has prepared (64 MB), which are empty again after every restart. A change made by hand inside
+a container is therefore refused: it has to come from GitHub, or for a setting from `.env` or `docker-compose.override.yml`. The
+database container is the PostgreSQL image as it is, and publishes no port.
 
 **Logs** — Docker keeps 5 files of 20 MB for each of the containers web, api and db (backup: 3 of 10 MB) and drops the oldest.
 The deployment replaces web and api. It never touches the database container, which gets its limit when somebody replaces it at a

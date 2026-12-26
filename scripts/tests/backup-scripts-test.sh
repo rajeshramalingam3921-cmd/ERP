@@ -157,6 +157,20 @@ mkdir "$work/disk" && printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Avail
 expect "a backup with room on the disk" 0 env PATH="$work/disk:$PATH" RAJEX_BACKUP_MIN_FREE_MB=1 "$scripts/backup.sh" "$src" "$work/room"
 expect "a drill counts the space of the restored copy too" 5 env PATH="$work/disk:$PATH" RAJEX_BACKUP_MIN_FREE_MB=1 "$scripts/backup-drill.sh" "$src" "$work/room"
 
+# 5c. The application goes on while its files are packed: the health check writes into the folder, and files are added.
+live="$work/live"; mkdir -p "$live/a/b" && cp -r "$RAJEX_STORAGE_PATH/." "$live/" && head -c 30000000 /dev/urandom > "$live/a/b/large"
+stop() { kill "$busy" 2> /dev/null && wait "$busy" 2> /dev/null; (( $? == 143 )) || fail "the writer had stopped by itself"; }
+added=0
+while :; do echo 1 > "$live/.health-1"; rm "$live/.health-1"; echo 1 > "$live/a/new-$((++added))"; echo 1 > "$live/a/new.tmp-1"; rm "$live/a/new.tmp-1"; sleep 0.01; done & busy=$!
+expect "backup while the application writes into the folder" 0 env RAJEX_STORAGE_PATH="$live" "$scripts/backup.sh" "$src" "$work/live-sets"
+stop
+tar -xzOf "$work/live-sets/${src}_"*/files.tar.gz ./a/b/large 2> /dev/null | cmp -s - "$live/a/b/large" && pass "and it has the files that were there" || fail "and it has the files that were there"
+while :; do echo 1 >> "$live/a/b/large"; done & busy=$!
+expect "a file that changes meanwhile fails the backup" 1 env RAJEX_STORAGE_PATH="$live" "$scripts/backup.sh" "$src" "$work/changed-sets"
+stop
+expect_output "and is named" "tar: ./a/b/large: file changed as we read it"
+[[ -z "$(ls -A "$work/changed-sets")" ]] && pass "and leaves no set behind" || fail "and leaves no set behind"
+
 # 6. The backup service's schedule.
 sets() { find "$work/$1/sets" -name SHA256SUMS 2> /dev/null | wc -l; }
 until_true() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do "${@:2}" && return 0; sleep 1; done; return 1; }

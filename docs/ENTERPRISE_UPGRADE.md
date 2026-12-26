@@ -1176,6 +1176,39 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   `backup-scripts-test.sh` 47, backend 542, none failed; browser suite 90 passed, 1 skipped (password reset by e-mail, needs a mail server). 27
   deliberate faults in `offsite.sh` and `run.sh` were each found by a test. System health was looked at in English, Tamil and Arabic, on a wide
   screen and at the width of a phone. Not tried: Google itself.
+- **On the VPS since 2026-12-26** (PR #41, `main` at 081a0cf): the new service made a backup (1.3 MB, so a copy is one file) and the restore test
+  passed. Copies start when the owner has connected their Google Drive (`docs/DEPLOYMENT.md` §7); until then System health says "Not configured".
+
+### Containers without rights on the VPS (built 2026-12-26)
+- **Before**: the web and API containers on the VPS ran as ordinary users already, but their file systems were writable and Docker's usual rights were
+  within reach. The program of the web server belonged to its own user, so somebody who broke into it could have changed it, and the change would have
+  stayed until the next deployment. The backup service and the reference stack in `deploy/` were protected already.
+- **What changed** (`docker-compose.yml`): web and API get the same protection. Their file systems are read-only (`read_only`), they have none of the
+  special rights of Linux (`cap_drop: [ALL]`), and no program in them can hand some out (`no-new-privileges`). That also makes the way from a broken
+  container to the server and to the other applications on it much harder.
+- **What they still write**: attachments and the key ring in their volume, as before, and temporary files in memory: `/tmp` (API 256 MB, web 64 MB) and
+  the pictures the web server has prepared (64 MB). Without them large uploads would fail; this was tried.
+- **For the users nothing changes**: no screen, no address, no data, no migration.
+- **Left as it is**: the database container. A deployment never touches it, its image needs rights while it starts, and it publishes no port. Also open
+  from the list of `docs/erp-release-readiness.md` (SEC-1): logs as JSON, more shared memory for PostgreSQL, migrations as a step of their own.
+- **Also corrected: backups while the application is in use.** The health check of the API writes a small file into the attachment folder every 10
+  seconds and removes it again. When that happened while `scripts/backup.sh` packed the folder, `tar` said "file changed as we read it" and the backup
+  failed. With few attachments packing takes a moment and this was rare; as soon as it had taken longer than 10 seconds, every nightly backup and
+  every restore drill would have failed. A folder that changes is now accepted, because the files of the dump are all there before; a file that
+  changes still fails the backup. Found by the deployment test, whose stack now holds a file of 9 MB.
+- **When it is deployed**: web, API and backup service are replaced, as in every deployment that changes `docker-compose.yml`. `.env` and
+  `docker-compose.override.yml` on the server are not touched; the settings of an override file still apply on top.
+- **Rollback**: deploy the previous version. No migration, no change to stored data.
+- **Tests**: `scripts/tests/vps-deploy-test.sh` starts with web and API as they were, deploys this version, and then tries in all three containers to
+  change the program, as their own user and as root; it sends a file of 9 MB through web and API and back, and looks for refused writes in their logs.
+  When the server is lost, that file comes back from a copy in two parts. `scripts/tests/backup-scripts-test.sh`: a backup while the application
+  writes into the folder, and one while a file changes.
+- **Verified locally on 2026-12-26**: `vps-deploy-test.sh` 73 passed, `deploy-test.sh` 30, `backup-scripts-test.sh` 52, `offsite-copy-test.sh` 43, none
+  failed. The whole browser suite ran against the protected containers themselves: 90 passed, 1 skipped (password reset by e-mail, needs a mail
+  server), and no refused write in their logs. With any single part of the protection taken away the new checks fail, and with the backup script as it
+  was the new backup test fails. Compared with the containers as they were: the pages come at the same speed. Besides temporary files the web server
+  used to write copies of its ready-made pages next to its program; that is refused now without a message, and it serves them from memory. Not on the
+  VPS yet.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

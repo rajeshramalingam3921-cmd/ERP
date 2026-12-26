@@ -8,6 +8,13 @@ x-logging: &logging
   driver: json-file
   options: { max-size: "20m", max-file: "5" }
 
+# These services write nothing into their own file system and need no special rights, so they get none: whoever broke into one
+# could neither change the program nor gain more rights on the way to the server. Temporary files (tmpfs) are kept in memory.
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   db:
     image: postgres:16-alpine
@@ -25,6 +32,7 @@ services:
     restart: unless-stopped
 
   api:
+    <<: *hardening
     build: ./backend
     depends_on:
       db: { condition: service_healthy }
@@ -49,6 +57,7 @@ services:
     volumes:
       - files:/data/attachments
       - backupstatus:/backup-status:ro
+    tmpfs: ["/tmp:size=256m"]   # files on their way in
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q \" 200 \"'"]
       interval: 10s
@@ -57,6 +66,7 @@ services:
     restart: unless-stopped
 
   web:
+    <<: *hardening
     build:
       context: ./frontend
       args: { RAJEX_API_URL: "http://api:8080" }
@@ -66,6 +76,7 @@ services:
     # came, so on a port that is open to others everybody could claim any address (docs/DEPLOYMENT.md §7).
     ports:
       - "${WEB_PORT:-127.0.0.1:3000}:3000"
+    tmpfs: ["/tmp:size=64m", "/app/.next/cache:uid=1000,gid=1000,size=64m"]
     logging: *logging
     restart: unless-stopped
 
@@ -73,6 +84,7 @@ services:
   # "docker compose up" leaves it out: deploy-vps.yml sets it up on the VPS (docs/DEPLOYMENT.md §7). Its folder and the status
   # volume have to belong to its user (999). The sets are next to the checkout, so that removing the stack does not remove them.
   backup:
+    <<: *hardening
     profiles: [backup]
     build: { context: ., dockerfile: deploy/backup/Dockerfile }
     depends_on:
@@ -94,11 +106,8 @@ services:
       - files:/data/attachments:ro
       - ${RAJEX_BACKUP_DIR:-../pro-erp-backups/nightly}:/backups
       - backupstatus:/backup-status
-    read_only: true
     # The second one covers the PostgreSQL image's own volume, or every replaced container would leave an empty volume behind.
     tmpfs: [/tmp, /var/lib/postgresql/data]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
     cpu_shares: 256   # the applications on the server come first
     logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
