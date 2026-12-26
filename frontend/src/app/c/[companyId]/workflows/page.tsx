@@ -2,21 +2,26 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { money, words } from "@/lib/format";
+import { money, todayIso as today, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import type { Role } from "@/lib/types";
-import type { ApprovalWorkflow } from "@/lib/phase10Types";
+import type { CompanyUser, Role } from "@/lib/types";
+import type { ApprovalDelegation, ApprovalWorkflow } from "@/lib/phase10Types";
 import { Alert, Badge, Button, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-const DOC_TYPES = ["Journal", "PurchaseOrder", "SupplierInvoice", "SalesOrder", "ProductionOrder"] as const;
+const DOC_TYPES = [
+  "Journal", "PurchaseRequisition", "PurchaseOrder", "SupplierInvoice",
+  "PaymentProposal", "SalesOrder", "StockAdjustment", "ProductionOrder",
+] as const;
 type StepDraft = { stepOrder: number; roleId: string; label: string };
 
 export default function WorkflowsPage() {
   const tl = useT();
   const c = useCompany();
   const { data: workflows, loading, error, reload } = useApi<ApprovalWorkflow[]>(`${c.base}/workflows`, { written: true });
+  const { data: delegations, reload: reloadDelegations } = useApi<ApprovalDelegation[]>(`${c.base}/workflows/delegations`, { written: true });
   const { data: roles } = useApi<Role[]>(c.has("users.view") ? `${c.base}/roles` : null);
+  const { data: users } = useApi<CompanyUser[]>(c.has("users.view") ? `${c.base}/users` : null);
   const act = useAction();
 
   const [editing, setEditing] = useState<ApprovalWorkflow | "new" | null>(null);
@@ -27,7 +32,17 @@ export default function WorkflowsPage() {
   const [isActive, setIsActive] = useState(true);
   const [steps, setSteps] = useState<StepDraft[]>([]);
 
+  // Out-of-office delegation modal state
+  const [delOpen, setDelOpen] = useState(false);
+  const [delegatorUserId, setDelegatorUserId] = useState("");
+  const [delegateUserId, setDelegateUserId] = useState("");
+  const [delDocType, setDelDocType] = useState("");
+  const [delFrom, setDelFrom] = useState(today());
+  const [delTo, setDelTo] = useState(today());
+  const [delReason, setDelReason] = useState("");
+
   const canManage = c.has("company.manage");
+  const activeUsers = (users ?? []).filter((u) => u.isActive);
 
   const openNew = () => {
     act.setError(null); act.setNotice(null);
@@ -48,17 +63,44 @@ export default function WorkflowsPage() {
       steps: steps.map((s, idx) => ({ stepOrder: idx + 1, roleId: s.roleId, label: s.label })),
     };
     const path = editing === "new" ? `${c.base}/workflows` : `${c.base}/workflows/${(editing as ApprovalWorkflow).id}`;
-    const res = await act.run(() => api<ApprovalWorkflow>(path, { method: editing === "new" ? "POST" : "PUT", body: body }), tl("Workflow saved."));
+    const res = await act.run(() => api<ApprovalWorkflow>(path, { method: editing === "new" ? "POST" : "PUT", body }), tl("Workflow saved."));
     if (res) { setEditing(null); reload(); }
+  };
+
+  const openNewDelegation = () => {
+    act.setError(null); act.setNotice(null);
+    setDelegatorUserId(""); setDelegateUserId(""); setDelDocType(""); setDelFrom(today()); setDelTo(today()); setDelReason("");
+    setDelOpen(true);
+  };
+
+  const saveDelegation = async () => {
+    const res = await act.run(() => api<ApprovalDelegation>(`${c.base}/workflows/delegations`, {
+      method: "POST",
+      body: {
+        delegatorUserId: canManage && delegatorUserId ? delegatorUserId : null,
+        delegateUserId, documentType: delDocType || null, validFrom: delFrom, validTo: delTo, reason: delReason || null,
+      },
+    }), tl("Approval delegation saved."));
+    if (res) { setDelOpen(false); reloadDelegations(); }
+  };
+
+  const revokeDelegation = async (id: string) => {
+    const res = await act.run(() => api<ApprovalDelegation>(`${c.base}/workflows/delegations/${id}/revoke`, { method: "POST" }), tl("Approval delegation revoked."));
+    if (res) reloadDelegations();
   };
 
   const complete = name.trim() !== "" && steps.length > 0 && steps.every((s) => s.roleId && s.label.trim());
   return (
     <div className="stack">
       <PageHeader title="Multi-level approval workflows" subtitle="Release rules by document type and amount band, with the roles that approve one after another"
-        actions={canManage && <Button variant="primary" onClick={openNew}>{tl("New workflow")}</Button>} />
+        actions={
+          <div className="row gap-sm">
+            {activeUsers.length > 1 && <Button variant="secondary" onClick={openNewDelegation}>{tl("New delegation")}</Button>}
+            {canManage && <Button variant="primary" onClick={openNew}>{tl("New workflow")}</Button>}
+          </div>
+        } />
       {error && <Alert>{error}</Alert>}
-      {!editing && act.error && <Alert>{act.error}</Alert>}
+      {!editing && !delOpen && act.error && <Alert>{act.error}</Alert>}
       {act.notice && <Alert tone="good">{act.notice}</Alert>}
 
       <details className="card" open={workflows?.length === 0}>
@@ -93,6 +135,31 @@ export default function WorkflowsPage() {
         </table></div></div>
       )}
 
+      <div className="card">
+        <div className="card-head">
+          <h2>{tl("Out-of-office approval delegations")}</h2>
+          <p className="muted small">{tl("Temporarily let another colleague act on your approval-chain steps while you are away; maker-checker rules still apply.")}</p>
+        </div>
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>{tl("Delegator")}</th><th>{tl("Delegate")}</th><th>{tl("Document")}</th><th>{tl("Valid period")}</th><th>{tl("Reason")}</th><th>{tl("Status")}</th><th /></tr></thead>
+          <tbody>
+            {(delegations ?? []).length === 0 ? (
+              <tr><td colSpan={7} className="muted">{tl("No approval delegations configured.")}</td></tr>
+            ) : (delegations ?? []).map((d) => (
+              <tr key={d.id}>
+                <td>{d.delegatorName}</td>
+                <td><strong>{d.delegateName}</strong></td>
+                <td className="mono">{d.documentType ? tl(words(d.documentType)) : tl("All documents")}</td>
+                <td className="small mono">{d.validFrom} → {d.validTo}</td>
+                <td className="small muted">{d.reason ?? "—"}</td>
+                <td><Badge tone={d.isActive ? "good" : "neutral"}>{d.isActive ? tl("Active") : tl("Revoked")}</Badge></td>
+                <td className="num">{d.isActive && <Button variant="ghost" busy={act.busy} onClick={() => void revokeDelegation(d.id)}>{tl("Revoke")}</Button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      </div>
+
       <Modal title={editing === "new" ? tl("New approval workflow") : tl("Edit approval workflow")} open={editing !== null} onClose={() => setEditing(null)}
         footer={<><Button onClick={() => setEditing(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} disabled={!complete} onClick={() => void save()}>{tl("Save")}</Button></>}>
         <div className="stack">
@@ -125,6 +192,38 @@ export default function WorkflowsPage() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal title={tl("New approval delegation")} open={delOpen} onClose={() => setDelOpen(false)}
+        footer={<><Button onClick={() => setDelOpen(false)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} disabled={!delegateUserId || !delFrom || !delTo} onClick={() => void saveDelegation()}>{tl("Save")}</Button></>}>
+        <div className="stack">
+          <Alert>{act.error}</Alert>
+          <div className="grid grid-2">
+            {canManage && (
+              <Field label="Delegator">
+                <select value={delegatorUserId} onChange={(e) => setDelegatorUserId(e.target.value)}>
+                  <option value="">{tl("Myself")}</option>
+                  {activeUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                </select>
+              </Field>
+            )}
+            <Field label="Delegate" required>
+              <select value={delegateUserId} onChange={(e) => setDelegateUserId(e.target.value)} required>
+                <option value="">{tl("Select colleague…")}</option>
+                {activeUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.email})</option>)}
+              </select>
+            </Field>
+            <Field label="Document type">
+              <select value={delDocType} onChange={(e) => setDelDocType(e.target.value)}>
+                <option value="">{tl("All documents")}</option>
+                {DOC_TYPES.map((t) => <option key={t} value={t}>{tl(words(t))}</option>)}
+              </select>
+            </Field>
+            <Field label="Valid from" required><input type="date" value={delFrom} onChange={(e) => setDelFrom(e.target.value)} required /></Field>
+            <Field label="Valid to" required><input type="date" value={delTo} onChange={(e) => setDelTo(e.target.value)} required /></Field>
+            <Field label="Reason"><input value={delReason} onChange={(e) => setDelReason(e.target.value)} maxLength={300} placeholder={tl("Out of office / leave")} /></Field>
           </div>
         </div>
       </Modal>

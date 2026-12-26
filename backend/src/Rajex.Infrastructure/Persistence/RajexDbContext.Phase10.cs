@@ -21,9 +21,12 @@ public partial class RajexDbContext
     public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
     public DbSet<ProductionOrderComponent> ProductionOrderComponents => Set<ProductionOrderComponent>();
     public DbSet<WarehouseBin> WarehouseBins => Set<WarehouseBin>();
+    public DbSet<BinStockBalance> BinStockBalances => Set<BinStockBalance>();
+    public DbSet<BinStockMovement> BinStockMovements => Set<BinStockMovement>();
     public DbSet<ApprovalWorkflow> ApprovalWorkflows => Set<ApprovalWorkflow>();
     public DbSet<ApprovalWorkflowStep> ApprovalWorkflowSteps => Set<ApprovalWorkflowStep>();
     public DbSet<DocumentApprovalRecord> DocumentApprovalRecords => Set<DocumentApprovalRecord>();
+    public DbSet<ApprovalDelegation> ApprovalDelegations => Set<ApprovalDelegation>();
 }
 
 /// <summary>Model configuration for Phase 10 (Tally + SAP enterprise upgrades).</summary>
@@ -176,6 +179,32 @@ internal static class Phase10Model
             e.Property(x => x.Notes).HasMaxLength(300);
             e.ToTable(t => t.HasCheckConstraint("ck_warehouse_bins", "max_capacity IS NULL OR max_capacity > 0"));
         });
+        m.Entity<BinStockBalance>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.BinId, x.ItemId }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.WarehouseId, x.ItemId });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WarehouseBin>().WithMany().HasForeignKey(x => x.BinId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_bin_stock_balances", "quantity >= 0"));
+        });
+        m.Entity<BinStockMovement>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.WarehouseId, x.MovementDate });
+            e.HasIndex(x => new { x.CompanyId, x.ItemId });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WarehouseBin>().WithMany().HasForeignKey(x => x.FromBinId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<WarehouseBin>().WithMany().HasForeignKey(x => x.ToBinId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.Reference).HasMaxLength(60);
+            e.Property(x => x.Notes).HasMaxLength(300);
+            e.ToTable(t => t.HasCheckConstraint("ck_bin_stock_movements", "quantity > 0"));
+        });
 
         m.Entity<ApprovalWorkflow>(e =>
         {
@@ -205,6 +234,17 @@ internal static class Phase10Model
             e.Property(x => x.Label).HasMaxLength(100);
             e.Property(x => x.Decision).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Comment).HasMaxLength(500);
+        });
+        m.Entity<ApprovalDelegation>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.DelegateUserId, x.IsActive });
+            e.HasIndex(x => new { x.CompanyId, x.DelegatorUserId, x.IsActive });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.DelegatorUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.DelegateUserId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.DocumentType).HasMaxLength(40);
+            e.Property(x => x.Reason).HasMaxLength(300);
+            e.ToTable(t => t.HasCheckConstraint("ck_approval_delegations", "delegator_user_id <> delegate_user_id AND valid_to >= valid_from"));
         });
     }
 }

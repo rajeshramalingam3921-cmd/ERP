@@ -84,7 +84,7 @@ public class PurchaseRequisitionsController(RequisitionService svc) : Purchasing
 
     [HttpPut("{id:guid}")] public Task<RequisitionView> Update(Guid companyId, Guid id, RequisitionInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/submit")] public Task<RequisitionView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
-    [HttpPost("{id:guid}/approve")] public Task<RequisitionView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<RequisitionView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct: ct);
     [HttpPost("{id:guid}/reject")] public Task<RequisitionView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<RequisitionView> Cancel(Guid companyId, Guid id, CancellationToken ct) => svc.CancelAsync(Actor, id, ct);
 }
@@ -286,7 +286,7 @@ public class PaymentProposalsController(PaymentProposalService svc) : Purchasing
 
     [HttpPut("{id:guid}")] public Task<PaymentProposalView> Update(Guid companyId, Guid id, PaymentProposalInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/submit")] public Task<PaymentProposalView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
-    [HttpPost("{id:guid}/approve")] public Task<PaymentProposalView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<PaymentProposalView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct: ct);
     [HttpPost("{id:guid}/reject")] public Task<PaymentProposalView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/execute")] public Task<PaymentProposalView> Execute(Guid companyId, Guid id, CancellationToken ct) => svc.ExecuteAsync(Actor, id, ct);
     [HttpPost("{id:guid}/cancel")] public Task<PaymentProposalView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.Reason, ct);

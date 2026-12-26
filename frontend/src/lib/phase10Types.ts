@@ -74,12 +74,33 @@ export type MrpReport = { asOf: string; shortageCount: number; rows: MrpRow[]; l
 export type WarehouseBin = {
   id: string; warehouseId: string; warehouseCode: string; code: string; zone: string | null; aisle: string | null;
   rack: string | null; bin: string | null; maxCapacity: number | null; isActive: boolean; notes: string | null; assignedItemCount: number;
+  storedQuantity: number; utilisationPercent: number | null;
+};
+
+export type BinStockRow = {
+  binId: string; binCode: string; warehouseId: string; warehouseCode: string; itemId: string; itemCode: string; itemName: string;
+  quantity: number; binMaxCapacity: number | null; binUtilisationPercent: number | null;
+};
+
+export type UnbinnedStockRow = {
+  warehouseId: string; warehouseCode: string; itemId: string; itemCode: string; itemName: string;
+  warehouseQuantity: number; binnedQuantity: number; unbinnedQuantity: number; defaultBinId: string | null; defaultBinCode: string | null;
+};
+
+export type BinMovementView = {
+  id: string; movementDate: string; kind: string; warehouseId: string; warehouseCode: string;
+  itemId: string; itemCode: string; itemName: string; fromBinId: string | null; fromBinCode: string | null;
+  toBinId: string | null; toBinCode: string | null; quantity: number; reference: string | null; notes: string | null; createdAt: string;
 };
 
 /** people: active users who hold the role now. */
 export type WorkflowStep = { id: string; stepOrder: number; roleId: string; roleName: string; label: string; people: number };
 /** warnings: why documents could wait for nobody. */
 export type ApprovalWorkflow = { id: string; documentType: string; name: string; minAmount: number; maxAmount: number | null; isActive: boolean; steps: WorkflowStep[]; warnings: string[] };
+export type ApprovalDelegation = {
+  id: string; delegatorUserId: string; delegatorName: string; delegateUserId: string; delegateName: string;
+  documentType: string | null; validFrom: string; validTo: string; reason: string | null; isActive: boolean;
+};
 
 // P2.13 standard costing
 export type StandardCostStatus = "Draft" | "Released" | "Cancelled";

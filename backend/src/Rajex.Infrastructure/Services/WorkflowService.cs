@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Rajex.Domain.Accounting;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
+using Rajex.Domain.Inventory;
 using Rajex.Domain.Manufacturing;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
@@ -17,6 +18,11 @@ public record WorkflowStepInput([Range(1, 20)] int StepOrder, Guid RoleId, [Requ
 public record ApprovalWorkflowInput([Required, MaxLength(40)] string DocumentType, [Required, MaxLength(120)] string Name,
     [Range(0, 999999999999)] decimal MinAmount, decimal? MaxAmount, bool IsActive,
     [Required, MinLength(1), MaxLength(10)] List<WorkflowStepInput> Steps);
+
+public record ApprovalDelegationInput(Guid? DelegatorUserId, Guid DelegateUserId, [MaxLength(40)] string? DocumentType,
+    DateOnly ValidFrom, DateOnly ValidTo, [MaxLength(300)] string? Reason);
+public record ApprovalDelegationView(Guid Id, Guid DelegatorUserId, string DelegatorName, Guid DelegateUserId, string DelegateName,
+    string? DocumentType, DateOnly ValidFrom, DateOnly ValidTo, string? Reason, bool IsActive);
 
 /// <summary><see cref="People"/>: active users who hold the step's role now.</summary>
 public record WorkflowStepView(Guid Id, int StepOrder, Guid RoleId, string RoleName, string Label, int People);
@@ -62,10 +68,13 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
     private static readonly Dictionary<string, DocumentRule> Rules = new(StringComparer.Ordinal)
     {
         [nameof(Journal)] = new(nameof(Journal), Permissions.JournalView, Permissions.JournalApprove),
+        [nameof(PurchaseRequisition)] = new(nameof(PurchaseRequisition), Permissions.PurchaseView, Permissions.PurchaseApprove),
         [nameof(PurchaseOrder)] = new(nameof(PurchaseOrder), Permissions.PurchaseView, Permissions.PurchaseApprove),
         [nameof(PurchaseOrderAmendment)] = new(nameof(PurchaseOrder), Permissions.PurchaseView, Permissions.PurchaseApprove),
         [nameof(SupplierInvoice)] = new(nameof(SupplierInvoice), Permissions.PurchaseView, Permissions.PurchaseApprove),
+        [nameof(PaymentProposal)] = new(nameof(PaymentProposal), Permissions.PurchaseView, Permissions.PaymentsApprove),
         [nameof(SalesOrder)] = new(nameof(SalesOrder), Permissions.SalesView, Permissions.SalesApprove),
+        [nameof(StockAdjustment)] = new(nameof(StockAdjustment), Permissions.InventoryView, Permissions.InventoryApprove),
         [nameof(ProductionOrder)] = new(nameof(ProductionOrder), Permissions.InventoryView, Permissions.InventoryApprove),
     };
 
@@ -201,6 +210,11 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
             Id = x.Id, BranchId = x.BranchId, Amount = x.TotalDebit, Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
             Draft = x.Status == JournalStatus.Draft, Waiting = x.Status == JournalStatus.PendingApproval,
         }),
+        nameof(PurchaseRequisition) => db.PurchaseRequisitions.Where(x => x.CompanyId == company).Select(x => new ChainDocument
+        {
+            Id = x.Id, BranchId = x.BranchId, Amount = x.Lines.Sum(l => l.Quantity * l.EstimatedRate), Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
+            Draft = x.Status == RequisitionStatus.Draft || x.Status == RequisitionStatus.Rejected, Waiting = x.Status == RequisitionStatus.PendingApproval,
+        }),
         nameof(PurchaseOrder) => db.PurchaseOrders.Where(x => x.CompanyId == company).Select(x => new ChainDocument
         {
             Id = x.Id, BranchId = x.BranchId, Amount = x.TotalAmount, Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
@@ -219,10 +233,22 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
             Id = x.Id, BranchId = x.BranchId, Amount = x.TotalAmount, Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
             Draft = x.Status == SupplierInvoiceStatus.Draft, Waiting = x.Status == SupplierInvoiceStatus.PendingApproval,
         }),
+        nameof(PaymentProposal) => db.PaymentProposals.Where(x => x.CompanyId == company).Select(x => new ChainDocument
+        {
+            Id = x.Id, BranchId = x.BranchId, Amount = x.Lines.Sum(l => l.Amount), Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
+            Draft = x.Status == PaymentProposalStatus.Draft, Waiting = x.Status == PaymentProposalStatus.PendingApproval,
+        }),
         nameof(SalesOrder) => db.SalesOrders.Where(x => x.CompanyId == company).Select(x => new ChainDocument
         {
             Id = x.Id, BranchId = x.BranchId, Amount = x.TotalAmount, Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
             Draft = x.Status == SalesOrderStatus.Draft, Waiting = x.Status == SalesOrderStatus.PendingApproval,
+        }),
+        nameof(StockAdjustment) => db.StockAdjustments.Where(x => x.CompanyId == company).Select(x => new ChainDocument
+        {
+            Id = x.Id, BranchId = x.BranchId,
+            Amount = x.TotalValue != 0m ? (x.TotalValue < 0m ? -x.TotalValue : x.TotalValue) : x.Lines.Sum(l => l.Quantity * (l.UnitCost ?? 0m)),
+            Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
+            Draft = x.Status == StockAdjustmentStatus.Draft, Waiting = x.Status == StockAdjustmentStatus.PendingApproval,
         }),
         nameof(ProductionOrder) => db.ProductionOrders.Where(x => x.CompanyId == company).Select(x => new ChainDocument
         {
@@ -285,8 +311,19 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
 
     private enum Turn { Yours, CannotView, Preparer, DecidedBefore, OtherRole, CannotApprove }
 
-    private Task<List<UserCompanyRole>> GrantsAsync(Actor actor, CancellationToken ct) =>
-        db.UserCompanyRoles.AsNoTracking().Where(g => g.CompanyId == actor.CompanyId && g.UserId == actor.UserId).ToListAsync(ct);
+    private async Task<List<UserCompanyRole>> GrantsAsync(Actor actor, string entityType, CancellationToken ct)
+    {
+        var docType = Rules[entityType].DocumentType;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var delegatorIds = await db.ApprovalDelegations.AsNoTracking()
+            .Where(d => d.CompanyId == actor.CompanyId && d.DelegateUserId == actor.UserId && d.IsActive
+                        && d.ValidFrom <= today && today <= d.ValidTo
+                        && (d.DocumentType == null || d.DocumentType == docType))
+            .Select(d => d.DelegatorUserId).Distinct().ToListAsync(ct);
+        var userIds = delegatorIds.Count == 0 ? new[] { actor.UserId } : [actor.UserId, .. delegatorIds];
+        return await db.UserCompanyRoles.AsNoTracking()
+            .Where(g => g.CompanyId == actor.CompanyId && userIds.Contains(g.UserId)).ToListAsync(ct);
+    }
 
     private static Turn TurnOf(Actor actor, DocumentRule rule, ChainState s, List<UserCompanyRole> grants) =>
         !actor.Has(rule.View) ? Turn.CannotView
@@ -299,13 +336,22 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
     /// <summary>Whether an active chain covers a document of this type and amount: then it waits for approval whatever the company's settings say.</summary>
     internal async Task<bool> AppliesAsync(Guid company, string entityType, decimal amount, CancellationToken ct) => Choose(await ChainsAsync(company, entityType, ct), amount) is not null;
 
-    /// <summary>Whether the person approves documents of this type at all: by permission, or because one of their roles decides a step of an active chain.</summary>
+    /// <summary>Whether the person approves documents of this type at all: by permission, or because one of their roles (or an active delegation) decides a step of an active chain.</summary>
     internal async Task<bool> IsApproverAsync(Actor actor, string entityType, CancellationToken ct)
     {
         var (type, view, approve) = Rules[entityType];
-        return actor.Has(approve) || actor.Has(view) && await (from w in db.ApprovalWorkflows from s in w.Steps join g in db.UserCompanyRoles on s.RoleId equals g.RoleId
-                                                              where w.CompanyId == actor.CompanyId && w.DocumentType == type && w.IsActive && g.CompanyId == actor.CompanyId && g.UserId == actor.UserId
-                                                              select g.Id).AnyAsync(ct);
+        if (actor.Has(approve)) return true;
+        if (!actor.Has(view)) return false;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var delegators = await db.ApprovalDelegations.AsNoTracking()
+            .Where(d => d.CompanyId == actor.CompanyId && d.DelegateUserId == actor.UserId && d.IsActive
+                        && d.ValidFrom <= today && today <= d.ValidTo
+                        && (d.DocumentType == null || d.DocumentType == type))
+            .Select(d => d.DelegatorUserId).Distinct().ToListAsync(ct);
+        var userIds = delegators.Count == 0 ? new[] { actor.UserId } : [actor.UserId, .. delegators];
+        return await (from w in db.ApprovalWorkflows from s in w.Steps join g in db.UserCompanyRoles on s.RoleId equals g.RoleId
+                      where w.CompanyId == actor.CompanyId && w.DocumentType == type && w.IsActive && g.CompanyId == actor.CompanyId && userIds.Contains(g.UserId)
+                      select g.Id).AnyAsync(ct);
     }
 
     internal async Task RequireApproverAsync(Actor actor, string entityType, CancellationToken ct)
@@ -342,7 +388,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
             actor.Require(rule.Approve);
             return null;
         }
-        switch (TurnOf(actor, rule, s, await GrantsAsync(actor, ct)))
+        switch (TurnOf(actor, rule, s, await GrantsAsync(actor, entityType, ct)))
         {
             case Turn.CannotView: actor.Require(rule.View); break;
             case Turn.CannotApprove: actor.Require(rule.Approve); break;
@@ -374,6 +420,76 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
 
     /// <summary>The audit entry that tells the people of the next step (see NotificationProcessor).</summary>
     internal const string StepApproved = "workflow.step_approved";
+
+    // ------------------------------------------------------------------ out-of-office delegations
+
+    public async Task<List<ApprovalDelegationView>> ListDelegationsAsync(Actor actor, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.CompanyView);
+        var q = db.ApprovalDelegations.AsNoTracking().Where(d => d.CompanyId == actor.CompanyId);
+        if (!actor.Has(Permissions.CompanyManage))
+            q = q.Where(d => d.DelegatorUserId == actor.UserId || d.DelegateUserId == actor.UserId);
+        var list = await q.OrderByDescending(d => d.IsActive).ThenByDescending(d => d.ValidFrom).ToListAsync(ct);
+        return await DelegationViewsAsync(list, ct);
+    }
+
+    public async Task<ApprovalDelegationView> CreateDelegationAsync(Actor actor, ApprovalDelegationInput input, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.CompanyView);
+        var delegatorId = input.DelegatorUserId ?? actor.UserId;
+        if (delegatorId != actor.UserId) actor.Require(Permissions.CompanyManage);
+        if (delegatorId == input.DelegateUserId)
+            throw new BusinessRuleException("delegation.self", "You cannot delegate approvals to yourself.");
+        if (input.ValidTo < input.ValidFrom)
+            throw new BusinessRuleException("delegation.dates", "Valid-to date cannot be before valid-from date.");
+        var docType = string.IsNullOrWhiteSpace(input.DocumentType) ? null : input.DocumentType.Trim();
+        if (docType is not null && !SupportedDocuments.Contains(docType))
+            throw new BusinessRuleException("workflow.document_type", $"Supported document types: {string.Join(", ", SupportedDocuments)}.");
+
+        var memberIds = await (from m in db.UserCompanyRoles join u in db.Users on m.UserId equals u.Id
+                               where m.CompanyId == actor.CompanyId && u.IsActive && (m.UserId == delegatorId || m.UserId == input.DelegateUserId)
+                               select m.UserId).Distinct().ToListAsync(ct);
+        if (!memberIds.Contains(delegatorId) || !memberIds.Contains(input.DelegateUserId))
+            throw new BusinessRuleException("delegation.user", "Both delegator and delegate must be active users in this company.");
+
+        var d = new ApprovalDelegation
+        {
+            CompanyId = actor.CompanyId, DelegatorUserId = delegatorId, DelegateUserId = input.DelegateUserId,
+            DocumentType = docType, ValidFrom = input.ValidFrom, ValidTo = input.ValidTo,
+            Reason = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim(), IsActive = true,
+        };
+        db.ApprovalDelegations.Add(d);
+        audit.Add(actor.CompanyId, "workflow.delegation_created", nameof(ApprovalDelegation), d.Id,
+            new { delegatorId, delegateId = input.DelegateUserId, docType, input.ValidFrom, input.ValidTo });
+        await db.SaveChangesAsync(ct);
+        return (await DelegationViewsAsync([d], ct))[0];
+    }
+
+    public async Task<ApprovalDelegationView> RevokeDelegationAsync(Actor actor, Guid id, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.CompanyView);
+        var d = await db.ApprovalDelegations.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct)
+            ?? throw new NotFoundException("Approval delegation not found.");
+        if (d.DelegatorUserId != actor.UserId) actor.Require(Permissions.CompanyManage);
+        if (d.IsActive)
+        {
+            d.IsActive = false;
+            d.RevokedAt = DateTimeOffset.UtcNow;
+            d.RevokedBy = actor.UserId;
+            audit.Add(actor.CompanyId, "workflow.delegation_revoked", nameof(ApprovalDelegation), d.Id);
+            await db.SaveChangesAsync(ct);
+        }
+        return (await DelegationViewsAsync([d], ct))[0];
+    }
+
+    private async Task<List<ApprovalDelegationView>> DelegationViewsAsync(IReadOnlyList<ApprovalDelegation> list, CancellationToken ct)
+    {
+        if (list.Count == 0) return [];
+        var uids = list.SelectMany(d => new[] { d.DelegatorUserId, d.DelegateUserId }).Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => uids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+        return list.Select(d => new ApprovalDelegationView(d.Id, d.DelegatorUserId, users.GetValueOrDefault(d.DelegatorUserId, ""),
+            d.DelegateUserId, users.GetValueOrDefault(d.DelegateUserId, ""), d.DocumentType, d.ValidFrom, d.ValidTo, d.Reason, d.IsActive)).ToList();
+    }
 
     // ------------------------------------------------------------------ for the document's page, the inbox, the dashboard and notifications
 
@@ -407,7 +523,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
         return new DocumentWorkflowStatus(chain?.Id ?? last?.WorkflowId,
             chain?.Name ?? (last is null ? null : await db.ApprovalWorkflows.Where(w => w.Id == last.WorkflowId).Select(w => w.Name).FirstOrDefaultAsync(ct)),
             steps.All(x => x.Status == nameof(WorkflowDecision.Approved)), s.Doc.Waiting ? s.Next?.StepOrder : null, steps,
-            s.Doc.Waiting && s.Next is not null && TurnOf(actor, rule, s, await GrantsAsync(actor, ct)) == Turn.Yours,
+            s.Doc.Waiting && s.Next is not null && TurnOf(actor, rule, s, await GrantsAsync(actor, entityType, ct)) == Turn.Yours,
             records.Where(r => !counted.Contains(r.Id)).Reverse().Select(Decided).ToList());
     }
 
@@ -421,7 +537,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
         if (!actor.Has(rule.View) || !await IsApproverAsync(actor, entityType, ct)) return [];
         var docs = await Documents(actor.CompanyId, entityType).Where(d => d.Waiting && (branches == null || branches.Contains(d.BranchId))).OrderBy(d => d.CreatedAt).ToListAsync(ct);
         var states = await StatesAsync(actor.CompanyId, entityType, docs, ct);
-        var grants = states.Any(s => s.Next is not null) ? await GrantsAsync(actor, ct) : [];
+        var grants = states.Any(s => s.Next is not null) ? await GrantsAsync(actor, entityType, ct) : [];
         var mine = states.Where(s => s.Next is null ? actor.Has(rule.Approve) : TurnOf(actor, rule, s, grants) == Turn.Yours).ToList();
         var roles = await RoleNamesAsync(mine, ct);
         return mine.Select(s => new WaitingDocument(s.Doc.Id, Step(s, roles, true))).ToList();
@@ -431,7 +547,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
     internal async Task<ApprovalStep?> StepAsync(Actor actor, string entityType, Guid id, CancellationToken ct)
     {
         if (await StateAsync(actor.CompanyId, entityType, id, ct) is not { Doc.Waiting: true, Next: not null } s) return null;
-        return Step(s, await RoleNamesAsync([s], ct), TurnOf(actor, Rules[entityType], s, await GrantsAsync(actor, ct)) == Turn.Yours);
+        return Step(s, await RoleNamesAsync([s], ct), TurnOf(actor, Rules[entityType], s, await GrantsAsync(actor, entityType, ct)) == Turn.Yours);
     }
 
     private static ApprovalStep? Step(ChainState s, Dictionary<Guid, string> roles, bool yours) =>
@@ -449,6 +565,16 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
         if (!Rules.TryGetValue(entityType, out var rule) || await StateAsync(company, entityType, id, ct) is not { Doc.Waiting: true, Next: { } next } s) return null;
         var people = await db.UserCompanyRoles.AsNoTracking()
             .Where(g => g.CompanyId == company && g.RoleId == next.RoleId && (g.BranchId == null || g.BranchId == s.Doc.BranchId)).Select(g => g.UserId).ToListAsync(ct);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (people.Count > 0)
+        {
+            var delegates = await db.ApprovalDelegations.AsNoTracking()
+                .Where(d => d.CompanyId == company && d.IsActive && people.Contains(d.DelegatorUserId)
+                            && d.ValidFrom <= today && today <= d.ValidTo
+                            && (d.DocumentType == null || d.DocumentType == rule.DocumentType))
+                .Select(d => d.DelegateUserId).ToListAsync(ct);
+            people.AddRange(delegates);
+        }
         return new StepTurn(s.Number, s.Of, next.Label, people.Where(u => u != s.Doc.CreatedBy && u != s.Doc.SubmittedBy && s.Done.All(r => r.DecidedBy != u)).ToHashSet(),
             s.Final ? [rule.View, rule.Approve] : [rule.View], s.Final);
     }

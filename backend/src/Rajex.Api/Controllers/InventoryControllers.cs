@@ -69,7 +69,7 @@ public class StockAdjustmentsController(StockAdjustmentService svc) : Purchasing
 
     [HttpPut("{id:guid}")] public Task<StockAdjustmentView> Update(Guid companyId, Guid id, StockAdjustmentInput b, CancellationToken ct) => svc.UpdateAsync(Actor, id, b, ct);
     [HttpPost("{id:guid}/submit")] public Task<StockAdjustmentView> Submit(Guid companyId, Guid id, CancellationToken ct) => svc.SubmitAsync(Actor, id, ct);
-    [HttpPost("{id:guid}/approve")] public Task<StockAdjustmentView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct);
+    [HttpPost("{id:guid}/approve")] public Task<StockAdjustmentView> Approve(Guid companyId, Guid id, CancellationToken ct) => svc.ApproveAsync(Actor, id, ct: ct);
     [HttpPost("{id:guid}/reject")] public Task<StockAdjustmentView> Reject(Guid companyId, Guid id, ReasonBody b, CancellationToken ct) => svc.RejectAsync(Actor, id, b.Reason, ct);
     [HttpPost("{id:guid}/cancel")] public Task<StockAdjustmentView> Cancel(Guid companyId, Guid id, CancelBody b, CancellationToken ct) => svc.CancelAsync(Actor, id, b.ReversalDate, b.Reason, ct);
 }

@@ -11,7 +11,7 @@ public enum ApprovalDecision { Approved, Rejected }
 public class ApprovalWorkflow : Entity, ICompanyOwned
 {
     public Guid CompanyId { get; set; }
-    /// <summary>Target document type: Journal, PurchaseOrder, SupplierInvoice, SalesOrder, ProductionOrder.</summary>
+    /// <summary>Target document type: Journal, PurchaseRequisition, PurchaseOrder, SupplierInvoice, PaymentProposal, SalesOrder, StockAdjustment, ProductionOrder.</summary>
     public string DocumentType { get; set; } = "";
     public string Name { get; set; } = "";
     public decimal MinAmount { get; set; }
@@ -47,4 +47,20 @@ public class DocumentApprovalRecord : Entity, ICompanyOwned
     public DateTimeOffset DecidedAt { get; set; }
     public ApprovalDecision Decision { get; set; }
     public string? Comment { get; set; }
+}
+
+/// <summary>Out-of-office approval delegation from one active user to another within a company, for a date window and optional document type.</summary>
+public class ApprovalDelegation : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid DelegatorUserId { get; set; }
+    public Guid DelegateUserId { get; set; }
+    /// <summary>Null covers every chained document type; otherwise one supported DocumentType.</summary>
+    public string? DocumentType { get; set; }
+    public DateOnly ValidFrom { get; set; }
+    public DateOnly ValidTo { get; set; }
+    public string? Reason { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedBy { get; set; }
 }

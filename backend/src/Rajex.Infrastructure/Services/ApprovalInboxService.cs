@@ -57,7 +57,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
     private static readonly KindDef[] Kinds =
     [
         new("journals", "Journal", Permissions.JournalApprove, Chain: nameof(Journal)),
-        new("purchase-requisitions", "Purchase requisition", Permissions.PurchaseApprove),
+        new("purchase-requisitions", "Purchase requisition", Permissions.PurchaseApprove, Chain: nameof(PurchaseRequisition)),
         new("purchase-orders", "Purchase order", Permissions.PurchaseApprove, Chain: nameof(PurchaseOrder)),
         new("po-amendments", "Purchase order amendment", Permissions.PurchaseApprove, Chain: nameof(PurchaseOrderAmendment)),
         new("supplier-invoices", "Supplier bill", Permissions.PurchaseApprove, Chain: nameof(SupplierInvoice)),
@@ -66,7 +66,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
         new("sales-orders", "Sales order", Permissions.SalesApprove, Chain: nameof(SalesOrder)),
         new("sales-invoices", "Sales invoice", Permissions.SalesApprove),
         new("customer-notes", "Credit/debit note", Permissions.SalesApprove),
-        new("stock-adjustments", "Stock adjustment", Permissions.InventoryApprove),
+        new("stock-adjustments", "Stock adjustment", Permissions.InventoryApprove, Chain: nameof(StockAdjustment)),
         new("production-orders", "Production order", Permissions.InventoryApprove, Chain: nameof(ProductionOrder), Module: "PP"),
         new("leave", "Leave application", Permissions.HrApprove),
         new("advances", "Employee advance", Permissions.PayrollApprove),
@@ -165,7 +165,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
         switch (kind)
         {
             case "journals": await journals.ApproveAsync(actor, id, d.Note, ct); break;
-            case "purchase-requisitions": await requisitions.ApproveAsync(actor, id, ct); break;
+            case "purchase-requisitions": await requisitions.ApproveAsync(actor, id, d.Note, ct); break;
             case "purchase-orders": await purchaseOrders.ApproveAsync(actor, id, d.Note, ct); break;
             case "po-amendments": await amendments.ApproveAsync(actor, await AmendedOrderAsync(actor, id, ct), id, d.Note, ct); break;
             case "supplier-invoices": await supplierInvoices.ApproveAsync(actor, id, d.Note, ct); break;
@@ -174,7 +174,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "sales-orders": await salesOrders.ApproveAsync(actor, id, d.Note, ct); break;
             case "sales-invoices": await salesInvoices.ApproveAsync(actor, id, ct); break;
             case "customer-notes": await customerNotes.ApproveAsync(actor, id, ct); break;
-            case "stock-adjustments": await stockAdjustments.ApproveAsync(actor, id, ct); break;
+            case "stock-adjustments": await stockAdjustments.ApproveAsync(actor, id, d.Note, ct); break;
             case "production-orders": await manufacturing.ApproveAsync(actor, id, d.Note, ct); break;
             case "leave": await attendance.ApproveAsync(actor, id, new LeaveDecisionInput(d.Note), ct); break;
             case "advances": await payroll.ApproveAdvanceAsync(actor, id, new DecisionInput(d.Note), ct); break;

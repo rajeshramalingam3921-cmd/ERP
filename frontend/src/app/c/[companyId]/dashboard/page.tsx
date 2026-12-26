@@ -1,6 +1,6 @@
 "use client";
 import Link from "@/components/Link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, fyRange, money, qtyFmt, rupees } from "@/lib/format";
@@ -60,9 +60,18 @@ export default function DashboardPage() {
   const tl = useT();
   const c = useCompany();
   const fy = useMemo(() => fyRange(c.company.financialYearStartMonth), [c.company.financialYearStartMonth]);
-  const [from, setFrom] = useState(fy.from);
-  const [to, setTo] = useState(fy.to);
-  const [branchId, setBranchId] = useState("");
+  const [from, setFrom] = useState(c.activeYear?.startDate ?? fy.from);
+  const [to, setTo] = useState(c.activeYear?.endDate ?? fy.to);
+  const [branchId, setBranchId] = useState(c.activeBranchId ?? "");
+
+  useEffect(() => {
+    if (c.activeYear) { setFrom(c.activeYear.startDate); setTo(c.activeYear.endDate); }
+  }, [c.activeYear]);
+
+  useEffect(() => {
+    setBranchId(c.activeBranchId ?? "");
+  }, [c.activeBranchId]);
+
   const { data, error, loading } = useApi<ExecutiveDashboard>(`${c.base}/reports/executive${qs({ from, to, branchId })}`, { written: true });
   const range = `from=${from}&to=${to}${branchId ? `&branchId=${branchId}` : ""}`;
   const ledger = (id: string) => `${c.path}/reports/ledger?account=${id}&${range}`;
@@ -81,7 +90,7 @@ export default function DashboardPage() {
         <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <Field label="Branch">
-          <select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          <select value={branchId} onChange={(e) => { setBranchId(e.target.value); c.setActiveBranchId(e.target.value || null); }}>
             <option value="">{c.membership.allBranches ? tl("All branches") : tl("My branches")}</option>
             {c.branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
           </select>

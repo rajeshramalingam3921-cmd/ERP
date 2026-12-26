@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
-import type { Account, Branch, Company, CostCentre, Membership } from "./types";
+import type { Account, Branch, Company, CostCentre, FinancialYear, Membership } from "./types";
 
 export type CompanyCtx = {
   id: string;
@@ -9,6 +9,11 @@ export type CompanyCtx = {
   branches: Branch[];
   accounts: Account[];
   costCentres: CostCentre[];
+  financialYears: FinancialYear[];
+  activeYear: FinancialYear | null;
+  setActiveYearId: (id: string) => void;
+  activeBranchId: string | null;
+  setActiveBranchId: (id: string | null) => void;
   has: (permission: string) => boolean;
   base: string;      // API base, /api/v1/companies/{id}
   path: string;      // UI base, /c/{id}

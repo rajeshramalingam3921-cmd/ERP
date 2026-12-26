@@ -34,10 +34,26 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   const [collapsed, setCollapsed] = useState(false);
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
-  const [year, setYear] = useState<FinancialYear | null>(null);
+  const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
+  const [activeYearId, setActiveYearIdState] = useState<string | null>(null);
+  const [activeBranchId, setActiveBranchIdState] = useState<string | null>(null);
 
   const membership = me?.companies.find((c) => c.id === companyId);
   const base = `/api/v1/companies/${companyId}`;
+
+  const setActiveYearId = useCallback((id: string) => {
+    setActiveYearIdState(id);
+    try { localStorage.setItem(`vornlo-fy-${companyId}`, id); } catch { /* ignore */ }
+  }, [companyId]);
+
+  const setActiveBranchId = useCallback((id: string | null) => {
+    const clean = id || null;
+    setActiveBranchIdState(clean);
+    try {
+      if (clean) localStorage.setItem(`vornlo-branch-${companyId}`, clean);
+      else localStorage.removeItem(`vornlo-branch-${companyId}`);
+    } catch { /* ignore */ }
+  }, [companyId]);
 
   const load = useCallback(async () => {
     if (!membership) return;
@@ -53,21 +69,34 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
       ]);
       setDisplaySettings(display);
       setCompanyLanguage(display?.language ?? "en");
-      setCtx({ id: companyId, company, membership, branches, accounts, costCentres, has, base, path: `/c/${companyId}`, reloadMasters: load });
+      try {
+        const storedBranch = localStorage.getItem(`vornlo-branch-${companyId}`);
+        setActiveBranchIdState(storedBranch && branches.some((b) => b.id === storedBranch) ? storedBranch : null);
+      } catch { setActiveBranchIdState(null); }
+      setCtx({
+        id: companyId, company, membership, branches, accounts, costCentres,
+        financialYears: [], activeYear: null, setActiveYearId, activeBranchId: null, setActiveBranchId,
+        has, base, path: `/c/${companyId}`, reloadMasters: load,
+      });
     } catch (e) { setError(e instanceof Error ? e.message : ""); }
-  }, [base, companyId, membership, setCompanyLanguage]);
+  }, [base, companyId, membership, setCompanyLanguage, setActiveYearId, setActiveBranchId]);
 
-  // The financial year shown in the top bar is the one that contains today. It is context only;
+  // Financial years for the top-bar selector. It is context only;
   // every posting is still dated and validated against open periods by the API.
   useEffect(() => {
-    if (!membership?.permissions.includes("company.view")) { setYear(null); return; }
+    if (!membership?.permissions.includes("company.view")) { setFinancialYears([]); setActiveYearIdState(null); return; }
     let live = true;
     api<FinancialYear[]>(`${base}/financial-years`).then((ys) => {
+      if (!live) return;
+      setFinancialYears(ys);
       const today = new Date().toISOString().slice(0, 10);
-      if (live) setYear(ys.find((y) => y.startDate <= today && today <= y.endDate) ?? null);
-    }).catch(() => { if (live) setYear(null); });
+      let stored: string | null = null;
+      try { stored = localStorage.getItem(`vornlo-fy-${companyId}`); } catch { /* ignore */ }
+      const chosen = ys.find((y) => y.id === stored) ?? ys.find((y) => y.startDate <= today && today <= y.endDate) ?? ys[0] ?? null;
+      setActiveYearIdState(chosen?.id ?? null);
+    }).catch(() => { if (live) { setFinancialYears([]); setActiveYearIdState(null); } });
     return () => { live = false; };
-  }, [base, membership]);
+  }, [base, companyId, membership]);
 
   useEffect(() => { if (ready && !me) router.replace("/login"); }, [ready, me, router]);
   useEffect(() => { void load(); }, [load]);
@@ -76,6 +105,12 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
     setClosedGroups(readClosedGroups());
   }, []);
+
+  const year = useMemo(() => financialYears.find((y) => y.id === activeYearId) ?? financialYears[0] ?? null, [financialYears, activeYearId]);
+  const fullCtx = useMemo<CompanyCtx | null>(
+    () => (ctx ? { ...ctx, financialYears, activeYear: year, setActiveYearId, activeBranchId, setActiveBranchId } : null),
+    [ctx, financialYears, year, setActiveYearId, activeBranchId, setActiveBranchId]
+  );
 
   const modules = useMemo(
     () => (membership ? visibleModules((p) => membership.permissions.includes(p), disabledSet(ctx?.company.disabledModules)) : []),
@@ -96,7 +131,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   if (!ready || !me) return <Loading />;
   if (!membership) return <main className="content"><Alert>{t("You do not have access to this company.")} <Link href="/companies">{t("Choose another company")}</Link></Alert></main>;
   if (error !== null) return <main className="content"><Alert>{error || t("Failed to load company.")}</Alert></main>;
-  if (!ctx) return <Loading label={t("Loading company…")} />;
+  if (!fullCtx) return <Loading label={t("Loading company…")} />;
 
   const current = pathname.replace(`/c/${companyId}/`, "");
   const here = locate(current);
@@ -107,7 +142,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   ));
 
   return (
-    <CompanyContext.Provider value={ctx}>
+    <CompanyContext.Provider value={fullCtx}>
       <div className={`shell ${collapsed ? "shell-collapsed" : ""}`}>
         <a className="skip-link" href="#main">{t("Skip to content")}</a>
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
@@ -180,9 +215,24 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               </select>
             </div>
             {year && (
-              <span className={`context-chip hide-sm ${year.status === "Closed" ? "context-chip-warn" : ""}`} title={t("Financial year {from} to {to}", { from: year.startDate, to: year.endDate })}>
-                {t("FY")} {year.code}{year.status === "Closed" ? ` · ${t("closed")}` : ""}
-              </span>
+              financialYears.length > 1 ? (
+                <select id="fy-select" aria-label={t("Financial year")} className={`context-chip context-select hide-sm ${year.status === "Closed" ? "context-chip-warn" : ""}`}
+                  value={year.id} onChange={(e) => setActiveYearId(e.target.value)}
+                  title={t("Financial year {from} to {to}", { from: year.startDate, to: year.endDate })}>
+                  {financialYears.map((y) => <option key={y.id} value={y.id}>{t("FY")} {y.code}{y.status === "Closed" ? ` · ${t("closed")}` : ""}</option>)}
+                </select>
+              ) : (
+                <span className={`context-chip hide-sm ${year.status === "Closed" ? "context-chip-warn" : ""}`} title={t("Financial year {from} to {to}", { from: year.startDate, to: year.endDate })}>
+                  {t("FY")} {year.code}{year.status === "Closed" ? ` · ${t("closed")}` : ""}
+                </span>
+              )
+            )}
+            {fullCtx.branches.length > 1 && (
+              <select id="branch-select" aria-label={t("Branch")} className="context-chip context-select hide-md"
+                value={activeBranchId ?? ""} onChange={(e) => setActiveBranchId(e.target.value || null)}>
+                <option value="">{fullCtx.membership.allBranches ? t("All branches") : t("My branches")}</option>
+                {fullCtx.branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
+              </select>
             )}
             <div className="spacer" />
             <Link href={`/c/${companyId}/modules`} className="icon-btn hide-sm" aria-label={t("All modules")} title={t("All modules")}>▦</Link>
@@ -193,7 +243,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
           {here && here.item.href !== "dashboard" && (
             <nav className="breadcrumbs" aria-label={t("Breadcrumb")}>
               <ol>
-                <li><Link href={`/c/${companyId}/dashboard`}>{ctx.company.name}</Link></li>
+                <li><Link href={`/c/${companyId}/dashboard`}>{fullCtx.company.name}</Link></li>
                 <li><Link href={`/c/${companyId}/modules#${here.module.code.replace(/\W/g, "")}`}>{t(here.module.name)}</Link></li>
                 {here.section.num && here.section.items.length > 1 && <li><span>{t(here.section.label)}</span></li>}
                 <li>{current === here.item.href ? <span aria-current="page">{t(here.item.label)}</span> : <Link href={`/c/${companyId}/${here.item.href}`}>{t(here.item.label)}</Link>}</li>

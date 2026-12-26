@@ -16,3 +16,30 @@ public class WarehouseBin : Entity, ICompanyOwned
     public bool IsActive { get; set; } = true;
     public string? Notes { get; set; }
 }
+
+public enum BinMovementKind { Putaway, Transfer, Pick, Adjustment }
+
+/// <summary>Current stock quantity of one item inside a specific warehouse bin.</summary>
+public class BinStockBalance : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid WarehouseId { get; set; }
+    public Guid BinId { get; set; }
+    public Guid ItemId { get; set; }
+    public decimal Quantity { get; set; }
+}
+
+/// <summary>Append-only ledger of bin-level putaway, bin-to-bin transfer, pick and adjustment movements.</summary>
+public class BinStockMovement : Entity, ICompanyOwned
+{
+    public Guid CompanyId { get; set; }
+    public Guid WarehouseId { get; set; }
+    public Guid ItemId { get; set; }
+    public Guid? FromBinId { get; set; }
+    public Guid? ToBinId { get; set; }
+    public BinMovementKind Kind { get; set; }
+    public decimal Quantity { get; set; }
+    public DateOnly MovementDate { get; set; }
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
+}
