@@ -40,6 +40,7 @@ public class CashFlowService(RajexDbContext db)
         ["CustomerRefund"] = "Refunds to customers",
         ["PayrollRun"] = "Payroll",
         ["ManualJournal"] = "Manual journals",
+        ["TallyImport"] = "Tally import",
     };
 
     public async Task<CashFlowStatement> StatementAsync(Actor actor, DateOnly from, DateOnly to, Guid? branchId, CancellationToken ct = default)

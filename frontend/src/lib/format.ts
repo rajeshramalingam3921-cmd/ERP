@@ -74,6 +74,8 @@ export const money = (n: number | null | undefined) => (n === null || n === unde
 /** Blank for zero — keeps debit/credit columns readable. */
 export const moneyOrBlank = (n: number) => (n === 0 ? "" : inr.format(n));
 export const moneyCompact = (n: number) => `₹${compact.format(n)}`;
+/** The same for a quantity, without the rupee sign. */
+export const qtyCompact = (n: number) => compact.format(n);
 
 export const date = (iso: string | null | undefined) => {
   if (!iso) return "";
@@ -162,7 +164,7 @@ export const SOURCE_LABEL: Record<string, string> = {
 };
 /** What a journal was posted by: the API's sourceType values. */
 export const JOURNAL_SOURCE_LABEL: Record<string, string> = {
-  ManualJournal: "Manual journal", YearEndClosing: "Year-end closing", ContraVoucher: "Contra voucher", TdsChallan: "TDS challan", AssetTransaction: "Asset transaction",
+  ManualJournal: "Manual journal", TallyImport: "Tally import", YearEndClosing: "Year-end closing", ContraVoucher: "Contra voucher", TdsChallan: "TDS challan", AssetTransaction: "Asset transaction",
   DepreciationRun: "Depreciation run", GoodsReceipt: "Goods receipt", SupplierInvoice: "Supplier invoice", SupplierDebitNote: "Supplier debit note", SupplierPayment: "Supplier payment",
   LandedCost: "Landed cost", Delivery: "Delivery", SalesInvoice: "Sales invoice", PosCogs: "POS cost of goods sold", CustomerNote: "Customer credit / debit note", CustomerReceipt: "Customer receipt",
   CustomerRefund: "Customer refund", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer", ProductionIssue: "Production issue", ProductionReceipt: "Production receipt",

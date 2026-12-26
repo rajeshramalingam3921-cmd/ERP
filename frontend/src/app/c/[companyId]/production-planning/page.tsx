@@ -33,7 +33,7 @@ export default function ProductionPlanningOverviewPage() {
             <div className="card-body">
               {planned && completed && (planned.trend.some((v) => v) || completed.trend.some((v) => v)) ? (
                 <TrendChart data={data.period.months.map((m, i) => ({ month: m, income: planned.trend[i] ?? 0, expenses: completed.trend[i] ?? 0 }))}
-                  labels={["Planned", "Completed"]} net={null} title={tl("Monthly planned and completed production quantity")} />
+                  labels={["Planned", "Completed"]} net={null} unit="quantity" title={tl("Monthly planned and completed production quantity")} />
               ) : <Empty title="No production in these months." />}
               <p className="small muted">{tl("Quantities of different items are added together.")}</p>
             </div>

@@ -241,6 +241,9 @@
   "src/app/c/[companyId]/notifications/page.tsx": [
    "KIND"
   ],
+  "src/components/TallyBackupImport.tsx": [
+   "NOTE_LABEL"
+  ],
   "src/app/c/[companyId]/tally-xml/page.tsx": [
    "KIND_LABEL"
   ],
@@ -346,6 +349,7 @@
    "Refunds to customers",
    "Payroll",
    "Manual journals",
+   "Tally import",
    "Posted journals in the period, year-end closing entries excluded. Cash means ledgers of subtype cash or bank. Ledgers without a section of their own follow the default rule: equity is financing, fixed-asset ledgers of asset categories are investing, and everything else is operating."
   ],
   "TaxReportService.cs": [
@@ -1641,6 +1645,7 @@
   "src/app/c/[companyId]/sod-audit/page.tsx",
   "src/app/c/[companyId]/system-health/page.tsx",
   "src/app/c/[companyId]/tally-xml/page.tsx",
+  "src/components/TallyBackupImport.tsx",
   "src/app/c/[companyId]/users/page.tsx",
   "src/app/c/[companyId]/workflows/page.tsx",
   "src/components/security.tsx",

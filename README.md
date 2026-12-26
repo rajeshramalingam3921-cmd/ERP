@@ -79,6 +79,15 @@ RAJEX_API_URL=http://localhost:5080 npm run dev    # http://localhost:3000
 ```
 Outside Development the API **refuses to start** without `Jwt__SigningKey` (≥ 32 bytes).
 
+### Demo data
+```bash
+DEMO_ADMIN_PASSWORD='<admin password>' python3 scripts/demo-data.py --email admin@example.com --code DEMO
+```
+Creates one new company with nine months of made-up transactions in every department (purchase to payment, order to cash,
+production, quality, payroll, assets, CRM, projects, safety and so on) and a sign-in for each department. Everything goes
+through the API, so approvals, stock and ledger rules apply as for a real user. It takes one to two minutes, prints what
+worked per department, never changes another company and refuses servers other than localhost unless told otherwise.
+
 ## Tests
 
 ```bash
