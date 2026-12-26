@@ -114,7 +114,8 @@ Afterwards remove `/opt/pro-erp-backups/nightly/restored`, and `rajex_damaged` o
 
 ### 3.6b No backup on the VPS
 Everyone who may open System health is told in the app (🔔) when no backup has completed in 26 hours, when no restore drill has passed in
-9 days, or when the app cannot see the time of the last backup. System health then shows Stale or Unknown, and `dc ps` the service as unhealthy.
+9 days, when the last copy in Google Drive is older than 50 hours, or when the app cannot see one of these times. System health then shows
+Stale or Unknown, and `dc ps` the service as unhealthy when it is the backup.
 The app tells nobody when it is down itself: watch `/health/ready` from outside (§1). `dc logs --tail 50 backup` names the reason:
 - **Not enough disk space**: see what fills the disk (`df -h`, `docker system df`) and free some. Old sets are removed only
   after a new one was made, so when they are the reason, move the oldest ones elsewhere and lower `BACKUP_KEEP_DAYS`.
@@ -123,9 +124,45 @@ The app tells nobody when it is down itself: watch `/health/ready` from outside 
 - **DRILL FAILED**: the backups are made but one could not be restored or did not match. Read
   `/opt/pro-erp-backups/nightly/drills/last-drill.log`; repeat with `dc exec backup /opt/rajex/run.sh drill-now`. Do not
   change or migrate anything until a drill passes.
+- **COPY FAILED**: the backups are made, but their copy does not reach Google Drive (`docs/DEPLOYMENT.md` §7). The line before it says why:
+  - `storage quota`: that Google Drive is full.
+  - `asks for a sign-in`, `not the answer of the script`: the deployment was changed or removed, or its permission was withdrawn. Open the
+    project on <https://script.google.com>, run `doGet` in the editor once (Google asks for the permission again if it is missing), and look at
+    Deploy → Manage deployments. With another URL: `dc exec backup /opt/rajex/offsite.sh setup`; the passphrase stays.
+  - `Could not resolve host`, `timed out`: this server does not reach Google.
+
+  At once, by hand: `dc exec backup /opt/rajex/offsite.sh send`.
 - The service is missing (`dc ps -a` does not list it): `dc up -d --build backup`, or run the deploy workflow with `backup`.
 - A drill that was cut off (power loss) can leave a database `rajex_drill_…` and a folder `nightly/tmp/rajex-drill-files.…`;
   both can be removed.
+
+### 3.6c The VPS is lost
+What is needed: the copies in Google Drive, their passphrase, and a new server. What was entered after the last copy has to be entered again.
+1. **New server** with Docker Engine and Compose; the repository in `/opt/pro-erp`; a new `.env` made from `.env.example` (nothing of the old one
+   is needed: new values for `POSTGRES_PASSWORD` and `JWT_SIGNING_KEY`). An empty system and the backup service:
+   ```bash
+   cd /opt/pro-erp
+   dc() { docker compose --profile backup "$@"; }
+   dc up -d --build --wait db api web
+   dc build backup
+   dc run --rm --no-deps -T --user root --cap-add CHOWN --cap-add FOWNER --entrypoint sh backup \
+     -c 'chown 999:999 /backups /backup-status && chmod 700 /backups && chmod 755 /backup-status'
+   dc up -d backup
+   ```
+2. **The copy**: in Google Drive, folder `Vornlo backup copies`, download the newest `rajex_….tar.gpg`, or all its parts, and put it into
+   `/opt/pro-erp-backups/nightly/` (`scp rajex_20261224T203015Z.* root@<server>:/opt/pro-erp-backups/nightly/`). Then, with its whole name (of
+   a copy in parts, the name of one of them), and the passphrase when it asks:
+   ```bash
+   dc exec backup /opt/rajex/offsite.sh open /backups/rajex_20261224T203015Z.1a2b3c4d.tar.gpg
+   ```
+3. **Restore** the set as in §3.6, "On the VPS", with the attachment files. Everybody signs in with their old password, and the authenticator apps
+   go on working. What §3.6 renames to `rajex_damaged` is only the empty database of step 1.
+4. **Go on**: point the domain to the new server, with a proxy for https in front of the site's port (`WEB_PORT` in `.env`), and put its address
+   and key into the repository secrets `VPS_HOST` and `VPS_SSH_KEY` for the next deployments. `dc exec backup /opt/rajex/offsite.sh setup`, with
+   the URL from Deploy → Manage deployments of the script, continues the copies; the passphrase stays. Remove the downloaded files from
+   `/opt/pro-erp-backups/nightly/`.
+
+A copy also opens without any of our scripts, on every computer with `gpg` and `tar`: `cat rajex_….tar.gpg* | gpg --decrypt | tar -xf -`.
 
 ### 3.7 Roll back a deployment
 `scripts/deploy.sh` rolls back by itself when a new version does not become healthy. To roll back later by hand, deploy the
@@ -146,7 +183,20 @@ backward compatible (they add tables/columns; the older build ignores them). If 
   device-side measure: if a phone may be in the wrong hands, sign its session out (above) — that is enforced by the server.
 - Suspected credential leak: rotate the key, deactivate the affected users in Users & roles, review `Audit log`.
 
+### 3.9 "Too many requests" for everybody, or the same address for all users
+The API does not see the users' own addresses, only the address of a proxy or container (Account → Signed-in devices → Last address:
+`172.…`, `192.168.…` or `10.…`). All users then share one sign-in limit, and one of them, or a stranger, can use it up for everybody.
+1. `docker compose exec api printenv ForwardedHeaders__KnownNetworks` has to list the network of the container that sends the
+   requests (`docker network inspect <network>` shows it). It comes from `docker-compose.yml`, `TRUSTED_PROXY_NETWORKS` in `.env` or
+   `docker-compose.override.yml`; `docker compose up -d --no-deps api` applies a change.
+2. The proxy in front has to send `X-Forwarded-For` with the address of the user as the last entry (Caddy does by itself). When Caddy
+   itself only sees a `172.…` address, Docker hides the callers from it: that is a setting of Docker or of the proxy container.
+3. From outside, without signing in: an API answer over https carries `Strict-Transport-Security` only when the API believes the proxy
+   (`curl -sI https://<site>/api/v1/companies`).
+
 ## 4. Logs
+On the VPS Docker keeps at most 5 files of 20 MB per container (`docker-compose.yml`): `docker compose logs --tail 200 api`.
+
 One line per request: method, route template (not the raw path — ids and query strings are not logged), status and
 duration, inside the `CorrelationId` scope; the same id is returned in `X-Correlation-Id`, in every error response
 (`correlationId`), and shown in the web app as "Reference: …" on server errors, so a support report can be traced. Requests slower than `Monitoring__SlowRequestMs` (2000) are warnings.
@@ -156,7 +206,8 @@ logged.
 ## 5. Routine
 | When | What |
 |---|---|
-| Nightly | `scripts/backup.sh` (with `RAJEX_STORAGE_PATH`; the `backup` service does it), copy the set off the server |
-| Weekly | `scripts/backup-drill.sh` (the `backup` service does it); look at Administration → System health: backup Healthy, drill not older than a week |
+| Nightly | `scripts/backup.sh` (with `RAJEX_STORAGE_PATH`; the `backup` service does it), copy the set off the server (the service does this too, once a Google Drive is connected) |
+| Weekly | `scripts/backup-drill.sh` (the `backup` service does it); look at Administration → System health: backup Healthy, drill not older than a week, last copy outside the server not older than a day |
 | Monthly | Review alerts and failed e-mails; check disk growth; apply OS and image updates |
+| Twice a year | Download a copy from Google Drive and open it on another computer with the passphrase you have written down (§3.6c) |
 | Before each release | Backup, apply migrations, deploy, check `/health/ready`, smoke test; keep the previous image tag |

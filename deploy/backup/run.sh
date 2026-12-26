@@ -3,7 +3,8 @@
 #   schedule    (default) a backup set every day at RAJEX_BACKUP_AT (UTC, HH:MM, default 20:30 = 02:00 IST) and, once a week
 #               on RAJEX_DRILL_WEEKDAY (1-7, Monday = 1, default 7), a restore drill after it. A backup or drill that was
 #               missed (first start, server switched off) is made at once. A failed backup is tried again after
-#               RAJEX_BACKUP_RETRY_SECONDS (default 1800), a failed drill after a day.
+#               RAJEX_BACKUP_RETRY_SECONDS (default 1800), a failed drill after a day. When a Google Drive is connected
+#               (offsite.sh setup), every backup gets an encrypted copy there, tried again in the same way.
 #   backup-now  one backup set now (the deploy scripts run this)
 #   drill-now   one restore drill now
 #   health      exit 0 when the last backup is younger than 26 h (or the container started less than 26 h ago)
@@ -51,7 +52,7 @@ case "$cmd" in
     [[ "$retry" =~ ^[0-9]+$ ]] || { echo "RAJEX_BACKUP_RETRY_SECONDS must be a whole number" >&2; exit 2; }
     trap 'exit 0' TERM INT   # stop at once when the container is stopped (a shell as process 1 ignores the signal otherwise)
     echo "Backups daily at $at UTC; restore drill on weekday $weekday."
-    next_backup=0; next_drill=0
+    next_backup=0; next_drill=0; next_copy=0
     while true; do
       now=$(date -u +%s)
       # The latest moments at which a backup and a drill were due.
@@ -59,6 +60,9 @@ case "$cmd" in
       drill_due=$(( backup_due - ($(date -u -d "@$backup_due" +%u) - weekday + 7) % 7 * 86400 ))
       if (( $(last .last-backup) < backup_due && now >= next_backup )); then
         locked make_backup || { echo "BACKUP FAILED at $(date -u); next try in $retry seconds" >&2; next_backup=$(( now + retry )); }
+      fi
+      if [[ -s "$dir/offsite/address" ]] && (( $(last .last-offsite) < $(last .last-backup) && now >= next_copy )); then
+        "$here/offsite.sh" send || { echo "COPY FAILED at $(date -u); next try in $retry seconds" >&2; next_copy=$(( now + retry )); }
       fi
       if (( $(last .last-backup) >= backup_due && $(last .last-drill) < drill_due && now >= next_drill )); then
         locked make_drill || { echo "DRILL FAILED at $(date -u); next try in a day" >&2; next_drill=$(( now + 86400 )); }

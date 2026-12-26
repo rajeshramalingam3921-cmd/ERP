@@ -2,7 +2,9 @@
 # Test of the VPS deployment: runs the script that .github/workflows/deploy-vps.yml sends to the server, here on this
 # machine's Docker, for a throwaway checkout with the root docker-compose.yml (own Compose project, port 28081, own
 # folders). Covers the nightly backup service: first deployment, backup and restore test, the nightly run by itself, a
-# broken version, a deployment without changes, and restoring the database the way docs/RUNBOOK.md describes it.
+# broken version, a deployment without changes, and restoring the database the way docs/RUNBOOK.md describes it. Its copies
+# outside the server go to a stand-in for Google; at the end the server is lost, and a new one starts from such a copy. Also,
+# with a proxy in front as on the server (port 28082): whose address is recorded and counted, and the size limits of the logs.
 # Everything it creates is removed at the end.
 #
 # Usage: scripts/tests/vps-deploy-test.sh <built-tag>     (images from scripts/build-images.sh <built-tag>)
@@ -19,11 +21,13 @@ passed=0; failed=0
 pass() { echo "PASS  $1"; passed=$((passed + 1)); }
 fail() { echo "FAIL  $1"; failed=$((failed + 1)); [[ -z "${2:-}" ]] || sed 's/^/      /' <<< "$2"; }
 check() { if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1 (got '$2', expected '$3')"; fi; }
+until_true() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do "${@:2}" && return 0; sleep 0.5; done; return 1; }
 stack() { (cd "$app" && docker compose --profile backup "$@" < /dev/null); }
 inside() { stack exec -T backup "$@"; }
 sql() { stack exec -T db psql -U rajex -d "${2:-rajex}" -Atc "$1"; }
 sets() { inside sh -c 'ls /backups/sets | wc -l'; }
 cleanup() {
+  docker rm -f "$COMPOSE_PROJECT_NAME-front" "$COMPOSE_PROJECT_NAME-google" > /dev/null 2>&1
   stack down -v --remove-orphans > /dev/null 2>&1
   docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups > /dev/null 2>&1   # files of the container's user
   docker rmi -f "$COMPOSE_PROJECT_NAME-api" "$COMPOSE_PROJECT_NAME-web" "$COMPOSE_PROJECT_NAME-backup" > /dev/null 2>&1
@@ -38,14 +42,16 @@ mkdir -p "$origin" "$work/bin"
 git -C "$origin" init -q -b main && commit "as on the server" > /dev/null
 git clone -q "$origin" "$app" && git -C "$app" checkout -q --detach
 admin_pass="Vps-Test-Pass-2026"
-cat > "$app/.env" <<EOF
+settings() { cat > "$app/.env" <<EOF
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
 JWT_SIGNING_KEY=$(openssl rand -base64 48)
 BOOTSTRAP_ADMIN_EMAIL=vps-admin@local.test
-BOOTSTRAP_ADMIN_PASSWORD=$admin_pass
-WEB_PORT=$port
+BOOTSTRAP_ADMIN_PASSWORD=$1
+WEB_PORT=127.0.0.1:$port
 BACKUP_AT_UTC=$(date -u -d "+12 hours" +%H:%M)
 EOF
+}
+settings "$admin_pass"
 for i in api web; do docker tag "rajex-$i:$base" "$COMPOSE_PROJECT_NAME-$i"; done
 stack up -d --no-build --wait db api web > "$work/out" 2>&1 && pass "the site runs without a backup service" || fail "the site starts" "$(tail -n 20 "$work/out")"
 
@@ -87,13 +93,37 @@ company="$(sql "SELECT id FROM companies WHERE code = 'VPS1'")"
 health="$(api -H "authorization: Bearer $token" "$url/companies/$company/system/health")"
 grep -qE '"backup":\{"status":"Healthy","lastBackupAt":"20[^"]*","lastRestoreDrillAt":"20' <<< "$health" && pass "system health shows the backup and the restore test" \
   || fail "system health shows the backup and the restore test" "$(grep -o '"backup":.*' <<< "$health")"
+grep -q '"offsiteCopyStatus":"NotConfigured"' <<< "$health" && pass "and that nothing is kept outside the server" || fail "and that nothing is kept outside the server" "$(grep -o '"backup":.*' <<< "$health")"
 stack exec -T api sh -c 'ls /backups' > /dev/null 2>&1 && fail "the API cannot see the backup sets" || pass "the API cannot see the backup sets"
 stack exec -T api sh -c 'echo 1 > /backup-status/.last-backup' > /dev/null 2>&1 && fail "the API cannot change the status" || pass "the API cannot change the status"
 # Setting up two-factor sign-in makes the API store its key ring; an attachment is a file of the API's user.
-api -H "authorization: Bearer $token" -d "{\"password\":\"$admin_pass\"}" "$url/auth/2fa/setup" | grep -q secret && pass "two-factor set-up" || fail "two-factor set-up"
+secret="$(api -H "authorization: Bearer $token" -d "{\"password\":\"$admin_pass\"}" "$url/auth/2fa/setup" | sed -n 's/.*"secret":"\([A-Z2-7 ]*\)".*/\1/p' | tr -d ' ')"
+[[ -n "$secret" ]] && pass "two-factor set-up" || fail "two-factor set-up"
 stack exec -T api sh -c 'mkdir -p /data/attachments/vps && echo "an attachment" > /data/attachments/vps/file'
 
-# ---- 3. a broken version neither replaces the running service nor touches the site; the next run repeats only this part
+# ---- 3. the users' own addresses, with a proxy in front as on the server; every 127.0.0.x is a user of its own
+printf '{\n admin off\n auto_https off\n}\n:%s {\n reverse_proxy 127.0.0.1:%s\n}\n' "$((port + 1))" "$port" > "$work/Caddyfile"
+docker run -d --name "$COMPOSE_PROJECT_NAME-front" --network host -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine > /dev/null
+front="http://127.0.0.1:$((port + 1))/api/v1"
+for _ in $(seq 1 30); do curl -s -o /dev/null --max-time 5 "$front/auth/login" && break; sleep 1; done
+login() { api -o /dev/null -w '%{http_code}' --interface "$1" -d "{\"email\":\"vps-admin@local.test\",\"password\":\"$2\"}" "${@:3}" "$front/auth/login"; }
+recorded() { sql "SELECT ip_address FROM audit_logs WHERE action = 'auth.login' ORDER BY id DESC LIMIT 1"; }
+check "a user signs in through the proxy" "$(login 127.0.0.2 "$admin_pass")" "200"
+check "their own address is recorded" "$(recorded)" "127.0.0.2"
+check "a user who claims another address signs in" "$(login 127.0.0.3 "$admin_pass" -H 'X-Forwarded-For: 203.0.113.9')" "200"
+check "the claim is not recorded" "$(recorded)" "127.0.0.3"
+wrong="$(for _ in $(seq 1 25); do api -o /dev/null -w '%{http_code}\n' --interface 127.0.0.4 -d '{"email":"nobody@local.test","password":"wrong"}' "$front/auth/login"; done | sort | uniq -c | xargs)"
+[[ "$wrong" == *" 429" ]] && pass "many wrong sign-ins are stopped ($wrong)" || fail "many wrong sign-ins are stopped ($wrong)"
+check "and lock nobody else out" "$(login 127.0.0.5 "$admin_pass")" "200"
+check "https in front of the site is recognised" "$(api -o /dev/null -D- -H 'X-Forwarded-Proto: https' "$url/companies" | grep -ci '^strict-transport-security:')" "1"
+grep -v '^WEB_PORT=' "$app/.env" > "$work/env"
+check "without a setting only this machine reaches the site" "$(cd "$app" && docker compose --env-file "$work/env" config | grep -c 'host_ip: 127.0.0.1')" "1"
+for s in db api web backup; do
+  limit="$(docker inspect --format '{{index .HostConfig.LogConfig.Config "max-size"}} x {{index .HostConfig.LogConfig.Config "max-file"}}' "$(stack ps -q "$s")")"
+  [[ "$limit" =~ ^[0-9]+m\ x\ [0-9]+$ ]] && pass "the log of $s is limited ($limit)" || fail "the log of $s is limited (got '$limit')"
+done
+
+# ---- 4. a broken version neither replaces the running service nor touches the site; the next run repeats only this part
 before="$(sets)"
 sed -i 's/^pg_dump /false \&\& pg_dump /' "$origin/scripts/backup.sh"; broken="$(commit "broken backup script")"
 deploy "$broken" && fail "a broken version fails the deployment" || pass "a broken version fails the deployment"
@@ -113,7 +143,7 @@ said "and only that" "Skipping web rebuild"
 inside sh -c 'tar -tzf "$(ls -d /backups/sets/* | tail -n 1)/files.tar.gz"' > "$work/files"
 grep -q 'dataprotection-keys/key-' "$work/files" && grep -q 'vps/file' "$work/files" && pass "the set has the key ring and the attachments" || fail "the set has the key ring and the attachments" "$(cat "$work/files")"
 
-# ---- 4. nothing changed: the service is left alone; removed by hand: it comes back
+# ---- 5. nothing changed: the service is left alone; removed by hand: it comes back
 service="$(stack ps -q backup)"
 echo "A line." >> "$origin/README.md"; docs="$(commit "only documentation")"
 deploy "$docs" && pass "a deployment without backup changes" || fail "a deployment without backup changes" "$(tail -n 40 "$work/out")"
@@ -124,7 +154,44 @@ deploy "$docs" && pass "the same deployment after the service was removed" || fa
 check "brings it back" "$(stack ps --status running -q backup | wc -l)" "1"
 said "without rebuilding the site" "Skipping web rebuild"
 
-# ---- 5. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
+# ---- 6. the encrypted copy outside the server. Google is a stand-in on the network of the containers; only the certificate that
+# the backup service trusts is a setting of this test. The administrator uses an authenticator app from here on.
+code() {   # the six digits that the app shows now
+  local key hash at
+  key="$(printf %s "$secret" | base32 -d | od -An -v -tx1 | tr -d ' \n')"
+  hash="$(printf "$(printf '%016x' $(( $(date +%s) / 30 )) | sed 's/../\\x&/g')" | openssl dgst -sha1 -mac HMAC -macopt "hexkey:$key" | sed 's/.* //')"
+  at=$(( 16#${hash:39:1} * 2 )); printf '%06d' $(( (16#${hash:at:8} & 0x7fffffff) % 1000000 ))
+}
+api -H "authorization: Bearer $token" -d "{\"code\":\"$(code)\"}" "$url/auth/2fa/enable" | grep -q recovery && pass "two-factor sign-in is switched on" || fail "two-factor sign-in is switched on"
+drive="$work/drive"; mkdir "$drive"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Stand-in for Google" -keyout "$work/google.key" -out "$work/google.pem" \
+  -addext "subjectAltName=DNS:script.google.com,DNS:script.googleusercontent.com" 2> /dev/null
+docker run -d --name "$COMPOSE_PROJECT_NAME-google" --user "$(id -u):$(id -g)" --network "${COMPOSE_PROJECT_NAME}_default" --network-alias script.google.com \
+  --network-alias script.googleusercontent.com -v "$root:/erp:ro" -v "$work/google.pem:/google.pem:ro" -v "$work/google.key:/google.key:ro" -v "$drive:/drive" \
+  node:22-alpine node /erp/scripts/tests/google-stand-in.mjs 443 /google.pem /google.key /drive > /dev/null
+printf 'services:\n  backup:\n    environment: { CURL_CA_BUNDLE: /backups/google.pem }\n' > "$app/docker-compose.override.yml"
+stack up -d --no-build --no-deps backup > /dev/null 2>&1
+typed() { (cd "$app" && docker compose --profile backup exec -T backup "$@"); }     # like inside, with something typed in
+typed sh -c 'cat > /backups/google.pem' < "$work/google.pem"
+google_up() { docker logs "$COMPOSE_PROJECT_NAME-google" 2>&1 | grep -q 'on port'; }
+until_true 60 google_up || fail "the stand-in for Google starts" "$(docker logs "$COMPOSE_PROJECT_NAME-google" 2>&1 | tail -n 10)"
+connect() {   # the set-up; the passphrase is typed as it was shown
+  rm -f "$work/keys"; mkfifo "$work/keys"
+  typed /opt/rajex/offsite.sh setup < "$work/keys" > "$work/out" 2>&1 & local setting_up=$!
+  exec 8> "$work/keys"; echo "$address" >&8
+  until_true 20 grep -q 'Type it in' "$work/out"
+  passphrase="$(sed -n 's/^    \([A-Z0-9-]*\)$/\1/p' "$work/out")"; (echo "$passphrase" >&8) 2> /dev/null     # it may have ended already
+  exec 8>&-; wait "$setting_up"
+}
+address="https://script.google.com/macros/s/AKfycbx_secret-address_0123456789/exec"
+connect && pass "Google Drive is connected" || fail "Google Drive is connected" "$(cat "$work/out")"
+copied() { ls "$drive" | grep -q "^$1\."; }
+copied "$(inside sh -c 'ls /backups/sets | tail -n 1')" && pass "the newest backup is there" || fail "the newest backup is there" "$(ls "$drive")"
+check "the address and the passphrase are for the service only" "$(inside stat -c '%a %u' /backups/offsite)" "700 999"
+copies() { api -H "authorization: Bearer $token" "$url/companies/$company/system/health" | grep -o '"lastOffsiteCopyAt":.*"offsiteCopyStatus":"[A-Za-z]*"'; }
+[[ "$(copies)" == '"lastOffsiteCopyAt":"20'*'"Healthy"' ]] && pass "system health shows the copy" || fail "system health shows the copy" "$(copies)"
+
+# ---- 7. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
 nightly=$(( ($(date -u +%s) + 75) / 60 * 60 ))
 sed -i "s/^BACKUP_AT_UTC=.*/BACKUP_AT_UTC=$(date -u -d "@$nightly" +%H:%M)/" "$app/.env"
 stack up -d --no-build --no-deps backup > /dev/null 2>&1
@@ -134,8 +201,11 @@ sleep 2
 late="$(inside sh -c 'ls /backups/sets | tail -n 1')"
 [[ "$(sets)" == "$((before + 1))" && "$late" > "rajex_$(date -u -d "@$((nightly - 1))" +%Y%m%dT%H%M%SZ)" ]] && pass "the nightly backup runs by itself ($late)" \
   || fail "the nightly backup runs by itself (nightly time $(date -u -d "@$nightly" +%T), newest set $late)" "$(stack logs --no-color --tail 20 backup)"
+until_true 30 copied "$late" && pass "and is copied to Google Drive" || fail "and is copied to Google Drive" "$(stack logs --no-color --tail 20 backup)"
+stack logs --no-color backup > "$work/out" 2>&1
+if grep -qF -e "${address:?}" -e "${passphrase:?}" "$work/out"; then fail "neither the address nor the passphrase is in the log"; else pass "neither the address nor the passphrase is in the log"; fi
 
-# ---- 6. restoring the nightly set, as in docs/RUNBOOK.md §3.6
+# ---- 8. restoring the nightly set, as in docs/RUNBOOK.md §3.6
 sql "UPDATE companies SET name = 'damaged after the backup'" > /dev/null
 stack exec -T api sh -c 'rm /data/attachments/vps/file; echo "added after the backup" > /data/attachments/vps/newer'
 inside /opt/rajex/restore.sh "/backups/sets/$late" rajex_restored /backups/restored > "$work/out" 2>&1 \
@@ -148,6 +218,33 @@ stack up -d --no-build --wait api > /dev/null 2>&1
 check "the application works on the restored database" "$(api -H "authorization: Bearer $token" "$url/companies/$company" | grep -o '"name":"VPS Test"' | head -n 1)" '"name":"VPS Test"'
 check "a lost attachment is back, a newer one is still there" "$(stack exec -T api sh -c 'cat /data/attachments/vps/file /data/attachments/vps/newer; stat -c %u /data/attachments/vps/file' 2>&1 | tr '\n' ' ')" \
   "an attachment added after the backup 1654 "
+
+# ---- 9. the server is lost: docs/RUNBOOK.md §3.6c, step by step, with the copy in Google Drive and the passphrase on paper
+file="$(basename "$(ls "$drive/$late".*)")"; cp "$drive/$file" "$work/"
+stack down -v > /dev/null 2>&1; docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups; rm -rf "$app-deploy-state"
+settings "Another-Pass-2027"     # nothing of the old .env is needed
+empty() {
+  stack up -d --no-build --wait db api web && stack build -q backup \
+    && stack run --rm --no-deps -T --user root --cap-add CHOWN --cap-add FOWNER --entrypoint sh backup \
+      -c 'chown 999:999 /backups /backup-status && chmod 700 /backups && chmod 755 /backup-status' \
+    && stack up -d backup
+}
+empty > "$work/out" 2>&1 && pass "a new, empty server" || fail "a new, empty server" "$(tail -n 40 "$work/out")"
+docker run --rm -v "$work/$file:/copy:ro" -v "$app-backups/nightly:/nightly" --entrypoint cp postgres:16 /copy "/nightly/$file"     # as root, like scp
+typed /opt/rajex/offsite.sh open "/backups/$file" <<< "$passphrase" > "$work/out" 2>&1 && pass "the copy opens" || fail "the copy opens" "$(cat "$work/out")"
+restore() {   # the steps of §3.6 with the set $1 and all its files
+  inside /opt/rajex/restore.sh "/backups/sets/$1" rajex_restored /backups/restored \
+    && inside /opt/rajex/verify-restore.sh rajex_restored --manifest "/backups/sets/$1/manifest.txt" --storage /backups/restored && stack stop api \
+    && sql 'ALTER DATABASE rajex RENAME TO rajex_empty' postgres && sql 'ALTER DATABASE rajex_restored RENAME TO rajex' postgres \
+    && docker run --rm -v "${COMPOSE_PROJECT_NAME}_files:/files" -v "$app-backups/nightly/sets/$1:/set:ro" postgres:16-alpine tar -xzf /set/files.tar.gz -C /files \
+    && stack up -d --no-build --wait api
+}
+restore "$late" > "$work/out" 2>&1 && ! grep -q '^FAIL' "$work/out" && pass "it is restored" || fail "it is restored" "$(cat "$work/out")"
+challenge="$(api -d "{\"email\":\"vps-admin@local.test\",\"password\":\"$admin_pass\"}" "$url/auth/login" | sed -n 's/.*"challengeToken":"\([^"]*\)".*/\1/p')"
+token="$(api -d "{\"challengeToken\":\"$challenge\",\"code\":\"$(code)\"}" "$url/auth/2fa/verify" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
+[[ -n "$token" ]] && pass "the administrator signs in with the old password and the authenticator app" || fail "the administrator signs in with the old password and the authenticator app"
+check "the company is there" "$(api -H "authorization: Bearer $token" "$url/companies/$company" | grep -o '"name":"VPS Test"' | head -n 1)" '"name":"VPS Test"'
+check "and the attachment" "$(stack exec -T api cat /data/attachments/vps/file 2>&1)" "an attachment"
 
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

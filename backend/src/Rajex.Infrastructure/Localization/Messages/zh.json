@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "自动冲销日期必须在分录日期起一年之内。",
   "The backup status file could not be read.": "无法读取备份状态文件。",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "此服务器看不到备份状态文件，因此应用无法确认备份。",
+  "The backups are only on this server; if it is lost, they are lost too.": "备份只保存在此服务器上；服务器一旦丢失，备份也会随之丢失。",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "{0} 的余额将与 Tally 不一致。未导入任何内容。",
   "The base must be made of fixed earning components.": "计算基数必须由固定应发项目组成。",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "该期间账簿有 {0} 条分录；上限为 {1}。请选择较短的期间。",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "不能更改通知单的类型和发票。",
   "The labour rate must be zero or more with at most 2 decimals.": "人工费率必须大于或等于零，最多 2 位小数。",
   "The last backup is {0} hours old; backups are expected daily.": "上次备份已过 {0} 小时；应每日备份。",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "此服务器之外的最近副本已过 {0} 小时；每次备份都应有一份副本。",
   "The last verified restore drill is {0} days old; one is expected every week.": "上次已验证的恢复演练已过 {0} 天；应每周进行一次。",
   "The leave cannot end before it starts.": "休假的结束日期不能早于开始日期。",
   "The leave encashment rule is missing.": "缺少假期折现规则。",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}：已驳回",
   "{0:text} was rejected by {1}": "{0}：已由 {1} 驳回",
   "{0:text} was returned for changes": "{0}：已退回修改",
-  "{0:text} was returned for changes by {1}": "{0}：已由 {1} 退回修改"
+  "{0:text} was returned for changes by {1}": "{0}：已由 {1} 退回修改",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "每次备份都应在 Google Drive 中保存一份副本，以防服务器丢失。",
+  "No copy of the backups outside the server in the last 2 days": "过去 2 天内服务器之外没有新的备份副本"
  },
  "phrases": {
   "(not numbered yet)": "（尚未编号）",

@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "Das Datum der automatischen Stornierung muss innerhalb eines Jahres nach dem Buchungsdatum liegen.",
   "The backup status file could not be read.": "Sicherungsstatusdatei konnte nicht gelesen werden.",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "Die Sicherungsstatusdatei ist für diesen Server nicht sichtbar, daher kann die App Sicherungen nicht bestätigen.",
+  "The backups are only on this server; if it is lost, they are lost too.": "Die Sicherungen liegen nur auf diesem Server; geht er verloren, sind auch sie verloren.",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "Der Saldo von {0} würde nicht dem in Tally entsprechen. Es wurde nichts importiert.",
   "The base must be made of fixed earning components.": "Die Basis muss aus festen Bezügen bestehen.",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "Das Buch enthält im Zeitraum {0} Einträge; die Grenze ist {1}. Wählen Sie einen kürzeren Zeitraum.",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "Art und Rechnung einer Gutschrift oder Lastschrift können nicht geändert werden.",
   "The labour rate must be zero or more with at most 2 decimals.": "Der Lohnsatz muss null oder größer sein und höchstens 2 Nachkommastellen haben.",
   "The last backup is {0} hours old; backups are expected daily.": "Die letzte Sicherung ist {0} Stunden alt; Sicherungen werden täglich erwartet.",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "Die letzte Kopie außerhalb dieses Servers ist {0} Stunden alt; von jeder Sicherung wird eine erwartet.",
   "The last verified restore drill is {0} days old; one is expected every week.": "Die letzte geprüfte Wiederherstellungsprobe ist {0} Tage alt; eine wird wöchentlich erwartet.",
   "The leave cannot end before it starts.": "Der Urlaub kann nicht vor seinem Beginn enden.",
   "The leave encashment rule is missing.": "Die Regel für die Urlaubsabgeltung fehlt.",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: abgelehnt",
   "{0:text} was rejected by {1}": "{0}: abgelehnt von {1}",
   "{0:text} was returned for changes": "{0}: zur Änderung zurückgegeben",
-  "{0:text} was returned for changes by {1}": "{0}: zur Änderung zurückgegeben von {1}"
+  "{0:text} was returned for changes by {1}": "{0}: zur Änderung zurückgegeben von {1}",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "Von jeder Sicherung soll eine Kopie in Google Drive liegen, falls der Server verloren geht.",
+  "No copy of the backups outside the server in the last 2 days": "Keine Kopie der Sicherungen außerhalb des Servers in den letzten 2 Tagen"
  },
  "phrases": {
   "(not numbered yet)": "(noch ohne Nummer)",

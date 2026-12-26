@@ -74,6 +74,7 @@ public class EnterpriseP6Tests(ApiFixture fx)
         // The test server has no backup status file mounted, so the status is unknown rather than guessed.
         Assert.Equal("Unknown", S(h["backup"]!, "status"));
         Assert.Equal("Unknown", S(h["backup"]!, "restoreDrillStatus"));
+        Assert.Equal("Unknown", S(h["backup"]!, "offsiteCopyStatus"));
         Assert.DoesNotContain("Password", h.ToJsonString(), StringComparison.OrdinalIgnoreCase);
         Assert.True(h["serverDetails"]!.GetValue<bool>());
 

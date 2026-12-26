@@ -28,6 +28,7 @@ x-api-env: &api-env
   # Times of the last backup and restore drill, for the system health page.
   Backup__StatusFile: /backup-status/.last-backup
   Backup__DrillStatusFile: /backup-status/.last-drill
+  Backup__OffsiteStatusFile: /backup-status/.last-offsite
   Notifications__AppBaseUrl: https://${RAJEX_DOMAIN:?set RAJEX_DOMAIN}
   Email__Smtp__Host: ${SMTP_HOST:-}
   Email__Smtp__Port: ${SMTP_PORT:-587}

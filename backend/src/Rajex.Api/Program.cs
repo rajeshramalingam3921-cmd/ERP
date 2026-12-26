@@ -123,19 +123,19 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
-    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.CallerKey(),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:AuthPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
     // Refresh runs on every page load; it needs a valid 384-bit token, so it gets a larger budget than login.
-    o.AddPolicy("refresh", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    o.AddPolicy("refresh", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.CallerKey(),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:RefreshPerMinute", 120), Window = TimeSpan.FromMinutes(1) }));
     // "Forgot password" per client address; each account also gets at most PasswordReset:MaxPerAccountPerHour e-mails.
-    o.AddPolicy("password-reset", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    o.AddPolicy("password-reset", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.CallerKey(),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:PasswordResetPerHour", 10), Window = TimeSpan.FromHours(1) }));
     // Integration API (X-Api-Key) per client address; a stolen or wrong key cannot be tried quickly.
-    o.AddPolicy("integration", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    o.AddPolicy("integration", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.CallerKey(),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:IntegrationPerMinute", 60), Window = TimeSpan.FromMinutes(1) }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.User.UserId()?.ToString() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        ctx.User.UserId()?.ToString() ?? ctx.CallerKey(),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
 });
 
@@ -169,8 +169,8 @@ builder.Services.AddSwaggerGen(o =>
 });
 
 // X-Forwarded-For/Proto are honoured only from the proxies named here (client IPs feed rate limiting and the audit log,
-// so they must not be spoofable). Unset = loopback only. Behind the Compose stack the web container and the TLS proxy are
-// on one private network: ForwardedHeaders__KnownNetworks=<that subnet>, ForwardedHeaders__ForwardLimit=2.
+// so they must not be spoofable). Unset = loopback only: behind a proxy on another address every user then has the proxy's
+// address, and one of them can use up the sign-in limit of all. Both Compose files set the networks of their containers.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;

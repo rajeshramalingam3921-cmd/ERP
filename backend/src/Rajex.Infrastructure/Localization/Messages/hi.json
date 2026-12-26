@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "स्वतः उलटाव की तिथि जर्नल तिथि से एक वर्ष के भीतर होनी चाहिए।",
   "The backup status file could not be read.": "बैकअप स्थिति फ़ाइल पढ़ी नहीं जा सकी।",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "बैकअप स्थिति फ़ाइल इस सर्वर को दिखाई नहीं देती, इसलिए ऐप बैकअप की पुष्टि नहीं कर सकता।",
+  "The backups are only on this server; if it is lost, they are lost too.": "बैकअप केवल इसी सर्वर पर हैं; सर्वर खो जाने पर वे भी खो जाएँगे।",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "{0} का शेष Tally के बराबर नहीं होगा। कुछ भी आयात नहीं हुआ।",
   "The base must be made of fixed earning components.": "आधार में केवल स्थिर आय घटक होने चाहिए।",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "इस अवधि में बही में {0} प्रविष्टियाँ हैं; सीमा {1} है। छोटी अवधि चुनें।",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "नोट का प्रकार और चालान नहीं बदला जा सकता।",
   "The labour rate must be zero or more with at most 2 decimals.": "श्रम दर शून्य या अधिक और अधिकतम 2 दशमलव तक होनी चाहिए।",
   "The last backup is {0} hours old; backups are expected daily.": "पिछला बैकअप {0} घंटे पुराना है; बैकअप रोज़ होना चाहिए।",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "इस सर्वर के बाहर की पिछली प्रति {0} घंटे पुरानी है; हर बैकअप की एक प्रति बननी चाहिए।",
   "The last verified restore drill is {0} days old; one is expected every week.": "पिछला सत्यापित पुनर्स्थापना अभ्यास {0} दिन पुराना है; यह हर सप्ताह होना चाहिए।",
   "The leave cannot end before it starts.": "अवकाश शुरू होने से पहले समाप्त नहीं हो सकता।",
   "The leave encashment rule is missing.": "अवकाश नकदीकरण का नियम नहीं बना है।",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: अस्वीकृत किया गया",
   "{0:text} was rejected by {1}": "{0}: {1} ने अस्वीकृत किया",
   "{0:text} was returned for changes": "{0}: परिवर्तन के लिए लौटाया गया",
-  "{0:text} was returned for changes by {1}": "{0}: {1} ने परिवर्तन के लिए लौटाया"
+  "{0:text} was returned for changes by {1}": "{0}: {1} ने परिवर्तन के लिए लौटाया",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "सर्वर खो जाने पर काम आने के लिए हर बैकअप की एक प्रति Google Drive में होनी चाहिए।",
+  "No copy of the backups outside the server in the last 2 days": "पिछले 2 दिनों में सर्वर के बाहर बैकअप की कोई प्रति नहीं बनी"
  },
  "phrases": {
   "(not numbered yet)": "(अभी संख्या नहीं दी गई)",

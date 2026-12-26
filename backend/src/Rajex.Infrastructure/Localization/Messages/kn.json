@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "ಸ್ವಯಂ-ಹಿಮ್ಮುಖ ದಿನಾಂಕ ಜರ್ನಲ್ ದಿನಾಂಕದಿಂದ ಒಂದು ವರ್ಷದೊಳಗೆ ಇರಬೇಕು.",
   "The backup status file could not be read.": "ಬ್ಯಾಕಪ್ ಸ್ಥಿತಿ ಫೈಲ್ ಓದಲಾಗಲಿಲ್ಲ.",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "ಬ್ಯಾಕಪ್ ಸ್ಥಿತಿ ಫೈಲ್ ಈ ಸರ್ವರ್‌ಗೆ ಕಾಣುತ್ತಿಲ್ಲ, ಆದ್ದರಿಂದ ಆ್ಯಪ್ ಬ್ಯಾಕಪ್‌ಗಳನ್ನು ದೃಢೀಕರಿಸಲಾಗದು.",
+  "The backups are only on this server; if it is lost, they are lost too.": "ಬ್ಯಾಕಪ್‌ಗಳು ಈ ಸರ್ವರ್‌ನಲ್ಲಿ ಮಾತ್ರ ಇವೆ; ಸರ್ವರ್ ಕಳೆದುಹೋದರೆ ಅವೂ ಕಳೆದುಹೋಗುತ್ತವೆ.",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "{0} ಬಾಕಿ Tally ಗೆ ಸಮವಾಗುವುದಿಲ್ಲ. ಏನೂ ಆಮದಾಗಿಲ್ಲ.",
   "The base must be made of fixed earning components.": "ಆಧಾರವು ಸ್ಥಿರ ಗಳಿಕೆ ಘಟಕಗಳಿಂದ ಮಾತ್ರ ಆಗಿರಬೇಕು.",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "ಈ ಅವಧಿಯಲ್ಲಿ ಪುಸ್ತಕದಲ್ಲಿ {0} ನಮೂದುಗಳಿವೆ; ಮಿತಿ {1}. ಕಡಿಮೆ ಅವಧಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "ನೋಟ್‌ನ ಪ್ರಕಾರ ಮತ್ತು ಇನ್‌ವಾಯ್ಸ್ ಬದಲಿಸಲಾಗದು.",
   "The labour rate must be zero or more with at most 2 decimals.": "ಶ್ರಮ ದರ ಶೂನ್ಯ ಅಥವಾ ಹೆಚ್ಚು, ಗರಿಷ್ಠ 2 ದಶಮಾಂಶಗಳೊಂದಿಗೆ ಇರಬೇಕು.",
   "The last backup is {0} hours old; backups are expected daily.": "ಕೊನೆಯ ಬ್ಯಾಕಪ್ {0} ಗಂಟೆಗಳಷ್ಟು ಹಳೆಯದು; ಬ್ಯಾಕಪ್ ಪ್ರತಿದಿನ ಆಗಬೇಕು.",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "ಈ ಸರ್ವರ್‌ನ ಹೊರಗಿನ ಕೊನೆಯ ಪ್ರತಿ {0} ಗಂಟೆಗಳಷ್ಟು ಹಳೆಯದು; ಪ್ರತಿ ಬ್ಯಾಕಪ್‌ಗೂ ಒಂದು ಪ್ರತಿ ಆಗಬೇಕು.",
   "The last verified restore drill is {0} days old; one is expected every week.": "ಪರಿಶೀಲಿಸಿದ ಕೊನೆಯ ಮರುಸ್ಥಾಪನೆ ಅಭ್ಯಾಸ {0} ದಿನಗಳಷ್ಟು ಹಳೆಯದು; ಅದು ಪ್ರತಿ ವಾರ ಆಗಬೇಕು.",
   "The leave cannot end before it starts.": "ರಜೆ ಪ್ರಾರಂಭವಾಗುವ ಮೊದಲು ಮುಗಿಯಬಾರದು.",
   "The leave encashment rule is missing.": "ರಜೆ ನಗದೀಕರಣ ನಿಯಮ ಇಲ್ಲ.",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",
   "{0:text} was rejected by {1}": "{0}: {1} ತಿರಸ್ಕರಿಸಿದ್ದಾರೆ",
   "{0:text} was returned for changes": "{0}: ಬದಲಾವಣೆಗಾಗಿ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ",
-  "{0:text} was returned for changes by {1}": "{0}: {1} ಬದಲಾವಣೆಗಾಗಿ ಹಿಂತಿರುಗಿಸಿದ್ದಾರೆ"
+  "{0:text} was returned for changes by {1}": "{0}: {1} ಬದಲಾವಣೆಗಾಗಿ ಹಿಂತಿರುಗಿಸಿದ್ದಾರೆ",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "ಸರ್ವರ್ ಕಳೆದುಹೋದರೆ ಉಪಯೋಗವಾಗಲು ಪ್ರತಿ ಬ್ಯಾಕಪ್‌ನ ಒಂದು ಪ್ರತಿ Google Drive ನಲ್ಲಿ ಇರಬೇಕು.",
+  "No copy of the backups outside the server in the last 2 days": "ಕಳೆದ 2 ದಿನಗಳಲ್ಲಿ ಸರ್ವರ್‌ನ ಹೊರಗೆ ಬ್ಯಾಕಪ್‌ನ ಯಾವುದೇ ಪ್ರತಿ ಆಗಿಲ್ಲ"
  },
  "phrases": {
   "(not numbered yet)": "(ಇನ್ನೂ ಸಂಖ್ಯೆ ನೀಡಿಲ್ಲ)",

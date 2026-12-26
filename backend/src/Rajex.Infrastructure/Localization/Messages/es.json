@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "La fecha de reversión automática debe estar dentro del año siguiente a la fecha del asiento.",
   "The backup status file could not be read.": "No se pudo leer el archivo de estado de las copias.",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "Este servidor no ve el archivo de estado de las copias, por lo que la aplicación no puede confirmar las copias de seguridad.",
+  "The backups are only on this server; if it is lost, they are lost too.": "Las copias de seguridad están solo en este servidor; si se pierde, se pierden también.",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "El saldo de {0} no sería igual al de Tally. No se importó nada.",
   "The base must be made of fixed earning components.": "La base debe estar formada por conceptos de devengo fijos.",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "El libro tiene {0} asientos en el período; el límite es {1}. Elija un período más corto.",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "El tipo y la factura de una nota no pueden cambiar.",
   "The labour rate must be zero or more with at most 2 decimals.": "La tarifa de mano de obra debe ser cero o más con un máximo de 2 decimales.",
   "The last backup is {0} hours old; backups are expected daily.": "La última copia tiene {0} horas; se esperan copias diarias.",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "La última copia fuera de este servidor tiene {0} horas; se espera una de cada copia de seguridad.",
   "The last verified restore drill is {0} days old; one is expected every week.": "El último simulacro de restauración verificado es de hace {0} días; se espera uno cada semana.",
   "The leave cannot end before it starts.": "El permiso no puede terminar antes de empezar.",
   "The leave encashment rule is missing.": "Falta la regla de pago de permisos no gozados.",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: rechazado",
   "{0:text} was rejected by {1}": "{0}: rechazado por {1}",
   "{0:text} was returned for changes": "{0}: devuelto para cambios",
-  "{0:text} was returned for changes by {1}": "{0}: devuelto para cambios por {1}"
+  "{0:text} was returned for changes by {1}": "{0}: devuelto para cambios por {1}",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "Cada copia de seguridad debería guardarse también en Google Drive, por si se pierde el servidor.",
+  "No copy of the backups outside the server in the last 2 days": "Ninguna copia de seguridad guardada fuera del servidor en los últimos 2 días"
  },
  "phrases": {
   "(not numbered yet)": "(aún sin número)",

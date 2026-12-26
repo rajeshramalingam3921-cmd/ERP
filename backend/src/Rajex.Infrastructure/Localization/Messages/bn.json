@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "স্বয়ংক্রিয় বিপরীতের তারিখ জার্নালের তারিখ থেকে এক বছরের মধ্যে হতে হবে।",
   "The backup status file could not be read.": "ব্যাকআপ অবস্থার ফাইল পড়া যায়নি।",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "ব্যাকআপ অবস্থার ফাইল এই সার্ভার দেখতে পাচ্ছে না, তাই অ্যাপ ব্যাকআপ নিশ্চিত করতে পারে না।",
+  "The backups are only on this server; if it is lost, they are lost too.": "ব্যাকআপগুলো শুধু এই সার্ভারেই আছে; সার্ভারটি হারিয়ে গেলে সেগুলোও হারিয়ে যাবে।",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "{0}-এর ব্যালেন্স Tally-র সমান হবে না। কিছুই আমদানি হয়নি।",
   "The base must be made of fixed earning components.": "ভিত্তি কেবল স্থির উপার্জন উপাদান দিয়ে গঠিত হতে হবে।",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "এই সময়কালে খাতায় {0}টি এন্ট্রি আছে; সীমা {1}। ছোট সময়কাল বেছে নিন।",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "নোটের ধরন ও ইনভয়েস বদলানো যায় না।",
   "The labour rate must be zero or more with at most 2 decimals.": "শ্রমের হার শূন্য বা তার বেশি ও সর্বোচ্চ 2 দশমিকের হতে হবে।",
   "The last backup is {0} hours old; backups are expected daily.": "শেষ ব্যাকআপ {0} ঘণ্টা পুরোনো; ব্যাকআপ প্রতিদিন হওয়ার কথা।",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "এই সার্ভারের বাইরের শেষ কপি {0} ঘণ্টা পুরোনো; প্রতিটি ব্যাকআপের একটি কপি হওয়ার কথা।",
   "The last verified restore drill is {0} days old; one is expected every week.": "শেষ যাচাই করা পুনরুদ্ধার মহড়া {0} দিন আগের; এটি প্রতি সপ্তাহে হওয়ার কথা।",
   "The leave cannot end before it starts.": "ছুটি শুরুর আগে শেষ হতে পারে না।",
   "The leave encashment rule is missing.": "ছুটি নগদায়নের নিয়ম নেই।",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: প্রত্যাখ্যান করা হয়েছে",
   "{0:text} was rejected by {1}": "{0}: {1} প্রত্যাখ্যান করেছেন",
   "{0:text} was returned for changes": "{0}: পরিবর্তনের জন্য ফেরত দেওয়া হয়েছে",
-  "{0:text} was returned for changes by {1}": "{0}: {1} পরিবর্তনের জন্য ফেরত দিয়েছেন"
+  "{0:text} was returned for changes by {1}": "{0}: {1} পরিবর্তনের জন্য ফেরত দিয়েছেন",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "সার্ভার হারিয়ে গেলে কাজে লাগার জন্য প্রতিটি ব্যাকআপের একটি কপি Google Drive-এ থাকার কথা।",
+  "No copy of the backups outside the server in the last 2 days": "গত 2 দিনে সার্ভারের বাইরে ব্যাকআপের কোনো কপি হয়নি"
  },
  "phrases": {
   "(not numbered yet)": "(এখনও নম্বর দেওয়া হয়নি)",

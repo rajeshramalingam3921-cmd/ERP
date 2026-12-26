@@ -2,6 +2,12 @@
 # (/opt/pro-erp, shared with other applications; updated by .github/workflows/deploy-vps.yml).
 # Copy .env.example to .env and set real secrets first. For a server of its own use deploy/compose.yml through
 # scripts/deploy.sh (TLS proxy, backups, hardening, rollback) — see docs/DEPLOYMENT.md.
+
+# Without a limit Docker keeps everything a container ever wrote. Per container: 5 files of 20 MB, then the oldest goes.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 services:
   db:
     image: postgres:16-alpine
@@ -15,6 +21,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U rajex -d rajex"]
       interval: 5s
       retries: 20
+    logging: *logging
     restart: unless-stopped
 
   api:
@@ -34,6 +41,11 @@ services:
       # Times of the last backup and restore drill, for the system health page.
       Backup__StatusFile: /backup-status/.last-backup
       Backup__DrillStatusFile: /backup-status/.last-drill
+      Backup__OffsiteStatusFile: /backup-status/.last-offsite
+      # Every request comes from the web container. The user's own address, which the sign-in limit counts by and the audit log
+      # records, is the last entry of X-Forwarded-For, written by the proxy in front (on the VPS the shared Caddy). It is
+      # believed when the sender is in one of these networks: the private ranges that Docker takes its networks from.
+      ForwardedHeaders__KnownNetworks: "${TRUSTED_PROXY_NETWORKS-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,fc00::/7}"
     volumes:
       - files:/data/attachments
       - backupstatus:/backup-status:ro
@@ -41,6 +53,7 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q \" 200 \"'"]
       interval: 10s
       retries: 10
+    logging: *logging
     restart: unless-stopped
 
   web:
@@ -49,8 +62,11 @@ services:
       args: { RAJEX_API_URL: "http://api:8080" }
     depends_on:
       api: { condition: service_healthy }
+    # Only this machine reaches the port: its browser, or the proxy in front. The web server passes X-Forwarded-For on as it
+    # came, so on a port that is open to others everybody could claim any address (docs/DEPLOYMENT.md §7).
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "${WEB_PORT:-127.0.0.1:3000}:3000"
+    logging: *logging
     restart: unless-stopped
 
   # A backup of the database and the attachments every night and a restore drill every week (deploy/backup/run.sh). A plain

@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "يجب أن يكون تاريخ العكس التلقائي خلال سنة من تاريخ القيد.",
   "The backup status file could not be read.": "تعذرت قراءة ملف حالة النسخ الاحتياطي.",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "ملف حالة النسخ الاحتياطي غير مرئي لهذا الخادم، لذا لا يستطيع التطبيق تأكيد النسخ الاحتياطية.",
+  "The backups are only on this server; if it is lost, they are lost too.": "النسخ الاحتياطية موجودة على هذا الخادم فقط؛ فإذا فُقد الخادم فُقدت معه.",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "لن يساوي رصيد {0} رصيد Tally. لم يُستورد شيء.",
   "The base must be made of fixed earning components.": "يجب أن يتكوّن الأساس من بنود استحقاق ثابتة.",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "يحتوي الدفتر على {0} قيدًا في الفترة؛ والحد {1}. اختر فترة أقصر.",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "لا يمكن تغيير نوع الإشعار وفاتورته.",
   "The labour rate must be zero or more with at most 2 decimals.": "يجب أن يكون أجر العمالة صفرًا أو أكثر وبمنزلتين عشريتين كحد أقصى.",
   "The last backup is {0} hours old; backups are expected daily.": "مضى على آخر نسخة احتياطية {0} ساعة؛ ويُتوقع إجراء النسخ يوميًا.",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "مضى على آخر نسخة خارج هذا الخادم {0} ساعة؛ ويُفترض أن تُحفظ نسخة خارجية من كل نسخة احتياطية.",
   "The last verified restore drill is {0} days old; one is expected every week.": "عدد الأيام منذ آخر تجربة استعادة مُتحقَّق منها: {0}؛ ويُتوقع إجراء تجربة كل أسبوع.",
   "The leave cannot end before it starts.": "لا يمكن أن تنتهي الإجازة قبل بدايتها.",
   "The leave encashment rule is missing.": "قاعدة بدل الإجازات غير موجودة.",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: تم الرفض",
   "{0:text} was rejected by {1}": "{0}: رفضه {1}",
   "{0:text} was returned for changes": "{0}: أُعيد لإجراء تعديلات",
-  "{0:text} was returned for changes by {1}": "{0}: أعاده {1} لإجراء تعديلات"
+  "{0:text} was returned for changes by {1}": "{0}: أعاده {1} لإجراء تعديلات",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "يُفترض أن تُحفظ نسخة من كل نسخة احتياطية في Google Drive تحسبًا لفقدان الخادم.",
+  "No copy of the backups outside the server in the last 2 days": "لم تُحفظ أي نسخة خارج الخادم من النسخ الاحتياطية خلال آخر يومين"
  },
  "phrases": {
   "(not numbered yet)": "(لم يُرقَّم بعد)",

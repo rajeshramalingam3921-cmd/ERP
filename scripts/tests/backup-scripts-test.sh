@@ -62,8 +62,18 @@ expect_output "backup reports the set" "Backup set written"
 # psql may have ended long before the script waits for it: hold every wait back a little.
 echo 'trap '"'"'[[ "$BASH_COMMAND" == wait\ * ]] && sleep 0.5'"'"' DEBUG' > "$work/late-wait.sh"
 expect "backup when psql ends early" 0 env BASH_ENV="$work/late-wait.sh" "$scripts/backup.sh" "$src" "$work/late-sets"
+"$scripts/backup-drill.sh" "$src" "$work/drill-sets-2" > "$work/drill2.log" 2>&1 & second=$!
 expect "drill passes" 0 "$scripts/backup-drill.sh" "$src" "$work/drill-sets"
 expect_output "drill reports success" "DRILL PASSED"
+wait "$second" && pass "a second drill at the same moment passes too" || { fail "a second drill at the same moment passes too"; cat "$work/drill2.log"; }
+# A drill whose database name is taken: this stand-in for restore.sh creates the database first, as somebody else would have done.
+mkdir "$work/taken" && cp "$scripts"/{backup,restore,verify-restore,backup-drill}.sh "$work/taken/" && mv "$work/taken/restore.sh" "$work/taken/real.sh"
+printf '#!/usr/bin/env bash\necho "$2" > "$(dirname "$0")/name"; psql -X -d postgres -qc "CREATE DATABASE \\"$2\\""; exec "$(dirname "$0")/real.sh" "$@"\n' > "$work/taken/restore.sh"
+chmod +x "$work/taken/restore.sh"
+expect "drill refuses a database that is there already" 4 "$work/taken/backup-drill.sh" "$src" "$work/drill-sets"
+taken="$(cat "$work/taken/name")"
+[[ "$(psql -X -d "$taken" -Atc "SELECT 1")" == 1 ]] && pass "and leaves it alone" || fail "and leaves it alone"
+[[ "$taken" == rajex_drill_* ]] && psql -X -d postgres -qc "DROP DATABASE IF EXISTS \"$taken\""
 
 # 2. Restore and verify against the manifest.
 good="$(newdb good)"

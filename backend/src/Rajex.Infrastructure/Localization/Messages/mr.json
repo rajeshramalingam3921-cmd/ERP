@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "स्वयं-उलट तारीख जर्नल तारखेपासून एका वर्षाच्या आत असावी.",
   "The backup status file could not be read.": "बॅकअप स्थिती फाइल वाचता आली नाही.",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "बॅकअप स्थिती फाइल या सर्व्हरला दिसत नाही, त्यामुळे अॅप बॅकअपची खात्री करू शकत नाही.",
+  "The backups are only on this server; if it is lost, they are lost too.": "बॅकअप फक्त याच सर्व्हरवर आहेत; सर्व्हर गमावला तर तेही गमावले जातील.",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "{0} ची शिल्लक Tally इतकी होणार नाही. काहीही आयात झाले नाही.",
   "The base must be made of fixed earning components.": "आधारात फक्त स्थिर मिळकत घटक असावेत.",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "या कालावधीत पुस्तकात {0} नोंदी आहेत; मर्यादा {1} आहे. लहान कालावधी निवडा.",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "नोटचा प्रकार व बीजक बदलता येत नाही.",
   "The labour rate must be zero or more with at most 2 decimals.": "श्रम दर शून्य किंवा जास्त व कमाल 2 दशांशांचा असावा.",
   "The last backup is {0} hours old; backups are expected daily.": "शेवटचा बॅकअप {0} तासांपूर्वीचा आहे; बॅकअप दररोज अपेक्षित आहे.",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "या सर्व्हरबाहेरील शेवटची प्रत {0} तासांपूर्वीची आहे; प्रत्येक बॅकअपची एक प्रत अपेक्षित आहे.",
   "The last verified restore drill is {0} days old; one is expected every week.": "पडताळणी केलेला शेवटचा पुनर्संचयन सराव {0} दिवसांपूर्वीचा आहे; तो दर आठवड्याला अपेक्षित आहे.",
   "The leave cannot end before it starts.": "रजा सुरू होण्यापूर्वी संपू शकत नाही.",
   "The leave encashment rule is missing.": "रजा रोखीकरणाचा नियम नाही.",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: नाकारले",
   "{0:text} was rejected by {1}": "{0}: {1} यांनी नाकारले",
   "{0:text} was returned for changes": "{0}: बदलांसाठी परत केले",
-  "{0:text} was returned for changes by {1}": "{0}: {1} यांनी बदलांसाठी परत केले"
+  "{0:text} was returned for changes by {1}": "{0}: {1} यांनी बदलांसाठी परत केले",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "सर्व्हर गमावला तर उपयोगी पडावी म्हणून प्रत्येक बॅकअपची एक प्रत Google Drive मध्ये असावी.",
+  "No copy of the backups outside the server in the last 2 days": "गेल्या 2 दिवसांत सर्व्हरबाहेर बॅकअपची एकही प्रत झाली नाही"
  },
  "phrases": {
   "(not numbered yet)": "(अद्याप क्रमांक दिलेला नाही)",

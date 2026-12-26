@@ -1484,6 +1484,7 @@
   "The auto-reversal date must be within a year of the journal date.": "സ്വയം റിവേഴ്സൽ തീയതി ജേണൽ തീയതി മുതൽ ഒരു വർഷത്തിനുള്ളിലാകണം.",
   "The backup status file could not be read.": "ബാക്കപ്പ് നില ഫയൽ വായിക്കാനായില്ല.",
   "The backup status file is not visible to this server, so the app cannot confirm backups.": "ബാക്കപ്പ് നില ഫയൽ ഈ സെർവറിന് കാണാനാവുന്നില്ല, അതിനാൽ ആപ്പിന് ബാക്കപ്പുകൾ സ്ഥിരീകരിക്കാനാവില്ല.",
+  "The backups are only on this server; if it is lost, they are lost too.": "ബാക്കപ്പുകൾ ഈ സെർവറിൽ മാത്രമേ ഉള്ളൂ; സെർവർ നഷ്ടപ്പെട്ടാൽ അവയും നഷ്ടപ്പെടും.",
   "The balance of {0} would not equal Tally's. Nothing was imported.": "{0}-ന്റെ ബാക്കി Tally-യുടേതിന് തുല്യമാകില്ല. ഒന്നും ഇമ്പോർട്ട് ചെയ്തില്ല.",
   "The base must be made of fixed earning components.": "അടിസ്ഥാനത്തിൽ സ്ഥിര വരുമാന ഘടകങ്ങൾ മാത്രമാകണം.",
   "The book has {0} entries in the period; the limit is {1}. Choose a shorter period.": "ഈ കാലയളവിൽ ബുക്കിൽ {0} എൻട്രികളുണ്ട്; പരിധി {1} ആണ്. ചെറിയ കാലയളവ് തിരഞ്ഞെടുക്കുക.",
@@ -1603,6 +1604,7 @@
   "The kind and invoice of a note cannot change.": "നോട്ടിന്റെ തരവും ഇൻവോയ്സും മാറ്റാനാവില്ല.",
   "The labour rate must be zero or more with at most 2 decimals.": "തൊഴിൽ നിരക്ക് പൂജ്യമോ അതിൽ കൂടുതലോ, പരമാവധി 2 ദശാംശമുള്ളതുമാകണം.",
   "The last backup is {0} hours old; backups are expected daily.": "അവസാന ബാക്കപ്പിന് {0} മണിക്കൂർ പഴക്കമുണ്ട്; ബാക്കപ്പ് ദിവസവും വേണം.",
+  "The last copy outside this server is {0} hours old; every backup should get one.": "ഈ സെർവറിന് പുറത്തുള്ള അവസാന പകർപ്പിന് {0} മണിക്കൂർ പഴക്കമുണ്ട്; ഓരോ ബാക്കപ്പിനും ഒരു പകർപ്പ് വേണം.",
   "The last verified restore drill is {0} days old; one is expected every week.": "അവസാനം സ്ഥിരീകരിച്ച പുനഃസ്ഥാപന പരീക്ഷണത്തിന് {0} ദിവസം പഴക്കമുണ്ട്; അത് എല്ലാ ആഴ്ചയും വേണം.",
   "The leave cannot end before it starts.": "അവധി തുടങ്ങും മുമ്പ് അവസാനിക്കരുത്.",
   "The leave encashment rule is missing.": "അവധി പണമാക്കൽ നിയമം സജ്ജമാക്കിയിട്ടില്ല.",
@@ -2306,7 +2308,9 @@
   "{0:text} was rejected": "{0}: നിരസിച്ചു",
   "{0:text} was rejected by {1}": "{0}: {1} നിരസിച്ചു",
   "{0:text} was returned for changes": "{0}: മാറ്റങ്ങൾക്കായി തിരികെ അയച്ചു",
-  "{0:text} was returned for changes by {1}": "{0}: {1} മാറ്റങ്ങൾക്കായി തിരികെ അയച്ചു"
+  "{0:text} was returned for changes by {1}": "{0}: {1} മാറ്റങ്ങൾക്കായി തിരികെ അയച്ചു",
+  "Every backup should get a copy in Google Drive, in case the server is lost.": "സെർവർ നഷ്ടപ്പെട്ടാൽ ഉപയോഗിക്കാൻ ഓരോ ബാക്കപ്പിന്റെയും ഒരു പകർപ്പ് Google Drive-ൽ വേണം.",
+  "No copy of the backups outside the server in the last 2 days": "കഴിഞ്ഞ 2 ദിവസത്തിൽ സെർവറിന് പുറത്ത് ബാക്കപ്പിന്റെ പകർപ്പൊന്നും ഉണ്ടായിട്ടില്ല"
  },
  "phrases": {
   "(not numbered yet)": "(ഇതുവരെ നമ്പർ നൽകിയിട്ടില്ല)",

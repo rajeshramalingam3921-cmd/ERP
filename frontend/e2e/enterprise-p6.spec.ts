@@ -69,6 +69,8 @@ test("system health: live database, guards and an honest backup status", async (
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
   await expect(page.getByText("Integrity guards", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Backups" })).toBeVisible();
+  // No backup service reports to the test server, so nothing is claimed about its copies either.
+  await expect(page.locator("dl > div", { hasText: "Last copy outside this server" }).locator("dd")).toHaveText("Unknown");
   if (shots) await page.screenshot({ path: `${shots}/p6-system-health.png`, fullPage: true });
 });
 
