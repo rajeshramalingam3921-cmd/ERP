@@ -128,6 +128,8 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .shell-collapsed .nav a { justify-content: center; padding: 8px 0; }
 .context-chip { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-text); border: 1px solid var(--gold-line); white-space: nowrap; }
 .context-chip-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.context-select { cursor: pointer; height: 28px; width: auto; max-width: 150px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+@media (max-width: 1180px) { .hide-md { display: none !important; } }
 .breadcrumbs { padding: 10px 24px 0; font-size: 12.5px; }
 .breadcrumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; color: var(--text-3); }
 .breadcrumbs li + li::before { content: "/"; margin-right: 6px; color: var(--border-strong); }

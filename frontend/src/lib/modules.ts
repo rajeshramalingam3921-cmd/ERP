@@ -160,8 +160,8 @@ export const MODULES: ErpModule[] = [
     num: "04", code: "IM", name: "Inventory & Warehouse", icon: "▦", summary: "Warehouses and bins, stock, movements, batches and serials, quality hold, counting, adjustments and replenishment.",
     sections: [
       sec("", "Overview", [{ href: "inventory", label: "Overview", icon: "◧", perm: "inventory.view", keywords: "inventory dashboard stock value warehouse" }]),
-      sec("4.1", "Warehouse Setup", [{ href: "warehouse-bins", label: "Warehouse bins", icon: "◰", perm: "inventory.view", keywords: "storage location bin" }],
-        [{ label: "Inbound putaway tasks", note: "needs stock kept per bin; stock is kept per warehouse today" }, { label: "Handling units" }]),
+      sec("4.1", "Warehouse Setup", [{ href: "warehouse-bins", label: "Warehouse bins", icon: "◰", perm: "inventory.view", keywords: "storage location bin putaway utilisation transfer" }],
+        [{ label: "Handling units" }]),
       sec("4.2", "Stock Management", [
         { href: "inventory/stock-summary", label: "Stock valuation", icon: "₹", perm: "inventory.view" },
         { href: "inventory/availability", label: "Availability", icon: "◉", perm: "inventory.view", keywords: "reservations reorder" },
@@ -183,7 +183,6 @@ export const MODULES: ErpModule[] = [
       sec("4.9", "Replenishment & Reorder", [{ href: "supply-chain", label: "Safety stock & reorder points", icon: "⇶", perm: "inventory.view", module: "SCM", alias: true, keywords: "safety stock policy reorder level replenishment" }]),
       sec("4.10", "Inventory Reports", [{ href: "inventory/slow-moving", label: "Slow-moving stock", icon: "⧗", perm: "inventory.view", keywords: "dead stock" }]),
     ],
-    planned: [{ label: "Warehouse bin utilisation", note: "needs stock kept per bin" }],
   }),
   mod({
     num: "05", code: "SD", name: "Sales & Distribution", icon: "₹", summary: "Customers, enquiries, quotations, pricing, orders, deliveries, billing, returns and notes.",

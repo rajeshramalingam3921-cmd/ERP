@@ -28,7 +28,7 @@ public record StockAdjustmentView(Guid Id, string? Number, StockAdjustmentKind K
 /// adjustments, receipts/issues against the chosen ledger. When the company requires it, a second person approves before posting.
 /// </summary>
 public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support, InventorySupport inventory, StockEngine stock, JournalService journals, AuditWriter audit,
-    StockReservationService hardReservations, MaterialReservationService materials)
+    StockReservationService hardReservations, MaterialReservationService materials, WorkflowService workflow)
 {
     public const string DocType = "STOCK_ADJUSTMENT";
     public const string Prefix = "SA";
@@ -114,7 +114,8 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         if (a.Status != StockAdjustmentStatus.Draft) throw new BusinessRuleException("stock_adjustment.state", $"Only drafts can be submitted (current: {a.Status}).");
         a.SubmittedBy = actor.UserId; a.SubmittedAt = DateTimeOffset.UtcNow; a.RejectionReason = null;
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        if (company.RequireStockAdjustmentApproval)
+        var estimated = a.TotalValue != 0m ? Math.Abs(a.TotalValue) : a.Lines.Sum(l => l.Quantity * (l.UnitCost ?? 0m));
+        if (company.RequireStockAdjustmentApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(StockAdjustment), estimated, ct))
         {
             a.Status = StockAdjustmentStatus.PendingApproval;
             audit.Add(actor.CompanyId, "stock_adjustment.submitted", nameof(StockAdjustment), a.Id);
@@ -125,17 +126,20 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         return (await ViewsAsync([a], ct))[0];
     }
 
-    public async Task<StockAdjustmentView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    public async Task<StockAdjustmentView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.InventoryApprove);
+        await workflow.RequireApproverAsync(actor, nameof(StockAdjustment), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var a = await LockAsync(actor, id, ct);
         if (a.Status == StockAdjustmentStatus.Posted && a.ApprovedBy == actor.UserId) return (await ViewsAsync([a], ct))[0];
         if (a.Status != StockAdjustmentStatus.PendingApproval) throw new BusinessRuleException("stock_adjustment.state", $"Only adjustments awaiting approval can be approved (current: {a.Status}).");
         EnsureNotMaker(actor, a);
-        a.ApprovedBy = actor.UserId; a.ApprovedAt = DateTimeOffset.UtcNow;
-        await PostCoreAsync(actor, a, ct);
-        PurchasingSupport.EnsureWithinLimit(actor, a.Lines.Sum(l => Math.Abs(l.PostedValue)), "Stock adjustment");
+        if (await workflow.ApproveAsync(actor, nameof(StockAdjustment), a.Id, note, ct))
+        {
+            a.ApprovedBy = actor.UserId; a.ApprovedAt = DateTimeOffset.UtcNow;
+            await PostCoreAsync(actor, a, ct);
+            PurchasingSupport.EnsureWithinLimit(actor, a.Lines.Sum(l => Math.Abs(l.PostedValue)), "Stock adjustment");
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (await ViewsAsync([a], ct))[0];
@@ -143,12 +147,13 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
 
     public async Task<StockAdjustmentView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.InventoryApprove);
+        await workflow.RequireApproverAsync(actor, nameof(StockAdjustment), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("stock_adjustment.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var a = await LockAsync(actor, id, ct);
         if (a.Status != StockAdjustmentStatus.PendingApproval) throw new BusinessRuleException("stock_adjustment.state", $"Only adjustments awaiting approval can be rejected (current: {a.Status}).");
         EnsureNotMaker(actor, a);
+        await workflow.RejectAsync(actor, nameof(StockAdjustment), a.Id, reason, ct);
         a.Status = StockAdjustmentStatus.Draft; a.RejectionReason = reason.Trim();
         audit.Add(actor.CompanyId, "stock_adjustment.rejected", nameof(StockAdjustment), a.Id, new { reason });
         await db.SaveChangesAsync(ct);

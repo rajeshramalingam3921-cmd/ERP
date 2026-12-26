@@ -16,7 +16,7 @@ public record RequisitionView(Guid Id, string? Number, Guid BranchId, DateOnly R
     decimal EstimatedTotal, string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
     IReadOnlyList<RequisitionLineView> Lines);
 
-public class RequisitionService(RajexDbContext db, PurchasingSupport support, AuditWriter audit)
+public class RequisitionService(RajexDbContext db, PurchasingSupport support, AuditWriter audit, WorkflowService workflow)
 {
     public const string DocType = "PURCHASE_REQUISITION";
     public const string Prefix = "PR";
@@ -98,7 +98,8 @@ public class RequisitionService(RajexDbContext db, PurchasingSupport support, Au
             throw new BusinessRuleException("requisition.state", $"Only drafts can be submitted (current: {r.Status}).");
         r.SubmittedBy = actor.UserId; r.SubmittedAt = DateTimeOffset.UtcNow; r.RejectionReason = null;
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        if (company.RequirePurchaseApproval) r.Status = RequisitionStatus.PendingApproval;
+        var estimated = r.Lines.Sum(l => l.Quantity * l.EstimatedRate);
+        if (company.RequirePurchaseApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(PurchaseRequisition), estimated, ct)) r.Status = RequisitionStatus.PendingApproval;
         else { r.Status = RequisitionStatus.Approved; r.ApprovedBy = actor.UserId; r.ApprovedAt = DateTimeOffset.UtcNow; }
         audit.Add(actor.CompanyId, "requisition.submitted", nameof(PurchaseRequisition), r.Id, new { r.Status });
         await db.SaveChangesAsync(ct);
@@ -106,16 +107,19 @@ public class RequisitionService(RajexDbContext db, PurchasingSupport support, Au
         return View(r);
     }
 
-    public async Task<RequisitionView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    public async Task<RequisitionView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PurchaseRequisition), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var r = await LockAsync(actor, id, ct);
         if (r.Status == RequisitionStatus.Approved && r.ApprovedBy == actor.UserId) return View(r);
         if (r.Status != RequisitionStatus.PendingApproval) throw new BusinessRuleException("requisition.state", $"Only requisitions awaiting approval can be approved (current: {r.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, r, "requisition");
-        r.Status = RequisitionStatus.Approved; r.ApprovedBy = actor.UserId; r.ApprovedAt = DateTimeOffset.UtcNow;
-        audit.Add(actor.CompanyId, "requisition.approved", nameof(PurchaseRequisition), r.Id);
+        if (await workflow.ApproveAsync(actor, nameof(PurchaseRequisition), r.Id, note, ct))
+        {
+            r.Status = RequisitionStatus.Approved; r.ApprovedBy = actor.UserId; r.ApprovedAt = DateTimeOffset.UtcNow;
+            audit.Add(actor.CompanyId, "requisition.approved", nameof(PurchaseRequisition), r.Id);
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return View(r);
@@ -123,12 +127,13 @@ public class RequisitionService(RajexDbContext db, PurchasingSupport support, Au
 
     public async Task<RequisitionView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PurchaseApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PurchaseRequisition), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("requisition.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var r = await LockAsync(actor, id, ct);
         if (r.Status != RequisitionStatus.PendingApproval) throw new BusinessRuleException("requisition.state", $"Only requisitions awaiting approval can be rejected (current: {r.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, r, "requisition");
+        await workflow.RejectAsync(actor, nameof(PurchaseRequisition), r.Id, reason, ct);
         r.Status = RequisitionStatus.Rejected; r.RejectionReason = reason.Trim();
         audit.Add(actor.CompanyId, "requisition.rejected", nameof(PurchaseRequisition), r.Id, new { reason });
         await db.SaveChangesAsync(ct);

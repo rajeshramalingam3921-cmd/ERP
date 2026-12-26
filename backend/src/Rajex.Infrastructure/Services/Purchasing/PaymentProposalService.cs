@@ -27,7 +27,7 @@ public record PaymentProposalView(Guid Id, string? Number, Guid BranchId, DateOn
 /// supplier in a single transaction. A bill can be on only one live (draft, awaiting approval or approved) proposal at a time.
 /// </summary>
 public class PaymentProposalService(RajexDbContext db, PurchasingSupport support, SupplierInvoiceService invoices, SupplierPaymentService payments,
-    AuditWriter audit)
+    AuditWriter audit, WorkflowService workflow)
 {
     public const int MaxLines = 500;
     public const string DocType = "PAYMENT_PROPOSAL";
@@ -125,33 +125,37 @@ public class PaymentProposalService(RajexDbContext db, PurchasingSupport support
         await CheckLinesAsync(p, lockInvoices: true, ct);
         p.SubmittedBy = actor.UserId; p.SubmittedAt = DateTimeOffset.UtcNow; p.RejectionReason = null;
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        if (company.RequirePaymentApproval)
+        var total = p.Lines.Sum(l => l.Amount);
+        if (company.RequirePaymentApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(PaymentProposal), total, ct))
         {
             p.Status = PaymentProposalStatus.PendingApproval;
-            audit.Add(actor.CompanyId, "payment_proposal.submitted", nameof(PaymentProposal), p.Id, new { total = p.Lines.Sum(l => l.Amount) });
+            audit.Add(actor.CompanyId, "payment_proposal.submitted", nameof(PaymentProposal), p.Id, new { total });
         }
         else
         {
             p.Status = PaymentProposalStatus.Approved; p.ApprovedBy = actor.UserId; p.ApprovedAt = DateTimeOffset.UtcNow;
-            audit.Add(actor.CompanyId, "payment_proposal.approved", nameof(PaymentProposal), p.Id, new { total = p.Lines.Sum(l => l.Amount), selfApproved = true });
+            audit.Add(actor.CompanyId, "payment_proposal.approved", nameof(PaymentProposal), p.Id, new { total, selfApproved = true });
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return await ViewAsync(p, ct);
     }
 
-    public async Task<PaymentProposalView> ApproveAsync(Actor actor, Guid id, CancellationToken ct = default)
+    public async Task<PaymentProposalView> ApproveAsync(Actor actor, Guid id, string? note = null, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PaymentsApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PaymentProposal), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var p = await LockAsync(actor, id, ct);
         if (p.Status == PaymentProposalStatus.Approved && p.ApprovedBy == actor.UserId) return await ViewAsync(p, ct);
         if (p.Status != PaymentProposalStatus.PendingApproval) throw new BusinessRuleException("proposal.state", $"Only proposals awaiting approval can be approved (current: {p.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, p, "payment proposal");
-        PurchasingSupport.EnsureWithinLimit(actor, p.Lines.Sum(l => l.Amount), "Payment proposal");
-        await CheckLinesAsync(p, lockInvoices: true, ct);
-        p.Status = PaymentProposalStatus.Approved; p.ApprovedBy = actor.UserId; p.ApprovedAt = DateTimeOffset.UtcNow;
-        audit.Add(actor.CompanyId, "payment_proposal.approved", nameof(PaymentProposal), p.Id, new { total = p.Lines.Sum(l => l.Amount) });
+        if (await workflow.ApproveAsync(actor, nameof(PaymentProposal), p.Id, note, ct))
+        {
+            PurchasingSupport.EnsureWithinLimit(actor, p.Lines.Sum(l => l.Amount), "Payment proposal");
+            await CheckLinesAsync(p, lockInvoices: true, ct);
+            p.Status = PaymentProposalStatus.Approved; p.ApprovedBy = actor.UserId; p.ApprovedAt = DateTimeOffset.UtcNow;
+            audit.Add(actor.CompanyId, "payment_proposal.approved", nameof(PaymentProposal), p.Id, new { total = p.Lines.Sum(l => l.Amount) });
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return await ViewAsync(p, ct);
@@ -159,12 +163,13 @@ public class PaymentProposalService(RajexDbContext db, PurchasingSupport support
 
     public async Task<PaymentProposalView> RejectAsync(Actor actor, Guid id, string reason, CancellationToken ct = default)
     {
-        actor.Require(Permissions.PaymentsApprove);
+        await workflow.RequireApproverAsync(actor, nameof(PaymentProposal), ct);
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleException("proposal.reason_required", "A rejection reason is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var p = await LockAsync(actor, id, ct);
         if (p.Status != PaymentProposalStatus.PendingApproval) throw new BusinessRuleException("proposal.state", $"Only proposals awaiting approval can be rejected (current: {p.Status}).");
         PurchasingSupport.EnsureNotMaker(actor, p, "payment proposal");
+        await workflow.RejectAsync(actor, nameof(PaymentProposal), p.Id, reason, ct);
         p.Status = PaymentProposalStatus.Draft; p.RejectionReason = PurchasingSupport.Clean(reason, 500);
         audit.Add(actor.CompanyId, "payment_proposal.rejected", nameof(PaymentProposal), p.Id, new { reason = p.RejectionReason });
         await db.SaveChangesAsync(ct);

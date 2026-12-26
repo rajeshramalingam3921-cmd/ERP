@@ -212,13 +212,34 @@ public class WarehouseBinsController(WarehouseBinService svc) : PurchasingContro
         await svc.AssignItemBinAsync(Actor, itemId, body.BinId, ct);
         return NoContent();
     }
+
+    [HttpGet("stock")]
+    public Task<List<BinStockRow>> Stock(Guid companyId, [FromQuery] Guid? warehouseId, [FromQuery] Guid? binId, [FromQuery] Guid? itemId, CancellationToken ct) =>
+        svc.ListBinStockAsync(Actor, warehouseId, binId, itemId, ct);
+
+    [HttpGet("unbinned")]
+    public Task<List<UnbinnedStockRow>> Unbinned(Guid companyId, [FromQuery] Guid? warehouseId, CancellationToken ct) =>
+        svc.ListUnbinnedAsync(Actor, warehouseId, ct);
+
+    [HttpGet("movements")]
+    public Task<List<BinMovementView>> Movements(Guid companyId, [FromQuery] Guid? warehouseId, [FromQuery] Guid? binId, [FromQuery] Guid? itemId, [FromQuery] int limit = 100, CancellationToken ct = default) =>
+        svc.ListMovementsAsync(Actor, warehouseId, binId, itemId, limit, ct);
+
+    [HttpPost("putaway")]
+    public Task<BinMovementView> Putaway(Guid companyId, BinPutawayInput body, CancellationToken ct) => svc.PutawayAsync(Actor, body, ct);
+
+    [HttpPost("transfer")]
+    public Task<BinMovementView> Transfer(Guid companyId, BinTransferInput body, CancellationToken ct) => svc.TransferAsync(Actor, body, ct);
+
+    [HttpPost("adjust")]
+    public Task<BinMovementView> Adjust(Guid companyId, BinAdjustInput body, CancellationToken ct) => svc.AdjustAsync(Actor, body, ct);
 }
 
 // -------------------- Approval chains --------------------
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/workflows")]
-public class WorkflowsController(WorkflowService svc, ApprovalInboxService inbox) : PurchasingControllerBase
+public class WorkflowsController(WorkflowService svc, ApprovalInboxService inbox, Rajex.Infrastructure.Services.Purchasing.PaymentProposalService proposals) : PurchasingControllerBase
 {
     [HttpGet]
     public Task<List<ApprovalWorkflowView>> List(Guid companyId, [FromQuery] string? documentType, CancellationToken ct) => svc.ListAsync(Actor, documentType, ct);
@@ -229,7 +250,16 @@ public class WorkflowsController(WorkflowService svc, ApprovalInboxService inbox
     [HttpPut("{id:guid}")]
     public Task<ApprovalWorkflowView> Update(Guid companyId, Guid id, ApprovalWorkflowInput body, CancellationToken ct) => svc.SaveAsync(Actor, id, body, ct);
 
-    /// <summary>The chain of one document: Journal, PurchaseOrder, PurchaseOrderAmendment, SupplierInvoice, SalesOrder or ProductionOrder.</summary>
+    [HttpGet("delegations")]
+    public Task<List<ApprovalDelegationView>> ListDelegations(Guid companyId, CancellationToken ct) => svc.ListDelegationsAsync(Actor, ct);
+
+    [HttpPost("delegations")]
+    public Task<ApprovalDelegationView> CreateDelegation(Guid companyId, ApprovalDelegationInput body, CancellationToken ct) => svc.CreateDelegationAsync(Actor, body, ct);
+
+    [HttpPost("delegations/{id:guid}/revoke")]
+    public Task<ApprovalDelegationView> RevokeDelegation(Guid companyId, Guid id, CancellationToken ct) => svc.RevokeDelegationAsync(Actor, id, ct);
+
+    /// <summary>The chain of one document: Journal, PurchaseRequisition, PurchaseOrder, PurchaseOrderAmendment, SupplierInvoice, PaymentProposal, SalesOrder, StockAdjustment or ProductionOrder.</summary>
     [HttpGet("document/{entityType}/{entityId:guid}")]
     public Task<DocumentWorkflowStatus> Status(Guid companyId, string entityType, Guid entityId, CancellationToken ct) => svc.StatusAsync(Actor, entityType, entityId, ct);
 
@@ -237,6 +267,12 @@ public class WorkflowsController(WorkflowService svc, ApprovalInboxService inbox
     [HttpPost("document/{entityType}/{entityId:guid}/decide")]
     public async Task<DocumentWorkflowStatus> Decide(Guid companyId, string entityType, Guid entityId, RecordWorkflowDecisionInput body, CancellationToken ct)
     {
+        if (entityType == nameof(Rajex.Domain.Purchasing.PaymentProposal))
+        {
+            if (body.Decision == Rajex.Domain.Workflows.ApprovalDecision.Approved) await proposals.ApproveAsync(Actor, entityId, body.Comment, ct);
+            else await proposals.RejectAsync(Actor, entityId, body.Comment ?? "", ct);
+            return await svc.StatusAsync(Actor, entityType, entityId, ct);
+        }
         var kind = ApprovalInboxService.KindOf(entityType);
         if (body.Decision == Rajex.Domain.Workflows.ApprovalDecision.Approved) await inbox.ApproveAsync(Actor, kind, entityId, new(body.Comment), ct);
         else await inbox.RejectAsync(Actor, kind, entityId, body.Comment, ct);

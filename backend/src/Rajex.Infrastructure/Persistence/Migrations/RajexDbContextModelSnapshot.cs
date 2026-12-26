@@ -9627,6 +9627,170 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("user_two_factors", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Inventory.BinStockBalance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BinId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bin_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bin_stock_balances");
+
+                    b.HasIndex("BinId")
+                        .HasDatabaseName("ix_bin_stock_balances_bin_id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_bin_stock_balances_item_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_bin_stock_balances_warehouse_id");
+
+                    b.HasIndex("CompanyId", "BinId", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bin_stock_balances_company_id_bin_id_item_id");
+
+                    b.HasIndex("CompanyId", "WarehouseId", "ItemId")
+                        .HasDatabaseName("ix_bin_stock_balances_company_id_warehouse_id_item_id");
+
+                    b.ToTable("bin_stock_balances", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bin_stock_balances", "quantity >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.BinStockMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("FromBinId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_bin_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly>("MovementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("movement_date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid?>("ToBinId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_bin_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bin_stock_movements");
+
+                    b.HasIndex("FromBinId")
+                        .HasDatabaseName("ix_bin_stock_movements_from_bin_id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_bin_stock_movements_item_id");
+
+                    b.HasIndex("ToBinId")
+                        .HasDatabaseName("ix_bin_stock_movements_to_bin_id");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_bin_stock_movements_warehouse_id");
+
+                    b.HasIndex("CompanyId", "ItemId")
+                        .HasDatabaseName("ix_bin_stock_movements_company_id_item_id");
+
+                    b.HasIndex("CompanyId", "WarehouseId", "MovementDate")
+                        .HasDatabaseName("ix_bin_stock_movements_company_id_warehouse_id_movement_date");
+
+                    b.ToTable("bin_stock_movements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bin_stock_movements", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Inventory.CycleCount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -23400,6 +23564,92 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tasks", (string)null);
                 });
 
+            modelBuilder.Entity("Rajex.Domain.Workflows.ApprovalDelegation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DelegateUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delegate_user_id");
+
+                    b.Property<Guid>("DelegatorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delegator_user_id");
+
+                    b.Property<string>("DocumentType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_type");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_approval_delegations");
+
+                    b.HasIndex("DelegateUserId")
+                        .HasDatabaseName("ix_approval_delegations_delegate_user_id");
+
+                    b.HasIndex("DelegatorUserId")
+                        .HasDatabaseName("ix_approval_delegations_delegator_user_id");
+
+                    b.HasIndex("CompanyId", "DelegateUserId", "IsActive")
+                        .HasDatabaseName("ix_approval_delegations_company_id_delegate_user_id_is_active");
+
+                    b.HasIndex("CompanyId", "DelegatorUserId", "IsActive")
+                        .HasDatabaseName("ix_approval_delegations_company_id_delegator_user_id_is_active");
+
+                    b.ToTable("approval_delegations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_approval_delegations", "delegator_user_id <> delegate_user_id AND valid_to >= valid_from");
+                        });
+                });
+
             modelBuilder.Entity("Rajex.Domain.Workflows.ApprovalWorkflow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25882,6 +26132,73 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_two_factors_users_user_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.BinStockBalance", b =>
+                {
+                    b.HasOne("Rajex.Domain.Inventory.WarehouseBin", null)
+                        .WithMany()
+                        .HasForeignKey("BinId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_balances_warehouse_bins_bin_id");
+
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_balances_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_balances_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_balances_warehouses_warehouse_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Inventory.BinStockMovement", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_movements_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.WarehouseBin", null)
+                        .WithMany()
+                        .HasForeignKey("FromBinId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bin_stock_movements_warehouse_bins_from_bin_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_movements_items_item_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.WarehouseBin", null)
+                        .WithMany()
+                        .HasForeignKey("ToBinId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bin_stock_movements_warehouse_bins_to_bin_id");
+
+                    b.HasOne("Rajex.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bin_stock_movements_warehouses_warehouse_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Inventory.CycleCount", b =>
@@ -29239,6 +29556,30 @@ namespace Rajex.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_tasks_companies_company_id");
+                });
+
+            modelBuilder.Entity("Rajex.Domain.Workflows.ApprovalDelegation", b =>
+                {
+                    b.HasOne("Rajex.Domain.Organization.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_approval_delegations_companies_company_id");
+
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("DelegateUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_approval_delegations_users_delegate_user_id");
+
+                    b.HasOne("Rajex.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("DelegatorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_approval_delegations_users_delegator_user_id");
                 });
 
             modelBuilder.Entity("Rajex.Domain.Workflows.ApprovalWorkflow", b =>
