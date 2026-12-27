@@ -53,6 +53,32 @@ public class EmailSenderTests
         Assert.Contains("Subject:", log);
     }
 
+    /// <summary>A server that takes the connection and never says a word, and one that does not even take it (a port closed by a firewall).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_server_that_does_not_answer_is_given_up(bool takesTheConnection)
+    {
+        using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        listener.Listen(takesTheConnection ? 10 : 0);
+        var others = new List<Socket>();
+        if (!takesTheConnection)
+            for (var i = 0; i < 4; i++)     // nobody accepts: when the queue is full, the next one gets no answer at all
+            {
+                others.Add(new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { Blocking = false });
+                try { others[i].Connect(listener.LocalEndPoint!); } catch (SocketException) { }
+            }
+        var sender = new SmtpEmailSender(new SmtpOptions { Host = "127.0.0.1", Port = ((IPEndPoint)listener.LocalEndPoint!).Port, From = "erp@example.test", TimeoutSeconds = 1 });
+        try
+        {
+            var gaveUp = await Assert.ThrowsAsync<TimeoutException>(() =>
+                sender.SendAsync(new OutgoingEmail("a@example.test", "x", "y"), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(8)));
+            Assert.Contains("127.0.0.1", gaveUp.Message);       // the sender's own words, not those of the 8 seconds above
+        }
+        finally { others.ForEach(o => o.Dispose()); }
+    }
+
     [Fact]
     public async Task Unconfigured_sender_refuses()
     {
@@ -67,9 +93,10 @@ public class EmailSenderTests
     [InlineData("smtp.example.test", null, null, false)]       // no From
     [InlineData("smtp.example.test", "not-an-address", null, false)]
     [InlineData("smtp.example.test", "erp@example.test", "user", false)]   // user without password
-    public void Smtp_options_are_validated(string? host, string? from, string? user, bool ok)
+    [InlineData("smtp.example.test", "erp@example.test", null, false, 465)]   // TLS from the first byte, which the sender cannot
+    public void Smtp_options_are_validated(string? host, string? from, string? user, bool ok, int port = 587)
     {
-        var o = new SmtpOptions { Host = host, From = from, Username = user };
+        var o = new SmtpOptions { Host = host, From = from, Username = user, Port = port };
         if (ok) o.Validate();
         else Assert.Throws<InvalidOperationException>(o.Validate);
     }
