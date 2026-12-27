@@ -1657,6 +1657,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "ക്ലോസിംഗ് എൻട്രികൾ പോസ്റ്റ് ചെയ്യാൻ {0} ഉൾപ്പെടുന്ന കാലയളവ് തുറന്നിരിക്കണം.",
     "The period ends before it starts.": "കാലയളവ് തുടങ്ങും മുമ്പേ അവസാനിക്കുന്നു.",
     "The period has no working days to take as leave.": "ഈ കാലയളവിൽ അവധിയെടുക്കാൻ പ്രവൃത്തിദിനങ്ങളില്ല.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "ഈ കാലയളവിൽ {0} വൗച്ചറുകളുണ്ട്; ഒരു ഫയലിൽ പരമാവധി {1} മാത്രം. കുറഞ്ഞ കാലയളവ് തിരഞ്ഞെടുക്കുക.",
     "The period is limited to ten years.": "കാലയളവ് പരമാവധി പത്ത് വർഷമാകാം.",
     "The period no longer has working days to take as leave.": "ഈ കാലയളവിൽ അവധിയെടുക്കാൻ ഇനി പ്രവൃത്തിദിനങ്ങളില്ല.",
     "The permit must end after it starts.": "അനുമതി തുടങ്ങിയശേഷമേ അവസാനിക്കാവൂ.",

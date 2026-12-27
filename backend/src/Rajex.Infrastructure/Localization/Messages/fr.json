@@ -1657,6 +1657,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "La période contenant le {0} doit être ouverte pour comptabiliser les écritures de clôture.",
     "The period ends before it starts.": "La période se termine avant de commencer.",
     "The period has no working days to take as leave.": "La période ne comporte aucun jour ouvré à prendre en congé.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "La période compte {0} pièces comptables ; un fichier en contient au plus {1}. Choisissez une période plus courte.",
     "The period is limited to ten years.": "La période est limitée à dix ans.",
     "The period no longer has working days to take as leave.": "La période ne comporte plus aucun jour ouvré à prendre en congé.",
     "The permit must end after it starts.": "Le permis doit se terminer après son début.",

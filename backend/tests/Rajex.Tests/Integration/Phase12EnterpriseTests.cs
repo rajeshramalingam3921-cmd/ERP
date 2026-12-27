@@ -85,7 +85,7 @@ public class Phase12EnterpriseTests(ApiFixture fx)
         Assert.Equal(1, commit["itemsImported"]!.GetValue<int>());
 
         // Export Masters XML and verify Tally envelope contains imported customer & item.
-        var mastersRes = await co.Admin.GetAsync($"{co.Base}/tally-xml/export/masters");
+        var mastersRes = await co.Admin.GetAsync($"{co.Base}/tally-xml/export/masters?from=2026-04-01&to=2027-03-31");
         mastersRes.EnsureOk();
         var mastersXml = await mastersRes.Raw.Content.ReadAsStringAsync();
         Assert.Contains("<ENVELOPE>", mastersXml);
@@ -107,9 +107,9 @@ public class Phase12EnterpriseTests(ApiFixture fx)
         var vchRes = await co.Admin.GetAsync($"{co.Base}/tally-xml/export/vouchers?from=2026-05-01&to=2026-05-31");
         vchRes.EnsureOk();
         var vchXml = await vchRes.Raw.Content.ReadAsStringAsync();
-        Assert.Contains("<VOUCHER ", vchXml);
-        Assert.Contains("-5000.00", vchXml);
-        Assert.Contains("5000.00", vchXml);
+        Assert.Contains("VCHTYPE=\"Contra\"", vchXml);
+        Assert.Contains("<AMOUNT>-5000.00</AMOUNT>", vchXml);
+        Assert.Contains("<AMOUNT>5000.00</AMOUNT>", vchXml);
     }
 
     [PgFact]

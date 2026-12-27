@@ -1657,6 +1657,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "समापन नोंदी पोस्ट करण्यासाठी {0} असलेला कालावधी खुला असावा.",
     "The period ends before it starts.": "कालावधी सुरू होण्यापूर्वीच संपतो.",
     "The period has no working days to take as leave.": "या कालावधीत रजेसाठी कामाचे दिवस नाहीत.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "या कालावधीत {0} व्हाउचर आहेत; एका फाइलमध्ये जास्तीत जास्त {1} येतात. लहान कालावधी निवडा.",
     "The period is limited to ten years.": "कालावधी कमाल दहा वर्षांचा असू शकतो.",
     "The period no longer has working days to take as leave.": "या कालावधीत रजेसाठी आता कामाचे दिवस उरले नाहीत.",
     "The permit must end after it starts.": "परवाना सुरू झाल्यानंतरच संपला पाहिजे.",

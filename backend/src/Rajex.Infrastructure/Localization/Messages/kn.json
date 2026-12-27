@@ -1657,6 +1657,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "ಮುಕ್ತಾಯ ನಮೂದುಗಳನ್ನು ಪೋಸ್ಟ್ ಮಾಡಲು {0} ಇರುವ ಅವಧಿ ತೆರೆದಿರಬೇಕು.",
     "The period ends before it starts.": "ಅವಧಿ ಪ್ರಾರಂಭವಾಗುವ ಮೊದಲೇ ಮುಗಿಯುತ್ತದೆ.",
     "The period has no working days to take as leave.": "ಈ ಅವಧಿಯಲ್ಲಿ ರಜೆ ತೆಗೆದುಕೊಳ್ಳಲು ಕೆಲಸದ ದಿನಗಳಿಲ್ಲ.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "ಈ ಅವಧಿಯಲ್ಲಿ {0} ವೋಚರ್‌ಗಳಿವೆ; ಒಂದು ಫೈಲ್‌ನಲ್ಲಿ ಗರಿಷ್ಠ {1} ಮಾತ್ರ ಸೇರುತ್ತವೆ. ಕಡಿಮೆ ಅವಧಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
     "The period is limited to ten years.": "ಅವಧಿ ಗರಿಷ್ಠ ಹತ್ತು ವರ್ಷ ಇರಬಹುದು.",
     "The period no longer has working days to take as leave.": "ಈ ಅವಧಿಯಲ್ಲಿ ರಜೆ ತೆಗೆದುಕೊಳ್ಳಲು ಇನ್ನು ಕೆಲಸದ ದಿನಗಳಿಲ್ಲ.",
     "The permit must end after it starts.": "ಪರವಾನಗಿ ಪ್ರಾರಂಭವಾದ ನಂತರವೇ ಮುಗಿಯಬೇಕು.",

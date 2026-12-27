@@ -1657,6 +1657,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "包含 {0} 的期间必须为打开状态才能过账结账分录。",
     "The period ends before it starts.": "期间的结束早于开始。",
     "The period has no working days to take as leave.": "该期间没有可休假的工作日。",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "该期间有 {0} 张凭证；一个文件最多包含 {1} 张。请选择较短的期间。",
     "The period is limited to ten years.": "期间最长为十年。",
     "The period no longer has working days to take as leave.": "该期间已没有可休假的工作日。",
     "The permit must end after it starts.": "许可证的结束时间必须晚于开始时间。",

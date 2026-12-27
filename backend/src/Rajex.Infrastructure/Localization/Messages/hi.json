@@ -1657,6 +1657,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "समापन प्रविष्टियाँ पोस्ट करने के लिए {0} वाली अवधि खुली होनी चाहिए।",
     "The period ends before it starts.": "अवधि शुरू होने से पहले समाप्त होती है।",
     "The period has no working days to take as leave.": "इस अवधि में अवकाश के लिए कोई कार्य दिवस नहीं है।",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "इस अवधि में {0} वाउचर हैं; एक फ़ाइल में अधिकतम {1} आते हैं। छोटी अवधि चुनें।",
     "The period is limited to ten years.": "अवधि अधिकतम दस वर्ष की हो सकती है।",
     "The period no longer has working days to take as leave.": "इस अवधि में अवकाश के लिए अब कोई कार्य दिवस नहीं बचा है।",
     "The permit must end after it starts.": "परमिट की समाप्ति उसके आरंभ के बाद होनी चाहिए।",
