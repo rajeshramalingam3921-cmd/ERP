@@ -101,6 +101,11 @@ One server, shared with other applications, runs the root `docker-compose.yml` f
 checks a database dump before the API is rebuilt (`/opt/pro-erp-predeploy-backups/`, the newest ten), and checks the live
 pages. `.env` and `docker-compose.override.yml` on the server are never touched.
 
+**Migrations keep their names** — a migration that is on `main` may be on the server already, so never rename, regenerate or remove
+it; put a further change into a new one. The deployment compares the names in the live database with the commit and stops before it
+replaces anything when one is missing ("the live database has migrations that this commit does not"). The site then stays on its
+version: give the migration its name back and push again.
+
 **Addresses of the users** — the shared Caddy writes the address of each user into `X-Forwarded-For`, the web container hands it
 on, and the API believes it because it comes from one of Docker's private networks. The sign-in limit then counts every address
 by itself, and the audit log and the device list record it.

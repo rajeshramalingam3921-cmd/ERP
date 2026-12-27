@@ -218,6 +218,28 @@ jobs:
               ;;
           esac
 
+          # A migration is known by its name. When one that this database has was renamed or removed in the code, the new API would
+          # run it a second time or not know it, and not start. So refuse such a commit before anything is replaced: the site
+          # stays on the version it runs. CI cannot see this, since its databases are always new.
+          if [ "${BUILD_API}" = "true" ]; then
+            in_database() { docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt' <<< "$1"; }
+            APPLIED=""
+            HISTORY="$(in_database "SELECT to_regclass('__ef_migrations_history');")"     # none in an empty database
+            if [ -n "${HISTORY}" ]; then
+              APPLIED="$(in_database "SELECT migration_id FROM __ef_migrations_history ORDER BY 1;")"
+            fi
+            MISSING=""
+            for id in ${APPLIED}; do
+              [ -f "backend/src/Rajex.Infrastructure/Persistence/Migrations/${id}.cs" ] || MISSING="${MISSING} ${id}"
+            done
+            if [ -n "${MISSING}" ]; then
+              echo "ERROR: the live database has migrations that this commit does not:${MISSING}" >&2
+              echo "Give them back their names in the code. Nothing was changed; the site stays on its version." >&2
+              exit 1
+            fi
+            echo "==> Every migration of the live database is in this commit."
+          fi
+
           # A new API image applies pending database migrations on startup, so take a database backup first and check that
           # it can be read back. If the backup fails, the deploy stops here and nothing is rebuilt or migrated.
           # Backups live outside the checkout (mode 700); the newest 10 are kept.

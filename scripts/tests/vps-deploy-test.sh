@@ -82,6 +82,7 @@ said() { if grep -qF -- "$2" "$work/out"; then pass "$1"; else fail "$1 (no '$2'
 # ---- 1. first deployment of the backup service (a backup, a restore test, and only then the service) and of the protection
 cp "$root/docker-compose.yml" "$origin/"; echo "# a change" >> "$origin/scripts/restore.sh"; first="$(commit "first")"
 deploy "$first" && pass "first deployment" || fail "first deployment" "$(tail -n 40 "$work/out")"
+said "the migrations of the database are in the code" "Every migration of the live database is in this commit."
 said "the database was saved before the API was replaced" "Backup verified"
 said "the new API is healthy" "API is healthy."
 check "the database runs on" "$(stack ps -q db)" "$database"
@@ -156,6 +157,16 @@ for s in db api web backup; do
 done
 
 # ---- 5. a broken version neither replaces the running service nor touches the site; the next run repeats only this part
+# First a commit that gives a migration another name, although this database has it already: the API could not start with it.
+running="$(stack ps -q api)"
+migration="$(cd "$origin/backend/src/Rajex.Infrastructure/Persistence/Migrations" && ls | grep -E '^[0-9]{14}_[A-Za-z0-9]+\.cs$' | tail -n 1)"
+git -C "$origin" mv "backend/src/Rajex.Infrastructure/Persistence/Migrations/$migration" "backend/src/Rajex.Infrastructure/Persistence/Migrations/29991231235959_Renamed.cs"
+renamed="$(commit "a migration under another name")"
+deploy "$renamed" && fail "a renamed migration fails the deployment" || pass "a renamed migration fails the deployment"
+said "and it is named" "the live database has migrations that this commit does not: ${migration%.cs}"
+check "the running API stays" "$(stack ps -q api) $(cat "$app-deploy-state/api.sha")" "$running $first"
+check "and works" "$(api -H "authorization: Bearer $token" "$url/companies/$company" | grep -o '"name":"VPS Test"' | head -n 1)" '"name":"VPS Test"'
+git -C "$origin" mv "backend/src/Rajex.Infrastructure/Persistence/Migrations/29991231235959_Renamed.cs" "backend/src/Rajex.Infrastructure/Persistence/Migrations/$migration"
 before="$(sets)"
 sed -i 's/^pg_dump /false \&\& pg_dump /' "$origin/scripts/backup.sh"; broken="$(commit "broken backup script")"
 deploy "$broken" && fail "a broken version fails the deployment" || pass "a broken version fails the deployment"
