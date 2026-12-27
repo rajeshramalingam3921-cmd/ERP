@@ -188,11 +188,21 @@ public class ServiceContractsController(Rajex.Infrastructure.Services.Crm.Servic
 [ApiController, Authorize, CompanyAccess, Route("api/v1/companies/{companyId:guid}/assistant")]
 public class AssistantController(Rajex.Infrastructure.Services.Assistant.AssistantService svc) : PurchasingControllerBase
 {
+    [HttpGet("status")]
+    public Rajex.Infrastructure.Services.Assistant.AssistantStatus Status(Guid companyId) => svc.Status(Actor);
     [HttpGet("topics")]
     public Task<IReadOnlyList<Rajex.Infrastructure.Services.Assistant.AssistantTopic>> Topics(Guid companyId, CancellationToken ct) => svc.TopicsAsync(Actor, ct);
     [HttpPost("ask")]
     public Task<Rajex.Infrastructure.Services.Assistant.AssistantAnswer> Ask(Guid companyId, Rajex.Infrastructure.Services.Assistant.AssistantQuestion b, CancellationToken ct) =>
         svc.AskAsync(Actor, b.Question, ct);
+    [HttpPost("extract-invoice"), RequestSizeLimit(10_500_000)]
+    public async Task<Rajex.Infrastructure.Services.Assistant.ExtractedInvoiceDraft> ExtractInvoice(Guid companyId, IFormFile file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) throw new Rajex.Domain.Common.BusinessRuleException("assistant.file_size", "Upload a file between 1 byte and 10 MB.");
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        return await svc.ExtractInvoiceAsync(Actor, ms.ToArray(), file.ContentType ?? "application/octet-stream", file.FileName, ct);
+    }
     [HttpPost("actions/draft-requisition")]
     public async Task<ActionResult<Rajex.Infrastructure.Services.Purchasing.RequisitionView>> DraftRequisition(Guid companyId,
         Rajex.Infrastructure.Services.Assistant.DraftRequisitionInput b, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct)

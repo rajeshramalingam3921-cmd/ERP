@@ -26,6 +26,9 @@ public sealed class NotificationWorker(IServiceScopeFactory scopes, IOptions<Not
                     nextScan = DateTimeOffset.UtcNow.AddMinutes(Math.Max(1, o.ConditionScanMinutes));
                 }
                 await sp.GetRequiredService<EmailDispatcher>().SendDueAsync(stop);
+                var automation = sp.GetRequiredService<Rajex.Infrastructure.Services.Admin.AutomationService>();
+                await automation.ProcessWebhooksOnceAsync(stop);
+                await automation.ProcessDueSchedulesOnceAsync(stop);
                 beat.Success();
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }

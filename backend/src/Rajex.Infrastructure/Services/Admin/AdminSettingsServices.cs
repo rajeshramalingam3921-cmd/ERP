@@ -172,14 +172,18 @@ public record ApiKeyView(Guid Id, string Name, string Prefix, IReadOnlyList<stri
     DateTimeOffset? RevokedAt, DateTimeOffset? LastUsedAt, long UseCount, string Status);
 public record ApiKeyCreated(ApiKeyView Key, string Secret);
 public record IntegrationStatusView(bool EmailConfigured, string EmailProvider, int ActiveApiKeys, IReadOnlyDictionary<string, string> Scopes,
-    IReadOnlyList<string> NotAvailable);
+    IReadOnlyList<string> NotAvailable,
+    string StorageProvider = "Local directory", bool StorageConfigured = true,
+    string GstPortalProvider = "none", bool GstPortalConfigured = false,
+    string AiProvider = "Not configured", bool AiConfigured = false);
 
 /// <summary>
 /// Read-only API keys for other systems (12). A key is shown once; only its SHA-256 hash is stored. Keys always expire (at most a year),
 /// can be revoked, and only give the scopes listed — each scope needs the creator to hold the matching view permission, and keys are
 /// company-wide, so the creator must not be limited to some branches.
 /// </summary>
-public class ApiKeyService(RajexDbContext db, AuditWriter audit, IEmailSender email)
+public class ApiKeyService(RajexDbContext db, AuditWriter audit, IEmailSender email,
+    Attachments.IFileStorage storage, Tax.IGstPortalProvider gstPortal, Assistant.IAiProvider ai)
 {
     public static readonly IReadOnlyDictionary<string, (string Permission, string Description)> ScopeSpecs = new Dictionary<string, (string, string)>
     {
@@ -249,10 +253,9 @@ public class ApiKeyService(RajexDbContext db, AuditWriter audit, IEmailSender em
         var active = await db.ApiKeys.CountAsync(k => k.CompanyId == actor.CompanyId && k.RevokedAt == null && k.ExpiresAt > now, ct);
         return new IntegrationStatusView(email.IsConfigured, email.Name, active, ScopeSpecs.ToDictionary(kv => kv.Key, kv => kv.Value.Description),
         [
-            "Scheduled e-mail reports: not built. They also need an e-mail (SMTP) provider configured on the server.",
-            "Outgoing webhooks: not built.",
             "Write access through API keys: not offered; keys are read-only.",
-        ]);
+        ],
+        storage.Name, storage.IsConfigured, gstPortal.Name, gstPortal.IsConfigured, ai.Name, ai.IsConfigured);
     }
 
     /// <summary>Checks a presented key. Returns null for anything that is not a live key with the scope; never says which part failed.</summary>

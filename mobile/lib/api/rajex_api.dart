@@ -110,5 +110,43 @@ class RajexApi {
   Future<PosCheckoutOutcome> posCheckout(String companyId, Map<String, dynamic> body) async =>
       PosCheckoutOutcome.fromJson(await client.post('${_c(companyId)}/pos/checkout', body) as Map<String, dynamic>);
 
+  // P2 Factory Floor, Warehouse, Maintenance & ESS endpoints
+  Future<List<Map<String, dynamic>>> warehouseBins(String companyId) async =>
+      ((await client.get('${_c(companyId)}/warehouse-bins')) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> unbinnedStock(String companyId) async =>
+      ((await client.get('${_c(companyId)}/warehouse-bins/unbinned')) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> binStock(String companyId) async =>
+      ((await client.get('${_c(companyId)}/warehouse-bins/stock')) as List).cast<Map<String, dynamic>>();
+
+  Future<Map<String, dynamic>> putawayToBin(String companyId, {required String warehouseId, required String itemId, required String toBinId, required double quantity}) async =>
+      (await client.post('${_c(companyId)}/warehouse-bins/putaway', {
+        'warehouseId': warehouseId, 'itemId': itemId, 'toBinId': toBinId, 'quantity': quantity,
+      })) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> operationClocks(String companyId) async =>
+      (await client.get('${_c(companyId)}/manufacturing/clocks')) as Map<String, dynamic>;
+
+  Future<List<Map<String, dynamic>>> maintenanceRequests(String companyId) async =>
+      ((await client.get('${_c(companyId)}/maintenance/requests')) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> maintenanceEquipment(String companyId) async =>
+      ((await client.get('${_c(companyId)}/maintenance/requests/equipment')) as List).cast<Map<String, dynamic>>();
+
+  Future<Map<String, dynamic>> createMaintenanceRequest(String companyId, {required String equipmentId, required String summary, String priority = 'Normal'}) async =>
+      (await client.post('${_c(companyId)}/maintenance/requests', {
+        'equipmentId': equipmentId, 'summary': summary.trim(), 'priority': priority,
+      })) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> essProfile(String companyId) async =>
+      (await client.get('${_c(companyId)}/ess/profile')) as Map<String, dynamic>;
+
+  Future<List<Map<String, dynamic>>> essPayslips(String companyId) async =>
+      ((await client.get('${_c(companyId)}/ess/payslips')) as List).cast<Map<String, dynamic>>();
+
+  Future<Map<String, dynamic>> essLeave(String companyId) async =>
+      (await client.get('${_c(companyId)}/ess/leave')) as Map<String, dynamic>;
+
   static String _d(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
