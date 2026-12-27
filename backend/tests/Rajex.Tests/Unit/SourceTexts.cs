@@ -19,7 +19,7 @@ internal sealed class SourceTexts
     /// <summary>A sentence as a reader could see it. Values that are texts are "Q7" in the first form and a number in the second.</summary>
     public sealed record Sentence(string Text, string WithNumbers, string At);
 
-    private static readonly string[] CodeFirst = ["BusinessRuleException", "ConflictException", "GstPortalException", "BankingProviderException"];
+    private static readonly string[] CodeFirst = ["BusinessRuleException", "ConflictException", "GstPortalException", "BankingProviderException", "AiProviderException"];
     private static readonly string[] MessageOnly = ["NotFoundException", "ForbiddenException", "UnauthorizedAccessException", "TwoFactorUnavailableException"];
     /// <summary>Methods whose result holds the text they are called on.</summary>
     private static readonly HashSet<string> Same =

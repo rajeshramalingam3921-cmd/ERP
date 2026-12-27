@@ -117,9 +117,12 @@ CI (`.github/workflows/ci.yml`) runs all of the above plus NuGet and npm vulnera
 | `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | Create the first system administrator on an empty database |
 | `Notifications__WorkerEnabled` / `PollSeconds` / `ConditionScanMinutes` | Background notification worker (default on, every 15 s; low-stock check hourly) |
 | `Notifications__AppBaseUrl` | Public web address used for links in notification e-mails (no link without it) |
-| `Email__Smtp__Host` / `Port` / `EnableSsl` / `From` / `FromName` | SMTP relay for notification e-mail. **Unset = e-mail off**: nothing is queued or sent. The API refuses to start if a host is set without a valid `From` |
+| `Email__Smtp__Host` / `Port` / `EnableSsl` / `From` / `FromName` / `TimeoutSeconds` | SMTP relay for all e-mail; STARTTLS on port 587 (465 is refused), 30 s for each mail. **Unset = e-mail off**: nothing is queued or sent. The API refuses to start if a host is set without a valid `From` |
 | `Email__Smtp__Username` / `Email__Smtp__Password` | SMTP credentials — from the secret store only, never committed |
 | `Storage__LocalPath` | Directory for document attachments (a mounted, backed-up volume in production). **Unset outside Development/Testing = attachments off** (uploads answer 503 `storage.not_configured`); Development and Testing default to `App_Data/attachments` under the API's content root |
+| `Storage__Provider` / `Storage__S3__Endpoint` / `Bucket` / `Region` / `AccessKey` / `SecretKey` / `KeyPrefix` | `S3` puts new files into an S3-compatible store (default `Local`: the directory). Files from before are still read from `Storage__LocalPath`. The backup scripts do not cover the store |
+| `AI__Provider` / `ApiKey` / `Model` / `BaseUrl` | `Gemini` or `OpenAi` (any service with that interface) for free questions to the assistant and for reading bills that are PDFs or photos. **Unset = nothing is sent outside.** What is sent: `docs/OPS_ACTIVATION_CHECKLIST.md` |
+| `GstPortal__ProviderName` / `BaseUrl` / `ClientId` / `ClientSecret` | General connection to a gateway for GST e-invoices and e-way bills; not tried with any provider. **Unset = nothing is submitted** |
 | `Attachments__MaxBytes` | Largest attachment accepted, in bytes (default 10 MB; 1 KB–31 MB) |
 | `Monitoring__MetricsToken` | Bearer token for `GET /metrics` (Prometheus format). **Unset = no metrics endpoint** (404). From the secret store |
 | `Monitoring__SlowRequestMs` / `WorkerStallSeconds` | Slow-request warning threshold (2000 ms); worker reported stalled after this many seconds without a good cycle (120) |

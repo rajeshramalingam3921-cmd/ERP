@@ -398,7 +398,7 @@ jobs:
             echo "==> Making the changes of the new version in the database..."
             if ! docker compose run --rm --no-deps -T api --migrate-only < /dev/null > "${STATE_DIR}/migrations.log" 2>&1; then
               tail -n 60 "${STATE_DIR}/migrations.log"
-              echo "ERROR: the new version cannot make its changes in the database (above)." >&2
+              echo "ERROR: the new version cannot make its changes in the database, or refuses a setting in .env (above)." >&2
               exit 1
             fi
             echo "==> $(grep -o -m 1 'Applied [0-9]* migration(s)[^"]*' "${STATE_DIR}/migrations.log" || echo 'The database is up to date.')"

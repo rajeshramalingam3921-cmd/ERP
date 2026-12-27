@@ -233,7 +233,7 @@ Every row in the matrices below uses **EXACTLY** one of the following seven stat
 | **Logistics / Transport** (`TM`) | `Existing and verified` *(Switchable Optional)* | `shipments/{page,[id]}/page.tsx`, `carriers/page.tsx`, `transport-report/page.tsx`; `TransportController`; `EnterpriseP5Tests.cs`, `EnterpriseP6Tests.cs`, `enterprise-p5.spec.ts`, `enterprise-p6.spec.ts` | Route planning & load optimisation (`modules.ts` L205) remain `Missing`. |
 | **Environment, Health & Safety (EHS)** | `Optional / Awaiting business decision` | Absent across codebase | Do not build until business approves incident/permit/compliance scope. |
 | **Enterprise Document Management (DMS)** | `Optional / Awaiting business decision` | Generic entity file attachments exist (`AttachmentsController`, `Attachments.tsx` on 18 screens; `AttachmentTests.cs`, `attachments.spec.ts`) | Folder taxonomy, drawing revision control, retention rules & OCR await business approval. |
-| **External AI (LLM Q&A & Invoice OCR)** | `Optional / Awaiting business decision` | Listed as `planned` (`modules.ts` L218–219); rule-based in-app `assistant` works locally | Awaits company-approved AI provider and data-governance policy. |
+| **External AI (LLM Q&A & Invoice OCR)** | `Optional / Awaiting business decision` | Built, and off until the server's settings name a provider (`AiProvider.cs`, `OptionalServicesTests.cs`, tested with stand-ins only); rule-based in-app `assistant` works locally | Awaits company-approved AI provider and data-governance policy (`docs/OPS_ACTIVATION_CHECKLIST.md` §3). |
 
 ---
 

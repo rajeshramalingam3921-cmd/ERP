@@ -6,7 +6,8 @@
 # outside the server go to a stand-in for Google; at the end the server is lost, and a new one starts from such a copy. Also,
 # with a proxy in front as on the server (port 28082): whose address is recorded and counted, and the size limits of the logs.
 # The first deployment also takes the rights from the containers of web and API, which run with them until then. Versions that
-# do not fit the database, do not start or do not answer, and a connection that breaks, must leave the site as it was.
+# do not fit the database, do not start or do not answer, and a connection that breaks, must leave the site as it was. The
+# optional services are switched on in .env as docs/OPS_ACTIVATION_CHECKLIST.md says; a stand-in mail server gets the mails.
 # Everything it creates is removed at the end.
 #
 # Usage: scripts/tests/vps-deploy-test.sh <built-tag>     (images from scripts/build-images.sh <built-tag>)
@@ -29,7 +30,7 @@ inside() { stack exec -T backup "$@"; }
 sql() { stack exec -T db psql -U rajex -d "${2:-rajex}" -Atc "$1"; }
 sets() { inside sh -c 'ls /backups/sets | wc -l'; }
 cleanup() {
-  docker rm -f "$COMPOSE_PROJECT_NAME-front" "$COMPOSE_PROJECT_NAME-google" > /dev/null 2>&1
+  docker rm -f "$COMPOSE_PROJECT_NAME"-{front,mail,google} > /dev/null 2>&1
   stack down -v --remove-orphans > /dev/null 2>&1
   docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups > /dev/null 2>&1   # files of the container's user
   docker rmi -f "$COMPOSE_PROJECT_NAME"-{api,web}{,:prev-backup,-stops,-good} "$COMPOSE_PROJECT_NAME-backup" > /dev/null 2>&1
@@ -285,7 +286,69 @@ deployed "$same_again" "an older version whose checks ended later"
 said "is not deployed" "already has a newer version"
 check "the newer one stays" "$(site)" "$before"
 
-# ---- 8. the encrypted copy outside the server. Google is a stand-in on the network of the containers; only the certificate that
+# ---- 8. optional services, switched on in .env and with the command of docs/OPS_ACTIVATION_CHECKLIST.md. The mail server is a
+# stand-in on the network of the containers; only that the API trusts its certificate is a setting of this test.
+handed_on() { docker compose --env-file /dev/null -f "$root/$1" config --no-interpolate --format json | jq -r '.services.api.environment | keys[]' | sort; }
+check "docker-compose.yml hands on every setting that deploy/compose.yml does, but two that are not for this server" \
+  "$(comm -23 <(handed_on deploy/compose.yml) <(handed_on docker-compose.yml) | xargs)" "ForwardedHeaders__ForwardLimit Logging__Format"
+for file in .env.example docs/OPS_ACTIVATION_CHECKLIST.md; do
+  names="$(grep -oE '^(# )?[A-Z][A-Z0-9_]+=' "$root/$file" | tr -d '#= ' | sort -u)"
+  without="$(for name in $names; do grep -qE "[$][{]$name[}:-]" "$root/docker-compose.yml" || echo "$name"; done | xargs)"
+  [[ -n "$names" && -z "$without" ]] && pass "every setting in $file has an effect" || fail "every setting in $file has an effect" "$without"
+done
+services() { api -H "authorization: Bearer $token" "$url/companies/$company/admin/integrations" | jq -c '[.emailConfigured, .storageProvider, .gstPortalConfigured, .aiConfigured]'; }
+put_into_effect() { stack run --rm --no-deps -T api --migrate-only > "$work/out" 2>&1 && stack up -d --no-deps --wait api >> "$work/out" 2>&1; }
+check "without settings they are off" "$(services)" '[false,"Local directory",false,false]'
+mail_password='Pa$$word #1 "x"'; mkdir "$work/mails"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Stand-in for a mail server" -keyout "$work/mail.key" -out "$work/mail.pem" -addext "subjectAltName=DNS:smtp.provider.test" 2> /dev/null
+docker run -d --name "$COMPOSE_PROJECT_NAME-mail" --user "$(id -u):$(id -g)" --network "${COMPOSE_PROJECT_NAME}_default" --network-alias smtp.provider.test \
+  -e MAIL_USER=no-reply@vornloerp.com -e MAIL_PASSWORD="$mail_password" -v "$root/scripts/tests:/tests:ro" -v "$work/mail.pem:/mail.pem:ro" -v "$work/mail.key:/mail.key:ro" \
+  -v "$work/mails:/mails" node:22-alpine node /tests/smtp-stand-in.mjs 587 /mail.pem /mail.key /mails > /dev/null
+printf 'services:\n  api:\n    environment: { SSL_CERT_FILE: /mail.pem }\n    volumes: ["%s:/mail.pem:ro"]\n' "$work/mail.pem" > "$app/docker-compose.override.yml"
+cp "$app/.env" "$work/env"
+cat >> "$app/.env" <<EOF
+SMTP_HOST=smtp.provider.test
+SMTP_PORT=587
+SMTP_FROM=no-reply@vornloerp.com
+SMTP_USERNAME=no-reply@vornloerp.com
+SMTP_PASSWORD='$mail_password'
+STORAGE_PROVIDER=S3
+S3_ENDPOINT=https://s3.provider.test
+S3_BUCKET=test-bucket
+S3_ACCESS_KEY='test-key'
+S3_SECRET_KEY='test-secret'
+AI_PROVIDER=Gemini
+AI_API_KEY='test-key'
+AI_MODEL=test-model
+GST_PORTAL_NAME=Test GSP
+GST_PORTAL_BASE_URL=https://gsp.provider.test
+GST_PORTAL_CLIENT_ID='test-client'
+GST_PORTAL_CLIENT_SECRET='test-secret'
+EOF
+put_into_effect && pass "settings in .env are put into effect" || fail "settings in .env are put into effect" "$(tail -n 25 "$work/out")"
+check "the application has them" "$(services)" '[true,"S3 (test-bucket)",true,true]'
+same && pass "a file from before is still there" || fail "a file from before is still there"
+api -d '{"email":"vps-admin@local.test"}' "$url/auth/password-reset/request" > /dev/null
+until_true 60 test -s "$work/mails/1.txt" && pass "a forgotten password: the mail arrives" || fail "a forgotten password: the mail arrives" "$(stack logs --no-color --tail 20 api)"
+check "it has the sender of the site" "$(grep -cE '^From: "?Vornlo ERP"? <no-reply@vornloerp.com>' "$work/mails/1.txt")" "1"
+reset="$(grep -oE 'https://vornloerp\.com/reset-password#token=[A-Za-z0-9_-]+' "$work/mails/1.txt" | head -n 1 | sed 's/.*token=//')"
+admin_pass="Vps-Test-Pass-2027"
+check "and the link sets a new password" "$(api -o /dev/null -w '%{http_code}' -d "{\"token\":\"$reset\",\"newPassword\":\"$admin_pass\"}" "$url/auth/password-reset/confirm")" "204"
+signs_in
+token="$(api -d "{\"email\":\"vps-admin@local.test\",\"password\":\"$admin_pass\"}" "$url/auth/login" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
+sed -i '/^SMTP_FROM=/d' "$app/.env"; before="$(site)"
+put_into_effect && fail "a missing setting stops the command" || pass "a missing setting stops the command"
+said "with the reason" "Email:Smtp:From must be a valid address"
+echo "a change" > "$origin/backend/for-a-server-with-wrong-settings.txt"
+refused "$(commit "a version for a server with a missing setting")" "a missing setting"
+said "with the reason" "Email:Smtp:From must be a valid address"
+check "and nothing was replaced" "$(site)" "$before"
+signs_in
+cp "$work/env" "$app/.env"; rm "$app/docker-compose.override.yml"
+put_into_effect && check "without the settings they are off again" "$(services)" '[false,"Local directory",false,false]' || fail "without the settings they are off again" "$(tail -n 25 "$work/out")"
+same && pass "and the file is there" || fail "and the file is there"
+
+# ---- 9. the encrypted copy outside the server. Google is a stand-in on the network of the containers; only the certificate that
 # the backup service trusts is a setting of this test. The administrator uses an authenticator app from here on.
 code() {   # the six digits that the app shows now
   local key hash at
@@ -322,7 +385,7 @@ check "the address and the passphrase are for the service only" "$(inside stat -
 copies() { api -H "authorization: Bearer $token" "$url/companies/$company/system/health" | grep -o '"lastOffsiteCopyAt":.*"offsiteCopyStatus":"[A-Za-z]*"'; }
 [[ "$(copies)" == '"lastOffsiteCopyAt":"20'*'"Healthy"' ]] && pass "system health shows the copy" || fail "system health shows the copy" "$(copies)"
 
-# ---- 9. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
+# ---- 10. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
 nightly=$(( ($(date -u +%s) + 75) / 60 * 60 ))
 sed -i "s/^BACKUP_AT_UTC=.*/BACKUP_AT_UTC=$(date -u -d "@$nightly" +%H:%M)/" "$app/.env"
 stack up -d --no-build --no-deps backup > /dev/null 2>&1
@@ -336,7 +399,7 @@ until_true 30 copied "$late" && pass "and is copied to Google Drive" || fail "an
 stack logs --no-color backup > "$work/out" 2>&1
 if grep -qF -e "${address:?}" -e "${passphrase:?}" "$work/out"; then fail "neither the address nor the passphrase is in the log"; else pass "neither the address nor the passphrase is in the log"; fi
 
-# ---- 10. restoring the nightly set, as in docs/RUNBOOK.md §3.6
+# ---- 11. restoring the nightly set, as in docs/RUNBOOK.md §3.6
 sql "UPDATE companies SET name = 'damaged after the backup'" > /dev/null
 stack exec -T api sh -c 'rm /data/attachments/vps/file; echo "added after the backup" > /data/attachments/vps/newer'
 inside /opt/rajex/restore.sh "/backups/sets/$late" rajex_restored /backups/restored > "$work/out" 2>&1 \
@@ -350,7 +413,7 @@ check "the application works on the restored database" "$(api -H "authorization:
 check "a lost attachment is back, a newer one is still there" "$(stack exec -T api sh -c 'cat /data/attachments/vps/file /data/attachments/vps/newer; stat -c %u /data/attachments/vps/file' 2>&1 | tr '\n' ' ')" \
   "an attachment added after the backup 1654 "
 
-# ---- 11. the server is lost: docs/RUNBOOK.md §3.6c, step by step, with the copy in Google Drive and the passphrase on paper
+# ---- 12. the server is lost: docs/RUNBOOK.md §3.6c, step by step, with the copy in Google Drive and the passphrase on paper
 mkdir "$work/downloaded" && cp "$drive/$late".* "$work/downloaded/"; file="$(ls "$work/downloaded" | tail -n 1)"
 [[ "$file" == *.002-of-002 ]] && pass "with the large file the copy has two parts" || fail "with the large file the copy has two parts" "$(ls "$work/downloaded")"
 stack down -v > /dev/null 2>&1; docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups; rm -rf "$app-deploy-state"

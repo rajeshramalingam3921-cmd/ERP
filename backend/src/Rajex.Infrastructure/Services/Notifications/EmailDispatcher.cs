@@ -17,6 +17,9 @@ public class EmailDispatcher(RajexDbContext db, IEmailSender sender, ILogger<Ema
     public async Task<int> SendDueAsync(CancellationToken ct = default)
     {
         if (!sender.IsConfigured) return 0;
+        // Links that nobody can use any more are not sent: they wait here for months when the mail account is set up later than the application.
+        await db.EmailMessages.Where(m => m.Status == EmailStatus.Pending && db.PasswordResetTokens.Any(t => t.EmailMessageId == m.Id && t.ExpiresAt <= DateTimeOffset.UtcNow))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, EmailStatus.Failed).SetProperty(m => m.LastError, "Not sent: the reset link has expired."), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var due = await db.EmailMessages
             .FromSqlRaw("SELECT * FROM email_messages WHERE status = 'Pending' AND next_attempt_at <= now() ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED")

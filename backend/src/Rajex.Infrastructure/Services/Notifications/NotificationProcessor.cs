@@ -30,6 +30,8 @@ public sealed class NotificationOptions
     public int LookbackMinutes { get; set; } = 15;
     /// <summary>Public address of the web app, used for links in e-mails (e.g. https://erp.example.com). No link without it.</summary>
     public string? AppBaseUrl { get; set; }
+    /// <summary>The start of a link into the web app, or null. A setting that is there but empty (as Compose hands it on) is none.</summary>
+    public string? LinkBase => string.IsNullOrWhiteSpace(AppBaseUrl) ? null : AppBaseUrl.Trim().TrimEnd('/');
 }
 
 /// <summary>What the processor needs to know about a document named in an audit entry, read as it is now.</summary>
@@ -344,7 +346,7 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
         if (optedIn.Count == 0) return;
         var companyIds = created.Select(n => n.CompanyId).Distinct().ToList();
         var names = await db.Companies.AsNoTracking().Where(c => companyIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
-        var baseUrl = options.Value.AppBaseUrl?.TrimEnd('/');
+        var baseUrl = options.Value.LinkBase;
         foreach (var n in created)
         {
             if (!optedIn.TryGetValue(n.UserId, out var to)) continue;

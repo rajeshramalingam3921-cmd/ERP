@@ -138,6 +138,30 @@ public class SecurityTests(ApiFixture fx)
     }
 
     [PgFact]
+    public async Task When_a_mail_account_is_set_up_later_only_links_that_still_work_are_sent()
+    {
+        var (old, oldId, _, co) = await NewUserAsync();
+        var (_, newId) = await co.UserAsync("Viewer");
+        var recent = await DbAsync(db => db.Users.Where(u => u.Id == newId).Select(u => u.Email).SingleAsync());
+        foreach (var email in new[] { old, recent })
+            (await fx.Anonymous().PostAsync("/api/v1/auth/password-reset/request", new { email })).EnsureStatus(HttpStatusCode.Accepted);
+        await DbAsync(db => db.PasswordResetTokens.Where(t => t.UserId == oldId).ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, DateTimeOffset.UtcNow.AddDays(-40))));
+
+        var sender = new CapturingSender();
+        await using var app = WithSender(sender, new() { ["Notifications:AppBaseUrl"] = "" });      // there, but empty: as Compose hands it on
+        await DispatchAsync(app.Services);
+        Assert.DoesNotContain(sender.Sent, m => m.To == old);
+        Assert.Contains("I have a reset code", Assert.Single(sender.Sent, m => m.To == recent).Body);
+        var dropped = await DbAsync(db => db.EmailMessages.AsNoTracking().SingleAsync(m => m.UserId == oldId));
+        Assert.Equal((EmailStatus.Failed, null, "Not sent: the reset link has expired."), (dropped.Status, dropped.SentAt, dropped.LastError));
+
+        // With the setting empty, a new mail has the code to type, not half a link.
+        (await Client(app).PostAsync("/api/v1/auth/password-reset/request", new { email = recent })).EnsureStatus(HttpStatusCode.Accepted);
+        await DispatchAsync(app.Services);
+        Assert.All(sender.Sent.Where(m => m.To == recent), m => Assert.DoesNotContain("/reset-password#", m.Body));
+    }
+
+    [PgFact]
     public async Task Reset_requests_are_limited_per_account_and_a_newer_link_replaces_the_older()
     {
         var (email, uid, _, _) = await NewUserAsync();

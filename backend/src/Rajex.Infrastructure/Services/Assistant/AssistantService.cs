@@ -124,7 +124,7 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
         if (ext == ".json" || contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
         {
             try { draft = InvoiceDocumentParser.ParseStructuredJson(System.Text.Encoding.UTF8.GetString(bytes)); }
-            catch (System.Text.Json.JsonException) { throw new BusinessRuleException("assistant.invalid_json", "The uploaded JSON file could not be read as an invoice."); }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException) { throw new BusinessRuleException("assistant.invalid_json", "The uploaded JSON file could not be read as an invoice."); }
         }
         else if (ext == ".txt" || contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
         {

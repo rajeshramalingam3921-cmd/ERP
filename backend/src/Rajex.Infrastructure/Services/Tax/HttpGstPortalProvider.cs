@@ -15,6 +15,14 @@ public sealed class GstPortalOptions
     public string ClientSecret { get; set; } = "";
 
     public bool IsSet => !string.IsNullOrWhiteSpace(BaseUrl) && !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret);
+
+    /// <summary>For the start: with half of the settings the gateway would stay off without a word.</summary>
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(BaseUrl + ClientId + ClientSecret)) return;
+        if (!IsSet) throw new InvalidOperationException("GstPortal:BaseUrl, GstPortal:ClientId and GstPortal:ClientSecret belong together: set all three, or none.");
+        if (!BaseUrl.TrimStart().StartsWith("http", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("GstPortal:BaseUrl must be an address that starts with https://");
+    }
 }
 
 /// <summary>

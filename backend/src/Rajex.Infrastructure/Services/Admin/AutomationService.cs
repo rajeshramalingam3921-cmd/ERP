@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Organization;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services.Notifications;
 
@@ -35,9 +36,9 @@ public record ScheduledReportInput([Required, MaxLength(120)] string Name, Guid 
 
 public record ScheduledReportView(Guid Id, string Name, Guid SavedReportId, string SavedReportName, string DataSource,
     string Frequency, int RunHourUtc, IReadOnlyList<string> Recipients, string Format, bool IsActive,
-    DateTimeOffset? LastRunAt, DateTimeOffset NextRunAt, string? LastStatus, string? LastError);
+    DateTimeOffset? LastRunAt, DateTimeOffset NextRunAt, string? LastStatus, [property: ServerText] string? LastError);
 
-public record ScheduledReportRunView(Guid Id, Guid ScheduleId, DateTimeOffset RunAt, string Status, int RowCount, string? Error);
+public record ScheduledReportRunView(Guid Id, Guid ScheduleId, DateTimeOffset RunAt, string Status, int RowCount, [property: ServerText] string? Error);
 
 public record RunScheduleResult(ScheduledReportRunView Run, string CsvContent, string FileName);
 
@@ -242,10 +243,10 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
                     MarkFailed(d, sub, $"HTTP {(int)resp.StatusCode}");
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 log.LogWarning(ex, "Webhook delivery {DeliveryId} failed", d.Id);
-                MarkFailed(d, sub, ex.Message.Length > 450 ? ex.Message[..450] : ex.Message);
+                MarkFailed(d, sub, Short(ex is OperationCanceledException ? $"No answer within {WebhookHttp.Timeout.TotalSeconds:0} seconds." : ex.Message));
             }
         }
         await db.SaveChangesAsync(ct);
@@ -266,6 +267,9 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
             d.NextAttemptAt = DateTimeOffset.UtcNow.AddMinutes(RetryMinutes[d.Attempts - 1]);
         }
     }
+
+    /// <summary>As much of an error as the column holds.</summary>
+    private static string Short(string error) => error.Length > 450 ? error[..450] : error;
 
     public static string SignPayload(string secret, string payload)
     {
@@ -391,29 +395,54 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
         return new(new ScheduledReportRunView(run.Id, run.ScheduleId, run.RunAt, run.Status, run.RowCount, run.Error), csv, fileName);
     }
 
+    /// <summary>
+    /// Background hook: runs the reports that are due, of all companies. One that cannot run (its owner has lost the permission, the saved report
+    /// is damaged) is marked as failed with the reason and comes again at its next time; it does not hold up the others.
+    /// </summary>
     public async Task ProcessDueSchedulesOnceAsync(CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
-        var due = await db.ScheduledReports.Where(s => s.IsActive && s.NextRunAt <= now)
-            .OrderBy(s => s.NextRunAt).Take(10).ToListAsync(ct);
-        foreach (var s in due)
+        var due = await db.ScheduledReports.AsNoTracking().Where(s => s.IsActive && s.NextRunAt <= now)
+            .OrderBy(s => s.NextRunAt).Take(10).Select(s => s.Id).ToListAsync(ct);
+        foreach (var id in due)
         {
-            var actor = await BuildOwnerActorAsync(s.CompanyId, s.OwnerUserId, ct);
-            if (actor is null)
+            try
             {
-                s.LastRunAt = now;
-                s.LastStatus = "Failed";
-                s.LastError = "Schedule owner is inactive.";
-                s.NextRunAt = ComputeNextRun(s.Frequency, s.RunHourUtc, now);
-                db.ScheduledReportRuns.Add(new ScheduledReportRun
-                {
-                    CompanyId = s.CompanyId, ScheduleId = s.Id, RunAt = now, Status = "Failed", RowCount = 0, Error = s.LastError,
-                });
-                await db.SaveChangesAsync(ct);
-                continue;
+                if (await DueAsync(id, ct) is not { } s) continue;
+                var owner = await BuildOwnerActorAsync(s.CompanyId, s.OwnerUserId, ct) ?? throw new ForbiddenException("Schedule owner is inactive.");
+                await ExecuteScheduleAsync(owner, s, ct);
             }
-            await ExecuteScheduleAsync(actor, s, ct);
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                log.LogWarning(ex, "Scheduled report {ScheduleId} could not run", id);
+                if (await DueAsync(id, ct) is { } s) await RecordRunAsync(s, now, "Failed", 0, Reason(ex), ct);
+            }
         }
+    }
+
+    /// <summary>The schedule as it is in the database now, without anything a run before has left unfinished; null when it was paused or deleted meanwhile.</summary>
+    private Task<ScheduledReport?> DueAsync(Guid id, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        return db.ScheduledReports.FirstOrDefaultAsync(s => s.Id == id && s.IsActive, ct);
+    }
+
+    /// <summary>What users read about a run that failed: a refusal in its own words, but nothing from inside the server.</summary>
+    private static string Reason(Exception ex) =>
+        ex is BusinessRuleException or NotFoundException or ForbiddenException or ConflictException ? Short(ex.Message) : "The report could not be generated.";
+
+    /// <summary>Writes down how a run ended and when the next one is.</summary>
+    private async Task<ScheduledReportRun> RecordRunAsync(ScheduledReport s, DateTimeOffset at, string status, int rows, string? error, CancellationToken ct)
+    {
+        var run = new ScheduledReportRun { CompanyId = s.CompanyId, ScheduleId = s.Id, RunAt = at, Status = status, RowCount = rows, Error = error };
+        db.ScheduledReportRuns.Add(run);
+        s.LastRunAt = at;
+        s.LastStatus = status;
+        s.LastError = error;
+        s.NextRunAt = ComputeNextRun(s.Frequency, s.RunHourUtc, at);
+        audit.Add(s.CompanyId, "scheduled_report.executed", nameof(ScheduledReport), s.Id, new { s.Name, status, rows });
+        await db.SaveChangesAsync(ct);
+        return run;
     }
 
     private async Task<(ScheduledReportRun Run, string Csv, string FileName)> ExecuteScheduleAsync(Actor actor, ScheduledReport s, CancellationToken ct)
@@ -452,10 +481,10 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
                 }
                 status = "Sent";
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 status = "Failed";
-                err = ex.Message.Length > 450 ? ex.Message[..450] : ex.Message;
+                err = Short(ex.Message);
             }
         }
         else
@@ -463,17 +492,7 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
             err = "SMTP is not configured on this server; CSV generated for manual download.";
         }
 
-        var run = new ScheduledReportRun
-        {
-            CompanyId = s.CompanyId, ScheduleId = s.Id, RunAt = now, Status = status, RowCount = result.Rows.Count, Error = err,
-        };
-        db.ScheduledReportRuns.Add(run);
-        s.LastRunAt = now;
-        s.LastStatus = status;
-        s.LastError = err;
-        s.NextRunAt = ComputeNextRun(s.Frequency, s.RunHourUtc, now);
-        audit.Add(s.CompanyId, "scheduled_report.executed", nameof(ScheduledReport), s.Id, new { s.Name, status, rows = result.Rows.Count });
-        await db.SaveChangesAsync(ct);
+        var run = await RecordRunAsync(s, now, status, result.Rows.Count, err, ct);
         return (run, csv, fileName);
     }
 

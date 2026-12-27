@@ -13,9 +13,24 @@ public sealed class AiOptions
     /// <summary>None (default), Gemini, or OpenAi (any OpenAI-compatible endpoint).</summary>
     public string Provider { get; set; } = "";
     public string ApiKey { get; set; } = "";
+    /// <summary>The provider's name of the model. There is no default: providers replace their models within a year or two.</summary>
     public string Model { get; set; } = "";
     /// <summary>Optional custom base URL for OpenAI-compatible or enterprise gateway endpoints.</summary>
     public string BaseUrl { get; set; } = "";
+
+    public bool IsProvider(string name) => string.Equals(Provider?.Trim(), name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>For the start: with half of the settings the service would stay off without a word.</summary>
+    public void Validate()
+    {
+        var off = string.IsNullOrWhiteSpace(Provider) || IsProvider("None");
+        if (off && string.IsNullOrWhiteSpace(ApiKey)) return;
+        if (off || !(IsProvider("Gemini") || IsProvider("OpenAi"))) throw new InvalidOperationException("AI:Provider must be Gemini or OpenAi, with AI:ApiKey, or neither of them is set.");
+        if (string.IsNullOrWhiteSpace(ApiKey)) throw new InvalidOperationException("AI:ApiKey must be set when AI:Provider is set.");
+        if (string.IsNullOrWhiteSpace(Model)) throw new InvalidOperationException("AI:Model must be set when AI:Provider is set: the name of a model that the provider offers today.");
+        if (!string.IsNullOrWhiteSpace(BaseUrl) && !BaseUrl.TrimStart().StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("AI:BaseUrl must be an address that starts with https://");
+    }
 }
 
 public record ExtractedInvoiceLine(string Description, string? HsnCode, decimal Quantity, decimal UnitPrice, decimal GstRate, decimal LineTotal);
@@ -33,6 +48,47 @@ public record ExtractedInvoiceDraft(
     IReadOnlyList<ExtractedInvoiceLine> Lines,
     string ExtractionMethod,
     IReadOnlyList<string> Warnings);
+
+/// <summary>The AI service refused, did not answer, or answered something that cannot be read. The message is for the user.</summary>
+public sealed class AiProviderException(string code, string message, Exception? inner = null) : Exception(message, inner)
+{
+    public string Code { get; } = code;
+}
+
+internal static class AiCall
+{
+    /// <summary>Sends the request and returns the text that <paramref name="pick"/> finds in the answer; whatever goes wrong is an <see cref="AiProviderException"/>.</summary>
+    public static async Task<string> TextAsync(HttpClient http, HttpRequestMessage request, Func<JsonElement, string?> pick, ILogger log, CancellationToken ct)
+    {
+        try
+        {
+            using var resp = await http.SendAsync(request, ct);
+            var raw = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                log.LogWarning("The AI service returned HTTP {Status}", (int)resp.StatusCode);
+                throw (int)resp.StatusCode < 500
+                    ? new AiProviderException("ai.refused", $"The AI service refused the request (HTTP {(int)resp.StatusCode}). An administrator should check the key, the model and the limits of the account.")
+                    : NoAnswer(null);
+            }
+            using var doc = JsonDocument.Parse(raw);
+            return pick(doc.RootElement) is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : throw Unreadable(null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            log.LogWarning(ex, "The AI service did not answer");
+            throw NoAnswer(ex);
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
+        {
+            log.LogWarning(ex, "The answer of the AI service could not be read");
+            throw Unreadable(ex);
+        }
+    }
+
+    public static AiProviderException Unreadable(Exception? inner) => new("ai.unreadable", "The answer of the AI service could not be read. Try again.", inner);
+    private static AiProviderException NoAnswer(Exception? inner) => new("ai.no_answer", "The AI service did not answer. Try again later.", inner);
+}
 
 public interface IAiProvider
 {
@@ -54,12 +110,12 @@ public sealed class UnconfiguredAiProvider : IAiProvider
         throw new InvalidOperationException("No AI provider is configured for PDF/image extraction.");
 }
 
-/// <summary>Google Gemini API provider (configured via AI__Provider=Gemini, AI__ApiKey, optional AI__Model).</summary>
+/// <summary>Google Gemini API provider (configured via AI__Provider=Gemini, AI__ApiKey, AI__Model).</summary>
 public sealed class GeminiAiProvider(IOptions<AiOptions> options, ILogger<GeminiAiProvider> log) : IAiProvider
 {
     private static readonly HttpClient Http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }) { Timeout = TimeSpan.FromSeconds(45) };
     private readonly AiOptions opt = options.Value;
-    private string Model => string.IsNullOrWhiteSpace(opt.Model) ? "gemini-2.5-flash" : opt.Model.Trim();
+    private string Model => opt.Model.Trim();
     public string Name => $"Gemini ({Model})";
     public bool IsConfigured => !string.IsNullOrWhiteSpace(opt.ApiKey);
 
@@ -101,30 +157,22 @@ public sealed class GeminiAiProvider(IOptions<AiOptions> options, ILogger<Gemini
     private async Task<string> CallGeminiTextAsync(object payload, CancellationToken ct)
     {
         var baseUrl = string.IsNullOrWhiteSpace(opt.BaseUrl) ? "https://generativelanguage.googleapis.com" : opt.BaseUrl.TrimEnd('/');
-        var url = $"{baseUrl}/v1beta/models/{Uri.EscapeDataString(Model)}:generateContent?key={Uri.EscapeDataString(opt.ApiKey)}";
-        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/v1beta/models/{Uri.EscapeDataString(Model)}:generateContent")
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
         };
-        using var resp = await Http.SendAsync(req, ct);
-        var raw = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            log.LogWarning("Gemini API returned HTTP {Status}", (int)resp.StatusCode);
-            throw new InvalidOperationException($"AI provider returned HTTP {(int)resp.StatusCode}.");
-        }
-        using var doc = JsonDocument.Parse(raw);
-        var text = doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
-        return string.IsNullOrWhiteSpace(text) ? throw new InvalidOperationException("AI provider returned an empty response.") : text.Trim();
+        req.Headers.Add("x-goog-api-key", opt.ApiKey.Trim());     // not in the address, which ends up in logs
+        return await AiCall.TextAsync(Http, req, r => r.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString(), log, ct);
     }
 }
 
-/// <summary>OpenAI-compatible Chat Completions provider (configured via AI__Provider=OpenAi, AI__ApiKey, optional AI__BaseUrl & AI__Model).</summary>
+/// <summary>OpenAI-compatible Chat Completions provider (configured via AI__Provider=OpenAi, AI__ApiKey, AI__Model, optional AI__BaseUrl). It sets no
+/// temperature: newer models refuse a request that does.</summary>
 public sealed class OpenAiCompatibleAiProvider(IOptions<AiOptions> options, ILogger<OpenAiCompatibleAiProvider> log) : IAiProvider
 {
     private static readonly HttpClient Http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }) { Timeout = TimeSpan.FromSeconds(45) };
     private readonly AiOptions opt = options.Value;
-    private string Model => string.IsNullOrWhiteSpace(opt.Model) ? "gpt-4o-mini" : opt.Model.Trim();
+    private string Model => opt.Model.Trim();
     public string Name => $"OpenAI ({Model})";
     public bool IsConfigured => !string.IsNullOrWhiteSpace(opt.ApiKey);
 
@@ -133,7 +181,6 @@ public sealed class OpenAiCompatibleAiProvider(IOptions<AiOptions> options, ILog
         var body = new
         {
             model = Model,
-            temperature = 0.1,
             messages = new object[]
             {
                 new { role = "system", content = "You are Vornlo ERP Business Assistant. Answer concisely using ONLY the verified ERP JSON snapshot provided. Never invent numbers or records." },
@@ -149,7 +196,6 @@ public sealed class OpenAiCompatibleAiProvider(IOptions<AiOptions> options, ILog
         var body = new
         {
             model = Model,
-            temperature = 0,
             response_format = new { type = "json_object" },
             messages = new object[]
             {
@@ -159,7 +205,7 @@ public sealed class OpenAiCompatibleAiProvider(IOptions<AiOptions> options, ILog
                     content = new object[]
                     {
                         new { type = "text", text = "Extract supplier invoice fields as JSON: {supplierName, supplierGstin, invoiceNumber, invoiceDate (YYYY-MM-DD), taxableAmount, taxAmount, totalAmount, lines:[{description, hsnCode, quantity, unitPrice, gstRate, lineTotal}]}." },
-                        new { type = "image_url", image_url = new { url = dataUri } },
+                        contentType == "application/pdf" ? new { type = "file", file = new { filename = "bill.pdf", file_data = dataUri } } : new { type = "image_url", image_url = new { url = dataUri } },
                     },
                 },
             },
@@ -175,17 +221,8 @@ public sealed class OpenAiCompatibleAiProvider(IOptions<AiOptions> options, ILog
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
         };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", opt.ApiKey);
-        using var resp = await Http.SendAsync(req, ct);
-        var raw = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            log.LogWarning("OpenAI-compatible API returned HTTP {Status}", (int)resp.StatusCode);
-            throw new InvalidOperationException($"AI provider returned HTTP {(int)resp.StatusCode}.");
-        }
-        using var doc = JsonDocument.Parse(raw);
-        var text = doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
-        return string.IsNullOrWhiteSpace(text) ? throw new InvalidOperationException("AI provider returned an empty response.") : text.Trim();
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", opt.ApiKey.Trim());
+        return await AiCall.TextAsync(Http, req, r => r.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString(), log, ct);
     }
 }
 
@@ -205,9 +242,12 @@ public static partial class InvoiceDocumentParser
             if (clean.EndsWith("```")) clean = clean[..^3];
             clean = clean.Trim();
         }
-        using var doc = JsonDocument.Parse(clean);
-        var root = doc.RootElement;
-        return ParseGenericJson(root, $"AI OCR ({providerName})");
+        try
+        {
+            using var doc = JsonDocument.Parse(clean);
+            return ParseGenericJson(doc.RootElement, $"AI OCR ({providerName})");
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { throw AiCall.Unreadable(ex); }
     }
 
     public static ExtractedInvoiceDraft ParseStructuredJson(string rawJson)

@@ -116,6 +116,10 @@ changed in the database stays, as in the stack above. Every failure ends with a 
 `docs/RUNBOOK.md` §3.7. Two deployments never run at the same time, also when the connection to the first one broke: it goes back to the
 version before, and the second one waits for it.
 
+**Settings** — `.env` on the server. The API gets only those that `docker-compose.yml` names under `api: environment:`; a new one has to
+be added there too (the test of the deployment compares that list with `deploy/compose.yml`). E-mail, an AI service and the other
+optional services are off until their settings are there: `docs/OPS_ACTIVATION_CHECKLIST.md`.
+
 **Addresses of the users** — the shared Caddy writes the address of each user into `X-Forwarded-For`, the web container hands it
 on, and the API believes it because it comes from one of Docker's private networks. The sign-in limit then counts every address
 by itself, and the audit log and the device list record it.

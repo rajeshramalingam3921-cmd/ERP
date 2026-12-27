@@ -37,7 +37,7 @@ Implemented means a working page backed by the API and tests. Partial means the 
 | PS projects | Partial | Projects, milestones, costing, WBS with budget hours/cost, timesheet hours and labour cost rolled up | Resource capacity planning |
 | TM logistics | Partial | Carriers, shipments carrying dispatched deliveries, dispatch, proof of delivery confirming the deliveries, carrier performance (on time, transit days, freight) | Route planning, load optimisation |
 | CRM / service | Partial | Leads, activities, service tickets, warranty/AMC service contracts with covered serials, visits, second-person activation, renewal and expiry list | Field technician scheduling |
-| AI | Partial | Business assistant (rule-based, runs inside Vornlo, no external AI): answers about approvals, receivables, payables, stock, cash, profit, sales, contracts, shipments and maintenance within the asker's permissions and branches; drafts purchase requisitions for a person to submit. Demand forecasting via the supply-chain demand page | Free-form language-model questions, invoice/document extraction (need an approved AI service) |
+| AI | Partial | Business assistant (rule-based, runs inside Vornlo, no external AI unless one is set up): answers about approvals, receivables, payables, stock, cash, profit, sales, contracts, shipments and maintenance within the asker's permissions and branches; drafts purchase requisitions for a person to submit. Demand forecasting via the supply-chain demand page | Free-form questions and reading bills that are PDFs or photos are built, and off until the owner approves an AI service |
 | Administration | Implemented | Company setup, branches, financial years, approval workflows, users and roles, audit log, CSV import, Tally XML, take-over of a company from a Tally backup (and undoing it), per-company module switches (enforced by the API), system health (checks, database, migrations, integrity guards, backup status) | — |
 
 ## 3. Findings on `main` before this work
@@ -687,7 +687,7 @@ the ones with no working feature behind them are being built in batches:
 - **Ph3-B (built, below)**: CRM contacts & accounts and an activities / follow-up list; project resource allocation; PLM engineering change requests
   and product design records; EHS risk assessment (HIRA) and safety training; dispatch planning; freight and transport cost report.
 - **Ph3-C (built, below)**: administration items: notification templates, localization settings, master data governance, API & integrations.
-  Scheduled reports need outgoing e-mail (SMTP), which is not configured; that will be reported, not faked.
+  Scheduled reports need outgoing e-mail (SMTP), which is not configured; that will be reported, not faked. (Built later.)
 
 Ph3-A:
 - **HRMS dashboard** (`GET /overview/hr?month`, `hr.view`): headcount at month end, joiners, exits and attrition (exits ÷ average
@@ -776,8 +776,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   - Integration API `GET /api/v1/integration/{items|customers|suppliers|stock}?page&pageSize` (≤500) with the `X-Api-Key` header, no user
     login. Missing, wrong, expired, revoked or out-of-scope keys all get the same 401. Rate-limited per client address (policy
     `integration`, `RateLimits:IntegrationPerMinute`, default 60). Narrow shapes: no prices, stock values, balances, contacts or bank details.
-  - Status: whether an e-mail (SMTP) provider is configured. **Not built**, and listed as such: scheduled e-mail reports (also need SMTP,
-    which is not configured on the server), outgoing webhooks, and write access through keys.
+  - Status: whether an e-mail (SMTP) provider is configured. **Not built**: write access through keys. (Scheduled e-mail reports and
+    outgoing webhooks were not built then; both came on 2026-12-27 with commit `7be560d`.)
 - **Migration** `Phase3CAdmin`: three new tables (`notification_templates`, `company_localizations`, `api_keys`). Nothing existing is
   altered. Rollback: `Down` drops the three tables (custom wording, display settings and keys would be lost; every key would stop working).
   Verified up → down → up on a scratch database; no pending model changes.
@@ -1242,6 +1242,47 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   script as it was, 29 checks failed; among them, as in the night of 26 December, a deployment that reports success while nobody can sign in. Measured
   there: an API that does not start takes the sign-in away for 8 seconds, a web server that does not start the site for 4, until the version before is
   back; the VPS is slower. The live site gives the answers that the new check asks for (home page 200, sign-in page 200, sign-in service 401).
+- **On the VPS since 2026-12-27** (pull request #44, 03:59 UTC; nothing had to be replaced, all checks passed). The first deployment that really replaced
+  something came right after it (04:10–04:23 UTC, commit `4fd07e5`, with one migration): the site went on during the 12 minutes of building, during the
+  copy of the database and during the migration; the new API was healthy 13 seconds after the old one was replaced, and the web server answered 8 seconds
+  after its turn.
+
+### Optional services reach the application, and one report no longer stops the others (built 2026-12-27)
+- **Why**: commit `7be560d` brought scheduled reports, outgoing webhooks, an AI service, an S3 store and a connection for GST, and a checklist for
+  switching them on. Two things did not work:
+  - **The settings never arrived.** The API gets only the settings that the compose file names. The one of the VPS named none of the 20 in the checklist,
+    so whoever followed it saw nothing happen, and no message.
+  - **One scheduled report that could not run ended the whole round**, for example because the role of its owner had changed. The reports after it, those of
+    other companies too, waited behind it, and the next round ended at the same place.
+- **Settings**: `docker-compose.yml` hands on every setting that `deploy/compose.yml` does (except two that describe the other stack's proxy and log
+  format). What `.env` does not have stays off, as before. Half of a service's settings, or a wrong one, is refused at the start with a line that names it;
+  the deployment and the command of the checklist find that before anything is replaced. Commit `9a8f9ec` handed on most of them too, on `main`, while this
+  was being tested; the two lists are one now, with the defaults of that commit (mails come from "Vornlo ERP", their links go to https://vornloerp.com).
+- **Checklist** (`docs/OPS_ACTIVATION_CHECKLIST.md`) written anew for the VPS: how a setting is entered, checked and put into effect, what leaves the server
+  with an AI service, that GST needs a provider and an adaptation first, that an object store is outside the backups, and the real set-up of the copies in
+  Google Drive (a command, not the env file).
+- **Reports**: each one runs by itself. One that cannot run is recorded as failed, with the reason in its history, and gets its next date; the others run.
+  Reasons that only a programmer understands go to the log, not to the screen.
+- **Found on the way, and corrected**:
+  - A webhook receiver that does not answer was asked again in every round, without a record, and held up the scheduled reports. Now it is a failed attempt.
+  - A mail server that does not answer would have held up everything in the background for good. A mail has 30 seconds now, and notifications, mails, webhooks
+    and reports run independently of each other. Port 465, which cannot work, is refused.
+  - An object store would have hidden all attachments saved before it. They are read from the disk now. The health check asked the store every 10 seconds, which
+    providers charge; a good answer counts for 5 minutes now.
+  - AI: a refusal was shown as "An unexpected error occurred"; there are clear texts now, in 14 languages. The names of the models were fixed in the program,
+    and providers take models away; the name is a setting now. The key goes in a header instead of the address, PDFs to OpenAI in the form it documents.
+  - Reset links that expired while no mail account was set up are not sent when there is one.
+  - The page API & integrations showed "Offline JSON" for GST. There is no such export; it says "Not configured".
+- **Not tried with a real account**: mail, AI, object store and GST were tested with stand-ins on the test machine; the object store also with an S3-compatible
+  server (versitygw).
+- **For the users nothing changes** until a setting is there: no address, no data, no migration.
+- **Rollback**: deploy the previous version. It does not hand the settings on, so the services are off again. Only when an object store was in use: copy its
+  files back to the disk first (checklist, 5), because the previous version does not see them.
+- **Tests**: backend 590 passed (25 new; of the first 16, nine failed on the program as it was). The test of the VPS deployment switches the services on in a
+  copy of the VPS stack with the lines and the command of the checklist, resets a password through a mail that a stand-in mail server got, leaves out a
+  setting and sees that nothing is replaced, and switches them off again: 139 checks passed. It also compares the settings that the two compose files
+  hand on, and those named in the checklist and in `.env.example`; on the files as they were, all 20 settings of the checklist failed. Deployment test
+  of the stack in `deploy/`: 30 passed. Browser suite: 90 passed, 1 skipped (it needs a mail server, and the deployment test does the same with one).
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

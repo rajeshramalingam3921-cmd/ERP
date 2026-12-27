@@ -48,6 +48,8 @@ public sealed class SmtpOptions
         if (string.IsNullOrWhiteSpace(From) || !MailAddress.TryCreate(From, out _))
             throw new InvalidOperationException("Email:Smtp:From must be a valid address when Email:Smtp:Host is set.");
         if (Port is < 1 or > 65535) throw new InvalidOperationException("Email:Smtp:Port is out of range.");
+        // There the server expects TLS from the first byte, which SmtpClient cannot: both would wait for each other.
+        if (Port == 465) throw new InvalidOperationException("Email:Smtp:Port 465 is not supported. Use the provider's port with STARTTLS, usually 587.");
         if (string.IsNullOrEmpty(Username) != string.IsNullOrEmpty(Password))
             throw new InvalidOperationException("Set both Email:Smtp:Username and Email:Smtp:Password, or neither.");
     }
@@ -65,7 +67,6 @@ public sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
         {
             EnableSsl = options.EnableSsl,
             DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = options.TimeoutSeconds * 1000,
             UseDefaultCredentials = false,
         };
         if (!string.IsNullOrEmpty(options.Username)) client.Credentials = new NetworkCredential(options.Username, options.Password);
@@ -81,6 +82,12 @@ public sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
         mail.To.Add(new MailAddress(message.To));
         if (message.Attachment is { } a)
             mail.Attachments.Add(new Attachment(new MemoryStream(a.Content), a.FileName, a.ContentType));
-        await client.SendMailAsync(mail, ct);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);      // SmtpClient.Timeout is for Send only
+        limit.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+        try { await client.SendMailAsync(mail, limit.Token); }
+        catch (Exception) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"The mail server {options.Host}:{options.Port} did not answer within {options.TimeoutSeconds} seconds.");
+        }
     }
 }
