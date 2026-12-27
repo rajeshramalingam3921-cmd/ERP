@@ -28,7 +28,10 @@ public record InspectionLotView(Guid Id, string? Number, Guid BranchId, Inspecti
     string? ProductionOrderNumber, Guid ItemId, string ItemCode, string ItemName, decimal Quantity, decimal SampleSize, DateOnly InspectionDate, InspectionStatus Status,
     decimal AcceptedQuantity, decimal RejectedQuantity, string? DecisionNote, DateTimeOffset? DecidedAt, string? Notes, int Failed, int Pending,
     IReadOnlyList<CharacteristicView> Characteristics, IReadOnlyList<Guid> NonConformanceIds,
-    Guid? WarehouseId = null, string? WarehouseCode = null, bool Automatic = false, decimal HeldQuantity = 0, decimal BlockedQuantity = 0, decimal ReleasedFromBlocked = 0);
+    Guid? WarehouseId = null, string? WarehouseCode = null, bool Automatic = false, decimal HeldQuantity = 0, decimal BlockedQuantity = 0, decimal ReleasedFromBlocked = 0,
+    IReadOnlyList<LotNcrView>? NonConformances = null);
+/// <summary>A non-conformance raised from an inspection lot, as the lot shows it.</summary>
+public record LotNcrView(Guid Id, string? Number, NcrStatus Status);
 
 public record NcrInput(Guid? InspectionLotId, Guid? ItemId, Guid? SupplierId, Guid? BranchId, decimal? Quantity, DateOnly ReportedDate, [Required, MaxLength(200)] string Title,
     [MaxLength(2000)] string? Description, NcrSeverity Severity);
@@ -377,14 +380,15 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var whs = await db.Warehouses.AsNoTracking().Where(w => whIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Code, ct);
         var lotIds = list.Select(l => l.Id).ToList();
         var ncrs = (await db.NonConformances.AsNoTracking().Where(n => n.InspectionLotId != null && lotIds.Contains(n.InspectionLotId!.Value))
-            .Select(n => new { n.Id, Lot = n.InspectionLotId!.Value }).ToListAsync(ct)).ToLookup(x => x.Lot, x => x.Id);
+            .OrderBy(n => n.CreatedAt).Select(n => new { Lot = n.InspectionLotId!.Value, View = new LotNcrView(n.Id, n.Number, n.Status) }).ToListAsync(ct)).ToLookup(x => x.Lot, x => x.View);
         return list.Select(l => new InspectionLotView(l.Id, l.Number, l.BranchId, l.Origin, l.GoodsReceiptId, l.GoodsReceiptId is { } g ? grns.GetValueOrDefault(g) : null,
             l.ProductionOrderId, l.ProductionOrderId is { } p ? pos.GetValueOrDefault(p) : null, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, l.Quantity, l.SampleSize,
             l.InspectionDate, l.Status, l.AcceptedQuantity, l.RejectedQuantity, l.DecisionNote, l.DecidedAt, l.Notes,
             l.Characteristics.Count(c => c.Result == CharacteristicResult.Fail), l.Characteristics.Count(c => c.Result == CharacteristicResult.Pending),
             l.Characteristics.OrderBy(c => c.LineNo).Select(c => new CharacteristicView(c.Id, c.LineNo, c.Name, c.Kind, c.LowerLimit, c.UpperLimit, c.Unit, c.MeasuredValue,
-                c.Passed, c.Result, c.Remarks)).ToList(), ncrs[l.Id].ToList(),
-            l.WarehouseId, l.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null, l.Automatic, l.HeldQuantity, l.BlockedQuantity, l.ReleasedFromBlocked)).ToList();
+                c.Passed, c.Result, c.Remarks)).ToList(), ncrs[l.Id].Select(n => n.Id).ToList(),
+            l.WarehouseId, l.WarehouseId is { } w ? whs.GetValueOrDefault(w) : null, l.Automatic, l.HeldQuantity, l.BlockedQuantity, l.ReleasedFromBlocked,
+            ncrs[l.Id].ToList())).ToList();
     }
 
     // ---------------------------------------------------------------- non-conformance and CAPA

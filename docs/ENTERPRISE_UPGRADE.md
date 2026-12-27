@@ -1290,6 +1290,26 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Room on the server**: 26 GB were free on 25 December, 9.8 GB after this deployment. Every version that is built leaves parts in Docker's cache. The last
   four deployments did not take more. `docker system df` on the server shows what takes the room.
 
+### Small corrections on the screens (built 2026-12-27, not on the VPS yet)
+- **Why**: a walk through the 15 business flows of `docs/erp-test-plan.md` found seven small mistakes on the screens, none of them in an amount. Four more were
+  found while they were corrected. The list, with the test of each, is in section 2 of that document.
+- **What is different for the users**:
+  - My approvals is up to date by itself: it follows the bell, is read again when the window comes back to the front, and has a "Refresh" button. When the
+    last document of the chosen kind is decided, it shows the others instead of "Nothing is waiting".
+  - An RFQ has two links that do what they say: record a supplier quotation, and compare the quotations. Its heading no longer says "RFQ" twice.
+  - An order on hold does not offer "Record confirmation". The server refused it already.
+  - An inspection lot names its non-conformances by number and state.
+  - The status filter of the journals, and that of EHS incidents in the report builder, offer the states these documents can have, and no others.
+  - States are words in the reader's language everywhere ("Under investigation", "On hold", "Partly received").
+  - Buttons, fields and links next to each other have a gap on every page. `.toolbar` and `.btn-row` had been used without a style.
+- **API**: an inspection lot has one more member, `nonConformances` (id, number, status); `nonConformanceIds` stays. No migration.
+- **How it was looked for**: every filter of all 182 pages of the menu was tried with every choice (131 filters, 576 choices; only the journals' was refused),
+  and on the same pages and the first document of each list, controls closer than 4 px were measured at 1360 and 360 px width. What is left are links without a
+  border in table cells.
+- **Rollback**: deploy the previous version; nothing is stored differently.
+- **Tests**: backend 590 passed. Browser suite 90 passed, 1 skipped (it needs a mail server). The six browser tests with new checks were run against the
+  version before as well: each failed, at the new check. The pages were looked at in English, Tamil and Arabic.
+
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
 - **Permissions**: `ehs.view` (includes injury details, so it is *not* given to the Viewer role), `ehs.manage`, `ehs.approve`. New template roles **EHS officer** (view, manage) and **EHS manager** (view, manage, approve) for new companies; existing companies' Administrator role gets all three in the migration, other roles are assigned by the company.

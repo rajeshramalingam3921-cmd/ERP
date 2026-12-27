@@ -88,7 +88,7 @@ const SOURCE_STATUSES: Record<string, string[]> = {
   employees: ["Active", "Exited"],
   shipments: ["Planned", "InTransit", "Delivered", "Cancelled"],
   projects: ["Planned", "Active", "OnHold", "Completed", "Cancelled"],
-  "ehs-incidents": ["Reported", "UnderInvestigation", "ActionAssigned", "Closed"],
+  "ehs-incidents": ["Reported", "UnderInvestigation", "Closed", "Cancelled"],
   documents: ["Draft", "InReview", "Published", "Archived"],
 };
 

@@ -2,7 +2,7 @@
 import Link from "@/components/Link";
 import { useI18n } from "@/lib/i18n";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { dateTime } from "@/lib/format";
@@ -12,6 +12,8 @@ import type { NotificationSummary } from "@/lib/types";
 const POLL_MS = 60_000;
 /** Fired after notifications are read elsewhere on the page, so the bell refreshes at once. */
 export const NOTIFICATIONS_CHANGED = "rajex:notifications-changed";
+/** Fired by the bell when what it asks for every minute has changed: something new came in, or a request was decided by somebody else. */
+export const NOTIFICATIONS_NEWS = "rajex:notifications-news";
 
 /** Top-bar bell: unread count (polled every minute and on navigation) and the five latest unread notifications. */
 export function NotificationBell() {
@@ -20,10 +22,17 @@ export function NotificationBell() {
   const pathname = usePathname();
   const [data, setData] = useState<NotificationSummary | null>(null);
   const { open, setOpen, box } = usePopover();
+  const said = useRef<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    const load = () => api<NotificationSummary>(`${c.base}/notifications/summary`).then((d) => { if (live) setData(d); }).catch(() => { /* bell stays quiet when offline */ });
+    const load = () => api<NotificationSummary>(`${c.base}/notifications/summary`).then((d) => {
+      if (!live) return;
+      setData(d);
+      const now = `${c.base} ${d.unread} ${d.openRequests} ${d.latest[0]?.id}`;
+      if (said.current && said.current !== now) window.dispatchEvent(new Event(NOTIFICATIONS_NEWS));
+      said.current = now;
+    }).catch(() => { /* bell stays quiet when offline */ });
     void load();
     const t = window.setInterval(load, POLL_MS);
     window.addEventListener(NOTIFICATIONS_CHANGED, load);

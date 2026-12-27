@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { STATUS_LABEL } from "@/lib/format";
+import { STATUS_LABEL, words } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 /** Plain-text props are translated (English source text is the key); anything else is shown as given. */
@@ -62,7 +62,7 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 
 export function StatusBadge({ status }: { status: string }) {
   const t = useT();
-  return <span className={`badge badge-${status.toLowerCase()}`}>{t(STATUS_LABEL[status] ?? status)}</span>;
+  return <span className={`badge badge-${status.toLowerCase()}`}>{t(STATUS_LABEL[status] ?? words(status))}</span>;
 }
 
 export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "good" | "warn" | "bad" | "info" }) {

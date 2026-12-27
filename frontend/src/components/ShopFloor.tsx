@@ -62,7 +62,7 @@ export function RoutingModal({ bomId, bomCode, onClose }: { bomId: string; bomCo
 const blank = () => ({ op: "", workCentreId: "", date: todayIso(), shift: "", operator: "", good: "", scrap: "", rework: "", setup: "", run: "", down: "", reason: "", notes: "" });
 
 /** Confirmations and variance for one production order. */
-export function OrderShopFloor({ orderId, bomId, status }: { orderId: string; bomId: string; status: string }) {
+export function OrderShopFloor({ orderId, bomId, status, onHold }: { orderId: string; bomId: string; status: string; onHold: boolean }) {
   const tl = useT();
   const c = useCompany();
   const base = `${c.base}/manufacturing`;
@@ -74,7 +74,7 @@ export function OrderShopFloor({ orderId, bomId, status }: { orderId: string; bo
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const act = useAction();
-  const open = status === "Released" || status === "InProgress";
+  const open = (status === "Released" || status === "InProgress") && !onHold;
   const can = c.has("shopfloor.manage");
   const reload = async () => { await Promise.all([conf.reload(), variance.reload()]); };
   const num = (s: string) => (s.trim() === "" ? 0 : Number(s));

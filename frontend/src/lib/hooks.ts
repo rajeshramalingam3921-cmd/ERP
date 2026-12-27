@@ -37,6 +37,26 @@ export function useApi<T>(path: string | null, { written = false } = {}) {
   return { data, error, loading, reload, setData };
 }
 
+/** Loads again when the reader comes back to this window or tab, and at each of the `events`: for a list that other people change too. */
+export function useReloadOnReturn(reload: () => unknown, ...events: string[]) {
+  const names = events.join(" ");
+  useEffect(() => {
+    let last = 0;
+    // Coming back to a tab is reported twice, as "focus" and as "visibilitychange"; one answer is enough.
+    const back = () => { if (document.visibilityState === "visible" && Date.now() - last > 1000) { last = Date.now(); void reload(); } };
+    const news = () => void reload();
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    const list = names.split(" ").filter(Boolean);
+    for (const n of list) window.addEventListener(n, news);
+    return () => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+      for (const n of list) window.removeEventListener(n, news);
+    };
+  }, [reload, names]);
+}
+
 /** Runs a mutation, tracking busy/error state. Prevents double submission while busy. The success message can depend on the answer. */
 export function useAction() {
   const [busy, setBusy] = useState(false);

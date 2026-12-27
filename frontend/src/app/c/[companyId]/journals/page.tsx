@@ -6,9 +6,11 @@ import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, money, STATUS_LABEL } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import type { JournalSummary, Paged } from "@/lib/types";
+import type { JournalStatus, JournalSummary, Paged } from "@/lib/types";
 import { Alert, Button, Empty, Field, Loading, PageHeader, Pagination, StatusBadge } from "@/components/ui";
 import { useT } from "@/lib/i18n";
+
+const STATUSES: JournalStatus[] = ["Draft", "PendingApproval", "Posted", "Reversed", "Cancelled"];
 
 function JournalList() {
   const tl = useT();
@@ -36,7 +38,7 @@ function JournalList() {
         <Field label="Search"><input type="search" placeholder={tl("Number, narration, reference")} value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
         <Field label="Status">
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">{tl("All statuses")}</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{tl(v)}</option>)}
+            <option value="">{tl("All statuses")}</option>{STATUSES.map((s) => <option key={s} value={s}>{tl(STATUS_LABEL[s])}</option>)}
           </select>
         </Field>
         <Field label="Branch">

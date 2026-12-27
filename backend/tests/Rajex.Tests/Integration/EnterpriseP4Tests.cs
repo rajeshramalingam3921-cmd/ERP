@@ -175,6 +175,13 @@ public class EnterpriseP4Tests(ApiFixture fx)
         Assert.Equal("BRG", S(ncr, "itemCode"));
         Assert.Equal(supplier, ncr["supplierId"]!.GetValue<Guid>());
         var nid = Id(ncr);
+        // The lot names its non-conformance with number and status, so that nobody has to open it to know which one it is.
+        async Task<JsonNode> OnLot() => Assert.Single(Ok(await viewer.GetAsync($"{q}/lots/{Id(lot)}"))["nonConformances"]!.AsArray())!;
+        var raised = await OnLot();
+        Assert.Equal(nid, Id(raised));
+        Assert.StartsWith("NCR/", S(raised, "number"));
+        Assert.Equal(S(ncr, "number"), S(raised, "number"));
+        Assert.Equal("Open", S(raised, "status"));
         Assert.Equal("ncr.root_cause", (await qa.PostAsync($"{q}/ncrs/{nid}/close", new { })).Code);
         Ok(await qa.PutAsync($"{q}/ncrs/{nid}", new { severity = "Major", disposition = "ReturnToSupplier", rootCause = "Supplier grinding wheel worn" }));
         Assert.Equal("ncr.no_corrective_action", (await qa.PostAsync($"{q}/ncrs/{nid}/close", new { })).Code);
@@ -185,6 +192,7 @@ public class EnterpriseP4Tests(ApiFixture fx)
         Ok(await qa.PostAsync($"{q}/ncrs/{nid}/actions/{aid}/complete", new { outcome = "New wheel fitted, certificate received" }));
         var closed = Ok(await qa.PostAsync($"{q}/ncrs/{nid}/close", new { note = "Verified on next lot" }));
         Assert.Equal("Closed", S(closed, "status"));
+        Assert.Equal("Closed", S(await OnLot(), "status"));
         Assert.Equal("ncr.closed", (await qa.PostAsync($"{q}/ncrs/{nid}/actions", new { kind = "Preventive", description = "late" })).Code);
 
         // Gauges: new gauges are due until calibrated; a fail takes them out of calibration.

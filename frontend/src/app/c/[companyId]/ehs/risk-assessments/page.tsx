@@ -67,7 +67,7 @@ export default function RiskAssessmentsPage() {
       {draft && (
         <div className="card"><div className="card-body">
           <div className="form-grid">
-            <Field label="Branch"><BranchSelect value={draft.branchId} disabled={!!draft.id} onChange={(id) => setDraft({ ...draft, branchId: id })} /></Field>
+            <BranchSelect value={draft.branchId} disabled={!!draft.id} onChange={(branchId) => setDraft({ ...draft, branchId })} />
             <Field label="Activity / task" required><input aria-label={tl("Activity")} value={draft.activity} maxLength={200} onChange={(e) => setDraft({ ...draft, activity: e.target.value })} /></Field>
             <Field label="Area"><input aria-label={tl("Area")} value={draft.area} maxLength={200} onChange={(e) => setDraft({ ...draft, area: e.target.value })} /></Field>
             <Field label="Assessment team"><input aria-label={tl("Team")} value={draft.team} maxLength={200} onChange={(e) => setDraft({ ...draft, team: e.target.value })} /></Field>

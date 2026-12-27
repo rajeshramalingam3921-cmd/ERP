@@ -58,4 +58,16 @@ test("accrual auto-reversal", async ({ page }) => {
   const after = await call("GET", `/journals/${j.id}`);
   expect(after.status).toBe("Reversed");
   if (shots) await page.screenshot({ path: `${shots}/accruals.png`, fullPage: true });
+
+  // The filter of the journals list offers the statuses of a journal, not those of other documents, and the server knows each of them.
+  await page.goto(`/c/${companyId}/journals`);
+  const filter = page.getByLabel("Status");
+  await expect(filter.locator("option")).toHaveText(["All statuses", "Draft", "Pending approval", "Posted", "Reversed", "Cancelled"]);
+  for (const status of await filter.locator("option:not([value=''])").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value))) {
+    const answer = page.waitForResponse((r) => r.url().includes(`/journals?status=${status}&`));
+    await filter.selectOption(status);
+    expect((await answer).status(), status).toBe(200);
+  }
+  await filter.selectOption("Reversed");
+  await expect(page.getByRole("row", { name: /Rent accrual May/ }).first()).toBeVisible();
 });

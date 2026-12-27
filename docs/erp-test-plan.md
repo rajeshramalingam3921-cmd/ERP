@@ -37,15 +37,30 @@ automatic tests alone: the same request sent twice, approval limits, hard reserv
 GSTR-2B, asset transfers, salary advances and final settlement, group consolidation, branch restrictions, mandatory two-factor, closing a whole year. The
 columns below stay as they are until the user has done the test.
 
-Small points found on the way, none of them in an amount, all still open:
+Small points found on the way, none of them in an amount. All corrected on 2026-12-27 and covered by the browser tests named here; **not on the VPS yet**,
+so the instructions for the test still describe the screens as they were:
 
-1. RFQ: the link "Record a supplier quotation" leads to a list where none can be recorded; it has to lead to the comparison of the requisition.
-2. My approvals: what was submitted meanwhile appears only after the page is loaded again.
-3. RFQ: the heading says "RFQ" twice.
-4. My approvals: the bullets of "Also waiting" touch the border of the card.
-5. Production order on hold: the button "Record confirmation" is still there, and pressing it does nothing.
-6. Inspection lot: a non-conformance that is closed reads "Non-conformance raised: open", because the link is called "open".
-7. Journals: the status filter offers the statuses of every kind of document.
+1. RFQ: the link "Record a supplier quotation" led to a list where none can be recorded. It opens the form for the requisition of the RFQ now, and a second
+   link opens the comparison of the quotations (`rfq.spec.ts`).
+2. My approvals: what was submitted meanwhile appeared only after the page was loaded again. The list follows the bell now (once a minute), is read again when
+   the window comes back to the front, and has a button "Refresh" (`my-approvals.spec.ts`).
+3. RFQ: the heading said "RFQ" twice (`rfq.spec.ts`).
+4. My approvals: the bullets of "Also waiting" touched the border of the card (`my-approvals.spec.ts`).
+5. Production order on hold: the button "Record confirmation" was still there, and the server refused what was entered. It is gone while the order is on hold
+   (`production-hold.spec.ts`).
+6. Inspection lot: a non-conformance that was closed read "Non-conformance raised: open", because the link was called "open". The number and the state are shown
+   now (`enterprise-p4.spec.ts`, `EnterpriseP4Tests`).
+7. Journals: the status filter offered the statuses of every kind of document, and the server refused 18 of the 24. It offers the five of a journal now
+   (`accruals.spec.ts`).
+
+Found while correcting them, and corrected too:
+
+8. My approvals: with one kind of document chosen, the page said "Nothing is waiting" once the last one of that kind was decided, although others waited
+   (`my-approvals.spec.ts`).
+9. Report builder: for EHS incidents it offered a status that does not exist, which always gave an empty report, and not "Cancelled" (`ehs.spec.ts`).
+10. Some states were shown as the program writes them ("UnderInvestigation", "OnHold", "PartiallyReceived") and in English only (`ehs.spec.ts`).
+11. On about 20 pages (EHS, RFQ, standard costs, account reconciliation, projects, job work, Tally), buttons, fields and links stood against each other
+    without a gap; the round buttons of a safety inspection were more than twice their size; two forms said "Branch" twice (`rfq.spec.ts`, `ehs.spec.ts`).
 
 | Test ID | Area | Preconditions | Steps | Expected Result | Automated Coverage (Existing Test Files) | Manual UAT Actual Result | Evidence | Pass / Fail / Blocked |
 |---|---|---|---|---|---|---|---|---|

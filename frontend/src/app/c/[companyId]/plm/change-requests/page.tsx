@@ -48,7 +48,7 @@ export default function ChangeRequestsPage() {
       <p className="muted small">{tl("A request is accepted or rejected by a PLM approver who did not submit it. An accepted request is carried out by an engineering change order (ECO) on the product's BOM; link the ECO here to keep the history together.")}</p>
       {f && (
         <div className="card"><div className="card-body"><div className="form-grid">
-          <Field label="Branch"><BranchSelect value={f.branchId} onChange={(id) => setF({ ...f, branchId: id })} /></Field>
+          <BranchSelect value={f.branchId} onChange={(branchId) => setF({ ...f, branchId })} />
           <Field label="Product" required><select aria-label={tl("Product")} value={f.itemId} onChange={(e) => setF({ ...f, itemId: e.target.value, bomId: "" })}>
             <option value="">{tl("Choose…")}</option>{(items.data?.items ?? []).map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}</select></Field>
           <Field label="BOM"><select aria-label={tl("BOM")} value={f.bomId} onChange={(e) => setF({ ...f, bomId: e.target.value })}>
