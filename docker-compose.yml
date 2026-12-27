@@ -45,6 +45,29 @@ services:
       Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       Swagger__Enabled: ${SWAGGER_ENABLED:-false}
       Storage__LocalPath: /data/attachments
+      Storage__Provider: ${STORAGE_PROVIDER:-Local}
+      Storage__S3__Endpoint: ${S3_ENDPOINT:-}
+      Storage__S3__Bucket: ${S3_BUCKET:-}
+      Storage__S3__Region: ${S3_REGION:-auto}
+      Storage__S3__AccessKey: ${S3_ACCESS_KEY:-}
+      Storage__S3__SecretKey: ${S3_SECRET_KEY:-}
+      Storage__S3__KeyPrefix: ${S3_KEY_PREFIX:-}
+      AI__Provider: ${AI_PROVIDER:-}
+      AI__ApiKey: ${AI_API_KEY:-}
+      AI__Model: ${AI_MODEL:-}
+      AI__BaseUrl: ${AI_BASE_URL:-}
+      GstPortal__ProviderName: ${GST_PORTAL_NAME:-}
+      GstPortal__BaseUrl: ${GST_PORTAL_BASE_URL:-}
+      GstPortal__ClientId: ${GST_PORTAL_CLIENT_ID:-}
+      GstPortal__ClientSecret: ${GST_PORTAL_CLIENT_SECRET:-}
+      Notifications__AppBaseUrl: ${APP_BASE_URL:-https://vornloerp.com}
+      Email__Smtp__Host: ${SMTP_HOST:-}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__From: ${SMTP_FROM:-}
+      Email__Smtp__FromName: ${SMTP_FROM_NAME:-Vornlo ERP}
+      Email__Smtp__Username: ${SMTP_USERNAME:-}
+      Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      Monitoring__MetricsToken: ${METRICS_TOKEN:-}
       DataProtection__KeysPath: /data/attachments/.dataprotection-keys
       # Times of the last backup and restore drill, for the system health page.
       Backup__StatusFile: /backup-status/.last-backup
