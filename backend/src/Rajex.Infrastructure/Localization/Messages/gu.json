@@ -1646,6 +1646,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "સમાપન નોંધ પોસ્ટ કરવા {0} ધરાવતો સમયગાળો ખુલ્લો હોવો જોઈએ.",
     "The period ends before it starts.": "સમયગાળો શરૂ થયા પહેલાં પૂરો થાય છે.",
     "The period has no working days to take as leave.": "આ સમયગાળામાં રજા તરીકે લેવા કામના દિવસ નથી.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "આ સમયગાળામાં {0} વાઉચર છે; એક ફાઇલમાં વધુમાં વધુ {1} આવે છે. ટૂંકો સમયગાળો પસંદ કરો.",
     "The period is limited to ten years.": "સમયગાળો વધુમાં વધુ દસ વર્ષનો હોઈ શકે છે.",
     "The period no longer has working days to take as leave.": "આ સમયગાળામાં રજા તરીકે લેવા હવે કામના દિવસ નથી.",
     "The permit must end after it starts.": "પરવાનગી શરૂ થયા પછી જ પૂરી થવી જોઈએ.",

@@ -1646,6 +1646,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "يجب أن تكون الفترة التي تضم {0} مفتوحة لترحيل قيود الإقفال.",
     "The period ends before it starts.": "تنتهي الفترة قبل بدايتها.",
     "The period has no working days to take as leave.": "لا توجد في الفترة أيام عمل يمكن أخذها إجازة.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "تحتوي الفترة على {0} من السندات، والحد الأقصى للملف الواحد هو {1}. اختر فترة أقصر.",
     "The period is limited to ten years.": "الفترة محدودة بعشر سنوات.",
     "The period no longer has working days to take as leave.": "لم تعد في الفترة أيام عمل يمكن أخذها إجازة.",
     "The permit must end after it starts.": "يجب أن ينتهي التصريح بعد بدايته.",

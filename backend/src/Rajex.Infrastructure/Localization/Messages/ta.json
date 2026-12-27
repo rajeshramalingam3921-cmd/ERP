@@ -1646,6 +1646,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "முடிப்புப் பதிவுகளைப் பதிவு செய்ய, {0} அடங்கிய காலம் திறந்திருக்க வேண்டும்.",
     "The period ends before it starts.": "காலம் தொடங்குவதற்கு முன்பே முடிகிறது.",
     "The period has no working days to take as leave.": "இந்தக் காலத்தில் விடுப்பாக எடுக்க வேலை நாட்கள் இல்லை.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "இந்தக் காலத்தில் {0} வவுச்சர்கள் உள்ளன; ஒரு கோப்பில் அதிகபட்சம் {1} மட்டுமே சேரும். குறுகிய காலத்தைத் தேர்ந்தெடுக்கவும்.",
     "The period is limited to ten years.": "காலம் அதிகபட்சம் பத்து ஆண்டுகள் இருக்கலாம்.",
     "The period no longer has working days to take as leave.": "இந்தக் காலத்தில் விடுப்பாக எடுக்க இனி வேலை நாட்கள் இல்லை.",
     "The permit must end after it starts.": "அனுமதி தொடங்கிய பிறகே முடிய வேண்டும்.",

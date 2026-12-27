@@ -6,6 +6,7 @@ using Rajex.Domain.Accounting;
 using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Inventory;
+using Rajex.Domain.Tax;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Purchasing;
@@ -18,10 +19,8 @@ public record TallyXmlImportResult(bool DryRun, int AccountsImported, int Custom
     int ItemsImported, int SkippedDuplicates, IReadOnlyList<TallyXmlImportError> Errors);
 
 /// <summary>
-/// TallyPrime / Tally.ERP 9 XML Import &amp; Export service.
-/// Generates genuine Tally Import Envelope XML for Masters (Ledgers, Sundry Debtors/Creditors, Stock Items)
-/// and Vouchers (Sales, Purchase, Receipt, Payment, Contra, Journal), and imports Tally XML masters
-/// through the existing domain services with dry-run preview and atomic commit.
+/// Imports masters (ledgers, customers, suppliers, stock items) from TallyPrime / Tally.ERP 9 XML through the domain services, with a dry run
+/// and all or nothing. The export to Tally is <see cref="Tally.TallyExportService"/>.
 /// </summary>
 public class TallyXmlService(
     RajexDbContext db,
@@ -31,132 +30,6 @@ public class TallyXmlService(
     MasterDataService masters,
     AuditWriter audit)
 {
-    public async Task<(byte[] Bytes, string FileName)> ExportMastersXmlAsync(Actor actor, CancellationToken ct = default)
-    {
-        actor.Require(Permissions.ReportsView);
-        var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == actor.CompanyId, ct);
-        var accounts = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == actor.CompanyId && a.IsActive).OrderBy(a => a.Code).ToListAsync(ct);
-        var acctById = accounts.ToDictionary(a => a.Id);
-        var custs = await db.Customers.AsNoTracking().Where(c => c.CompanyId == actor.CompanyId && c.IsActive).OrderBy(c => c.Code).ToListAsync(ct);
-        var sups = await db.Suppliers.AsNoTracking().Where(s => s.CompanyId == actor.CompanyId && s.IsActive).OrderBy(s => s.Code).ToListAsync(ct);
-        var units = await db.Units.AsNoTracking().Where(u => u.CompanyId == actor.CompanyId && u.IsActive).OrderBy(u => u.Code).ToListAsync(ct);
-        var unitMap = units.ToDictionary(u => u.Id, u => u.Code);
-        var itemList = await db.Items.AsNoTracking().Where(i => i.CompanyId == actor.CompanyId && i.IsActive).OrderBy(i => i.Code).ToListAsync(ct);
-
-        var requestData = new XElement("REQUESTDATA");
-
-        foreach (var u in units)
-        {
-            requestData.Add(new XElement("TALLYMESSAGE",
-                new XElement("UNIT", new XAttribute("NAME", u.Code), new XAttribute("ACTION", "Create"),
-                    new XElement("NAME", u.Code),
-                    new XElement("ISSIMPLEUNIT", "Yes"),
-                    new XElement("DECIMALPLACES", 2))));
-        }
-
-        foreach (var a in accounts.Where(x => !x.IsGroup))
-        {
-            var parentName = a.ParentId is { } pid && acctById.TryGetValue(pid, out var p) ? p.Name : TallyGroupOf(a.Type);
-            requestData.Add(new XElement("TALLYMESSAGE",
-                new XElement("LEDGER", new XAttribute("NAME", a.Name), new XAttribute("ACTION", "Create"),
-                    new XElement("NAME", a.Name),
-                    new XElement("PARENT", parentName),
-                    new XElement("LANGUAGENAME.LIST", new XElement("NAME.LIST", new XElement("NAME", a.Name), new XElement("NAME", a.Code))))));
-        }
-
-        foreach (var c in custs)
-        {
-            var el = new XElement("LEDGER", new XAttribute("NAME", c.Name), new XAttribute("ACTION", "Create"),
-                new XElement("NAME", c.Name),
-                new XElement("PARENT", "Sundry Debtors"),
-                new XElement("MAILINGNAME", c.LegalName ?? c.Name),
-                new XElement("ISBILLWISEON", "Yes"));
-            if (!string.IsNullOrWhiteSpace(c.Gstin)) el.Add(new XElement("PARTYGSTIN", c.Gstin));
-            if (!string.IsNullOrWhiteSpace(c.StateCode)) el.Add(new XElement("LEDSTATENAME", c.StateCode));
-            if (!string.IsNullOrWhiteSpace(c.Email)) el.Add(new XElement("EMAIL", c.Email));
-            if (!string.IsNullOrWhiteSpace(c.Phone)) el.Add(new XElement("LEDGERPHONE", c.Phone));
-            el.Add(new XElement("LANGUAGENAME.LIST", new XElement("NAME.LIST", new XElement("NAME", c.Name), new XElement("NAME", c.Code))));
-            requestData.Add(new XElement("TALLYMESSAGE", el));
-        }
-
-        foreach (var s in sups)
-        {
-            var el = new XElement("LEDGER", new XAttribute("NAME", s.Name), new XAttribute("ACTION", "Create"),
-                new XElement("NAME", s.Name),
-                new XElement("PARENT", "Sundry Creditors"),
-                new XElement("MAILINGNAME", s.LegalName ?? s.Name),
-                new XElement("ISBILLWISEON", "Yes"));
-            if (!string.IsNullOrWhiteSpace(s.Gstin)) el.Add(new XElement("PARTYGSTIN", s.Gstin));
-            if (!string.IsNullOrWhiteSpace(s.StateCode)) el.Add(new XElement("LEDSTATENAME", s.StateCode));
-            if (!string.IsNullOrWhiteSpace(s.Email)) el.Add(new XElement("EMAIL", s.Email));
-            if (!string.IsNullOrWhiteSpace(s.Phone)) el.Add(new XElement("LEDGERPHONE", s.Phone));
-            el.Add(new XElement("LANGUAGENAME.LIST", new XElement("NAME.LIST", new XElement("NAME", s.Name), new XElement("NAME", s.Code))));
-            requestData.Add(new XElement("TALLYMESSAGE", el));
-        }
-
-        foreach (var i in itemList)
-        {
-            var el = new XElement("STOCKITEM", new XAttribute("NAME", i.Name), new XAttribute("ACTION", "Create"),
-                new XElement("NAME", i.Name),
-                new XElement("BASEUNITS", unitMap.GetValueOrDefault(i.UnitId, "NOS")),
-                new XElement("GSTAPPLICABLE", "Applicable"),
-                new XElement("GSTTYPEOFSUPPLY", i.Type == ItemType.Service ? "Services" : "Goods"));
-            if (!string.IsNullOrWhiteSpace(i.HsnCode)) el.Add(new XElement("HSNCODE", i.HsnCode));
-            if (i.GstRate > 0) el.Add(new XElement("GSTRATE", i.GstRate.ToString("0.##", CultureInfo.InvariantCulture)));
-            if (i.SalesRate is { } sr) el.Add(new XElement("STANDARDPRICE", sr.ToString("0.00", CultureInfo.InvariantCulture)));
-            if (i.PurchaseRate is { } pr) el.Add(new XElement("STANDARDCOST", pr.ToString("0.00", CultureInfo.InvariantCulture)));
-            el.Add(new XElement("LANGUAGENAME.LIST", new XElement("NAME.LIST", new XElement("NAME", i.Name), new XElement("NAME", i.Code))));
-            requestData.Add(new XElement("TALLYMESSAGE", el));
-        }
-
-        var doc = WrapEnvelope(company.Name, "All Masters", requestData);
-        var xml = doc.Declaration + Environment.NewLine + doc;
-        return (Encoding.UTF8.GetBytes(xml), $"tally-masters_{company.Code}.xml");
-    }
-
-    public async Task<(byte[] Bytes, string FileName)> ExportVouchersXmlAsync(Actor actor, DateOnly from, DateOnly to, CancellationToken ct = default)
-    {
-        actor.Require(Permissions.ReportsView);
-        if (to < from) throw new BusinessRuleException("tally.dates", "'To' date must be on or after 'from' date.");
-        var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == actor.CompanyId, ct);
-        var acctMap = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == actor.CompanyId).ToDictionaryAsync(a => a.Id, a => a.Name, ct);
-
-        var q = db.Journals.AsNoTracking().Include(j => j.Lines)
-            .Where(j => j.CompanyId == actor.CompanyId && j.Status == JournalStatus.Posted && j.JournalDate >= from && j.JournalDate <= to);
-        if (actor.BranchScope is { } scope) q = q.Where(j => scope.Contains(j.BranchId));
-        var list = await q.OrderBy(j => j.JournalDate).ThenBy(j => j.Number).Take(5000).ToListAsync(ct);
-
-        var requestData = new XElement("REQUESTDATA");
-        foreach (var j in list)
-        {
-            var vchType = MapVoucherType(j.SourceType);
-            var vch = new XElement("VOUCHER",
-                new XAttribute("VCHTYPE", vchType),
-                new XAttribute("ACTION", "Create"),
-                new XElement("DATE", j.JournalDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)),
-                new XElement("VOUCHERTYPENAME", vchType),
-                new XElement("VOUCHERNUMBER", j.Number ?? j.Id.ToString("N")[..8]),
-                new XElement("NARRATION", j.Narration ?? ""));
-            if (!string.IsNullOrWhiteSpace(j.Reference)) vch.Add(new XElement("REFERENCE", j.Reference));
-
-            foreach (var l in j.Lines.OrderBy(x => x.LineNo))
-            {
-                // Tally XML convention: Debit is negative with ISDEEMEDPOSITIVE=Yes; Credit is positive with ISDEEMEDPOSITIVE=No.
-                var isDr = l.Debit > 0;
-                var amt = isDr ? -l.Debit : l.Credit;
-                vch.Add(new XElement("ALLLEDGERENTRIES.LIST",
-                    new XElement("LEDGERNAME", acctMap.GetValueOrDefault(l.AccountId, l.AccountId.ToString())),
-                    new XElement("ISDEEMEDPOSITIVE", isDr ? "Yes" : "No"),
-                    new XElement("AMOUNT", amt.ToString("0.00", CultureInfo.InvariantCulture))));
-            }
-            requestData.Add(new XElement("TALLYMESSAGE", vch));
-        }
-
-        var doc = WrapEnvelope(company.Name, "Vouchers", requestData);
-        var xml = doc.Declaration + Environment.NewLine + doc;
-        return (Encoding.UTF8.GetBytes(xml), $"tally-vouchers_{company.Code}_{from:yyyyMMdd}_{to:yyyyMMdd}.xml");
-    }
-
     public async Task<TallyXmlImportResult> ImportMastersXmlAsync(Actor actor, string xmlContent, bool dryRun, bool skipExisting = true, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(xmlContent)) throw new BusinessRuleException("tally.empty", "Paste or upload a Tally XML file.");
@@ -284,38 +157,6 @@ public class TallyXmlService(
         return new(false, accCount, custCount, supCount, itemCount, skipped, errors);
     }
 
-    private static XDocument WrapEnvelope(string companyName, string reportName, XElement requestData) =>
-        new(new XDeclaration("1.0", "utf-8", null),
-            new XElement("ENVELOPE",
-                new XElement("HEADER", new XElement("TALLYREQUEST", "Import Data")),
-                new XElement("BODY",
-                    new XElement("IMPORTDATA",
-                        new XElement("REQUESTDESC",
-                            new XElement("REPORTNAME", reportName),
-                            new XElement("STATICVARIABLES", new XElement("SVCURRENTCOMPANY", companyName))),
-                        requestData))));
-
-    private static string TallyGroupOf(AccountType t) => t switch
-    {
-        AccountType.Asset => "Current Assets",
-        AccountType.Liability => "Current Liabilities",
-        AccountType.Equity => "Capital Account",
-        AccountType.Income => "Sales Accounts",
-        _ => "Indirect Expenses",
-    };
-
-    private static string MapVoucherType(string? src) => (src ?? "").ToLowerInvariant() switch
-    {
-        "salesinvoice" => "Sales",
-        "supplierinvoice" => "Purchase",
-        "customerreceipt" => "Receipt",
-        "supplierpayment" => "Payment",
-        "contravoucher" => "Contra",
-        "customernote" => "Credit Note",
-        "supplierdebitnote" => "Debit Note",
-        _ => "Journal",
-    };
-
     private static string? El(XElement parent, string name) =>
         parent.Elements().FirstOrDefault(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value;
 
@@ -350,6 +191,7 @@ public class TallyXmlService(
     private static string? NormalizeState(string? raw, string? gstin)
     {
         if (!string.IsNullOrWhiteSpace(raw) && raw.Trim().Length == 2 && raw.Trim().All(char.IsDigit)) return raw.Trim();
+        if (TaxRules.StateCodes.FirstOrDefault(s => s.Value.Equals(raw?.Trim().Replace("&", "and", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase)).Key is { } code) return code;
         if (!string.IsNullOrWhiteSpace(gstin) && gstin.Length >= 2 && char.IsDigit(gstin[0]) && char.IsDigit(gstin[1])) return gstin[..2];
         return null;
     }

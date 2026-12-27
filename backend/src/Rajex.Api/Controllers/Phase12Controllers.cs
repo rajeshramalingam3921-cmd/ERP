@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Enterprise;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Manufacturing;
+using Rajex.Infrastructure.Services.Tally;
 
 namespace Rajex.Api.Controllers;
 
@@ -11,21 +13,21 @@ namespace Rajex.Api.Controllers;
 
 [ApiController, Authorize, CompanyAccess]
 [Route("api/v1/companies/{companyId:guid}/tally-xml")]
-public class TallyXmlController(TallyXmlService svc) : PurchasingControllerBase
+public class TallyXmlController(TallyXmlService svc, TallyExportService export) : PurchasingControllerBase
 {
     public record TallyXmlImportBody(string XmlContent, bool DryRun = true, bool SkipExisting = true);
 
     [HttpGet("export/masters")]
-    public async Task<IActionResult> ExportMasters(Guid companyId, CancellationToken ct)
+    public async Task<IActionResult> ExportMasters(Guid companyId, [FromQuery, BindRequired] DateOnly from, [FromQuery, BindRequired] DateOnly to, CancellationToken ct)
     {
-        var (bytes, name) = await svc.ExportMastersXmlAsync(Actor, ct);
+        var (bytes, name) = await export.MastersAsync(Actor, from, to, ct);
         return File(bytes, "application/xml", name);
     }
 
     [HttpGet("export/vouchers")]
-    public async Task<IActionResult> ExportVouchers(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
+    public async Task<IActionResult> ExportVouchers(Guid companyId, [FromQuery, BindRequired] DateOnly from, [FromQuery, BindRequired] DateOnly to, CancellationToken ct)
     {
-        var (bytes, name) = await svc.ExportVouchersXmlAsync(Actor, from, to, ct);
+        var (bytes, name) = await export.VouchersAsync(Actor, from, to, ct);
         return File(bytes, "application/xml", name);
     }
 

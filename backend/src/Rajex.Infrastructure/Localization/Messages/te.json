@@ -1646,6 +1646,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "ముగింపు నమోదులు పోస్ట్ చేయడానికి {0} ఉన్న కాలం తెరిచి ఉండాలి.",
     "The period ends before it starts.": "కాలం మొదలవడానికి ముందే ముగుస్తుంది.",
     "The period has no working days to take as leave.": "ఈ కాలంలో సెలవుగా తీసుకోవడానికి పని దినాలు లేవు.",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "ఈ కాలంలో {0} వోచర్లు ఉన్నాయి; ఒక ఫైల్‌లో గరిష్ఠంగా {1} మాత్రమే ఉంటాయి. తక్కువ కాలాన్ని ఎంచుకోండి.",
     "The period is limited to ten years.": "కాలం గరిష్ఠంగా పదేళ్లు ఉండవచ్చు.",
     "The period no longer has working days to take as leave.": "ఈ కాలంలో సెలవుగా తీసుకోవడానికి ఇక పని దినాలు లేవు.",
     "The permit must end after it starts.": "అనుమతి మొదలైన తర్వాతే ముగియాలి.",

@@ -2,12 +2,12 @@
 import { useState } from "react";
 import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { fyRange } from "@/lib/format";
+import { date, fyRange } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { TallyXmlImportResult } from "@/lib/phase12Types";
 import { TallyBackupImport } from "@/components/TallyBackupImport";
 import { Alert, Button, Field, PageHeader } from "@/components/ui";
-import { useT, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 
 /** Record names of the Tally file, in words. */
 const KIND_LABEL: Record<string, string> = { LEDGER: "Ledger", STOCKITEM: "Stock item" };
@@ -43,6 +43,9 @@ export default function TallyXmlPage() {
     setXmlContent(await file.text());
   };
 
+  const exportFile = (file: "masters" | "vouchers") => void act.run(() =>
+    download(`${c.base}/tally-xml/export/${file}?from=${from}&to=${to}`, `tally-${file}_${c.company.code}_${from}_${to}.xml`));
+
   const runImport = (dryRun: boolean) => act.run(async () => {
     const r = await api<TallyXmlImportResult>(`${c.base}/tally-xml/import/masters`, {
       method: "POST",
@@ -62,24 +65,23 @@ export default function TallyXmlPage() {
         <div className="card">
           <div className="card-head"><h2>{tl("Export to TallyPrime XML")}</h2></div>
           <div className="card-body">
-            <p className="muted small">{rich(tl("Download genuine Tally Import Envelope XML files ready for {link}."), { link: <strong>{tl("Gateway of Tally → Import Data")}</strong> })}</p>
-            <div style={{ marginBottom: 16 }}>
-              <Button variant="primary" busy={act.busy}
-                onClick={() => void act.run(() => download(`${c.base}/tally-xml/export/masters`, `tally-masters_${c.company.code}.xml`))}>
-                {tl("Export Masters XML (Ledgers, Parties, Stock Items)")}
-              </Button>
+            <p className="muted small">{tl("For an auditor who works in Tally: two files with all ledgers, customers, suppliers, opening balances and vouchers of the period.")}</p>
+            <div className="grid grid-2">
+              <Field label="From"><input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+              <Field label="To"><input type="date" required value={to} onChange={(e) => setTo(e.target.value)} /></Field>
             </div>
-            <hr />
-            <div className="grid grid-2" style={{ marginTop: 12 }}>
-              <Field label="Vouchers from"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-              <Field label="Vouchers to"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0 20px" }}>
+              <Button variant="primary" busy={act.busy} disabled={!from || !to} onClick={() => exportFile("masters")}>{tl("1. Download masters")}</Button>
+              <Button variant="primary" busy={act.busy} disabled={!from || !to} onClick={() => exportFile("vouchers")}>{tl("2. Download vouchers")}</Button>
             </div>
-            <div style={{ marginTop: 12 }}>
-              <Button variant="ghost" busy={act.busy}
-                onClick={() => void act.run(() => download(`${c.base}/tally-xml/export/vouchers?from=${from}&to=${to}`, `tally-vouchers_${c.company.code}_${from}_${to}.xml`))}>
-                {tl("Export Posted Vouchers XML")}
-              </Button>
-            </div>
+            <h3>{tl("How to open them in Tally")}</h3>
+            <ol className="small" style={{ paddingLeft: 20 }}>
+              <li>{tl("Create a new, empty company with financial year and books beginning from {date}. Do not use a company that already has entries.", { date: from ? date(from) : "…" })}</li>
+              <li>{tl("Press Alt+O (Import), choose Masters and the first file. For masters that already exist, choose “Modify with new data”.")}</li>
+              <li>{tl("Press Alt+O (Import) again, choose Transactions and the second file.")}</li>
+              <li>{tl("Compare the trial balance in Tally with the one here as of {date}: every ledger must have the same balance. Customers stand together under Sundry Debtors, suppliers under Sundry Creditors.", { date: to ? date(to) : "…" })}</li>
+            </ol>
+            <p className="muted small">{tl("Not in the files: item lines and stock quantities, bill-by-bill dues and cost centres.")}</p>
           </div>
         </div>
 

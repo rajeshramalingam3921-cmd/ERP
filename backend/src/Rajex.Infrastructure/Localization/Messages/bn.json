@@ -1646,6 +1646,7 @@
     "The period containing {0:date} must be open to post the closing entries.": "সমাপনী এন্ট্রি পোস্ট করতে {0} যুক্ত সময়কাল খোলা থাকতে হবে।",
     "The period ends before it starts.": "সময়কাল শুরুর আগেই শেষ হচ্ছে।",
     "The period has no working days to take as leave.": "এই সময়কালে ছুটি নেওয়ার মতো কর্মদিবস নেই।",
+    "The period has {0} vouchers; at most {1} go into one file. Choose a shorter period.": "এই সময়কালে {0}টি ভাউচার আছে; একটি ফাইলে সর্বাধিক {1}টি যায়। ছোট সময়কাল বেছে নিন।",
     "The period is limited to ten years.": "সময়কাল সর্বোচ্চ দশ বছরের হতে পারে।",
     "The period no longer has working days to take as leave.": "এই সময়কালে ছুটি নেওয়ার মতো আর কর্মদিবস নেই।",
     "The permit must end after it starts.": "অনুমতিপত্র শুরুর পরেই শেষ হতে হবে।",
