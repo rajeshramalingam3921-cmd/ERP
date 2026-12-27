@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader, Paginat
 import { AccountSelect } from "@/components/purchasing";
 import { GST_RATES } from "@/components/PurchaseOrderForm";
 import { itemTypeBadge, useCategories, useUnits, useWarehouses } from "@/components/inventory";
+import { BarcodePrintModal, type BarcodeLabelItem } from "@/components/BarcodeLabel";
 import { useT } from "@/lib/i18n";
 
 type TabId = "items" | "units" | "categories" | "warehouses";
@@ -48,6 +49,7 @@ function ItemsTab() {
   const [active, setActive] = useState("true");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const [printLabels, setPrintLabels] = useState<BarcodeLabelItem[] | null>(null);
   const [f, setF] = useState<Form>(empty);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
@@ -56,6 +58,13 @@ function ItemsTab() {
   const { data, error, loading, reload } = useApi<Paged<Item>>(`${c.base}/items${qs({ search: debounced, type, categoryId, active, page, pageSize: 25 })}`);
   const canManage = c.has("items.manage");
   const locked = editing !== null && editing !== "new" && editing.hasMovements;
+
+  const toItemLabel = (x: Item): BarcodeLabelItem => ({
+    code: x.barcode?.trim() || x.code,
+    title: x.name,
+    subtitle: [x.code, x.hsnCode ? `HSN ${x.hsnCode}` : null, x.unitCode].filter(Boolean).join(" · "),
+    footer: x.salesRate !== null ? `${money(x.salesRate)} / ${x.unitCode}` : undefined,
+  });
 
   // Units load when this page opens; a new-item form opened before they arrive gets the default unit once they do.
   const defaultUnit = units.find((u) => u.code === "NOS")?.id ?? units[0]?.id;
@@ -110,6 +119,7 @@ function ItemsTab() {
         <Field label="Category"><select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">{tl("All")}</option>
           {categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
         <Field label="Status"><select value={active} onChange={(e) => setActive(e.target.value)}><option value="true">{tl("Active")}</option><option value="false">{tl("Inactive")}</option><option value="">{tl("All")}</option></select></Field>
+        {data && data.items.length > 0 && <Button variant="secondary" onClick={() => setPrintLabels(data.items.map(toItemLabel))}>{tl("Print labels")}</Button>}
         {canManage && <Button variant="primary" onClick={() => open("new")}>{tl("New item")}</Button>}
       </div>
       <Alert kind="success">{notice}</Alert>
@@ -129,6 +139,7 @@ function ItemsTab() {
                 <td>{x.isActive ? <Badge tone="good">{tl("Active")}</Badge> : <Badge>{tl("Inactive")}</Badge>}</td>
                 <td className="row gap-sm">
                   {x.type === "Stock" && c.has("inventory.view") && <Link href={`${c.path}/inventory/movements?item=${x.id}`}>{tl("Ledger")}</Link>}
+                  <Button variant="ghost" onClick={() => setPrintLabels([toItemLabel(x)])}>{tl("Label")}</Button>
                   {canManage && <Button variant="ghost" onClick={() => open(x)}>{tl("Edit")}</Button>}
                 </td>
               </tr>
@@ -137,6 +148,14 @@ function ItemsTab() {
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />
         </>}
       </div>
+
+      <BarcodePrintModal
+        open={printLabels !== null}
+        onClose={() => setPrintLabels(null)}
+        title={tl("Item barcode labels")}
+        labels={printLabels ?? []}
+        companyName={c.company?.name}
+      />
 
       <Modal title={editing === "new" ? tl("New item") : tl("Edit item")} open={editing !== null} onClose={() => setEditing(null)} size="lg"
         footer={<><Button onClick={() => setEditing(null)}>{tl("Cancel")}</Button><Button variant="primary" busy={act.busy} onClick={save}>{tl("Save")}</Button></>}>
