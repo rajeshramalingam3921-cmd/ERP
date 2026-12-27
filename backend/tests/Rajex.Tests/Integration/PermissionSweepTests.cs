@@ -20,7 +20,7 @@ public class PermissionSweepTests(ApiFixture fx, ITestOutputHelper output)
     private static readonly string[] OwnDataWrites = ["/assistant/ask", "/notifications/read-all", "/notifications/settings"];
 
     // File uploads accept only multipart bodies; routing answers 415 to a JSON body before anything else runs.
-    private static readonly string[] Uploads = ["/attachments", "/tally-xml/backup/preview", "/tally-xml/backup/import"];
+    private static readonly string[] Uploads = ["/attachments", "/tally-xml/backup/preview", "/tally-xml/backup/import", "/assistant/extract-invoice"];
     private static bool IsRefusedUpload(ApiResult r, string template) => r.Status == HttpStatusCode.UnsupportedMediaType && Uploads.Any(template.EndsWith);
 
     private List<(string Method, string Template)> CompanyEndpoints()
