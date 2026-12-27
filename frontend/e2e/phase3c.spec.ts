@@ -67,7 +67,9 @@ test("Notification templates, localization, data quality and API keys", async ({
 
   // 17.11 API & integrations: create a key, see it once, use it, revoke it.
   await nav(page, "API & integrations").click();
-  await expect(page.getByText("Not configured").or(page.getByText("Configured", { exact: true }))).toBeVisible();
+  const service = (name: string) => page.locator(".card.stat").filter({ hasText: name }).locator(".badge");
+  await expect(service("E-mail (SMTP)")).toHaveText(/^(Not configured|Configured)$/);
+  await expect(service("GST E-Invoice / GSP")).toHaveText("Not configured");
   await page.getByRole("button", { name: "New API key" }).click();
   await page.getByRole("dialog").getByRole("textbox", { name: /^Name/ }).fill("Warehouse app");
   await page.getByRole("dialog").getByRole("checkbox", { name: /customers\.read/ }).check();

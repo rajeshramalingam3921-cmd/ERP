@@ -1281,7 +1281,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   copy of the VPS stack with the lines and the command of the checklist, resets a password through a mail that a stand-in mail server got, leaves out a
   setting and sees that nothing is replaced, and switches them off again: 139 checks passed. It also compares the settings that the two compose files
   hand on, and those named in the checklist and in `.env.example`; on the files as they were, all 20 settings of the checklist failed. Deployment test
-  of the stack in `deploy/`: 30 passed.
+  of the stack in `deploy/`: 30 passed. Browser suite: 90 passed, 1 skipped (it needs a mail server, and the deployment test does the same with one).
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
