@@ -118,6 +118,11 @@ test("my approvals: review, approve and reject waiting documents", async ({ page
   await ap.getByRole("dialog").getByRole("button", { name: "Reject…" }).click();
   await expect(ap.getByRole("dialog").getByRole("button", { name: "Confirm reject" })).toBeDisabled();
   await ap.getByRole("dialog").getByLabel("Reason for rejecting (required)").fill("Entered twice");
+  // The list is read again meanwhile; what the approver has typed stays.
+  const again = ap.waitForResponse((r) => /\/approvals(\?|$)/.test(r.url()));
+  await ap.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await again;
+  await expect(ap.getByRole("dialog").getByLabel("Reason for rejecting (required)")).toHaveValue("Entered twice");
   await ap.getByRole("dialog").getByRole("button", { name: "Confirm reject" }).click();
   // No journal is left: the list shows what else is waiting instead of staying empty on the type that was chosen.
   await expect(ap.getByRole("heading", { name: "Waiting for you (1)" })).toBeVisible();
