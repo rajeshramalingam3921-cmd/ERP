@@ -268,7 +268,7 @@ No API or database changes in this step.
 ### Deploy safety (deploy-vps.yml)
 - When a deploy rebuilds the API (which applies pending migrations on startup), it first dumps the production database with `pg_dump` (custom format) to `<app dir>-predeploy-backups/` (mode 700, files 600, newest 10 kept) and reads it back with `pg_restore --list`. If either step fails, the deploy stops before any build or migration.
 - Tested locally with the same `db` service: backup, change data, restore returned the original rows; with the database stopped the step exited 1 and nothing continued.
-- Rollback for a deploy: restore the dump (`docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < <dump>`), then run the previous image (`pro-erp-api:prev-backup`, `pro-erp-web:prev-backup`, tagged by every deploy).
+- Rollback for a deploy: `docs/RUNBOOK.md` §3.7 (corrected on 2026-12-27: the dump goes into a new database, not into the one that is there), with the previous image (`pro-erp-api:prev-backup`, `pro-erp-web:prev-backup`, tagged by every deploy).
 
 ### Deploy incident on 2026-12-19 and fix
 - The first deploy of PR #10 (main 0886a12) took and verified the database backup (712K, `/opt/pro-erp-predeploy-backups/`), then stopped silently: the deploy script reaches the VPS on stdin (`ssh … bash -s`), and `docker compose exec` (the backup command) read the rest of the script from stdin. Bash saw the end of input and exited 0, so the job showed success. **Nothing was rebuilt and no migration ran**; the site kept serving the previous version. Only the VPS checkout moved to 0886a12.
@@ -1212,6 +1212,36 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   containers running, home page and sign-in page without errors in a browser. The first attempt did not reach the server (port 22 did not answer for
   two and a half minutes) and changed nothing. To see the protection itself, on the server:
   `docker inspect --format '{{.Name}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}}' pro-erp-web-1 pro-erp-api-1` answers `true [ALL]` for both.
+
+### Deployments that leave no broken version on the VPS (built 2026-12-27)
+- **Why**: on 26 December 2026 nobody could sign in for 30 minutes (19:32–20:02 UTC; no data was lost). A migration had been given another name after
+  it was deployed. The new API therefore made the same change in the database a second time, failed, and stopped on every start. The deployment left it
+  there. The next one had the correction, saw no difference to the last version that had worked, did not rebuild the API, and still reported success:
+  it looked at the home page and the sign-in page only, which come from the web server.
+- **What changed** (`.github/workflows/deploy-vps.yml`; the steps are in `docs/DEPLOYMENT.md` §7):
+  - **A version that does not fit the database is refused**, before anything is built: every migration that the database has must be in it. A version
+    that is older than the one that runs is not deployed over it either, when its checks end later.
+  - **The migrations are a step of their own**, by the new version, while the version before goes on (this was open in SEC-1). If they fail, it is not
+    replaced. Everything is built before that, and the copy of the database is now taken right before it.
+  - **A version that does not start, or does not answer, is replaced by the one before**, by itself: containers, images and checkout.
+  - **Success means that the sign-in service answers**, through the web server, on the server itself and from outside.
+  - **What does not work is rebuilt**, also when nothing has changed since the last good version, and also after a deployment that was cut off.
+  - One deployment at a time on the server, also when the connection to the first one broke.
+- **Also corrected: how to restore the copy of the database.** The command that the log and `docs/erp-release-readiness.md` named (`pg_restore --clean`
+  into the database that is there) leaves the tables of the newer version behind, and the next deployment stops at them (tried). The copy goes into a
+  new database now: `docs/RUNBOOK.md` §3.7.
+- **What it does not see**: a version that starts and answers but calculates wrongly or has a broken page; the tests before the merge are for that. The
+  check asks the sign-in service without a password, so that no failed sign-in is recorded: it proves that web server, API and database work together.
+- **For the users nothing changes**: no screen, no address, no data, no migration. `.env` and `docker-compose.override.yml` are not touched.
+- **Rollback**: deploy the previous version of the workflow file.
+- **Tests**: `scripts/tests/vps-deploy-test.sh` runs the real script against a copy of the VPS stack with a renamed migration, a migration that is
+  impossible in this database, an API that does not start after it has changed the database (with the restore of the copy as in the runbook), a web server
+  that does not start, the night of 26 December, a connection that breaks in the middle, a site that cannot be reached from outside, and an older
+  version that comes later. A user signs in whenever the site has gone on or has come back.
+- **Verified locally on 2026-12-27**: `vps-deploy-test.sh` 120 passed, `deploy-test.sh` 30 passed, none failed. Run against the
+  script as it was, 29 checks failed; among them, as in the night of 26 December, a deployment that reports success while nobody can sign in. Measured
+  there: an API that does not start takes the sign-in away for 8 seconds, a web server that does not start the site for 4, until the version before is
+  back; the VPS is slower. The live site gives the answers that the new check asks for (home page 200, sign-in page 200, sign-in service 401).
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

@@ -105,6 +105,7 @@ jobs:
           # so a command that reads stdin (docker compose exec, for example) cannot swallow the rest of the script.
           {
           set -euo pipefail
+          trap '' PIPE   # a broken connection then ends the script like any other failure, through the trap further down
 
           echo "==> Switching to ${APP_DIR}"
           cd "${APP_DIR}"
@@ -112,6 +113,19 @@ jobs:
           if [ ! -f docker-compose.yml ]; then
             echo "ERROR: docker-compose.yml not found in ${APP_DIR}" >&2
             exit 1
+          fi
+
+          # One at a time. A run whose connection broke may still be putting back the version the site had.
+          STATE_DIR="${APP_DIR%/}-deploy-state"
+          mkdir -p "${STATE_DIR}"
+          chmod 700 "${STATE_DIR}"
+          exec 9>> "${STATE_DIR}/lock"
+          if ! flock -n 9; then
+            echo "==> Another deployment is still running on this server. Waiting for it..."
+            if ! flock -w 900 9; then
+              echo "ERROR: another deployment has been running on this server for more than 15 minutes. Nothing was changed." >&2
+              exit 1
+            fi
           fi
 
           # Ensure tracked repo files are clean; untracked .env and docker-compose.override.yml are never touched.
@@ -136,12 +150,9 @@ jobs:
           fi
           echo "==> Target commit (CI-verified on main): ${TARGET_SHA}"
 
-          CHANGED=""
           if [ "${PREV_SHA}" != "${TARGET_SHA}" ]; then
-            CHANGED="$(git diff --name-only "${PREV_SHA}" "${TARGET_SHA}")"
             echo "==> Changed files:"
-            echo "${CHANGED}"
-            git checkout --detach "${TARGET_SHA}"
+            git diff --name-only "${PREV_SHA}" "${TARGET_SHA}"
           else
             echo "==> VPS checkout is already at ${TARGET_SHA}"
           fi
@@ -149,13 +160,10 @@ jobs:
           # The commit each service was last deployed from successfully is kept outside the checkout (mode 700).
           # Without a record (first run with this script), the checkout's commit before this run is recorded for every
           # service *before* anything is built, so a failure in this very run is still remembered by the next one.
-          STATE_DIR="${APP_DIR%/}-deploy-state"
-          mkdir -p "${STATE_DIR}"
-          chmod 700 "${STATE_DIR}"
           for svc in web api backup; do
             [ -s "${STATE_DIR}/${svc}.sha" ] || echo "${PREV_SHA}" > "${STATE_DIR}/${svc}.sha"
           done
-          last_deployed() {
+          last_deployed() {   # web, api, backup; or live: the version of the whole site that worked last
             local f="${STATE_DIR}/$1.sha" sha
             sha="$(cat "${f}" 2>/dev/null || true)"
             if [ -n "${sha}" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then echo "${sha}"; else echo "${PREV_SHA}"; fi
@@ -171,7 +179,66 @@ jobs:
           }
           mark_deployed() {
             echo "${TARGET_SHA}" > "${STATE_DIR}/$1.sha"
+            rm -f "${STATE_DIR}/$1.replacing"
           }
+
+          # What works now. The site is asked inside the web container: the sign-in page, and through the web server the API, which
+          # answers 401 to a visitor who has not signed in. That is the way of every sign-in, and leaves no trace in the audit log.
+          # The API is healthy when it reaches the database and has made all its changes there.
+          health() {
+            docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$(docker compose ps -q "$1")" 2>/dev/null || echo missing
+          }
+          answers() {   # <path> <status>
+            docker compose exec -T web node -e '
+              fetch("http://127.0.0.1:3000" + process.argv[1], { redirect: "manual", signal: AbortSignal.timeout(10000) })
+                .then(r => process.exit(r.status === Number(process.argv[2]) ? 0 : 1), () => process.exit(1))' "$1" "$2" < /dev/null > /dev/null 2>&1
+          }
+          web_works() { answers /login 200; }
+          api_works() { [ "$(health api)" = "healthy" ] || answers /api/v1/auth/me 401; }
+          site_works() {
+            case "$(health api)" in healthy|none) answers /login 200 && answers /api/v1/auth/me 401 ;; *) false ;; esac
+          }
+          # Waiting ends early for a container of this run whose program stops again and again.
+          keeps_stopping() {
+            case " ${REPLACED} " in *" $1 "*) ;; *) return 1 ;; esac
+            [ "$(docker inspect --format '{{.RestartCount}}' "$(docker compose ps -aq "$1")" 2>/dev/null || echo 0)" -ge 3 ]
+          }
+          wait_for_api() {   # its changes in the database are made before, so three minutes are enough also on a busy server
+            local end=$((SECONDS + 180))
+            while [ "${SECONDS}" -lt "${end}" ]; do
+              API_HEALTH="$(health api)"
+              if [ "${API_HEALTH}" = "healthy" ] || [ "${API_HEALTH}" = "none" ]; then return 0; fi
+              if keeps_stopping api; then API_HEALTH="stopping again and again"; return 1; fi
+              sleep 2
+            done
+            return 1
+          }
+          wait_for_site() {
+            local end=$((SECONDS + 90))
+            while [ "${SECONDS}" -lt "${end}" ]; do
+              if site_works; then return 0; fi
+              if keeps_stopping web; then return 1; fi
+              sleep 2
+            done
+            return 1
+          }
+
+          ask_database() {
+            docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "$1"' sh "$1" < /dev/null
+          }
+          database_changes() {   # the migrations that the database has; none when it is still empty
+            if [ -n "$(ask_database "SELECT to_regclass('__ef_migrations_history')")" ]; then
+              ask_database "SELECT migration_id FROM __ef_migrations_history ORDER BY 1"
+            fi
+          }
+
+          # The checks of an older version can end after those of a newer one, or be repeated later. The newer one stays.
+          LIVE_SHA="$(last_deployed live)"
+          if [ -n "${DEPLOY_SHA}" ] && [ "${TARGET_SHA}" != "${LIVE_SHA}" ] && git merge-base --is-ancestor "${TARGET_SHA}" "${LIVE_SHA}"; then
+            echo "==> The site already has a newer version (${LIVE_SHA}). Nothing to do."
+            echo "==> Deploy script completed."
+            exit 0
+          fi
 
           BUILD_WEB=false
           BUILD_API=false
@@ -193,8 +260,7 @@ jobs:
               ;;
             auto)
               # Compare each service with the commit it was last deployed from *successfully*, not with the checkout:
-              # when a deploy fails part-way (say the web was rebuilt but the API build ran out of memory), the checkout
-              # is already at the target, and a re-run must still rebuild the service that did not make it.
+              # it may be at another version, when a deployment was cut off or somebody changed it by hand.
               WEB_BASE="$(last_deployed web)"
               API_BASE="$(last_deployed api)"
               BACKUP_BASE="$(last_deployed backup)"
@@ -207,19 +273,108 @@ jobs:
               if [ "${WEB_BASE}" = "${TARGET_SHA}" ] && [ "${API_BASE}" = "${TARGET_SHA}" ]; then
                 # Manual dispatch or re-run when everything is already on the latest commit: rebuild web.
                 [ "${BUILD_BACKUP}" = "true" ] || BUILD_WEB=true
-              else
-                if changed_since "${WEB_BASE}" frontend docker-compose.yml; then
-                  BUILD_WEB=true
-                fi
-                if changed_since "${API_BASE}" backend docker-compose.yml; then
-                  BUILD_API=true
-                fi
+              fi
+              # Also without a change: a service that does not work now, and one whose replacement was cut off.
+              if changed_since "${WEB_BASE}" frontend docker-compose.yml || [ -e "${STATE_DIR}/web.replacing" ] || ! web_works; then
+                BUILD_WEB=true
+              fi
+              if changed_since "${API_BASE}" backend docker-compose.yml || [ -e "${STATE_DIR}/api.replacing" ] || ! api_works; then
+                BUILD_API=true
               fi
               ;;
           esac
 
-          # A new API image applies pending database migrations on startup, so take a database backup first and check that
-          # it can be read back. If the backup fails, the deploy stops here and nothing is rebuilt or migrated.
+          # Any failure from here on, until the new version has proved itself, leaves the site with the version it had: the
+          # checkout, the images, and where they were replaced already, the containers.
+          PROJECT="$(docker compose config | sed -n 's/^name: //p')"
+          DATABASE_BEFORE=""   # the migrations it had
+          BACKUP_FILE=""
+          BUILT=""
+          REPLACED=""
+          LIVE=false
+          go_back() {
+            set +e
+            git checkout -q --detach "${LIVE_SHA}"
+            for svc in ${BUILT}; do docker tag "${PROJECT}-${svc}:prev-backup" "${PROJECT}-${svc}"; done
+            if [ -z "${REPLACED}" ]; then
+              echo "==> Nothing was replaced. The site goes on with the version it had (${LIVE_SHA})."
+            else
+              echo "==> Going back to the version the site had (${LIVE_SHA})..."
+              # Into a file: when the connection is broken, docker would stop at the first line it cannot write.
+              for svc in ${REPLACED}; do docker compose up -d --no-deps "${svc}"; done > "${STATE_DIR}/going-back.log" 2>&1
+              if wait_for_api && wait_for_site; then
+                rm -f "${STATE_DIR}"/*.replacing
+                echo "==> The site works again, with the version it had. The new version (${TARGET_SHA}) is not live."
+              else
+                echo "ERROR: the version before does not work either. What to do now: docs/RUNBOOK.md, 3.7." >&2
+                cat "${STATE_DIR}/going-back.log"
+                docker compose ps
+              fi
+            fi
+            [ -n "${BACKUP_FILE}" ] || return
+            local id stays=""
+            for id in $(database_changes); do
+              case " ${DATABASE_BEFORE} " in *" ${id} "*) ;; *) stays="${stays} ${id}" ;; esac
+            done
+            if [ -n "${stays}" ]; then
+              echo "==> The new version has changed the database, and that stays:${stays}. The database as it was: ${BACKUP_FILE}"
+            fi
+          }
+          trap 'status=$?; if [ "${LIVE}" != "true" ]; then go_back; [ "${status}" -ne 0 ] || status=1; fi; exit "${status}"' EXIT
+
+          # The database must not have a change that the new version does not know. Either this version is older than the
+          # database, or a migration was renamed after it had been deployed: the API would make the same change a second time,
+          # fail, and stop on every start.
+          if [ "${BUILD_API}" = "true" ]; then
+            DATABASE_BEFORE="$(database_changes | xargs)"
+            KNOWN="$(git ls-tree --name-only "${TARGET_SHA}" backend/src/Rajex.Infrastructure/Persistence/Migrations/)"
+            UNKNOWN=""
+            for id in ${DATABASE_BEFORE}; do
+              case "${KNOWN}" in *"/${id}.cs"*) ;; *) UNKNOWN="${UNKNOWN} ${id}" ;; esac
+            done
+            if [ -n "${UNKNOWN}" ]; then
+              echo "ERROR: the database has changes that this version does not know:${UNKNOWN}. A migration keeps its file and its name once it is deployed: docs/RUNBOOK.md, 3.7." >&2
+              exit 1
+            fi
+          fi
+
+          if [ "${PREV_SHA}" != "${TARGET_SHA}" ]; then
+            git checkout --detach "${TARGET_SHA}"
+          fi
+
+          # Build everything before anything is replaced: that takes minutes on this server, and the site goes on meanwhile, also
+          # when a build fails. One after the other to stay well within KVM 1 RAM limits.
+          # Never touch db, deploy-caddy-1, DineCorePOS, Connectmee, or run --remove-orphans.
+          build() {   # The image of a service that works is kept to go back to; when it does not work, the one kept before is better.
+            if "$1_works"; then
+              docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q "$1")")" "${PROJECT}-$1:prev-backup"
+            fi
+            BUILT="${BUILT} $1"
+            docker compose build "$1"
+          }
+          replace() {
+            local fresh=""
+            "$1_works" || fresh="--force-recreate"
+            touch "${STATE_DIR}/$1.replacing"
+            REPLACED="${REPLACED} $1"
+            docker compose up -d --no-deps ${fresh} "$1"
+          }
+
+          if [ "${BUILD_WEB}" = "true" ]; then
+            echo "==> Backing up current web image and rebuilding web..."
+            build web
+          else
+            echo "==> Skipping web rebuild (no frontend changes)."
+          fi
+          if [ "${BUILD_API}" = "true" ]; then
+            echo "==> Backing up current api image and rebuilding api..."
+            build api
+          else
+            echo "==> Skipping api rebuild (no backend changes)."
+          fi
+
+          # The new version changes the database (its pending migrations), so take a database backup first and check that
+          # it can be read back. If the backup fails, the deploy stops here and nothing is migrated or replaced.
           # Backups live outside the checkout (mode 700); the newest 10 are kept.
           if [ "${BUILD_API}" = "true" ]; then
             BACKUP_DIR="${APP_DIR%/}-predeploy-backups"
@@ -236,63 +391,57 @@ jobs:
             fi
             mv "${BACKUP_FILE}.partial" "${BACKUP_FILE}"
             chmod 600 "${BACKUP_FILE}"
-            echo "==> Backup verified ($(du -h "${BACKUP_FILE}" | cut -f1)). Restore: docker compose exec -T db sh -c 'pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists' < ${BACKUP_FILE}"
+            echo "==> Backup verified ($(du -h "${BACKUP_FILE}" | cut -f1)). Should it ever be needed: docs/RUNBOOK.md, 3.7."
             ls -1t "${BACKUP_DIR}"/predeploy_*.dump 2>/dev/null | tail -n +11 | xargs -r rm -f
-          fi
 
-          # Build sequentially to stay well within KVM 1 RAM limits.
-          # Never touch db, deploy-caddy-1, DineCorePOS, Connectmee, or run --remove-orphans.
-          if [ "${BUILD_WEB}" = "true" ]; then
-            echo "==> Backing up current web image and rebuilding web..."
-            docker tag pro-erp-web pro-erp-web:prev-backup 2>/dev/null || true
-            docker compose build web
-            docker compose up -d --no-deps web
-            mark_deployed web
-          else
-            echo "==> Skipping web rebuild (no frontend changes)."
-          fi
+            # The version that runs now goes on while the new one makes its changes; when they fail, it is not replaced at all.
+            echo "==> Making the changes of the new version in the database..."
+            if ! docker compose run --rm --no-deps -T api --migrate-only < /dev/null > "${STATE_DIR}/migrations.log" 2>&1; then
+              tail -n 60 "${STATE_DIR}/migrations.log"
+              echo "ERROR: the new version cannot make its changes in the database (above)." >&2
+              exit 1
+            fi
+            echo "==> $(grep -o -m 1 'Applied [0-9]* migration(s)[^"]*' "${STATE_DIR}/migrations.log" || echo 'The database is up to date.')"
 
-          if [ "${BUILD_API}" = "true" ]; then
-            echo "==> Backing up current api image and rebuilding api..."
-            docker tag pro-erp-api pro-erp-api:prev-backup 2>/dev/null || true
-            docker compose build api
-            docker compose up -d --no-deps api
-
-            # The API applies migrations before it starts serving, and its health check (/health/ready) also reports
-            # pending migrations, so "healthy" means the new code is running on a migrated database. Wait for it.
+            replace api
+            # Its health check (/health/ready) also reports pending migrations, so "healthy" means that the new code is running
+            # on a migrated database.
             echo "==> Waiting for the API container to report healthy (migrations applied)..."
-            API_CID="$(docker compose ps -q api)"
-            API_HEALTH=""
-            for i in $(seq 1 60); do
-              API_HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${API_CID}" 2>/dev/null || echo missing)"
-              if [ "${API_HEALTH}" = "healthy" ] || [ "${API_HEALTH}" = "none" ]; then break; fi
-              sleep 5
-            done
-            if [ "${API_HEALTH}" = "none" ]; then
-              echo "WARNING: the API container has no health check, so migrations could not be confirmed." >&2
-              mark_deployed api
-            elif [ "${API_HEALTH}" != "healthy" ]; then
-              echo "ERROR: the API container is '${API_HEALTH}' after the deploy, so migrations may have failed." >&2
+            if ! wait_for_api; then
+              echo "ERROR: the new version of the API does not work: it is ${API_HEALTH}." >&2
               docker compose ps api
               docker compose logs --no-color --tail 60 api < /dev/null || true
-              echo "Rollback: docker tag pro-erp-api:prev-backup pro-erp-api && docker compose up -d --no-deps api, and restore the backup above if a migration ran part-way." >&2
               exit 1
-            else
-              echo "==> API is healthy."
-              mark_deployed api
             fi
-          else
-            echo "==> Skipping api rebuild (no backend changes)."
+            [ "${API_HEALTH}" = "healthy" ] || echo "WARNING: the API container has no health check, so migrations could not be confirmed." >&2
+            echo "==> API is healthy."
+          fi
+          if [ "${BUILD_WEB}" = "true" ]; then
+            replace web
           fi
 
-          echo "==> Waiting for https://vornloerp.com/ and /login to respond HTTP 200..."
+          echo "==> Checking the site on this server: the sign-in page, and behind it the sign-in service..."
+          if ! wait_for_site; then
+            echo "ERROR: the site does not work on this server (API: $(health api))." >&2
+            docker compose ps
+            docker compose logs --no-color --tail 30 web < /dev/null || true
+            exit 1
+          fi
+          for svc in ${REPLACED}; do mark_deployed "${svc}"; done
+          mark_deployed live
+          LIVE=true
+
+          echo "==> Waiting for https://vornloerp.com: the home page, the sign-in page and the sign-in service..."
+          from_outside() {   # <path> <status>
+            [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://vornloerp.com$1" || true)" = "$2" ]
+          }
           for i in $(seq 1 15); do
-            if curl -fsSI https://vornloerp.com/ >/dev/null && curl -fsSI https://vornloerp.com/login >/dev/null; then
+            if from_outside / 200 && from_outside /login 200 && from_outside /api/v1/auth/me 401; then
               echo "==> Live verification PASSED!"
               break
             fi
             if [ "$i" -eq 15 ]; then
-              echo "ERROR: https://vornloerp.com did not pass health check after deploy." >&2
+              echo "ERROR: the site works on this server, but not at https://vornloerp.com. Look at the proxy in front of it, the name and the certificate." >&2
               docker compose ps
               exit 1
             fi
