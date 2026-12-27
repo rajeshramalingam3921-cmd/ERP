@@ -263,7 +263,9 @@ check "and nothing is said about the database" "$(grep -c 'changed the database'
 # the container of the failed one is still there.
 as_it_was; same_again="$(commit "the program of the last good version")"
 docker tag "$COMPOSE_PROJECT_NAME-api-stops" "$COMPOSE_PROJECT_NAME-api"; stack up -d --no-build --no-deps api > /dev/null 2>&1; sleep 2
-check "the API is down" "$(login 127.0.0.6 "$admin_pass")" "500"
+# It starts again and again; between two starts its name may not be known, and then no answer comes in time: ask once more.
+down=000; for _ in 1 2 3 4; do down="$(login 127.0.0.6 "$admin_pass")"; [[ "$down" != 000 ]] && break; done
+check "the API is down" "$down" "500"
 deployed "$same_again" "a deployment without a change repairs it"
 signs_in
 
