@@ -5,6 +5,7 @@ import { useCompany } from "@/lib/company";
 import { useAction, useApi } from "@/lib/hooks";
 import type { CharacteristicInput, InspectionPlan } from "@/lib/enterpriseP4Types";
 import { Alert, Button, Field, Loading, PageHeader } from "@/components/ui";
+import { AqlCalculator } from "@/components/AqlCalculator";
 import { useItems } from "@/components/inventory";
 import { useT } from "@/lib/i18n";
 
@@ -27,7 +28,7 @@ export default function InspectionPlansPage() {
       lowerLimit: r.kind === "Measured" && r.lower.trim() ? Number(r.lower) : null, upperLimit: r.kind === "Measured" && r.upper.trim() ? Number(r.upper) : null, unit: r.unit || null })) } });
   }, tl("Inspection plan saved."));
   return (
-    <>
+    <div className="stack">
       <PageHeader title="Inspection plans" subtitle="What to check on each item. New inspection lots copy the item's plan." />
       <div className="filters"><Field label="Item"><select aria-label={tl("Item")} value={itemId} onChange={(e) => setItemId(e.target.value)}><option value="">{tl("Select item…")}</option>
         {items.map((i) => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}</select></Field></div>
@@ -51,6 +52,7 @@ export default function InspectionPlansPage() {
         {can && <div className="card-body row gap-sm"><Button onClick={() => setRows([...rows, { name: "", kind: "Measured", lower: "", upper: "", unit: "" }])}>{tl("Add characteristic")}</Button>
           <Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save plan")}</Button></div>}
       </div>)}
-    </>
+      <AqlCalculator />
+    </div>
   );
 }
