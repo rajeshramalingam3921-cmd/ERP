@@ -1283,6 +1283,12 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   setting and sees that nothing is replaced, and switches them off again: 139 checks passed. It also compares the settings that the two compose files
   hand on, and those named in the checklist and in `.env.example`; on the files as they were, all 20 settings of the checklist failed. Deployment test
   of the stack in `deploy/`: 30 passed. Browser suite: 90 passed, 1 skipped (it needs a mail server, and the deployment test does the same with one).
+- **On the VPS since 2026-12-27** (pull request #46, 09:25 UTC; all checks passed before and after the merge). The site went on during the 15 minutes of
+  building. The new API was healthy 12 seconds after the old one was replaced, the web server answered 7 seconds after its turn; no migration. A backup with
+  the service of this version was made and restored in a test. `.env` was accepted as it is. Seen from outside the sign-in page, the refusal of a wrong
+  password and the public settings of the API answer as before; which optional services are on, only an administrator sees.
+- **Room on the server**: 26 GB were free on 25 December, 9.8 GB after this deployment. Every version that is built leaves parts in Docker's cache. The last
+  four deployments did not take more. `docker system df` on the server shows what takes the room.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
