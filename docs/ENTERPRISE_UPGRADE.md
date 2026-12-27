@@ -1256,7 +1256,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
     other companies too, waited behind it, and the next round ended at the same place.
 - **Settings**: `docker-compose.yml` hands on every setting that `deploy/compose.yml` does (except two that describe the other stack's proxy and log
   format). What `.env` does not have stays off, as before. Half of a service's settings, or a wrong one, is refused at the start with a line that names it;
-  the deployment and the command of the checklist find that before anything is replaced.
+  the deployment and the command of the checklist find that before anything is replaced. Commit `9a8f9ec` handed on most of them too, on `main`, while this
+  was being tested; the two lists are one now, with the defaults of that commit (mails come from "Vornlo ERP", their links go to https://vornloerp.com).
 - **Checklist** (`docs/OPS_ACTIVATION_CHECKLIST.md`) written anew for the VPS: how a setting is entered, checked and put into effect, what leaves the server
   with an AI service, that GST needs a provider and an adaptation first, that an object store is outside the backups, and the real set-up of the copies in
   Google Drive (a command, not the env file).

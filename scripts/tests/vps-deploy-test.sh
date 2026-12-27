@@ -307,11 +307,9 @@ docker run -d --name "$COMPOSE_PROJECT_NAME-mail" --user "$(id -u):$(id -g)" --n
 printf 'services:\n  api:\n    environment: { SSL_CERT_FILE: /mail.pem }\n    volumes: ["%s:/mail.pem:ro"]\n' "$work/mail.pem" > "$app/docker-compose.override.yml"
 cp "$app/.env" "$work/env"
 cat >> "$app/.env" <<EOF
-APP_BASE_URL=https://vornloerp.com
 SMTP_HOST=smtp.provider.test
 SMTP_PORT=587
 SMTP_FROM=no-reply@vornloerp.com
-SMTP_FROM_NAME=Vornlo ERP
 SMTP_USERNAME=no-reply@vornloerp.com
 SMTP_PASSWORD='$mail_password'
 STORAGE_PROVIDER=S3
@@ -332,7 +330,7 @@ check "the application has them" "$(services)" '[true,"S3 (test-bucket)",true,tr
 same && pass "a file from before is still there" || fail "a file from before is still there"
 api -d '{"email":"vps-admin@local.test"}' "$url/auth/password-reset/request" > /dev/null
 until_true 60 test -s "$work/mails/1.txt" && pass "a forgotten password: the mail arrives" || fail "a forgotten password: the mail arrives" "$(stack logs --no-color --tail 20 api)"
-check "it has the sender from .env" "$(grep -cE '^From: "?Vornlo ERP"? <no-reply@vornloerp.com>' "$work/mails/1.txt")" "1"
+check "it has the sender of the site" "$(grep -cE '^From: "?Vornlo ERP"? <no-reply@vornloerp.com>' "$work/mails/1.txt")" "1"
 reset="$(grep -oE 'https://vornloerp\.com/reset-password#token=[A-Za-z0-9_-]+' "$work/mails/1.txt" | head -n 1 | sed 's/.*token=//')"
 admin_pass="Vps-Test-Pass-2027"
 check "and the link sets a new password" "$(api -o /dev/null -w '%{http_code}' -d "{\"token\":\"$reset\",\"newPassword\":\"$admin_pass\"}" "$url/auth/password-reset/confirm")" "204"

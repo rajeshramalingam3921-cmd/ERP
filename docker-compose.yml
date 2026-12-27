@@ -58,11 +58,11 @@ services:
       # to put there, and how to check it before the site uses it: docs/OPS_ACTIVATION_CHECKLIST.md. A setting that is missing
       # here never reaches the API, whatever .env says (scripts/tests/vps-deploy-test.sh compares this list with deploy/compose.yml).
       # E-mail: the public address of the site, for the links, and the mail account it sends from.
-      Notifications__AppBaseUrl: ${APP_BASE_URL:-}
+      Notifications__AppBaseUrl: ${APP_BASE_URL:-https://vornloerp.com}
       Email__Smtp__Host: ${SMTP_HOST:-}
       Email__Smtp__Port: ${SMTP_PORT:-587}
       Email__Smtp__From: ${SMTP_FROM:-}
-      Email__Smtp__FromName: ${SMTP_FROM_NAME:-Vornlo}
+      Email__Smtp__FromName: ${SMTP_FROM_NAME:-Vornlo ERP}
       Email__Smtp__Username: ${SMTP_USERNAME:-}
       Email__Smtp__Password: ${SMTP_PASSWORD:-}
       # An AI service outside the server, for free questions and for reading invoices that are pictures.

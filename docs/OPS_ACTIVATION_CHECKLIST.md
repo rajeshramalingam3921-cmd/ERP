@@ -43,17 +43,16 @@ by hand, payslips cannot be sent.
 You need a mail account for an address of your domain, and from its provider the name of the outgoing server (SMTP).
 
 ```env
-APP_BASE_URL=https://vornloerp.com
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_FROM=no-reply@vornloerp.com
-SMTP_FROM_NAME=Vornlo ERP
 SMTP_USERNAME=no-reply@vornloerp.com
 SMTP_PASSWORD='the password of the mail account'
 ```
 
 - **The port is 587** (STARTTLS). Many providers name 465 first; the ERP does not support that one and says so in step 3.
-- `APP_BASE_URL` is the address in the links. Without it a mail has a code to type instead.
+- The sender's name is "Vornlo ERP", and the links in the mails go to `https://vornloerp.com`. `SMTP_FROM_NAME` and `APP_BASE_URL`
+  change that.
 - So that the mails do not end up as spam, add the SPF and DKIM records that the provider names to the DNS of the domain.
 - Payslips that somebody has queued before go out now. Password links that have expired in the meantime do not.
 
