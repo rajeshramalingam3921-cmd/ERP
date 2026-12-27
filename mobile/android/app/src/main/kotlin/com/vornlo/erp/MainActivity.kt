@@ -1,4 +1,4 @@
-package `in`.rajex.rajex_mobile
+package com.vornlo.erp
 
 import android.os.Bundle
 import android.view.WindowManager
