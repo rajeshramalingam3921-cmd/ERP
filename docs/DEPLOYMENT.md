@@ -81,7 +81,8 @@ then deploy the same tag to **production**.
 
 - `scripts/tests/vps-deploy-test.sh <tag>` does the same for §7: it runs the script of `deploy-vps.yml` against a throwaway
   checkout and stack, with the protection of the containers, the nightly backup service, its copies outside the server, a broken
-  backup version, a restore, and a new server that starts from such a copy (same CI job).
+  backup version, a restore, and a new server that starts from such a copy (same CI job). Versions that do not fit the database, do
+  not start, or lose their connection in the middle have to leave the site as it was.
 - `scripts/tests/offsite-copy-test.sh <database>` tests the copies themselves, and `node --test
   scripts/tests/google-script-test.mjs` the script on Google's side (CI job "e2e"). Google is a stand-in in all of these
   tests: it runs the real script with an imitation of the Google services.
@@ -97,9 +98,23 @@ then deploy the same tag to **production**.
 ## 7. The VPS behind vornloerp.com
 One server, shared with other applications, runs the root `docker-compose.yml` from the checkout `/opt/pro-erp` (project
 `pro-erp`). `.github/workflows/deploy-vps.yml` updates it over SSH after CI passed on `main`, or by hand (Actions → Deploy →
-`auto`, `web`, `api`, `both` or `backup`). It rebuilds only what changed since the last deployment **that worked**, takes and
-checks a database dump before the API is rebuilt (`/opt/pro-erp-predeploy-backups/`, the newest ten), and checks the live
-pages. `.env` and `docker-compose.override.yml` on the server are never touched.
+`auto`, `web`, `api`, `both` or `backup`). It rebuilds what changed since the last deployment **that worked**, and what does not
+work at the moment. `.env` and `docker-compose.override.yml` on the server are never touched.
+
+**The steps of a deployment** — a version that does not work is not left on the server:
+1. **Does it fit the database?** It has to know every migration that the database has. If one is missing, because it was renamed or
+   removed or because the version is older, the deployment stops here. A migration that was deployed keeps its file and its name.
+2. **Build** the web server and the API. This takes minutes, and the site goes on meanwhile.
+3. **Copy of the database** in `/opt/pro-erp-predeploy-backups/` (the newest ten are kept), and a check that it can be read.
+4. **Migrations** by a one-shot container of the new version, while the version before goes on. If they fail, it is not replaced.
+5. **Replace** the API and wait until it is healthy, then replace the web server.
+6. **Check** on the server that the sign-in page loads and that the sign-in service answers behind it, then the same and the home
+   page from outside, at `https://vornloerp.com`. Only then does the deployment count as successful.
+
+If step 5 or the check on the server fails, the version before is started again by itself and checked in the same way. What step 4 has
+changed in the database stays, as in the stack above. Every failure ends with a failed run on GitHub, whose log says what happened:
+`docs/RUNBOOK.md` §3.7. Two deployments never run at the same time, also when the connection to the first one broke: it goes back to the
+version before, and the second one waits for it.
 
 **Addresses of the users** — the shared Caddy writes the address of each user into `X-Forwarded-For`, the web container hands it
 on, and the API believes it because it comes from one of Docker's private networks. The sign-in limit then counts every address
