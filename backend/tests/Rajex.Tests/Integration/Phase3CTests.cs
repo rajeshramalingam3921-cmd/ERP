@@ -211,6 +211,6 @@ public class Phase3CTests(ApiFixture fx)
 
         var status = Ok(await co.Admin.GetAsync($"{co.Base}/admin/integrations"));
         Assert.Equal(1, status["activeApiKeys"]!.GetValue<int>());
-        Assert.Contains(status["notAvailable"]!.AsArray(), x => x!.GetValue<string>().Contains("webhooks"));
+        Assert.Contains(status["notAvailable"]!.AsArray(), x => x!.GetValue<string>().Contains("read-only"));
     }
 }
