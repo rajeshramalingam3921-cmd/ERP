@@ -1242,6 +1242,10 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   script as it was, 29 checks failed; among them, as in the night of 26 December, a deployment that reports success while nobody can sign in. Measured
   there: an API that does not start takes the sign-in away for 8 seconds, a web server that does not start the site for 4, until the version before is
   back; the VPS is slower. The live site gives the answers that the new check asks for (home page 200, sign-in page 200, sign-in service 401).
+- **On the VPS since 2026-12-27** (pull request #44, 03:59 UTC; nothing had to be replaced, all checks passed). The first deployment that really replaced
+  something came right after it (04:10–04:23 UTC, commit `4fd07e5`, with one migration): the site went on during the 12 minutes of building, during the
+  copy of the database and during the migration; the new API was healthy 13 seconds after the old one was replaced, and the web server answered 8 seconds
+  after its turn.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
