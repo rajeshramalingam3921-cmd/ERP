@@ -23,14 +23,15 @@ public record AssistantAnswer(string Intent, string Title, string Summary, IRead
 public record AssistantTopic(string Intent, string Example, bool Available);
 public record DraftRequisitionInput(Guid BranchId);
 
+public record AssistantStatus(bool AiConfigured, string AiProvider, bool SupportsPdfImageOcr, bool SupportsStructuredJson);
+
 /// <summary>
-/// Business assistant. It runs inside Vornlo and sends nothing to any external AI service: a question is matched to a known topic by
-/// keywords, answered from the same permission-checked services as the reports and dashboards, and the source is named. A topic the
-/// user has no permission for, or whose module is switched off, is refused without revealing figures. The assistant never posts,
-/// approves or submits anything: its only action drafts a purchase requisition that a person reviews, submits and gets approved.
+/// Business assistant. Answers known business topics locally from permission-checked ERP services. When an approved external AI provider
+/// (Gemini or OpenAI-compatible) is configured on the server, free-form questions are answered strictly from the user's own permitted ERP
+/// snapshot, and supplier invoice PDFs/images can be extracted into reviewable drafts (human-in-the-loop: never auto-posted).
 /// </summary>
 public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxService approvals, ServiceContractService contracts,
-    TransportService transport, MaintenanceService maintenance, RequisitionService requisitions, AuditWriter audit)
+    TransportService transport, MaintenanceService maintenance, RequisitionService requisitions, AuditWriter audit, IAiProvider ai)
 {
     private record Topic(string Intent, string Example, string[] Keywords, string? Permission, string? Module);
 
@@ -53,6 +54,12 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
     private static string Money(decimal v) => "₹" + v.ToString("#,##0.00", India);
     private static string Date(DateOnly d) => ServerText.Say("{0:date}", d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
 
+    public AssistantStatus Status(Actor actor)
+    {
+        actor.Require(Permissions.CompanyView);
+        return new(ai.IsConfigured, ai.Name, ai.IsConfigured, true);
+    }
+
     public async Task<IReadOnlyList<AssistantTopic>> TopicsAsync(Actor actor, CancellationToken ct = default)
     {
         actor.Require(Permissions.CompanyView);
@@ -64,15 +71,30 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
     public async Task<AssistantAnswer> AskAsync(Actor actor, string question, CancellationToken ct = default)
     {
         actor.Require(Permissions.CompanyView);
-        var q = (question ?? "").Trim().ToLowerInvariant();
+        var raw = (question ?? "").Trim();
+        var q = raw.ToLowerInvariant();
         if (q.Length is 0 or > 500) throw new BusinessRuleException("assistant.question", "Ask a question of up to 500 characters.");
         var topic = Topics.FirstOrDefault(t => t.Keywords.Any(q.Contains));
         // Only the topic is logged, never the question text or the figures returned.
-        audit.Add(actor.CompanyId, "assistant.asked", "Assistant", null, new { intent = topic?.Intent ?? "unknown" });
+        audit.Add(actor.CompanyId, "assistant.asked", "Assistant", null, new { intent = topic?.Intent ?? (ai.IsConfigured ? "ai_freeform" : "unknown") });
         await db.SaveChangesAsync(ct);
         if (topic is null)
+        {
+            if (ai.IsConfigured)
+            {
+                var todayAi = DateOnly.FromDateTime(DateTime.UtcNow);
+                var dash = await mis.ExecutiveAsync(actor, new DateOnly(todayAi.Year, todayAi.Month, 1), todayAi, null, ct);
+                var snapshot = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    dash.From, dash.To, dash.Finance, dash.Sales, dash.Purchases, dash.Inventory,
+                    dash.Manufacturing, dash.Quality, dash.Maintenance, dash.Approvals,
+                });
+                var answerText = await ai.AnswerQuestionAsync(raw, snapshot, ct);
+                return new("ai_freeform", "Assistant answer", answerText, [], [], "dashboard", [], false, ai.Name);
+            }
             return new("unknown", "I can't answer that yet", ServerText.Say("I answer a fixed set of business questions from your own data. Try one of these: {0}.",
                 string.Join("; ", Topics.Select(t => t.Example))), [], [], null, [], false, "No data was read.");
+        }
         if (topic.Permission is { } p && !actor.Has(p))
             return Denied(topic, "Your role does not include access to this information. Ask an administrator if you need it.");
         if (topic.Module is { } m && (await DisabledAsync(actor, ct)).Contains(m))
@@ -89,6 +111,56 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
             "maintenance" => await MaintenanceAsync(actor, ct),
             _ => throw new InvalidOperationException(topic.Intent),
         };
+    }
+
+    /// <summary>Extracts supplier invoice fields from an Indian e-Invoice JSON, plain-text file, or (when an AI provider is configured) PDF/image.</summary>
+    public async Task<ExtractedInvoiceDraft> ExtractInvoiceAsync(Actor actor, byte[] bytes, string contentType, string fileName, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseCreate);
+        if (bytes.Length == 0 || bytes.Length > 10 * 1024 * 1024)
+            throw new BusinessRuleException("assistant.file_size", "Upload a file between 1 byte and 10 MB.");
+        var ext = Path.GetExtension(fileName ?? "").ToLowerInvariant();
+        ExtractedInvoiceDraft draft;
+        if (ext == ".json" || contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
+            try { draft = InvoiceDocumentParser.ParseStructuredJson(System.Text.Encoding.UTF8.GetString(bytes)); }
+            catch (System.Text.Json.JsonException) { throw new BusinessRuleException("assistant.invalid_json", "The uploaded JSON file could not be read as an invoice."); }
+        }
+        else if (ext == ".txt" || contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
+        {
+            draft = InvoiceDocumentParser.ParsePlainText(System.Text.Encoding.UTF8.GetString(bytes));
+        }
+        else if (ext is ".pdf" or ".png" or ".jpg" or ".jpeg" or ".webp")
+        {
+            if (!ai.IsConfigured)
+                throw new BusinessRuleException("ai.not_configured", "No AI provider is configured on this server for PDF or image extraction.");
+            var mime = ext switch { ".pdf" => "application/pdf", ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
+            draft = await ai.ExtractInvoiceAsync(bytes, mime, fileName ?? "invoice", ct);
+        }
+        else
+        {
+            throw new BusinessRuleException("assistant.file_type", "Upload a PDF, PNG, JPEG, WebP, JSON or text invoice file.");
+        }
+
+        // Match extracted supplier against the company's Suppliers master (by GSTIN first, then name)
+        Guid? matchedId = null;
+        string? matchedName = null;
+        if (!string.IsNullOrWhiteSpace(draft.SupplierGstin))
+        {
+            var g = draft.SupplierGstin.Trim().ToUpperInvariant();
+            var sup = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == actor.CompanyId && s.Gstin == g, ct);
+            if (sup is not null) { matchedId = sup.Id; matchedName = sup.Name; }
+        }
+        if (matchedId is null && !string.IsNullOrWhiteSpace(draft.SupplierName))
+        {
+            var n = draft.SupplierName.Trim().ToLowerInvariant();
+            var sup = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == actor.CompanyId && s.Name.ToLower() == n, ct);
+            if (sup is not null) { matchedId = sup.Id; matchedName = sup.Name; }
+        }
+
+        audit.Add(actor.CompanyId, "assistant.extracted_invoice", "Assistant", null, new { file = Path.GetFileName(fileName), method = draft.ExtractionMethod, matched = matchedId is not null });
+        await db.SaveChangesAsync(ct);
+        return draft with { MatchedSupplierId = matchedId, MatchedSupplierName = matchedName };
     }
 
     /// <summary>

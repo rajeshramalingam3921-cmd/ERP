@@ -364,20 +364,17 @@ export const MODULES: ErpModule[] = [
     ],
   }),
   mod({
-    num: "16", code: "RPT", name: "Reports & Analytics", icon: "☰", summary: "Every report in one place, custom report builder, business assistant and module launcher.",
+    num: "16", code: "RPT", name: "Reports & Analytics", icon: "☰", summary: "Every report in one place, custom report builder, scheduled reports, business assistant and module launcher.",
     sections: [
       sec("16.1", "Report Centre", [{ href: "reports", label: "Report centre", icon: "☰", keywords: "all reports list catalogue" }]),
       sec("16.2", "Report Builder", [{ href: "reports/builder", label: "Report builder", icon: "⊞", perm: "reports.view", keywords: "custom report saved reports export csv pdf analytics" }]),
-      sec("16.3", "Business Assistant", [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat" }]),
-      sec("16.4", "All Modules", [{ href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" }]),
-    ],
-    planned: [
-      { label: "Invoice and document extraction", note: "needs an AI service the company approves; none is connected" },
-      { label: "Free-form questions via a language model", note: "only with an approved service and data controls" },
+      sec("16.3", "Scheduled Reports", [{ href: "reports/schedules", label: "Scheduled reports", icon: "◷", perm: "reports.view", keywords: "scheduled email report csv daily weekly monthly" }]),
+      sec("16.4", "Business Assistant", [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat ocr invoice" }]),
+      sec("16.5", "All Modules", [{ href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" }]),
     ],
   }),
   mod({
-    num: "17", code: "ADM", name: "Administration", icon: "⚙", summary: "Company setup, users and roles, SoD audit, approvals, data exchange, audit and system health.",
+    num: "17", code: "ADM", name: "Administration", icon: "⚙", summary: "Company setup, users and roles, SoD audit, approvals, data exchange, webhooks, audit and system health.",
     sections: [
       sec("17.1", "Company Setup", [{ href: "settings", label: "Company setup", icon: "⚙", perm: "company.view", keywords: "branches financial year number series" }]),
       sec("17.2", "Users & Roles", [
@@ -395,11 +392,7 @@ export const MODULES: ErpModule[] = [
       sec("17.8", "Notification Templates", [{ href: "admin/notification-templates", label: "Notification templates", icon: "✉", perm: "company.view", keywords: "notification email wording message template alert" }]),
       sec("17.9", "Localization", [{ href: "admin/localization", label: "Localization", icon: "◷", perm: "company.view", keywords: "time zone date format number format language region" }]),
       sec("17.10", "Master Data Quality", [{ href: "admin/data-quality", label: "Master data quality", icon: "✓", perm: ["company.manage", "reports.view"], keywords: "governance duplicate gstin pan hsn cleanup data quality" }]),
-      sec("17.11", "API & Integrations", [{ href: "admin/integrations", label: "API & integrations", icon: "⇌", perm: "company.manage", keywords: "api key integration token smtp webhook connect" }]),
-    ],
-    planned: [
-      { label: "Scheduled e-mail reports", note: "needs an e-mail (SMTP) provider configured on the server" },
-      { label: "Outgoing webhooks" },
+      sec("17.11", "API & Integrations", [{ href: "admin/integrations", label: "API & integrations", icon: "⇌", perm: "company.manage", keywords: "api key integration token smtp webhook connect ai s3 gst" }]),
     ],
   }),
   mod({

@@ -64,13 +64,33 @@ builder.Services.Configure<Rajex.Infrastructure.Services.Attachments.AttachmentO
 var attachmentMax = config.GetValue("Attachments:MaxBytes", 10L * 1024 * 1024);
 if (attachmentMax < 1024 || attachmentMax > Rajex.Api.Controllers.AttachmentsController.BodyCeiling - 1024 * 1024)
     throw new InvalidOperationException("Attachments__MaxBytes must be between 1 KB and 31 MB.");
-// Attachments are stored only where a directory is configured. Development and Testing fall back to a folder under the content
-// root; any other environment without Storage:LocalPath runs with uploads disabled (503 storage.not_configured).
-var storagePath = config["Storage:LocalPath"];
-if (string.IsNullOrWhiteSpace(storagePath) && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
-    storagePath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "attachments");
-if (!string.IsNullOrWhiteSpace(storagePath))
-    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Attachments.IFileStorage>(new Rajex.Infrastructure.Services.Attachments.LocalFileStorage(storagePath));
+// Attachments & DMS: S3-compatible object store when Storage:Provider=S3 and Storage:S3:* are set; otherwise a local directory.
+var s3Opt = config.GetSection(Rajex.Infrastructure.Services.Attachments.S3StorageOptions.Section).Get<Rajex.Infrastructure.Services.Attachments.S3StorageOptions>();
+if (string.Equals(config["Storage:Provider"], "S3", StringComparison.OrdinalIgnoreCase) && s3Opt is { IsSet: true })
+    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Attachments.IFileStorage>(new Rajex.Infrastructure.Services.Attachments.S3FileStorage(s3Opt));
+else
+{
+    var storagePath = config["Storage:LocalPath"];
+    if (string.IsNullOrWhiteSpace(storagePath) && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
+        storagePath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "attachments");
+    if (!string.IsNullOrWhiteSpace(storagePath))
+        builder.Services.AddSingleton<Rajex.Infrastructure.Services.Attachments.IFileStorage>(new Rajex.Infrastructure.Services.Attachments.LocalFileStorage(storagePath));
+}
+// Optional AI provider (Gemini or OpenAI-compatible) for free-form business questions and PDF/image invoice OCR.
+builder.Services.Configure<Rajex.Infrastructure.Services.Assistant.AiOptions>(config.GetSection(Rajex.Infrastructure.Services.Assistant.AiOptions.Section));
+var aiOpt = config.GetSection(Rajex.Infrastructure.Services.Assistant.AiOptions.Section).Get<Rajex.Infrastructure.Services.Assistant.AiOptions>();
+if (aiOpt is not null && !string.IsNullOrWhiteSpace(aiOpt.ApiKey))
+{
+    if (string.Equals(aiOpt.Provider, "Gemini", StringComparison.OrdinalIgnoreCase))
+        builder.Services.AddSingleton<Rajex.Infrastructure.Services.Assistant.IAiProvider, Rajex.Infrastructure.Services.Assistant.GeminiAiProvider>();
+    else if (string.Equals(aiOpt.Provider, "OpenAi", StringComparison.OrdinalIgnoreCase))
+        builder.Services.AddSingleton<Rajex.Infrastructure.Services.Assistant.IAiProvider, Rajex.Infrastructure.Services.Assistant.OpenAiCompatibleAiProvider>();
+}
+// Optional GST GSP HTTP provider for live Indian e-Invoice / e-Way Bill registration.
+builder.Services.Configure<Rajex.Infrastructure.Services.Tax.GstPortalOptions>(config.GetSection(Rajex.Infrastructure.Services.Tax.GstPortalOptions.Section));
+var gstOpt = config.GetSection(Rajex.Infrastructure.Services.Tax.GstPortalOptions.Section).Get<Rajex.Infrastructure.Services.Tax.GstPortalOptions>();
+if (gstOpt is { IsSet: true })
+    builder.Services.AddSingleton<Rajex.Infrastructure.Services.Tax.IGstPortalProvider, Rajex.Infrastructure.Services.Tax.HttpGstPortalProvider>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddSingleton<TallyImportJobs>();

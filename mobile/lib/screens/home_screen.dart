@@ -6,6 +6,7 @@ import 'crm_pos_screen.dart';
 import 'dashboard_screen.dart';
 import 'devices_screen.dart';
 import 'notifications_screen.dart';
+import 'operations_screen.dart';
 import 'security_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -67,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const ApprovalsScreen(),
           NotificationsScreen(onUnreadChanged: (n) => setState(() => _unread = n)),
           const CrmPosHubScreen(),
+          const OperationsHubScreen(),
         ]),
       ),
       bottomNavigationBar: NavigationBar(
@@ -84,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Notifications',
           ),
           const NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'CRM & POS'),
+          const NavigationDestination(icon: Icon(Icons.factory_outlined), selectedIcon: Icon(Icons.factory), label: 'Operations'),
         ],
       ),
     );

@@ -5,7 +5,8 @@
 # broken version, a deployment without changes, and restoring the database the way docs/RUNBOOK.md describes it. Its copies
 # outside the server go to a stand-in for Google; at the end the server is lost, and a new one starts from such a copy. Also,
 # with a proxy in front as on the server (port 28082): whose address is recorded and counted, and the size limits of the logs.
-# The first deployment also takes the rights from the containers of web and API, which run with them until then.
+# The first deployment also takes the rights from the containers of web and API, which run with them until then. Versions that
+# do not fit the database, do not start or do not answer, and a connection that breaks, must leave the site as it was.
 # Everything it creates is removed at the end.
 #
 # Usage: scripts/tests/vps-deploy-test.sh <built-tag>     (images from scripts/build-images.sh <built-tag>)
@@ -31,7 +32,7 @@ cleanup() {
   docker rm -f "$COMPOSE_PROJECT_NAME-front" "$COMPOSE_PROJECT_NAME-google" > /dev/null 2>&1
   stack down -v --remove-orphans > /dev/null 2>&1
   docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups > /dev/null 2>&1   # files of the container's user
-  docker rmi -f "$COMPOSE_PROJECT_NAME-api" "$COMPOSE_PROJECT_NAME-web" "$COMPOSE_PROJECT_NAME-backup" > /dev/null 2>&1
+  docker rmi -f "$COMPOSE_PROJECT_NAME"-{api,web}{,:prev-backup,-stops,-good} "$COMPOSE_PROJECT_NAME-backup" > /dev/null 2>&1
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -65,16 +66,30 @@ api -H "authorization: Bearer $token" -d '{"code":"VPS1","name":"VPS Test","stat
 company="$(sql "SELECT id FROM companies WHERE code = 'VPS1'")"
 database="$(stack ps -q db)"
 
-# ---- the deploy script of the workflow. Its web and API images are built already, and it must not depend on the live site.
+# ---- the deploy script of the workflow. Its web and API images are built already (a version of this test can name another image
+# in frontend/image or backend/image, and have one more migration), and https://vornloerp.com is this stack.
+migrations=backend/src/Rajex.Infrastructure/Persistence/Migrations
+one_more=99990101000000_OneMore
 awk '/<<.REMOTE_EOF./ { on = 1; next } /^ *REMOTE_EOF$/ { on = 0 } on' "$root/.github/workflows/deploy-vps.yml" > "$work/remote.sh"
 grep -q 'Deploy script completed' "$work/remote.sh" || { echo "No deploy script found in the workflow" >&2; exit 2; }
 docker_cli="$(command -v docker)"
 cat > "$work/bin/docker" <<EOF
 #!/usr/bin/env bash
-case "\$*" in "compose build web"|"compose build api") exec "$docker_cli" tag "rajex-\$3:$base" "$COMPOSE_PROJECT_NAME-\$3" ;; esac
+case "\$*" in
+  "compose build web") exec "$docker_cli" tag "\$(cat frontend/image 2> /dev/null || echo "rajex-web:$base")" "$COMPOSE_PROJECT_NAME-web" ;;
+  "compose build api") exec "$docker_cli" tag "\$(cat backend/image 2> /dev/null || echo "rajex-api:$base")" "$COMPOSE_PROJECT_NAME-api" ;;
+  "compose run "*" api --migrate-only") "$docker_cli" "\$@" || exit
+    [[ -e "$migrations/$one_more.cs" ]] || exit 0
+    exec "$docker_cli" compose exec -T db psql -U rajex -d rajex -qc "CREATE TABLE IF NOT EXISTS one_more (id int);
+      INSERT INTO __ef_migrations_history VALUES ('$one_more', '8.0') ON CONFLICT DO NOTHING" ;;
+esac
 exec "$docker_cli" "\$@"
 EOF
-printf '#!/bin/sh\nexit 0\n' > "$work/bin/curl"
+cat > "$work/bin/curl" <<EOF
+#!/usr/bin/env bash
+[[ ! -e "$work/unreachable" ]] || exit 7
+exec "$(command -v curl)" "\${@/#https:\/\/vornloerp.com/http://localhost:$port}"
+EOF
 chmod +x "$work/bin/docker" "$work/bin/curl"
 deploy() { PATH="$work/bin:$PATH" APP_DIR="$app" DEPLOY_TARGET=auto DEPLOY_SHA="$1" bash -s < "$work/remote.sh" > "$work/out" 2>&1; }
 said() { if grep -qF -- "$2" "$work/out"; then pass "$1"; else fail "$1 (no '$2')" "$(tail -n 25 "$work/out")"; fi; }
@@ -82,7 +97,6 @@ said() { if grep -qF -- "$2" "$work/out"; then pass "$1"; else fail "$1 (no '$2'
 # ---- 1. first deployment of the backup service (a backup, a restore test, and only then the service) and of the protection
 cp "$root/docker-compose.yml" "$origin/"; echo "# a change" >> "$origin/scripts/restore.sh"; first="$(commit "first")"
 deploy "$first" && pass "first deployment" || fail "first deployment" "$(tail -n 40 "$work/out")"
-said "the migrations of the database are in the code" "Every migration of the live database is in this commit."
 said "the database was saved before the API was replaced" "Backup verified"
 said "the new API is healthy" "API is healthy."
 check "the database runs on" "$(stack ps -q db)" "$database"
@@ -157,16 +171,6 @@ for s in db api web backup; do
 done
 
 # ---- 5. a broken version neither replaces the running service nor touches the site; the next run repeats only this part
-# First a commit that gives a migration another name, although this database has it already: the API could not start with it.
-running="$(stack ps -q api)"
-migration="$(cd "$origin/backend/src/Rajex.Infrastructure/Persistence/Migrations" && ls | grep -E '^[0-9]{14}_[A-Za-z0-9]+\.cs$' | tail -n 1)"
-git -C "$origin" mv "backend/src/Rajex.Infrastructure/Persistence/Migrations/$migration" "backend/src/Rajex.Infrastructure/Persistence/Migrations/29991231235959_Renamed.cs"
-renamed="$(commit "a migration under another name")"
-deploy "$renamed" && fail "a renamed migration fails the deployment" || pass "a renamed migration fails the deployment"
-said "and it is named" "the live database has migrations that this commit does not: ${migration%.cs}"
-check "the running API stays" "$(stack ps -q api) $(cat "$app-deploy-state/api.sha")" "$running $first"
-check "and works" "$(api -H "authorization: Bearer $token" "$url/companies/$company" | grep -o '"name":"VPS Test"' | head -n 1)" '"name":"VPS Test"'
-git -C "$origin" mv "backend/src/Rajex.Infrastructure/Persistence/Migrations/29991231235959_Renamed.cs" "backend/src/Rajex.Infrastructure/Persistence/Migrations/$migration"
 before="$(sets)"
 sed -i 's/^pg_dump /false \&\& pg_dump /' "$origin/scripts/backup.sh"; broken="$(commit "broken backup script")"
 deploy "$broken" && fail "a broken version fails the deployment" || pass "a broken version fails the deployment"
@@ -198,7 +202,90 @@ deploy "$docs" && pass "the same deployment after the service was removed" || fa
 check "brings it back" "$(stack ps --status running -q backup | wc -l)" "1"
 said "without rebuilding the site" "Skipping web rebuild"
 
-# ---- 7. the encrypted copy outside the server. Google is a stand-in on the network of the containers; only the certificate that
+# ---- 7. a version that does not work is not left on the server: the site goes on, or gets back the version it had
+printf 'FROM rajex-api:%s\nENTRYPOINT ["sh", "-c", "case $1 in --migrate-only) exec dotnet Rajex.Api.dll $1 ;; esac; echo this version does not start; exit 1", "api"]\n' "$base" \
+  | docker build -q -t "$COMPOSE_PROJECT_NAME-api-stops" - > /dev/null
+printf 'FROM rajex-web:%s\nCMD ["sh", "-c", "exit 1"]\n' "$base" | docker build -q -t "$COMPOSE_PROJECT_NAME-web-stops" - > /dev/null
+for i in api web; do printf 'FROM rajex-%s:%s\nLABEL org.opencontainers.image.version=good\n' "$i" "$base" | docker build -q -t "$COMPOSE_PROJECT_NAME-$i-good" - > /dev/null; done
+refused() { deploy "$1" && fail "$2 fails the deployment" "$(tail -n 25 "$work/out")" || pass "$2 fails the deployment"; }
+deployed() { deploy "$1" && pass "$2" || fail "$2" "$(tail -n 40 "$work/out")"; }
+site() { stack ps -q web; stack ps -q api; git -C "$app" rev-parse HEAD; }   # the containers, and the version of the checkout
+runs() { docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$(stack ps -q web)" "$(stack ps -q api)" | xargs; }
+images() { docker image inspect --format '{{.Id}}' "$1-web$2" "$1-api$2"; }
+signs_in() { check "users sign in" "$(login 127.0.0.6 "$admin_pass")" "200"; }
+as_it_was() { git -C "$origin" rm -rqf backend frontend && git -C "$origin" checkout -q "$docs" -- backend frontend; }   # the last good program
+newest="$(sql 'SELECT max(migration_id) FROM __ef_migrations_history')"
+before="$(site)"
+for part in cs Designer.cs; do mv "$origin/$migrations/$newest.$part" "$origin/$migrations/${newest/_/_Renamed}.$part"; done
+refused "$(commit "another name for a migration that is deployed")" "a version that does not know a change of the database"
+said "and names the change" "does not know: $newest."
+check "nothing was replaced" "$(site)" "$before"
+as_it_was; echo "a change" > "$origin/backend/note.txt"; impossible="$(commit "a migration that is impossible in this database")"
+row="$(sql "DELETE FROM __ef_migrations_history WHERE migration_id = '$newest' RETURNING quote_literal(migration_id) || ', ' || quote_literal(product_version)" | head -n 1)"
+refused "$impossible" "a migration that is impossible"
+sql "INSERT INTO __ef_migrations_history VALUES ($row)" > /dev/null
+said "with the reason" "already exists"
+check "nothing was replaced then either" "$(site)" "$before"
+signs_in
+
+as_it_was; echo "$COMPOSE_PROJECT_NAME-api-stops" > "$origin/backend/image"; echo "a change" > "$origin/frontend/note.txt"; echo "// one more" > "$origin/$migrations/$one_more.cs"
+refused "$(commit "an API that does not start")" "an API that does not start"
+said "with its own words" "this version does not start"
+said "the site gets its version back" "The site works again, with the version it had"
+signs_in
+check "the web server went on all the time" "$(stack ps -q web)" "$(head -n 1 <<< "$before")"
+check "the version before runs" "$(runs)" "$base $base"
+check "the checkout is the one from before" "$(git -C "$app" rev-parse HEAD)" "$docs"
+check "and so are the images" "$(images "$COMPOSE_PROJECT_NAME" "")" "$(images rajex ":$base")"
+check "the failure is remembered" "$(cat "$app-deploy-state/api.sha")" "$first"
+said "what stays in the database is named" "has changed the database, and that stays: $one_more."
+dump="$(sed -n 's/.*The database as it was: //p' "$work/out")"     # docs/RUNBOOK.md §3.7: only when the version before cannot work with the change
+stack exec -T db createdb -U rajex rajex_restored > "$work/out" 2>&1
+(cd "$app" && docker compose exec -T db pg_restore -U rajex -d rajex_restored --exit-on-error) < "$dump" >> "$work/out" 2>&1 \
+  && pass "the copy of the database from before can be restored" || fail "the copy of the database from before can be restored" "$(cat "$work/out")"
+stack stop api > /dev/null 2>&1
+sql 'ALTER DATABASE rajex RENAME TO rajex_damaged' postgres > /dev/null && sql 'ALTER DATABASE rajex_restored RENAME TO rajex' postgres > /dev/null
+stack up -d --no-build --no-deps --wait api > /dev/null 2>&1
+signs_in
+check "and has nothing of the change" "$(sql "SELECT to_regclass('one_more') IS NULL, max(migration_id) FROM __ef_migrations_history")" "t|$newest"
+sql 'DROP DATABASE rajex_damaged' postgres > /dev/null
+
+as_it_was; echo "$COMPOSE_PROJECT_NAME-web-stops" > "$origin/frontend/image"; before="$(stack ps -q api)"
+refused "$(commit "a web server that does not start")" "a web server that does not start"
+said "the site gets its version back" "The site works again, with the version it had"
+signs_in
+check "the API went on all the time" "$(stack ps -q api)" "$before"
+check "the version before runs" "$(runs)" "$base $base"
+check "and nothing is said about the database" "$(grep -c 'changed the database' "$work/out")" "0"
+
+# The night of 26 December 2026: the next version has the program of the last good one, so nothing seems to have changed, but
+# the container of the failed one is still there.
+as_it_was; same_again="$(commit "the program of the last good version")"
+docker tag "$COMPOSE_PROJECT_NAME-api-stops" "$COMPOSE_PROJECT_NAME-api"; stack up -d --no-build --no-deps api > /dev/null 2>&1; sleep 2
+check "the API is down" "$(login 127.0.0.6 "$admin_pass")" "500"
+deployed "$same_again" "a deployment without a change repairs it"
+signs_in
+
+echo "$COMPOSE_PROJECT_NAME-api-good" > "$origin/backend/image"; echo "$COMPOSE_PROJECT_NAME-web-good" > "$origin/frontend/image"; good="$(commit "a good version")"
+PATH="$work/bin:$PATH" APP_DIR="$app" DEPLOY_TARGET=auto DEPLOY_SHA="$good" bash -s < "$work/remote.sh" 2>&1 | sed '/Waiting for the API container/q' > "$work/out"
+said "the connection breaks while the API is replaced" "Waiting for the API container"
+check "the version before runs again" "$(runs)" "$base $base"
+check "the checkout and the records are the ones from before" "$(git -C "$app" rev-parse HEAD) $(cat "$app-deploy-state/api.sha")" "$same_again $same_again"
+signs_in
+touch "$work/unreachable"; flock "$app-deploy-state/lock" sleep 3 & sleep 0.5
+refused "$good" "a site that cannot be reached from outside"
+said "it waited for the deployment that was still running" "Waiting for it"
+said "it says that the version itself works" "works on this server, but not at https://vornloerp.com"
+check "and leaves it there" "$(runs) $(git -C "$app" rev-parse HEAD) $(cat "$app-deploy-state/api.sha")" "good good $good $good"
+rm "$work/unreachable"
+deployed "$good" "the same deployment, with the site reachable"
+said "it was checked from outside" "Live verification PASSED"
+before="$(site)"
+deployed "$same_again" "an older version whose checks ended later"
+said "is not deployed" "already has a newer version"
+check "the newer one stays" "$(site)" "$before"
+
+# ---- 8. the encrypted copy outside the server. Google is a stand-in on the network of the containers; only the certificate that
 # the backup service trusts is a setting of this test. The administrator uses an authenticator app from here on.
 code() {   # the six digits that the app shows now
   local key hash at
@@ -235,7 +322,7 @@ check "the address and the passphrase are for the service only" "$(inside stat -
 copies() { api -H "authorization: Bearer $token" "$url/companies/$company/system/health" | grep -o '"lastOffsiteCopyAt":.*"offsiteCopyStatus":"[A-Za-z]*"'; }
 [[ "$(copies)" == '"lastOffsiteCopyAt":"20'*'"Healthy"' ]] && pass "system health shows the copy" || fail "system health shows the copy" "$(copies)"
 
-# ---- 8. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
+# ---- 9. the nightly run, by itself, at the time set in .env (here the next full minute that is at least 15 seconds away)
 nightly=$(( ($(date -u +%s) + 75) / 60 * 60 ))
 sed -i "s/^BACKUP_AT_UTC=.*/BACKUP_AT_UTC=$(date -u -d "@$nightly" +%H:%M)/" "$app/.env"
 stack up -d --no-build --no-deps backup > /dev/null 2>&1
@@ -249,7 +336,7 @@ until_true 30 copied "$late" && pass "and is copied to Google Drive" || fail "an
 stack logs --no-color backup > "$work/out" 2>&1
 if grep -qF -e "${address:?}" -e "${passphrase:?}" "$work/out"; then fail "neither the address nor the passphrase is in the log"; else pass "neither the address nor the passphrase is in the log"; fi
 
-# ---- 9. restoring the nightly set, as in docs/RUNBOOK.md §3.6
+# ---- 10. restoring the nightly set, as in docs/RUNBOOK.md §3.6
 sql "UPDATE companies SET name = 'damaged after the backup'" > /dev/null
 stack exec -T api sh -c 'rm /data/attachments/vps/file; echo "added after the backup" > /data/attachments/vps/newer'
 inside /opt/rajex/restore.sh "/backups/sets/$late" rajex_restored /backups/restored > "$work/out" 2>&1 \
@@ -263,7 +350,7 @@ check "the application works on the restored database" "$(api -H "authorization:
 check "a lost attachment is back, a newer one is still there" "$(stack exec -T api sh -c 'cat /data/attachments/vps/file /data/attachments/vps/newer; stat -c %u /data/attachments/vps/file' 2>&1 | tr '\n' ' ')" \
   "an attachment added after the backup 1654 "
 
-# ---- 10. the server is lost: docs/RUNBOOK.md §3.6c, step by step, with the copy in Google Drive and the passphrase on paper
+# ---- 11. the server is lost: docs/RUNBOOK.md §3.6c, step by step, with the copy in Google Drive and the passphrase on paper
 mkdir "$work/downloaded" && cp "$drive/$late".* "$work/downloaded/"; file="$(ls "$work/downloaded" | tail -n 1)"
 [[ "$file" == *.002-of-002 ]] && pass "with the large file the copy has two parts" || fail "with the large file the copy has two parts" "$(ls "$work/downloaded")"
 stack down -v > /dev/null 2>&1; docker run --rm -v "$work:/w" --entrypoint rm postgres:16 -rf /w/pro-erp-backups; rm -rf "$app-deploy-state"

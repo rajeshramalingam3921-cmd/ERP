@@ -23,6 +23,21 @@ x-api-env: &api-env
   Bootstrap__AdminEmail: ${BOOTSTRAP_ADMIN_EMAIL:-}
   Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   Storage__LocalPath: /data/attachments
+  Storage__Provider: ${STORAGE_PROVIDER:-Local}
+  Storage__S3__Endpoint: ${S3_ENDPOINT:-}
+  Storage__S3__Bucket: ${S3_BUCKET:-}
+  Storage__S3__Region: ${S3_REGION:-auto}
+  Storage__S3__AccessKey: ${S3_ACCESS_KEY:-}
+  Storage__S3__SecretKey: ${S3_SECRET_KEY:-}
+  Storage__S3__KeyPrefix: ${S3_KEY_PREFIX:-}
+  AI__Provider: ${AI_PROVIDER:-}
+  AI__ApiKey: ${AI_API_KEY:-}
+  AI__Model: ${AI_MODEL:-}
+  AI__BaseUrl: ${AI_BASE_URL:-}
+  GstPortal__ProviderName: ${GST_PORTAL_NAME:-}
+  GstPortal__BaseUrl: ${GST_PORTAL_BASE_URL:-}
+  GstPortal__ClientId: ${GST_PORTAL_CLIENT_ID:-}
+  GstPortal__ClientSecret: ${GST_PORTAL_CLIENT_SECRET:-}
   # Key ring that encrypts two-factor secrets: on the attachment volume so it survives upgrades and is in the backups.
   DataProtection__KeysPath: /data/attachments/.dataprotection-keys
   # Times of the last backup and restore drill, for the system health page.

@@ -186,6 +186,8 @@ public static class DependencyInjection
         services.AddScoped<Services.Enterprise.CrmProjectsEnterpriseService>();
         services.AddScoped<Services.Logistics.FleetService>();
         services.AddScoped<Services.Documents.DocumentManagementService>();
+        services.TryAddSingleton<Services.Assistant.IAiProvider, Services.Assistant.UnconfiguredAiProvider>();
+        services.AddScoped<Services.Admin.AutomationService>();
         return services;
     }
 }

@@ -58,6 +58,10 @@ The API was deployed before its migrations were applied. Either apply them (revi
 `dotnet ef migrations script --idempotent`, after a backup — see README) or roll back to the previous image (§3.7).
 Never edit the migration history table by hand.
 
+**A migration that was deployed is never renamed, changed or removed**, also not a minute later. The database knows it by its name: under
+another one the next version makes the same change a second time, fails (`42P07: relation … already exists`) and stops on every start. That
+is why nobody could sign in for 30 minutes on 26 December 2026. What is wrong in it is corrected by a new migration.
+
 ### 3.3 Attachment storage
 Check that `Storage__LocalPath` is set, the volume is mounted, writable by the API user, and not full. Files are never
 overwritten or deleted by the application, so a full disk is the usual cause. After fixing, the check turns Healthy on
@@ -171,6 +175,35 @@ A copy also opens without any of our scripts, on every computer with `gpg` and `
 previous tag again: `scripts/deploy.sh <env> <previous tag>` (it takes a fresh backup first). If the release applied migrations, check whether they are
 backward compatible (they add tables/columns; the older build ignores them). If not, restore the pre-deployment backup
 (§3.6) — the deploy procedure takes one before migrating.
+
+**On the VPS** a version that does not work is not left there. The run on GitHub fails, the site goes on with the version it had, and the log
+of the run says why:
+
+| In the log | What it means, and what to do |
+|---|---|
+| `the database has changes that this version does not know: …` | Nothing was built or replaced. The migrations it names were deployed once and are missing in this version, or have another name (§3.2). Give them back their files and names, and deploy again |
+| `the new version cannot make its changes in the database` | Nothing was replaced. The reason is above that line. The migration that failed has changed nothing and may be corrected |
+| `the new version of the API does not work`, `the site does not work on this server` | The version before was started again. The reason is above that line, from the log of the new version |
+| `The new version has changed the database, and that stays: …` | Usually nothing to do: migrations add tables and columns, and the version before ignores them. These migrations are deployed now, so the next version has to have them as they are (§3.2) |
+| `the version before does not work either` | The site is down. `docker compose ps` and `docker compose logs --tail 60 api` say why. When it cannot work with what the new version has changed in the database, restore the copy from before (below) |
+| `works on this server, but not at https://vornloerp.com` | The new version runs. Look at the shared Caddy, the domain and the certificate |
+| `another deployment has been running on this server for more than 15 minutes` | Nothing was changed. `fuser -v /opt/pro-erp-deploy-state/lock` shows it |
+
+*The database as it was before a deployment* — the log names the copy (`The database as it was: …`). It goes into a new database, never into
+the one that is there: the tables of the new version would stay, and the next deployment would stop at them.
+```bash
+cd /opt/pro-erp
+copy=/opt/pro-erp-predeploy-backups/predeploy_20261226T183542Z_0a1b2c3d4e5f.dump
+docker compose exec -T db createdb -U rajex rajex_restored
+docker compose exec -T db pg_restore -U rajex -d rajex_restored --exit-on-error < $copy
+```
+Without an error, switch over with the second block of §3.6, "On the VPS". What was entered after the copy has to be entered again.
+
+*Back to the version before the last deployment*, when it worked at first and turned out to be wrong later:
+```bash
+docker tag pro-erp-api:prev-backup pro-erp-api && docker compose up -d --no-deps api     # for the web server the same with web
+```
+It runs until the next version of this part is deployed.
 
 ### 3.8 Accounts and keys
 - A user locked out after repeated failures is unlocked automatically after `Jwt__LockoutMinutes` (15).
