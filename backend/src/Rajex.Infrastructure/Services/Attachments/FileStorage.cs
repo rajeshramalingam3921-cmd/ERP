@@ -17,6 +17,9 @@ public interface IFileStorage
 
 public sealed class StorageNotConfiguredException() : Exception("No file storage is configured on this server.");
 
+/// <summary>The store refused the request or did not answer. The message is for the log and has the store's own reason.</summary>
+public sealed class StorageUnavailableException(string message, Exception? inner = null) : IOException(message, inner);
+
 public sealed class UnconfiguredFileStorage : IFileStorage
 {
     public string Name => "Not configured";
@@ -24,6 +27,19 @@ public sealed class UnconfiguredFileStorage : IFileStorage
     public Task SaveAsync(string key, Stream content, CancellationToken ct) => throw new StorageNotConfiguredException();
     public Task<Stream> OpenReadAsync(string key, CancellationToken ct) => throw new StorageNotConfiguredException();
     public Task CheckAsync(CancellationToken ct) => throw new StorageNotConfiguredException();
+}
+
+/// <summary>
+/// An object store that has taken over from a directory: new files go to the store, those saved before are still read from the directory.
+/// Every key is given once, so a file that is there is the right one.
+/// </summary>
+public sealed class FileStorageWithOlderFiles(IFileStorage store, LocalFileStorage before) : IFileStorage
+{
+    public string Name => store.Name;
+    public bool IsConfigured => store.IsConfigured;
+    public Task SaveAsync(string key, Stream content, CancellationToken ct) => store.SaveAsync(key, content, ct);
+    public Task<Stream> OpenReadAsync(string key, CancellationToken ct) => File.Exists(before.PathFor(key)) ? before.OpenReadAsync(key, ct) : store.OpenReadAsync(key, ct);
+    public Task CheckAsync(CancellationToken ct) => store.CheckAsync(ct);
 }
 
 /// <summary>Files under one root directory. Writes go to a temporary file first and are moved into place, so a half-written file is never visible.</summary>

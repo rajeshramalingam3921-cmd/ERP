@@ -1,89 +1,163 @@
-# VORNLO ERP — Production Ops Activation Checklist (Owner Credentials)
+# Vornlo — switching on the optional services
 
-All code, database tables, adapters, background workers, and UI screens are already deployed and live.
-External third-party connectors stay safely **off** until you add your own credentials to the VPS environment file (never commit secrets to Git).
+E-mail, copies in Google Drive, an AI service, GST e-invoices, an object store and monitoring are built in, but **off**. The ERP
+works without them. Each one needs an account or a decision that only the owner can give. This page is for the server behind
+vornloerp.com (`/opt/pro-erp`); the stack in `deploy/` has the same settings in `deploy/env/production.env`.
+
+| | Service | Worth it when | State |
+|---|---|---|---|
+| 1 | E-mail | users forget passwords, or want notifications, reports and payslips by mail | ready |
+| 2 | Copies in Google Drive | always: without them, losing the server means losing everything | ready |
+| 3 | AI service | free questions, bills as PDF or photo. **Company figures leave the server** | ready, tried with a stand-in only |
+| 4 | GST e-invoice and e-way bill | your turnover makes e-invoices compulsory | **needs work first** |
+| 5 | Object store (S3) | the disk of the server becomes too small | ready, not needed now |
+| 6 | Monitoring from outside | you want a message when the site is down | needs no setting |
+
+## How a setting gets into the ERP
+
+Passwords and keys belong into the file `.env` on the server only: never into Git, a chat, an e-mail or a screenshot. The nightly
+backup does not have this file, so keep them in your password manager as well.
+
+1. On the server, open the file: `nano /opt/pro-erp/.env`
+2. Add the lines of the service at the end. Put passwords and keys in **single quotes**, `SMTP_PASSWORD='…'`: without them a `$` or
+   a `#` inside changes the value. Save with Ctrl+O and Enter, leave with Ctrl+X.
+3. Check them and put them into effect:
+   ```bash
+   cd /opt/pro-erp && docker compose run --rm --no-deps api --migrate-only && docker compose up -d --no-deps --wait api
+   ```
+   The first half only checks. When a setting is wrong or missing it ends there with a line that names it, such as
+   `Email:Smtp:From must be a valid address`, and the site goes on as it was. The second half replaces the API, and nobody can work
+   for a few seconds: choose a quiet moment.
+4. Look at **Administration → API & integrations**: the card of the service shows it.
+
+**To switch one off again**: put a `#` in front of its lines and repeat step 3. A deployment checks the settings in the same way
+before it replaces anything.
 
 ---
 
-## 1. E-Mail Relay (SMTP) — Password Reset, Approval Alerts & Scheduled Reports
+## 1. E-mail
 
-Add to your VPS env file (`/opt/pro-erp/.env` or `deploy/env/production.env`):
+**Without it**: nobody can reset a forgotten password alone (an administrator has to), scheduled reports have to be downloaded
+by hand, payslips cannot be sent.
+
+You need a mail account for an address of your domain, and from its provider the name of the outgoing server (SMTP).
 
 ```env
-SMTP_HOST=smtp.yourprovider.com
+APP_BASE_URL=https://vornloerp.com
+SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_FROM=no-reply@vornloerp.com
 SMTP_FROM_NAME=Vornlo ERP
-SMTP_USERNAME=your-smtp-user
-SMTP_PASSWORD=your-smtp-password
+SMTP_USERNAME=no-reply@vornloerp.com
+SMTP_PASSWORD='the password of the mail account'
 ```
 
-Verify in ERP: **Administration → API & Integrations** → `E-mail (SMTP)` shows **Configured**.
+- **The port is 587** (STARTTLS). Many providers name 465 first; the ERP does not support that one and says so in step 3.
+- `APP_BASE_URL` is the address in the links. Without it a mail has a code to type instead.
+- So that the mails do not end up as spam, add the SPF and DKIM records that the provider names to the DNS of the domain.
+- Payslips that somebody has queued before go out now. Password links that have expired in the meantime do not.
 
----
+**Check**: sign out, choose **Forgot password?** and enter your own address. The mail leaves the server within a minute, and its link
+starts with `https://vornloerp.com`. When none arrives, look at **Administration → System health**, "E-mail outbox", and at
+`docs/RUNBOOK.md` §3.5.
 
-## 2. Encrypted Offsite Backups to Google Drive
+## 2. Copies in Google Drive
 
-Follow `deploy/backup/google-drive/Code.gs` and `docs/DEPLOYMENT.md` §7:
-1. Deploy `deploy/backup/google-drive/Code.gs` as a Google Apps Script web app bound to your Drive backup folder.
-2. Add the Apps Script URL, token, and encryption passphrase to the VPS backup env file.
-3. Run a test copy and confirm **Administration → System health** shows a green offsite timestamp.
+This one is **not** set up in `.env`. Follow `docs/DEPLOYMENT.md` §7, "A copy in Google Drive": put the script from
+`deploy/backup/google-drive/` into your Google account, then run on the server
 
----
+```bash
+cd /opt/pro-erp && docker compose --profile backup exec backup /opt/rajex/offsite.sh setup
+```
 
-## 3. Cloud Object Storage (AWS S3 / Cloudflare R2 / MinIO)
+It asks for the address of the script and shows a passphrase. **Write the passphrase down on paper**: nobody can open the copies
+without it.
 
-By default, attachments and DMS files are stored on the mounted VPS volume (`/data/attachments`) and backed up nightly.
-To switch to S3 / Cloudflare R2:
+**Check**: **Administration → System health** shows the time of the last copy outside the server.
+
+## 3. AI service
+
+**Decide first.** Without an AI service the assistant works on the server alone. With one, this leaves the server:
+
+| When | What is sent |
+|---|---|
+| Somebody asks the business assistant something that it cannot answer by itself | The question, and the figures of this month's dashboard that this user may see: income and expenses, bank and cash accounts with their balances, the largest customers and suppliers with amounts, stock, production, quality, maintenance, open approvals |
+| Somebody uploads a bill as PDF or photo | The whole file |
+
+The assistant's own questions, and bills as `.json` or `.txt`, stay on the server. Nothing that the service answers is posted: a
+bill that it has read is a draft for a person to check.
+
+Read the provider's terms before you decide. Google, for example, may use what is sent with a **free** key to improve its products,
+people may read it, and Google itself asks not to send confidential data with one; with billing switched on it does not use it that
+way (<https://ai.google.dev/gemini-api/terms>).
+
+```env
+AI_PROVIDER=Gemini
+AI_API_KEY='the key from the provider'
+AI_MODEL=gemini-flash-latest
+```
+
+- `AI_MODEL` has to be the name of a model that the provider offers **today**; they replace them within a year or two.
+  `gemini-flash-latest` is Google's name for whatever its current Flash model is.
+- OpenAI: `AI_PROVIDER=OpenAi`, and one of its current models that reads files. Another service with the same interface: its address
+  as `AI_BASE_URL`.
+
+**Check**: the business assistant shows **AI connected: Gemini (…)**. Ask it something in your own words, and let it read one bill.
+"The AI service refused the request" with HTTP 400, 401 or 403 means the key, 404 the model, 429 the limits of the account.
+This was tested with a stand-in for both providers, not with a real account.
+
+## 4. GST e-invoice and e-way bill
+
+**Not ready to be switched on.** E-invoices go to the government through an authorised provider (GSP), and each has its own
+interface. What is built sends the invoice to addresses of its own (`/einvoice/irn`, `/einvoice/irn/cancel`, `/ewaybill/generate`,
+`/ewaybill/cancel`, with the headers `X-Client-Id` and `X-Client-Secret`) and has never talked to a real provider. The way there:
+
+1. Choose a GSP and ask for access to its test system (sandbox) and its interface description.
+2. The connection is fitted to that description and tried in the sandbox: an invoice, a rejected one, a cancellation, an e-way bill.
+3. Only then the settings, with the access data for the real system:
+
+```env
+GST_PORTAL_NAME=name of the provider
+GST_PORTAL_BASE_URL=https://address-of-the-provider
+GST_PORTAL_CLIENT_ID='client id'
+GST_PORTAL_CLIENT_SECRET='client secret'
+```
+
+Until then the ERP says that it is not connected, submits nothing, and invents no IRN: register e-invoices in the government's portal.
+
+## 5. Object store (S3)
+
+**Not needed on this server.** Attachments and documents lie on its disk, in the nightly backup and in the Google Drive copies.
+New files in an object store are in **neither of the two**; the store then has to keep older versions by itself.
 
 ```env
 STORAGE_PROVIDER=S3
 S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
-S3_BUCKET=vornlo-prod-files
+S3_BUCKET=name-of-the-bucket
 S3_REGION=auto
-S3_ACCESS_KEY=your-access-key
-S3_SECRET_KEY=your-secret-key
+S3_ACCESS_KEY='access key'
+S3_SECRET_KEY='secret key'
 S3_KEY_PREFIX=prod
 ```
 
-Verify in ERP: **Administration → API & Integrations** → `File storage` shows `S3 (vornlo-prod-files)`.
+- `auto` is right for Cloudflare R2. Amazon needs the real region, for example `ap-south-1`, and the endpoint of that region.
+- Files from before stay on the disk and are read from there. Keep the volume.
+- Going back to the disk later: first copy the files of the store into the attachment folder, under the same names without the
+  prefix. Without that they cannot be opened.
 
----
+**Check**: **Administration → API & integrations** shows `S3 (name-of-the-bucket)`. Then attach a file to a document and open it
+again. "The file storage of this server refused the request" means a wrong key, region or bucket: `docker compose logs --tail 50 api`
+has the reason of the store. This was tested with an S3-compatible server, not with Amazon or Cloudflare.
 
-## 4. AI Business Assistant & Supplier Invoice PDF/Image OCR
+## 6. Monitoring from outside
 
-Indian e-Invoice `.json` and `.txt` extraction works immediately with zero external keys.
-To enable free-form LLM answers and PDF/image invoice OCR (e.g. Google Gemini):
+An outside service such as UptimeRobot or Better Stack calls an address every few minutes and sends you a message when the answer
+is not 200. Use this one, not the home page:
 
-```env
-AI_PROVIDER=Gemini
-AI_API_KEY=your-gemini-api-key
-AI_MODEL=gemini-2.5-flash
-```
-*(Or set `AI_PROVIDER=OpenAi`, `AI_API_KEY=...`, optional `AI_BASE_URL=...`, `AI_MODEL=gpt-4o-mini`.)*
+`https://vornloerp.com/api/v1/mobile/config`
 
-Verify in ERP: **Reports & Analytics → Business Assistant** shows **AI connected: Gemini (gemini-2.5-flash)**.
+The home page comes from the web server alone and stays there when nobody can sign in. This address goes through the web server
+**and** the API. It does not notice when only the database is down.
 
----
-
-## 5. Live Indian GST E-Invoice / E-Way Bill (GSP Gateway)
-
-```env
-GST_PORTAL_NAME=YourGSP
-GST_PORTAL_BASE_URL=https://api.your-authorised-gsp.in
-GST_PORTAL_CLIENT_ID=your-client-id
-GST_PORTAL_CLIENT_SECRET=your-client-secret
-```
-
-Verify in ERP: **Administration → API & Integrations** → `GST E-Invoice / GSP` shows **YourGSP**.
-
----
-
-## 6. External Uptime Monitoring & Metrics
-
-Set `METRICS_TOKEN=<random-48-char-secret>` and point UptimeRobot / BetterStack at `https://vornloerp.com` (HTTP 200 alert on downtime).
-After any env change on the VPS, reload containers with:
-
-```bash
-cd /opt/pro-erp && docker compose up -d api
-```
+`METRICS_TOKEN` is for a Prometheus server that runs on the same machine; `/metrics` cannot be reached from outside. Without
+Prometheus there is nothing to set.

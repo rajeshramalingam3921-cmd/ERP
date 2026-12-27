@@ -20,6 +20,12 @@ public sealed class PgFactAttribute : FactAttribute
     }
 }
 
+/// <summary>The same for a test with data.</summary>
+public sealed class PgTheoryAttribute : TheoryAttribute
+{
+    public PgTheoryAttribute() => Skip = new PgFactAttribute().Skip;
+}
+
 [CollectionDefinition("api")]
 public class ApiCollection : ICollectionFixture<ApiFixture>;
 

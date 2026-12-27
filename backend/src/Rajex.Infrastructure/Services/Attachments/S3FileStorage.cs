@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Rajex.Infrastructure.Services.Attachments;
 
@@ -16,6 +17,15 @@ public sealed class S3StorageOptions
 
     public bool IsSet => !string.IsNullOrWhiteSpace(Endpoint) && !string.IsNullOrWhiteSpace(Bucket)
                          && !string.IsNullOrWhiteSpace(AccessKey) && !string.IsNullOrWhiteSpace(SecretKey);
+
+    /// <summary>For the start with Storage:Provider=S3: with a setting missing, files would go somewhere else than the administrator thinks.</summary>
+    public void Validate()
+    {
+        foreach (var (name, value) in new[] { (nameof(Endpoint), Endpoint), (nameof(Bucket), Bucket), (nameof(AccessKey), AccessKey), (nameof(SecretKey), SecretKey) })
+            if (string.IsNullOrWhiteSpace(value)) throw new InvalidOperationException($"Storage:S3:{name} must be set when Storage:Provider is S3.");
+        if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            throw new InvalidOperationException("Storage:S3:Endpoint must be an address that starts with https://");
+    }
 }
 
 /// <summary>
@@ -25,6 +35,7 @@ public sealed class S3StorageOptions
 public sealed class S3FileStorage(S3StorageOptions options) : IFileStorage
 {
     private static readonly HttpClient Http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }) { Timeout = TimeSpan.FromSeconds(30) };
+    private long goodUntil;     // Environment.TickCount64
     public string Name => $"S3 ({options.Bucket})";
     public bool IsConfigured => options.IsSet;
 
@@ -41,25 +52,28 @@ public sealed class S3FileStorage(S3StorageOptions options) : IFileStorage
     {
         using var ms = new MemoryStream();
         await content.CopyToAsync(ms, ct);
-        var bytes = ms.ToArray();
-        using var resp = await SendSignedAsync(HttpMethod.Put, ObjectPath(key), bytes, ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new IOException($"S3 PUT failed with HTTP {(int)resp.StatusCode}.");
+        using var _ = await AskAsync(HttpMethod.Put, key, ms.ToArray(), ct);
     }
 
     public async Task<Stream> OpenReadAsync(string key, CancellationToken ct)
     {
-        using var resp = await SendSignedAsync(HttpMethod.Get, ObjectPath(key), [], ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new FileNotFoundException($"S3 object '{key}' could not be read (HTTP {(int)resp.StatusCode}).");
+        using var resp = await AskAsync(HttpMethod.Get, key, [], ct);
         var ms = new MemoryStream();
         await resp.Content.CopyToAsync(ms, ct);
         ms.Position = 0;
         return ms;
     }
 
-    public async Task CheckAsync(CancellationToken ct)
+    /// <summary>
+    /// Writes, reads back and deletes a small object. A good result counts for five minutes: the container's health check asks every ten
+    /// seconds, and every request to the store takes time and is charged.
+    /// </summary>
+    public async Task CheckAsync(CancellationToken cancelled)
     {
+        if (Environment.TickCount64 < Volatile.Read(ref goodUntil)) return;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancelled);
+        limit.CancelAfter(TimeSpan.FromSeconds(10));
+        var ct = limit.Token;
         var probeKey = $".health-{Guid.NewGuid():N}";
         await SaveAsync(probeKey, new MemoryStream([1, 2, 3]), ct);
         try
@@ -68,10 +82,28 @@ public sealed class S3FileStorage(S3StorageOptions options) : IFileStorage
             var buf = new byte[3];
             var read = await s.ReadAsync(buf, ct);
             if (read != 3) throw new IOException("S3 storage probe read back wrong length.");
+            Volatile.Write(ref goodUntil, Environment.TickCount64 + 5 * 60_000);
         }
         finally
         {
-            try { using var _ = await SendSignedAsync(HttpMethod.Delete, ObjectPath(probeKey), [], ct); } catch { /* best-effort cleanup */ }
+            try { using var _ = await AskAsync(HttpMethod.Delete, probeKey, [], ct); } catch { /* best-effort cleanup */ }
+        }
+    }
+
+    /// <summary>The answer of the store when it did what it was asked; otherwise an error with its reason, such as SignatureDoesNotMatch.</summary>
+    private async Task<HttpResponseMessage> AskAsync(HttpMethod method, string key, byte[] payload, CancellationToken ct)
+    {
+        HttpResponseMessage answer;
+        try { answer = await SendSignedAsync(method, ObjectPath(key), payload, ct); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            throw new StorageUnavailableException($"The file store did not answer a {method}.", ex);
+        }
+        if (answer.IsSuccessStatusCode) return answer;
+        using (answer)
+        {
+            var reason = Regex.Match(await answer.Content.ReadAsStringAsync(ct), "<Code>([A-Za-z0-9]{1,80})</Code>").Groups[1].Value;
+            throw new StorageUnavailableException($"The file store refused a {method}: HTTP {(int)answer.StatusCode} {reason}".TrimEnd() + ".");
         }
     }
 

@@ -54,6 +54,44 @@ services:
       # records, is the last entry of X-Forwarded-For, written by the proxy in front (on the VPS the shared Caddy). It is
       # believed when the sender is in one of these networks: the private ranges that Docker takes its networks from.
       ForwardedHeaders__KnownNetworks: "${TRUSTED_PROXY_NETWORKS-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,fc00::/7}"
+      # Everything below is optional: without the settings in .env each of these services is off, or works as it always did. What
+      # to put there, and how to check it before the site uses it: docs/OPS_ACTIVATION_CHECKLIST.md. A setting that is missing
+      # here never reaches the API, whatever .env says (scripts/tests/vps-deploy-test.sh compares this list with deploy/compose.yml).
+      # E-mail: the public address of the site, for the links, and the mail account it sends from.
+      Notifications__AppBaseUrl: ${APP_BASE_URL:-}
+      Email__Smtp__Host: ${SMTP_HOST:-}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__From: ${SMTP_FROM:-}
+      Email__Smtp__FromName: ${SMTP_FROM_NAME:-Vornlo}
+      Email__Smtp__Username: ${SMTP_USERNAME:-}
+      Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      # An AI service outside the server, for free questions and for reading invoices that are pictures.
+      AI__Provider: ${AI_PROVIDER:-}
+      AI__ApiKey: ${AI_API_KEY:-}
+      AI__Model: ${AI_MODEL:-}
+      AI__BaseUrl: ${AI_BASE_URL:-}
+      # New attachments in an object store. Those are not in the nightly backup.
+      Storage__Provider: ${STORAGE_PROVIDER:-Local}
+      Storage__S3__Endpoint: ${S3_ENDPOINT:-}
+      Storage__S3__Bucket: ${S3_BUCKET:-}
+      Storage__S3__Region: ${S3_REGION:-auto}
+      Storage__S3__AccessKey: ${S3_ACCESS_KEY:-}
+      Storage__S3__SecretKey: ${S3_SECRET_KEY:-}
+      Storage__S3__KeyPrefix: ${S3_KEY_PREFIX:-}
+      # A gateway for GST e-invoices and e-way bills.
+      GstPortal__ProviderName: ${GST_PORTAL_NAME:-}
+      GstPortal__BaseUrl: ${GST_PORTAL_BASE_URL:-}
+      GstPortal__ClientId: ${GST_PORTAL_CLIENT_ID:-}
+      GstPortal__ClientSecret: ${GST_PORTAL_CLIENT_SECRET:-}
+      # What the mobile app has to do, how many requests a minute are accepted, and the password of /metrics.
+      Mobile__MinimumAppVersion: ${MOBILE_MIN_APP_VERSION:-}
+      Mobile__RequireAppLock: ${MOBILE_REQUIRE_APP_LOCK:-false}
+      Mobile__AppLockMinutes: ${MOBILE_APP_LOCK_MINUTES:-5}
+      Mobile__AllowScreenshots: ${MOBILE_ALLOW_SCREENSHOTS:-false}
+      RateLimits__AuthPerMinute: ${RATE_LIMIT_AUTH_PER_MINUTE:-20}
+      RateLimits__RefreshPerMinute: ${RATE_LIMIT_REFRESH_PER_MINUTE:-120}
+      RateLimits__GlobalPerMinute: ${RATE_LIMIT_GLOBAL_PER_MINUTE:-600}
+      Monitoring__MetricsToken: ${METRICS_TOKEN:-}
     volumes:
       - files:/data/attachments
       - backupstatus:/backup-status:ro

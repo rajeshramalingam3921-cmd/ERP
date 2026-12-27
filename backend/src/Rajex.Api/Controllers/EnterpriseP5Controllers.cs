@@ -184,7 +184,7 @@ public class ServiceContractsController(Rajex.Infrastructure.Services.Crm.Servic
     }
 }
 
-/// <summary>Business assistant: answers from the user's own permitted data inside Vornlo; no external AI service is called.</summary>
+/// <summary>Business assistant: answers from the user's own permitted data inside Vornlo. An external AI service is asked only when the server's settings name one.</summary>
 [ApiController, Authorize, CompanyAccess, Route("api/v1/companies/{companyId:guid}/assistant")]
 public class AssistantController(Rajex.Infrastructure.Services.Assistant.AssistantService svc) : PurchasingControllerBase
 {

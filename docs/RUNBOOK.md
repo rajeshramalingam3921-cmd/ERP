@@ -69,8 +69,15 @@ the next probe. A download that fails with `attachment.integrity` means a stored
 restore that file from the latest backup set (`files.tar.gz`, path = the attachment's storage key) — never re-upload
 over it.
 
+With an object store (`Storage__Provider=S3`) the users read "The file storage of this server refused the request or did not
+answer", and the log has the store's own reason, for example `The file store refused a PUT: HTTP 403 AccessDenied.` Files saved
+before the store was switched on are still read from the volume.
+
 ### 3.4 Notification worker stalled
-1. Search the log for `Notification worker cycle failed` (each has the exception and correlation scope).
+1. Search the log for `Background round failed` (each has the exception). The name of the job follows: Notifications, E-mail,
+   Webhooks or Scheduled reports. They run independently, so a mail server that hangs does not hold up the others. The check and
+   the metrics look at the notifications only. For mails see §3.5; a scheduled report that could not run has the reason in its
+   history (Reports & Analytics → Scheduled reports → History), and the next one runs all the same.
 2. Only one instance processes at a time (database lock); if every instance shows the check Degraded, the cause is shared
    (database, SMTP). Restarting the API is safe: processing is idempotent and resumes from the audit log; entries older
    than `Notifications__LookbackMinutes` (15) are not picked up after a long outage — approvals are still visible in the
@@ -78,8 +85,9 @@ over it.
 
 ### 3.5 E-mail failures
 `Notifications` page → channel status shows sent/waiting/failed counts; the outbox row keeps the last error. Fix the SMTP
-settings or credentials (secret store), then the waiting messages go out on the next cycles. Failed messages are not
-resent automatically.
+settings or credentials (secret store; on the VPS `.env`, `docs/OPS_ACTIVATION_CHECKLIST.md`), then the waiting messages go out on
+the next cycles. Failed messages are not resent automatically. `The mail server … did not answer within 30 seconds` means a wrong
+name or port, or a firewall in between.
 
 ### 3.6 Restore from backup
 1. Pick the backup set (`<db>_<UTC timestamp>/`), copy it to the restore host, and confirm `SHA256SUMS` passes (the restore
@@ -182,7 +190,7 @@ of the run says why:
 | In the log | What it means, and what to do |
 |---|---|
 | `the database has changes that this version does not know: …` | Nothing was built or replaced. The migrations it names were deployed once and are missing in this version, or have another name (§3.2). Give them back their files and names, and deploy again |
-| `the new version cannot make its changes in the database` | Nothing was replaced. The reason is above that line. The migration that failed has changed nothing and may be corrected |
+| `the new version cannot make its changes in the database, or refuses a setting in .env` | Nothing was replaced. The reason is above that line. A migration that failed has changed nothing and may be corrected. A line such as `Email:Smtp:From must be a valid address` names a setting: correct it in `.env` (`docs/OPS_ACTIVATION_CHECKLIST.md`) and deploy again |
 | `the new version of the API does not work`, `the site does not work on this server` | The version before was started again. The reason is above that line, from the log of the new version |
 | `The new version has changed the database, and that stays: …` | Usually nothing to do: migrations add tables and columns, and the version before ignores them. These migrations are deployed now, so the next version has to have them as they are (§3.2) |
 | `the version before does not work either` | The site is down. `docker compose ps` and `docker compose logs --tail 60 api` say why. When it cannot work with what the new version has changed in the database, restore the copy from before (below) |

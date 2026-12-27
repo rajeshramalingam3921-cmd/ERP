@@ -115,7 +115,7 @@ export default function IntegrationsPage() {
       {s && <div className="grid grid-4">
         <div className="card stat"><div className="stat-label">{tl("E-mail (SMTP)")}</div><div className="stat-value"><Badge tone={s.emailConfigured ? "good" : "warn"}>{s.emailConfigured ? tl("Configured") : tl("Not configured")}</Badge></div></div>
         <div className="card stat"><div className="stat-label">{tl("File storage")}</div><div className="stat-value"><Badge tone={s.storageConfigured ? "good" : "warn"}>{s.storageProvider ?? tl("Local directory")}</Badge></div></div>
-        <div className="card stat"><div className="stat-label">{tl("GST E-Invoice / GSP")}</div><div className="stat-value"><Badge tone={s.gstPortalConfigured ? "good" : "warn"}>{s.gstPortalConfigured ? (s.gstPortalProvider ?? tl("Live GSP")) : tl("Offline JSON")}</Badge></div></div>
+        <div className="card stat"><div className="stat-label">{tl("GST E-Invoice / GSP")}</div><div className="stat-value"><Badge tone={s.gstPortalConfigured ? "good" : "warn"}>{s.gstPortalConfigured ? (s.gstPortalProvider ?? tl("Live GSP")) : tl("Not configured")}</Badge></div></div>
         <div className="card stat"><div className="stat-label">{tl("AI assistant / OCR")}</div><div className="stat-value"><Badge tone={s.aiConfigured ? "good" : "warn"}>{s.aiConfigured ? (s.aiProvider ?? tl("Live LLM")) : tl("Built-in rules")}</Badge></div></div>
       </div>}
 

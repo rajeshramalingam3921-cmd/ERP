@@ -85,7 +85,7 @@ public class PasswordResetService(RajexDbContext db, PasswordService passwords, 
 
     private string Body(string language, User user, string raw, DateTimeOffset expires)
     {
-        var baseUrl = notifications.Value.AppBaseUrl?.TrimEnd('/');
+        var baseUrl = notifications.Value.LinkBase;
         string Say(string template, params object[] values) => ServerText.SayIn(language, template, values);
         return string.Join("\n", new[]
         {

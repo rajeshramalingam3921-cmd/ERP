@@ -118,11 +118,13 @@ Tick each item only when it has been done and checked on the real system.
       needs it.
 
 ### B5. Integrations (stay off until done)
-- [ ] **E-invoice / e-way bill:** an authorised GSP/IRP provider is chosen, its adapter is built against the current
-      schema, credentials are stored as secrets, and sandbox end-to-end tests pass. Until then the app refuses honestly
-      and submits nothing.
-- [ ] **E-mail:** an SMTP relay is configured (`SMTP_*`), the outbox health check is green, and a test notification
-      e-mail is received.
+How each of them is switched on: `docs/OPS_ACTIVATION_CHECKLIST.md`.
+- [ ] **E-invoice / e-way bill:** an authorised GSP/IRP provider is chosen, the general connection (`GstPortal__*`) is fitted to its
+      interface and the current schema, credentials are stored as secrets, and sandbox end-to-end tests pass. Until then the app
+      refuses honestly and submits nothing.
+- [ ] **E-mail:** an SMTP relay is configured (`SMTP_*`, `APP_BASE_URL`), the outbox health check is green, and the mail for a
+      forgotten password is received.
+- [ ] **AI service:** off, unless the owner has decided that company figures may go to the provider.
 - [ ] **Push notifications** for the mobile app are not built. They need a provider such as Firebase Cloud Messaging and
       its credentials. Until then the app shows notifications when opened.
 
