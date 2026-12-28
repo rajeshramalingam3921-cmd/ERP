@@ -153,7 +153,10 @@ export const MODULES: ErpModule[] = [
       sec("3.8", "Service Procurement", [{ href: "service-entry-sheets", label: "Service entry sheets", icon: "✎", perm: "purchase.view", keywords: "ses service po amc contract labour work done" }]),
       sec("3.9", "Supplier Returns", [{ href: "supplier-debit-notes", label: "Debit notes & returns", icon: "±", perm: "purchase.view", keywords: "purchase return" }]),
       sec("3.10", "Procurement Planning (MRP)", [{ href: "mrp", label: "Purchase planning (MRP)", icon: "∑", perm: "inventory.view", module: "PP", alias: true, keywords: "material requirements planning purchase suggestions" }]),
-      sec("3.11", "Procurement Reports", [{ href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" }]),
+      sec("3.11", "Procurement Reports", [
+        { href: "reports/purchase-register", label: "Purchase register", icon: "☰", perm: "purchase.view", keywords: "purchase register inward supplier bills debit notes gst" },
+        { href: "reports/po-variance", label: "PO variance", icon: "≠", perm: "purchase.view" },
+      ]),
     ],
   }),
   mod({

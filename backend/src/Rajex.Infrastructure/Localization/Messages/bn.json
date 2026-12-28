@@ -2288,7 +2288,8 @@
     "{0} {1} is not a cash or bank account.": "{0} {1} নগদ বা ব্যাংক অ্যাকাউন্ট নয়।",
     "{0} {1} is not an active cash or bank ledger; contra vouchers move money only between cash and bank ledgers.": "{0} {1} সক্রিয় নগদ বা ব্যাংক অ্যাকাউন্ট নয়; কন্ট্রা ভাউচার কেবল নগদ ও ব্যাংক অ্যাকাউন্টের মধ্যে টাকা সরায়।",
     "{0} × {1}/{2} days": "{0} × {1}/{2} দিন",
-    "{{0}} is not available here. Use: {1}.": "{{0}} এখানে পাওয়া যায় না। এগুলো ব্যবহার করুন: {1}।"
+    "{{0}} is not available here. Use: {1}.": "{{0}} এখানে পাওয়া যায় না। এগুলো ব্যবহার করুন: {1}।",
+    "Group by supplier or branch.": "সরবরাহকারী বা শাখা অনুযায়ী গ্রুপ করুন।"
   },
   "notices": {
     "A backup is expected every day.": "ব্যাকআপ প্রতিদিন হওয়ার কথা।",

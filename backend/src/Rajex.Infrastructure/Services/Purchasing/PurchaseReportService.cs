@@ -32,6 +32,14 @@ public record SupplierScoreRow(Guid SupplierId, string Code, string Name, int Or
     int IssueNotes, decimal? Score, string Grade);
 public record SupplierScorecard(DateOnly From, DateOnly To, IReadOnlyList<SupplierScoreRow> Rows, string Method);
 
+public record PurchaseRegisterRow(string DocumentType, Guid Id, string? Number, string? SupplierBillNumber, DateOnly Date, Guid BranchId, string BranchName,
+    Guid SupplierId, string SupplierName, string? SupplierGstin, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TdsAmount,
+    decimal TotalAmount, decimal NetPayable);
+public record PurchaseRegisterGroup(Guid? Key, string Name, int Documents, decimal TaxableAmount, decimal TaxAmount, decimal TdsAmount, decimal TotalAmount,
+    decimal NetPayable);
+public record PurchaseRegister(DateOnly From, DateOnly To, string GroupBy, IReadOnlyList<PurchaseRegisterRow> Rows, IReadOnlyList<PurchaseRegisterGroup> Groups,
+    decimal TotalTaxable, decimal TotalCgst, decimal TotalSgst, decimal TotalIgst, decimal TotalTds, decimal TotalAmount, decimal TotalNetPayable);
+
 /// <summary>Payables and purchasing reports. Ledger figures come from posted journal lines, so they reconcile to the GL.</summary>
 public class PurchaseReportService(RajexDbContext db)
 {
@@ -249,5 +257,70 @@ public class PurchaseReportService(RajexDbContext db)
                 received, returned, returnPct, issues, score, grade));
         }
         return new SupplierScorecard(from, to, rows.OrderByDescending(r => r.Score ?? -1).ThenBy(r => r.Code).ToList(), ScorecardMethod);
+    }
+
+    /// <summary>Posted supplier invoices minus posted supplier debit notes in the period, grouped by supplier or branch.</summary>
+    public async Task<PurchaseRegister> PurchaseRegisterAsync(Actor actor, DateOnly from, DateOnly to, string? groupBy, Guid? supplierId,
+        CancellationToken ct = default)
+    {
+        actor.Require(Permissions.PurchaseView);
+        if (to < from) throw new BusinessRuleException("report.dates", "'To' date must be on or after 'from' date.");
+        var group = (groupBy ?? "supplier").ToLowerInvariant();
+        if (group is not ("supplier" or "branch")) throw new BusinessRuleException("report.group", "Group by supplier or branch.");
+
+        var invQ = db.SupplierInvoices.AsNoTracking()
+            .Where(i => i.CompanyId == actor.CompanyId && i.Status == SupplierInvoiceStatus.Posted && i.PostingDate >= from && i.PostingDate <= to);
+        var dnQ = db.SupplierDebitNotes.AsNoTracking()
+            .Where(n => n.CompanyId == actor.CompanyId && n.Status == DebitNoteStatus.Posted && n.NoteDate >= from && n.NoteDate <= to);
+        if (actor.BranchScope is { } scope)
+        {
+            invQ = invQ.Where(i => scope.Contains(i.BranchId));
+            dnQ = dnQ.Where(n => scope.Contains(n.BranchId));
+        }
+        if (supplierId is { } sid)
+        {
+            invQ = invQ.Where(i => i.SupplierId == sid);
+            dnQ = dnQ.Where(n => n.SupplierId == sid);
+        }
+
+        var invs = await invQ.Select(i => new
+        {
+            i.Id, i.Number, i.SupplierInvoiceNumber, Date = i.PostingDate, i.BranchId, i.SupplierId, i.SupplierGstin,
+            i.TaxableAmount, i.Cgst, i.Sgst, i.Igst, i.TdsAmount, i.TotalAmount,
+        }).ToListAsync(ct);
+
+        var notes = await (from n in dnQ
+                           join i in db.SupplierInvoices on n.SupplierInvoiceId equals i.Id
+                           select new
+                           {
+                               n.Id, n.Number, SupplierInvoiceNumber = i.SupplierInvoiceNumber, Date = n.NoteDate, n.BranchId, n.SupplierId,
+                               SupplierGstin = i.SupplierGstin, n.TaxableAmount, n.Cgst, n.Sgst, n.Igst, n.TdsAmount, n.TotalAmount,
+                           }).ToListAsync(ct);
+
+        var supIds = invs.Select(i => i.SupplierId).Concat(notes.Select(n => n.SupplierId)).Distinct().ToList();
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => supIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+        var branches = await db.Branches.AsNoTracking().Where(b => b.CompanyId == actor.CompanyId).ToDictionaryAsync(b => b.Id, b => b.Name, ct);
+
+        PurchaseRegisterRow Make(string type, Guid id, string? number, string? billNo, DateOnly date, Guid branch, Guid supplier, string? gstin,
+            decimal sign, decimal tx, decimal c, decimal s, decimal ig, decimal tds, decimal tot) =>
+            new(type, id, number, billNo, date, branch, branches.GetValueOrDefault(branch, ""), supplier, suppliers[supplier].Name,
+                gstin ?? suppliers[supplier].Gstin, sign * tx, sign * c, sign * s, sign * ig, sign * tds, sign * tot, sign * (tot - tds));
+
+        var rows = invs.Select(i => Make("Invoice", i.Id, i.Number, i.SupplierInvoiceNumber, i.Date, i.BranchId, i.SupplierId, i.SupplierGstin,
+                1m, i.TaxableAmount, i.Cgst, i.Sgst, i.Igst, i.TdsAmount, i.TotalAmount))
+            .Concat(notes.Select(n => Make("DebitNote", n.Id, n.Number, n.SupplierInvoiceNumber, n.Date, n.BranchId, n.SupplierId, n.SupplierGstin,
+                -1m, n.TaxableAmount, n.Cgst, n.Sgst, n.Igst, n.TdsAmount, n.TotalAmount)))
+            .OrderBy(r => r.Date).ThenBy(r => r.Number).ToList();
+
+        var groups = rows.GroupBy(r => group == "branch" ? (Guid?)r.BranchId : r.SupplierId)
+            .Select(g => new PurchaseRegisterGroup(g.Key,
+                group == "branch" ? g.First().BranchName : g.First().SupplierName,
+                g.Count(), g.Sum(r => r.TaxableAmount), g.Sum(r => r.Cgst + r.Sgst + r.Igst), g.Sum(r => r.TdsAmount),
+                g.Sum(r => r.TotalAmount), g.Sum(r => r.NetPayable)))
+            .OrderByDescending(g => g.TotalAmount).ToList();
+
+        return new PurchaseRegister(from, to, group, rows, groups,
+            rows.Sum(r => r.TaxableAmount), rows.Sum(r => r.Cgst), rows.Sum(r => r.Sgst), rows.Sum(r => r.Igst),
+            rows.Sum(r => r.TdsAmount), rows.Sum(r => r.TotalAmount), rows.Sum(r => r.NetPayable));
     }
 }

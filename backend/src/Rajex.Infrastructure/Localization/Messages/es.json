@@ -2288,7 +2288,8 @@
     "{0} {1} is not a cash or bank account.": "{0} {1} no es una cuenta de caja ni de banco.",
     "{0} {1} is not an active cash or bank ledger; contra vouchers move money only between cash and bank ledgers.": "{0} {1} no es una cuenta activa de caja o banco; los comprobantes de traspaso solo mueven dinero entre cuentas de caja y banco.",
     "{0} × {1}/{2} days": "{0} × {1}/{2} días",
-    "{{0}} is not available here. Use: {1}.": "{{0}} no está disponible aquí. Use: {1}."
+    "{{0}} is not available here. Use: {1}.": "{{0}} no está disponible aquí. Use: {1}.",
+    "Group by supplier or branch.": "Agrupar por proveedor o sucursal."
   },
   "notices": {
     "A backup is expected every day.": "Se espera una copia de seguridad cada día.",

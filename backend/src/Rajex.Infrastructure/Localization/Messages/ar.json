@@ -2288,7 +2288,8 @@
     "{0} {1} is not a cash or bank account.": "{0} {1} ليس حساب نقد أو بنك.",
     "{0} {1} is not an active cash or bank ledger; contra vouchers move money only between cash and bank ledgers.": "{0} {1} ليس حساب نقد أو بنك نشطًا؛ سندات التحويل تنقل الأموال بين حسابات النقد والبنوك فقط.",
     "{0} × {1}/{2} days": "{0} × {1}/{2} يومًا",
-    "{{0}} is not available here. Use: {1}.": "{{0}} غير متاح هنا. استخدم: {1}."
+    "{{0}} is not available here. Use: {1}.": "{{0}} غير متاح هنا. استخدم: {1}.",
+    "Group by supplier or branch.": "التجميع حسب المورّد أو الفرع."
   },
   "notices": {
     "A backup is expected every day.": "يُتوقع إجراء نسخة احتياطية كل يوم.",

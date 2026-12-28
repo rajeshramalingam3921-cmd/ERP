@@ -2288,7 +2288,8 @@
     "{0} {1} is not a cash or bank account.": "{0} {1} 不是现金或银行科目。",
     "{0} {1} is not an active cash or bank ledger; contra vouchers move money only between cash and bank ledgers.": "{0} {1} 不是启用的现金或银行科目；转账凭证只能在现金和银行科目之间转移资金。",
     "{0} × {1}/{2} days": "{0} × {1}/{2} 天",
-    "{{0}} is not available here. Use: {1}.": "{{0}} 在此不可用。请使用：{1}。"
+    "{{0}} is not available here. Use: {1}.": "{{0}} 在此不可用。请使用：{1}。",
+    "Group by supplier or branch.": "按供应商或分支机构分组。"
   },
   "notices": {
     "A backup is expected every day.": "应每天进行备份。",

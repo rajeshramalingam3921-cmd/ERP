@@ -143,4 +143,66 @@ public class P2P3AutomationAndAiTests(ApiFixture fx)
         Assert.Equal(5900m, body["totalAmount"]!.GetValue<decimal>());
         Assert.Single(body["lines"]!.AsArray());
     }
+
+    [PgFact]
+    public async Task Purchase_register_includes_posted_bills_reduces_by_debit_notes_and_exports_csv()
+    {
+        var co = await fx.NewCompanyAsync(requireApproval: false);
+
+        var supRes = await co.Admin.PostAsync($"{co.Base}/suppliers", new
+        {
+            code = "SUP-REG", name = "Delta Forgings Pvt Ltd", gstin = "33AABCD1234K1Z5", stateCode = "33",
+        });
+        supRes.EnsureStatus(HttpStatusCode.Created);
+        var supId = Id(supRes.Body!);
+
+        var accounts = Ok(await co.Admin.GetAsync($"{co.Base}/accounts")).AsArray();
+        var expenseAccId = Id(accounts.First(a => a!["type"]!.GetValue<string>() == "Expense" && !a["isGroup"]!.GetValue<bool>())!);
+
+        // Post a direct supplier bill: 10,000 taxable + 18% GST (900 CGST + 900 SGST) = 11,800
+        var invRes = await co.Admin.PostAsync($"{co.Base}/supplier-invoices", new
+        {
+            branchId = co.HeadOffice, supplierId = supId, supplierInvoiceNumber = "DF/26-27/101",
+            invoiceDate = "2026-06-10", postingDate = "2026-06-10",
+            lines = new[] { new { accountId = expenseAccId, description = "Tooling charges", quantity = 10m, rate = 1000m, gstRate = 18m } },
+        });
+        invRes.EnsureStatus(HttpStatusCode.Created);
+        var postedInv = Ok(await co.Admin.PostAsync($"{co.Base}/supplier-invoices/{Id(invRes.Body!)}/post"));
+        var invLineId = Id(postedInv["lines"]![0]!);
+
+        // Post a supplier debit note reducing purchases by 2,000 taxable + 360 GST = 2,360
+        var dnRes = await co.Admin.PostAsync($"{co.Base}/supplier-debit-notes", new
+        {
+            supplierInvoiceId = Id(postedInv), noteDate = "2026-06-15", reason = "PriceAdjustment", reasonText = "Rate difference",
+            lines = new[] { new { supplierInvoiceLineId = invLineId, quantity = 2m, rate = 1000m } },
+        });
+        dnRes.EnsureStatus(HttpStatusCode.Created);
+        var dnSub = Ok(await co.Admin.PostAsync($"{co.Base}/supplier-debit-notes/{Id(dnRes.Body!)}/submit"));
+        if (S(dnSub, "status") == "PendingApproval")
+        {
+            var (approver, _) = await co.UserAsync("Administrator");
+            Ok(await approver.PostAsync($"{co.Base}/supplier-debit-notes/{Id(dnRes.Body!)}/approve"));
+        }
+
+        // Verify Purchase Register grouped by supplier: net taxable = 8,000, net total = 9,440
+        var reg = Ok(await co.Admin.GetAsync($"{co.Base}/reports/purchasing/register?from=2026-06-01&to=2026-06-30&groupBy=supplier"));
+        Assert.Equal(2, reg["rows"]!.AsArray().Count);
+        Assert.Single(reg["groups"]!.AsArray());
+        Assert.Equal(8000m, reg["totalTaxable"]!.GetValue<decimal>());
+        Assert.Equal(720m, reg["totalCgst"]!.GetValue<decimal>());
+        Assert.Equal(720m, reg["totalSgst"]!.GetValue<decimal>());
+        Assert.Equal(9440m, reg["totalAmount"]!.GetValue<decimal>());
+
+        // Group by branch also works
+        var byBranch = Ok(await co.Admin.GetAsync($"{co.Base}/reports/purchasing/register?from=2026-06-01&to=2026-06-30&groupBy=branch"));
+        Assert.Single(byBranch["groups"]!.AsArray());
+        Assert.Equal(9440m, byBranch["groups"]![0]!["totalAmount"]!.GetValue<decimal>());
+
+        // CSV export works
+        using var csvResp = await co.Admin.Http.GetAsync($"{co.Base}/reports/purchasing/register?from=2026-06-01&to=2026-06-30&format=csv");
+        Assert.Equal(HttpStatusCode.OK, csvResp.StatusCode);
+        var csv = await csvResp.Content.ReadAsStringAsync();
+        Assert.Contains("DF/26-27/101", csv);
+        Assert.Contains("Delta Forgings Pvt Ltd", csv);
+    }
 }

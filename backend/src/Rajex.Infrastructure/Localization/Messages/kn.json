@@ -2288,7 +2288,8 @@
     "{0} {1} is not a cash or bank account.": "{0} {1} ನಗದು ಅಥವಾ ಬ್ಯಾಂಕ್ ಖಾತೆಯಲ್ಲ.",
     "{0} {1} is not an active cash or bank ledger; contra vouchers move money only between cash and bank ledgers.": "{0} {1} ಸಕ್ರಿಯ ನಗದು ಅಥವಾ ಬ್ಯಾಂಕ್ ಖಾತೆಯಲ್ಲ; ಕಾಂಟ್ರಾ ವೋಚರ್‌ಗಳು ನಗದು ಮತ್ತು ಬ್ಯಾಂಕ್ ಖಾತೆಗಳ ನಡುವೆ ಮಾತ್ರ ಹಣವನ್ನು ವರ್ಗಾಯಿಸುತ್ತವೆ.",
     "{0} × {1}/{2} days": "{0} × {1}/{2} ದಿನಗಳು",
-    "{{0}} is not available here. Use: {1}.": "{{0}} ಇಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ. ಇವನ್ನು ಬಳಸಿ: {1}."
+    "{{0}} is not available here. Use: {1}.": "{{0}} ಇಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ. ಇವನ್ನು ಬಳಸಿ: {1}.",
+    "Group by supplier or branch.": "ಪೂರೈಕೆದಾರ ಅಥವಾ ಶಾಖೆಯ ಮೂಲಕ ಗುಂಪು ಮಾಡಿ."
   },
   "notices": {
     "A backup is expected every day.": "ಬ್ಯಾಕಪ್ ಪ್ರತಿದಿನ ಆಗಬೇಕು.",

@@ -2288,7 +2288,8 @@
     "{0} {1} is not a cash or bank account.": "{0} {1} ரொக்க அல்லது வங்கிக் கணக்கு அல்ல.",
     "{0} {1} is not an active cash or bank ledger; contra vouchers move money only between cash and bank ledgers.": "{0} {1} செயலில் உள்ள ரொக்க அல்லது வங்கிக் கணக்கு அல்ல; கான்ட்ரா வவுச்சர்கள் ரொக்க, வங்கிக் கணக்குகளுக்கிடையே மட்டுமே பணத்தை மாற்றும்.",
     "{0} × {1}/{2} days": "{0} × {1}/{2} நாட்கள்",
-    "{{0}} is not available here. Use: {1}.": "{{0}} இங்கே கிடைக்காது. பயன்படுத்தக்கூடியவை: {1}."
+    "{{0}} is not available here. Use: {1}.": "{{0}} இங்கே கிடைக்காது. பயன்படுத்தக்கூடியவை: {1}.",
+    "Group by supplier or branch.": "சப்ளையர் அல்லது கிளை வாரியாக குழுவாக்கவும்."
   },
   "notices": {
     "A backup is expected every day.": "காப்புப்பிரதி தினமும் எடுக்கப்பட வேண்டும்.",

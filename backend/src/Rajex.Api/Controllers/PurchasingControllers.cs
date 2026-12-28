@@ -365,6 +365,20 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
              .Append(["", null, "GRNI ledger balance", "", "", "", "", r.LedgerBalance, ""])
              .Append(["", null, "Difference", "", "", "", "", r.Difference, ""]));
     }
+
+    [HttpGet("register")]
+    public async Task<IActionResult> Register(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? groupBy,
+        [FromQuery] Guid? supplierId, [FromQuery] string? format, CancellationToken ct)
+    {
+        var r = await reports.PurchaseRegisterAsync(Actor, from, to, groupBy, supplierId, ct);
+        if (!ReportExport.IsExport(format)) return Ok(r);
+        return await ReportExport.FileAsync(this, format, $"purchase-register_{from:yyyyMMdd}_{to:yyyyMMdd}", "Purchase register",
+            $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + (supplierId is null ? "" : " · one supplier"),
+            ["Document", "Number", "Supplier bill", "Date", "Branch", "Supplier", "GSTIN", "Taxable", "CGST", "SGST", "IGST", "TDS", "Total", "Net payable"],
+            r.Rows.Select(x => new object?[] { x.DocumentType, x.Number, x.SupplierBillNumber, x.Date, x.BranchName, x.SupplierName, x.SupplierGstin,
+                x.TaxableAmount, x.Cgst, x.Sgst, x.Igst, x.TdsAmount, x.TotalAmount, x.NetPayable })
+             .Append(["TOTAL", "", "", null, "", "", "", r.TotalTaxable, r.TotalCgst, r.TotalSgst, r.TotalIgst, r.TotalTds, r.TotalAmount, r.TotalNetPayable]));
+    }
 }
 
 [ApiController, Authorize, CompanyAccess]
