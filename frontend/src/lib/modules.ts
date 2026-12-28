@@ -367,13 +367,21 @@ export const MODULES: ErpModule[] = [
     ],
   }),
   mod({
-    num: "16", code: "RPT", name: "Reports & Analytics", icon: "☰", summary: "Every report in one place, custom report builder, scheduled reports, business assistant and module launcher.",
+    num: "16", code: "RPT", name: "Reports & Analytics", icon: "☰", summary: "Every report in one place — financial, purchase, sales, inventory, manufacturing, HR/operations, custom report builder, scheduled reports and AI assistant.",
     sections: [
       sec("16.1", "Report Centre", [{ href: "reports", label: "Report centre", icon: "☰", keywords: "all reports list catalogue" }]),
-      sec("16.2", "Report Builder", [{ href: "reports/builder", label: "Report builder", icon: "⊞", perm: "reports.view", keywords: "custom report saved reports export csv pdf analytics" }]),
-      sec("16.3", "Scheduled Reports", [{ href: "reports/schedules", label: "Scheduled reports", icon: "◷", perm: "reports.view", keywords: "scheduled email report csv daily weekly monthly" }]),
-      sec("16.4", "Business Assistant", [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat ocr invoice" }]),
-      sec("16.5", "All Modules", [{ href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" }]),
+      sec("16.2", "Report Categories", [
+        { href: "reports?cat=finance", label: "Financial reports", icon: "₹", perm: ["reports.view", "accounts.view", "assets.view"], keywords: "profit loss balance sheet trial balance general ledger cash flow budget tax gst tds ratios consolidation" },
+        { href: "reports?cat=purchase", label: "Purchase reports", icon: "▣", perm: "purchase.view", keywords: "purchase register po variance supplier ledger aging evaluation scorecard grni" },
+        { href: "reports?cat=sales", label: "Sales reports", icon: "↗", perm: "sales.view", keywords: "sales register margin customer returns ledger receivables aging pending orders" },
+        { href: "reports?cat=inventory", label: "Inventory reports", icon: "▦", perm: "inventory.view", keywords: "stock register movement ledger valuation batch expiry serials slow moving bins" },
+        { href: "reports?cat=manufacturing", label: "Production & quality reports", icon: "⚒", perm: ["reports.view", "quality.view", "inventory.view"], keywords: "production yield wip scrap standard cost variance batch genealogy rejection rate" },
+        { href: "reports?cat=operations", label: "HR, maintenance & transport", icon: "⛟", perm: ["reports.view", "hr.view", "maintenance.view", "sales.view"], keywords: "statutory returns payroll maintenance history spare parts carrier performance freight cost" },
+      ]),
+      sec("16.3", "Report Builder", [{ href: "reports/builder", label: "Report builder", icon: "⊞", perm: "reports.view", keywords: "custom report saved reports export csv pdf analytics" }]),
+      sec("16.4", "Scheduled Reports", [{ href: "reports/schedules", label: "Scheduled reports", icon: "◷", perm: "reports.view", keywords: "scheduled email report csv daily weekly monthly" }]),
+      sec("16.5", "Business Assistant", [{ href: "assistant", label: "Business assistant", icon: "✦", perm: "company.view", keywords: "ask question ai help chat ocr invoice" }]),
+      sec("16.6", "All Modules", [{ href: "modules", label: "All modules", icon: "▦", keywords: "launcher apps menu" }]),
     ],
   }),
   mod({

@@ -1,7 +1,7 @@
 "use client";
 import Link from "@/components/Link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CompanyContext, type CompanyCtx } from "@/lib/company";
@@ -28,6 +28,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   const { t, setCompanyLanguage } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [ctx, setCtx] = useState<CompanyCtx | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -185,7 +186,8 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                             </div>
                           )}
                           {s.items.map((i) => {
-                            const active = here?.item === i;
+                            const reportCat = current === "reports" ? searchParams.get("cat") : null;
+                            const active = reportCat ? i.href === `reports?cat=${reportCat}` : here?.item === i;
                             return (
                               <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={active ? "active" : ""}
                                 aria-current={active ? "page" : undefined} title={collapsed ? t(i.label) : undefined}>
