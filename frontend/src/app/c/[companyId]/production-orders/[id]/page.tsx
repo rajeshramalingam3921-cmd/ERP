@@ -127,7 +127,7 @@ export default function ProductionOrderDetailPage() {
       </div>
 
       {started && <MaterialReservations kind="production" sourceId={o.id} active={o.status === "Released" && !o.onHold} />}
-      {started && <OrderShopFloor orderId={o.id} bomId={o.bomId} status={o.status} />}
+      {started && <OrderShopFloor orderId={o.id} bomId={o.bomId} status={o.status} onHold={o.onHold} />}
       <div className="no-print"><Attachments entityType="ProductionOrder" entityId={id} /></div>
 
       <Modal title="Complete production & receive finished goods" open={completeOpen} onClose={() => setCompleteOpen(false)}

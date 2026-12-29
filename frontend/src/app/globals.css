@@ -219,6 +219,15 @@ details[open] > summary.card-head::after { content: "▴"; }
 details:not([open]) > summary.card-head { border-bottom: 0; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .card-head .row-actions { margin-top: 0; }
+/* Fields, buttons and links next to each other: with a gap, on as many lines as the window needs. */
+:is(.toolbar, .btn-row):not(td) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.toolbar:has(> .field) { align-items: flex-end; }
+.toolbar > :is(input:not([type="checkbox"], [type="radio"]), select, .field) { flex: 1 1 220px; width: auto; max-width: 440px; }
+.toolbar > h3 { margin: 0; }
+/* Such a row, and a button written straight into a box, keep a distance from what stands before them. */
+.card-body > :is(* + .toolbar, .toolbar + *, .form-grid + .table-wrap) { margin-top: 10px; }
+.card-body:not(.row, .stack) > .btn { margin-inline-end: 8px; }
+.card-body:not(.row, .stack) > * + .btn { margin-top: 10px; }
 @media screen {
   /* Text, fields and messages written straight into a box keep the distance from its border that .card-body gives. */
   .card:not(.card-body, .stat) > :is(p, h3, .form-grid, .meta-list, .filters, .alert):not(.card-body) { margin: 14px 18px; }
@@ -260,7 +269,7 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 textarea { min-height: 72px; resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 input[aria-invalid="true"] { border-color: var(--bad); }
-input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; accent-color: var(--accent); }
+input:is([type="checkbox"], [type="radio"]) { width: 16px; height: 16px; min-height: 0; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
 .filters .field { min-width: 150px; flex: 0 1 180px; }
@@ -438,6 +447,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius
 .close-list { list-style: none; margin: 0; padding: 8px 16px 12px; display: grid; gap: 8px; }
 .close-list li { display: flex; gap: 10px; align-items: flex-start; }
 .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+ul.quick-links { list-style: none; margin: 0; }
 .quick-link { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; color: var(--text); }
 .quick-link { overflow-wrap: anywhere; }
 .quick-link:hover { text-decoration: none; border-color: var(--accent); }

@@ -60,7 +60,7 @@ export default function RfqPage() {
   return (
     <>
       <div className="no-print">
-        <PageHeader title={r.number ? tl("RFQ {number}", { number: r.number }) : tl("RFQ (draft)")} subtitle={tl("Requisition {number} · quotes due {date} · technical {technical}% / price {price}%", { number: r.requisitionNumber, date: date(r.responseDueDate), technical: r.technicalWeight, price: 100 - r.technicalWeight })} />
+        <PageHeader title={r.number ?? tl("RFQ (draft)")} subtitle={tl("Requisition {number} · quotes due {date} · technical {technical}% / price {price}%", { number: r.requisitionNumber, date: date(r.responseDueDate), technical: r.technicalWeight, price: 100 - r.technicalWeight })} />
         <div className="toolbar">
           <StatusBadge status={r.status} />
           {canEdit && r.status === "Draft" && <Button variant="primary" busy={act.busy} onClick={() => post("issue", undefined, tl("RFQ issued."))}>{tl("Issue")}</Button>}
@@ -70,7 +70,8 @@ export default function RfqPage() {
               <Button variant="danger" disabled={!cancelReason.trim()} busy={act.busy} onClick={() => post("cancel", { reason: cancelReason }, tl("RFQ cancelled."))}>{tl("Cancel RFQ")}</Button>
             </>
           )}
-          <Link href={`${c.path}/supplier-quotations`}>{tl("Record a supplier quotation →")}</Link>
+          {r.status !== "Draft" && <Link href={`${c.path}/supplier-quotations/compare/${r.requisitionId}`}>{tl("Supplier quotations")}</Link>}
+          {canEdit && r.status === "Issued" && <Link href={`${c.path}/supplier-quotations/new?requisition=${r.requisitionId}`}>{tl("Record a supplier quotation →")}</Link>}
         </div>
         <Alert>{act.error}</Alert>
         <Alert kind="success">{act.notice}</Alert>

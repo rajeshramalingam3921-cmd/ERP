@@ -57,12 +57,15 @@ test("production order: hold blocks the next step, reschedule with a reason, res
 
   await page.goto(`/c/${companyId}/production-orders/${mo.id}`);
   await expect(page.getByRole("button", { name: "Issue raw materials" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record confirmation" })).toBeVisible();
   await page.getByRole("button", { name: "Put on hold" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Reason").fill("Die broken");
   await dialog.getByRole("button", { name: "Put on hold" }).click();
   await expect(page.getByText(/On hold since .*: Die broken/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Issue raw materials" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Shop-floor confirmations" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record confirmation" })).toHaveCount(0);
   // The server refuses the next step too, whatever the screen shows.
   const blocked = await page.request.post(`/api/v1/companies/${companyId}/manufacturing/orders/${mo.id}/issue`, { data: { issueDate: "2026-05-12" },
     headers: { authorization: `Bearer ${(await (await page.request.post("/api/v1/auth/login", { data: { email, password } })).json()).accessToken}` } });
@@ -77,6 +80,7 @@ test("production order: hold blocks the next step, reschedule with a reason, res
 
   await page.getByRole("button", { name: "Resume" }).click();
   await expect(page.getByText(/On hold since/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Record confirmation" })).toBeVisible();
   await page.getByRole("button", { name: "Issue raw materials" }).click();
   await expect(page.getByText("Raw materials issued to WIP.")).toBeVisible();
 });

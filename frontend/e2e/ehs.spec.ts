@@ -64,6 +64,7 @@ test("EHS incidents, permits, inspections and environmental monitoring", async (
   await page.getByLabel("Root cause").fill("Guard interlock bypassed with a wire link");
   await page.getByRole("button", { name: "Start investigation" }).click();
   await expect(page.getByText("Root cause recorded.")).toBeVisible();
+  await expect(page.getByText("Under investigation", { exact: true })).toBeVisible();
   await page.getByLabel("Action", { exact: true }).fill("Remove link, repair interlock, retrain operators");
   await page.getByLabel("Owner").fill("Maintenance lead");
   await page.getByRole("button", { name: "Add action" }).click();
@@ -79,6 +80,16 @@ test("EHS incidents, permits, inspections and environmental monitoring", async (
   await expect(page.getByText("Incident closed.")).toBeVisible();
   await expect(page.getByText("Closed", { exact: true }).first()).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/ehs-incident.png`, fullPage: true });
+
+  // The report builder offers exactly the statuses an incident can have, and finds the incident by its status.
+  await page.goto(`/c/${companyId}/reports/builder`);
+  await page.getByLabel("Data source").selectOption("ehs-incidents");
+  const status = page.getByRole("combobox", { name: "Status", exact: true });
+  await expect(status.locator("option")).toHaveText(["All statuses", "Reported", "Under investigation", "Closed", "Cancelled"]);
+  await status.selectOption("Closed");
+  await expect(page.getByRole("cell", { name: /^INC\/HO\// })).toBeVisible();
+  await status.selectOption("Cancelled");
+  await expect(page.getByText("No matching records found.")).toBeVisible();
 
   // Permit to work: drafted and requested by the administrator, approved by a second person.
   await page.goto(`/c/${companyId}/ehs/permits`);
@@ -124,6 +135,7 @@ test("EHS incidents, permits, inspections and environmental monitoring", async (
   await page.getByLabel("Area").fill("Stores");
   await page.getByRole("button", { name: "Start inspection" }).click();
   await expect(page.getByRole("heading", { name: /^Inspection SIN/ })).toBeVisible();
+  expect((await page.getByLabel("Line 1 Pass").boundingBox())!.height).toBeLessThan(20);
   await page.getByLabel("Line 1 Pass").check();
   await page.getByLabel("Line 2 Fail").check();
   await page.getByLabel("Line 2 remarks").fill("Pallets blocking exit B");

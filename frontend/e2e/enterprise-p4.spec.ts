@@ -170,6 +170,11 @@ test("quality: inspection plan, in-process lot, decision with deviation, NCR wit
   await page.getByRole("button", { name: "Close non-conformance" }).click();
   await expect(page.getByText("Non-conformance closed.")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/ncr.png`, fullPage: true });
+  const ncr = (await page.getByRole("heading", { level: 1 }).innerText()).split(" ")[0];
+  await page.locator(".page-header").getByRole("link", { name: /^QL\/HO\// }).click();
+  await expect(page.getByText(`Non-conformance raised: ${ncr} (Closed)`)).toBeVisible();
+  await page.getByRole("link", { name: ncr }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(ncr);
 
   // Gauge: due until calibrated.
   await nav(page, "Gauges & calibration").click();

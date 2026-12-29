@@ -69,7 +69,7 @@ export default function InspectionLotPage() {
         </>} />
       <Alert kind="success">{act.notice}</Alert>
       <Alert>{act.error}</Alert>
-      {lot.nonConformanceIds.length > 0 && <Alert kind="info">{tl("Non-conformance raised:")}{" "}{lot.nonConformanceIds.map((n, i) => <span key={n}>{i > 0 && ", "}<Link href={`${c.path}/ncrs/${n}`}>{tl("open")}</Link></span>)}</Alert>}
+      {lot.nonConformances.length > 0 && <Alert kind="info">{tl("Non-conformance raised:")}{" "}{lot.nonConformances.map((n, i) => <span key={n.id}>{i > 0 && ", "}<Link href={`${c.path}/ncrs/${n.id}`}>{n.number}</Link> ({tl(n.status)})</span>)}</Alert>}
       <div className="card"><div className="table-wrap"><table>
         <thead><tr><th>#</th><th>{tl("Characteristic")}</th><th>{tl("Specification")}</th><th>{tl("Result entry")}</th><th>{tl("Result")}</th><th>{tl("Remarks")}</th></tr></thead>
         <tbody>{lot.characteristics.map((x) => {

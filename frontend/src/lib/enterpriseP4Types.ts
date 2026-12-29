@@ -42,7 +42,7 @@ export type InspectionLot = {
   id: string; number: string | null; branchId: string; origin: "Incoming" | "InProcess" | "Final" | "Other"; goodsReceiptId: string | null; receiptNumber: string | null;
   productionOrderId: string | null; productionOrderNumber: string | null; itemId: string; itemCode: string; itemName: string; quantity: number; sampleSize: number;
   inspectionDate: string; status: InspectionStatus; acceptedQuantity: number; rejectedQuantity: number; decisionNote: string | null; decidedAt: string | null; notes: string | null;
-  failed: number; pending: number; nonConformanceIds: string[];
+  failed: number; pending: number; nonConformances: { id: string; number: string | null; status: NcrStatus }[];
   warehouseId: string | null; warehouseCode: string | null; automatic: boolean; heldQuantity: number; blockedQuantity: number; releasedFromBlocked: number;
   characteristics: { id: string; lineNo: number; name: string; kind: CharacteristicKind; lowerLimit: number | null; upperLimit: number | null; unit: string | null;
     measuredValue: number | null; passed: boolean | null; result: "Pending" | "Pass" | "Fail"; remarks: string | null }[];

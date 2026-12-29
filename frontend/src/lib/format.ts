@@ -121,6 +121,7 @@ export const STATUS_LABEL: Record<string, string> = { InTransit: "In transit", I
   Approved: "Approved", Rejected: "Rejected", Closed: "Closed", InProgress: "In progress",
   Pending: "Pending", Capitalised: "In use", Disposed: "Disposed", Active: "Active", Exited: "Exited", Superseded: "Superseded",
   Sent: "Sent", Accepted: "Accepted", Lost: "Lost", Dispatched: "Dispatched", Delivered: "Delivered",
+  PartiallyReceived: "Partly received",
 };
 
 export const NOTE_REASON_LABEL: Record<string, string> = { SalesReturn: "Sales return", PriceAdjustment: "Price adjustment", Discount: "Discount", Deficiency: "Deficiency", Other: "Other" };

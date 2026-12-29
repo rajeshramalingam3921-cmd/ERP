@@ -4,10 +4,10 @@ import { Fragment, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, dateTime, money, words } from "@/lib/format";
-import { useAction, useApi } from "@/lib/hooks";
+import { useAction, useApi, useReloadOnReturn } from "@/lib/hooks";
 import type { ApprovalDetail, ApprovalInbox, ApprovalItem } from "@/lib/types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
-import { NOTIFICATIONS_CHANGED } from "@/components/NotificationBell";
+import { NOTIFICATIONS_CHANGED, NOTIFICATIONS_NEWS } from "@/components/NotificationBell";
 import { useT } from "@/lib/i18n";
 import { APPROVAL_PATH } from "@/lib/approvals";
 
@@ -27,18 +27,22 @@ export default function MyApprovalsPage() {
   const [kind, setKind] = useState<string>("all");
   const [open, setOpen] = useState<ApprovalItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useReloadOnReturn(reload, NOTIFICATIONS_NEWS);
 
   const kinds = useMemo(() => {
     const m = new Map<string, { label: string; count: number }>();
     for (const i of data?.items ?? []) m.set(i.kind, { label: i.kindLabel, count: (m.get(i.kind)?.count ?? 0) + 1 });
     return [...m.entries()];
   }, [data]);
-  const items = (data?.items ?? []).filter((i) => kind === "all" || i.kind === kind);
+  // The type chosen may have nothing waiting any more: then everything is shown, not an empty list.
+  const chosen = kinds.some(([k]) => k === kind) ? kind : "all";
+  const items = (data?.items ?? []).filter((i) => chosen === "all" || i.kind === chosen);
 
   return (
     <div className="stack">
       <PageHeader title="My Approvals"
-        subtitle="Documents waiting for your decision, oldest first. Only documents you are allowed to approve, in your branches, are listed." />
+        subtitle="Documents waiting for your decision, oldest first. Only documents you are allowed to approve, in your branches, are listed."
+        actions={<Button busy={loading} onClick={() => void reload()}>{tl("Refresh")}</Button>} />
       <Alert>{error}</Alert>
       <Alert kind="success">{notice}</Alert>
       {data?.truncated && <Alert kind="info">{tl("Some document types have more waiting than shown here. Decide these first, or open the document list to see the rest.")}</Alert>}
@@ -58,7 +62,7 @@ export default function MyApprovalsPage() {
           {kinds.length > 1 && (
             <label className="filters">
               <span className="muted small">{tl("Document type")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={tl("Document type")}>
+              <select value={chosen} onChange={(e) => setKind(e.target.value)} aria-label={tl("Document type")}>
                 <option value="all">{tl("All types")}</option>
                 {kinds.map(([k, v]) => <option key={k} value={k}>{tl(v.label)} ({v.count})</option>)}
               </select>

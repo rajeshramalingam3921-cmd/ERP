@@ -31,6 +31,37 @@ Every push and pull request runs five automated jobs before `deploy-vps.yml` can
 
 ## 2. Mandatory Cross-Module Acceptance Tests (`AT-01` – `AT-15`)
 
+**Walked through once on 2026-12-27, to write the instructions for this test; not the test itself.** In a browser, with three sign-ins (entry, approval,
+read only), in a new company on a throwaway copy of the VPS stack. The amounts were recomputed by hand and agreed. Not walked through, and covered by the
+automatic tests alone: the same request sent twice, approval limits, hard reservations, bins, FIFO, batch and serial numbers, reverse charge, TCS,
+GSTR-2B, asset transfers, salary advances and final settlement, group consolidation, branch restrictions, mandatory two-factor, closing a whole year. The
+columns below stay as they are until the user has done the test.
+
+Small points found on the way, none of them in an amount. All corrected on 2026-12-27 and covered by the browser tests named here; **not on the VPS yet**,
+so the instructions for the test still describe the screens as they were:
+
+1. RFQ: the link "Record a supplier quotation" led to a list where none can be recorded. It opens the form for the requisition of the RFQ now, and a second
+   link opens the comparison of the quotations (`rfq.spec.ts`).
+2. My approvals: what was submitted meanwhile appeared only after the page was loaded again. The list follows the bell now (once a minute), is read again when
+   the window comes back to the front, and has a button "Refresh" (`my-approvals.spec.ts`).
+3. RFQ: the heading said "RFQ" twice (`rfq.spec.ts`).
+4. My approvals: the bullets of "Also waiting" touched the border of the card (`my-approvals.spec.ts`).
+5. Production order on hold: the button "Record confirmation" was still there, and the server refused what was entered. It is gone while the order is on hold
+   (`production-hold.spec.ts`).
+6. Inspection lot: a non-conformance that was closed read "Non-conformance raised: open", because the link was called "open". The number and the state are shown
+   now (`enterprise-p4.spec.ts`, `EnterpriseP4Tests`).
+7. Journals: the status filter offered the statuses of every kind of document, and the server refused 18 of the 24. It offers the five of a journal now
+   (`accruals.spec.ts`).
+
+Found while correcting them, and corrected too:
+
+8. My approvals: with one kind of document chosen, the page said "Nothing is waiting" once the last one of that kind was decided, although others waited
+   (`my-approvals.spec.ts`).
+9. Report builder: for EHS incidents it offered a status that does not exist, which always gave an empty report, and not "Cancelled" (`ehs.spec.ts`).
+10. Some states were shown as the program writes them ("UnderInvestigation", "OnHold", "PartiallyReceived") and in English only (`ehs.spec.ts`).
+11. On about 20 pages (EHS, RFQ, standard costs, account reconciliation, projects, job work, Tally), buttons, fields and links stood against each other
+    without a gap; the round buttons of a safety inspection were more than twice their size; two forms said "Branch" twice (`rfq.spec.ts`, `ehs.spec.ts`).
+
 | Test ID | Area | Preconditions | Steps | Expected Result | Automated Coverage (Existing Test Files) | Manual UAT Actual Result | Evidence | Pass / Fail / Blocked |
 |---|---|---|---|---|---|---|---|---|
 | **AT-01** | **Procure-to-Pay (P2P), 3-Way Match, PO Amendment, Supplier Bank & Payment Run** (`MM → IM → FI/CO → TAX`) | Company with `RequirePurchaseApproval=true`, `RequirePaymentApproval=true`, `PurchasePriceTolerancePercent=2`; active Supplier, Stock Item, Warehouse, Open Period; separate Purchaser, Storekeeper, Accountant (`suppliers.bank`), Approver users. | 1. Purchaser creates/submits PR → Approver approves PR.<br>2. Purchaser issues RFQ to ≥2 suppliers, scores bids, awards winner (creating Draft PO) → submits PO → Approver approves PO.<br>3. Purchaser requests PO Amendment (qty/rate) → Approver approves (version increments).<br>4. Storekeeper posts partial GRN.<br>5. Accountant enters Supplier Invoice with rate >2% above PO → posts (triggers 3-way match exception) → Approver overrides.<br>6. Accountant requests Supplier Bank change → Approver approves (maker self-approval fails `403`).<br>7. Accountant builds Payment Proposal → Approver approves → Accountant executes payment run.<br>8. Accountant runs Vendor Statement Reconciliation. | PR/PO/Amendment enforce maker-checker & `ApprovalLimit`; GRN posts `Dr Inventory / Cr GRNI`; match exception halts posting until second-person `purchase.approve`; clean/approved bill clears GRNI & posts `Cr AP` (+ GST/TDS); masked bank number for non-`suppliers.bank` users; payment run creates 1 posted payment per supplier atomically; AP Aging agrees with Payable GL; Vendor Reconciliation explains closing difference = 0. | `PurchasingTests.cs`, `RfqTests.cs`, `PoAmendmentTests.cs`, `SupplierBankTests.cs`, `PaymentProposalTests.cs`, `VendorReconciliationTests.cs`, `PurchaseRulesTests.cs`; E2E: `purchasing.spec.ts`, `rfq.spec.ts`, `po-amendment.spec.ts`, `supplier-bank.spec.ts`, `payment-proposal.spec.ts`, `vendor-reconciliation.spec.ts` | Not Tested | Awaiting UAT: Document numbers, GRNI & AP Aging PDFs, masked vs unmasked bank screenshots, audit rows | Blocked (Awaiting UAT) |
