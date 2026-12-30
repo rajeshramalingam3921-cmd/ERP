@@ -1,11 +1,20 @@
 using System.Net;
 using Rajex.Domain.Identity;
+using Rajex.Infrastructure.Services;
 
 namespace Rajex.Tests.Integration;
 
 [Collection("api")]
 public class SodAuditTests(ApiFixture fx)
 {
+    [Fact]
+    public void The_rules_are_told_in_plain_words_without_names_from_the_program()
+    {
+        // "JournalService" or "RequireJournalApproval" says nothing to the person who reads the page.
+        Assert.All(SodAuditService.Rules, rule =>
+            Assert.All(new[] { rule.Domain, rule.Description, rule.Mitigation }, text => Assert.DoesNotMatch("[a-z][A-Z]", text)));
+    }
+
     [PgFact]
     public async Task Viewer_is_forbidden_and_audit_viewer_is_allowed()
     {

@@ -172,7 +172,7 @@ public class ShopFloorService(RajexDbContext db, AuditWriter audit)
         var wc = await db.WorkCentres.AsNoTracking().FirstOrDefaultAsync(w => w.Id == wcId && w.CompanyId == actor.CompanyId, ct);
         if (wc is null || !wc.IsActive) throw new BusinessRuleException("confirmation.work_centre", "Work centre not found or inactive.");
         if (input.ConfirmationDate < o.OrderDate) throw new BusinessRuleException("confirmation.date", "The confirmation date is before the order date.");
-        if (input.ConfirmationDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("confirmation.date", "Confirmations cannot be dated in the future.");
+        if (input.ConfirmationDate > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("confirmation.date", "Confirmations cannot be dated in the future.");
         decimal[] qty = [input.GoodQuantity, input.ScrapQuantity, input.ReworkQuantity];
         decimal[] mins = [input.SetupMinutes, input.RunMinutes, input.DowntimeMinutes];
         if (qty.Any(q => q < 0 || decimal.Round(q, 3) != q)) throw new BusinessRuleException("confirmation.quantity", "Quantities must be zero or more with at most 3 decimals.");

@@ -175,7 +175,7 @@ public class PurchaseReportService(RajexDbContext db)
     public async Task<GrniReport> GrniAsync(Actor actor, CancellationToken ct = default)
     {
         actor.Require(Permissions.PurchaseView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var gQ = db.GoodsReceipts.AsNoTracking().Where(g => g.CompanyId == actor.CompanyId && g.Status == ReceiptStatus.Posted);
         if (actor.BranchScope is { } scope) gQ = gQ.Where(g => scope.Contains(g.BranchId));
         var data = await (from g in gQ

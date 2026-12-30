@@ -180,7 +180,7 @@ export type SalesInvoice = PricedDoc & {
   invoiceDate: string; dueDate: string; customerPoNumber: string | null; billingAddress: string | null; shippingAddress: string | null;
   status: "Draft" | "PendingApproval" | "Posted" | "Cancelled"; amountInWords: string; receivedAmount: number; creditedAmount: number; debitedAmount: number;
   outstanding: number; creditHoldNote: string | null; journalId: string | null; rejectionReason: string | null; approvedBy: string | null; approvedAt: string | null;
-  buyerGstin?: string | null; buyerGstTreatment?: CustomerGstTreatment;
+  buyerGstin?: string | null; buyerGstTreatment?: CustomerGstTreatment; placeOfSupplyState: string | null;
 };
 export type ReceiptAllocation = { id: string; salesInvoiceId: string; invoiceNumber: string | null; amount: number };
 export type CustomerReceipt = {

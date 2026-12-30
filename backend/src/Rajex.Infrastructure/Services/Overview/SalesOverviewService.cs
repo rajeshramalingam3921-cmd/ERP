@@ -29,7 +29,7 @@ public class SalesOverviewService(RajexDbContext db, SalesMarginService margins)
     public async Task<SalesOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.SalesView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
         var c = actor.CompanyId;
         var br = actor.BranchScope;
@@ -40,12 +40,12 @@ public class SalesOverviewService(RajexDbContext db, SalesMarginService margins)
         Kpi enquiries;
         if (crmOn)
         {
-            var since = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-            var until = new DateTimeOffset(p.To.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            var since = CompanyClock.StartOf(start);
+            var until = CompanyClock.StartOf(p.To.AddDays(1));
             var leads = await db.Leads.AsNoTracking().Where(l => l.CompanyId == c && l.CreatedAt >= since && l.CreatedAt < until)
                 .Select(l => new { l.CreatedAt, l.ExpectedValue }).ToListAsync(ct);
             enquiries = OverviewSupport.FromTrend("enquiries", "Sales enquiries", "inr",
-                OverviewSupport.Monthly(p, leads.Select(l => (DateOnly.FromDateTime(l.CreatedAt.UtcDateTime), l.ExpectedValue))), "Expected value of CRM leads created");
+                OverviewSupport.Monthly(p, leads.Select(l => (CompanyClock.DateOf(l.CreatedAt), l.ExpectedValue))), "Expected value of CRM leads created");
         }
         else enquiries = new Kpi("enquiries", "Sales enquiries", null, null, "inr", [], "CRM is switched off");
 

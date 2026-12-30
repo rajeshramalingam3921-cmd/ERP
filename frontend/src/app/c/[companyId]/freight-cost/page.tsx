@@ -8,13 +8,14 @@ import type { FreightCost } from "@/lib/phase3bTypes";
 import { Alert, Empty, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-const sixMonthsAgo = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5); return d.toISOString().slice(0, 10); };
+/** The first day of the month five months back: with the running month that makes six. */
+const sixMonths = () => { const [y, m] = todayIso().split("-").map(Number); return new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10); };
 
 /** 17 Freight & transport cost: shipment freight plus trip fuel, toll and other costs, by month, carrier and vehicle. */
 export default function FreightCostPage() {
   const tl = useT();
   const c = useCompany();
-  const [from, setFrom] = useState(sixMonthsAgo());
+  const [from, setFrom] = useState(sixMonths());
   const [to, setTo] = useState(todayIso());
   const { data, error, loading } = useApi<FreightCost>(`${c.base}/transport/freight-cost${qs({ from, to })}`, { written: true });
   return (

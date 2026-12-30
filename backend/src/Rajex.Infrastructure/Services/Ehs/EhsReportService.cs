@@ -36,8 +36,8 @@ public class EhsReportService(RajexDbContext db)
         var actions = (await db.EhsActions.AsNoTracking().Where(a => a.CompanyId == actor.CompanyId && a.Status == EhsActionStatus.Open)
                 .Select(a => new { a.BranchId, a.DueDate }).ToListAsync(ct))
             .Where(a => Visible(a.BranchId)).ToList();
-        var fromTs = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var toTs = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var fromTs = CompanyClock.StartOf(from);
+        var toTs = CompanyClock.StartOf(to.AddDays(1));
         var now = DateTimeOffset.UtcNow;
         var permits = (await db.EhsPermits.AsNoTracking()
                 .Where(p => p.CompanyId == actor.CompanyId && (p.Status == PermitStatus.Approved || p.Status == PermitStatus.Closed)

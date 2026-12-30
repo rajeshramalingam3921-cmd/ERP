@@ -4,13 +4,11 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, parseDecimal, todayIso } from "@/lib/format";
+import { addDays, date, parseDecimal, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Paged, Requisition, Rfq, Supplier } from "@/lib/types";
 import { Alert, Button, Field, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-
-const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** Requests for quotation: send an approved requisition to several suppliers, then score their quotations. */
 export default function RfqsPage() {

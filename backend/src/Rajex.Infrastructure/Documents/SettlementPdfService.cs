@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MigraDoc.DocumentObjectModel;
+using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Sales;
 using Rajex.Infrastructure.Persistence;
@@ -18,18 +19,19 @@ public class SettlementPdfService(RajexDbContext db, SettlementService settlemen
         var doc = PdfSupport.NewDocument($"Full and final settlement {s.EmployeeCode}", landscape: false);
         var sec = doc.LastSection;
         var w = PdfSupport.Width(sec);
-        PdfSupport.Footer(sec, $"Full and final settlement {s.EmployeeCode} · computer-generated · {DateTimeOffset.UtcNow:dd MMM yyyy HH:mm} UTC");
+        PdfSupport.Footer(sec, $"Full and final settlement {s.EmployeeCode} · computer-generated · {CompanyClock.Local(DateTimeOffset.UtcNow):dd MMM yyyy HH:mm}");
         Bold(sec.AddParagraph(company.LegalName ?? company.Name), 12);
         if (!string.IsNullOrWhiteSpace(company.Address))
             foreach (var line in company.Address.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) sec.AddParagraph(line);
         sec.AddParagraph().Format.SpaceBefore = Unit.FromPoint(4);
         Bold(sec.AddParagraph("Full and final settlement statement"), 14);
         if (s.Status is not (SettlementStatus.Approved or SettlementStatus.Paid))
-            Bold(sec.AddParagraph($"Status: {s.Status} — not final"), 9).Format.Font.Color = Colors.DarkRed;
+            Bold(sec.AddParagraph($"Status: {Wording.Words(s.Status)} — not final"), 9).Format.Font.Color = Colors.DarkRed;
         sec.AddParagraph().Format.SpaceBefore = Unit.FromPoint(6);
 
         var info = sec.AddTable();
         info.Borders.Width = 0.25; info.Borders.Color = Colors.LightGray;
+        info.TopPadding = info.BottomPadding = Unit.FromPoint(1);
         foreach (var c in new[] { 0.2, 0.3, 0.2, 0.3 }) info.AddColumn(Unit.FromCentimeter(w * c));
         void Pair(string l1, string? v1, string l2, string? v2)
         {

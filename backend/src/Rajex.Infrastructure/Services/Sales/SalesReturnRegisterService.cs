@@ -27,7 +27,7 @@ public class SalesReturnRegisterService(RajexDbContext db)
     public async Task<SalesReturnRegister> GetAsync(Actor actor, DateOnly? from, DateOnly? to, Guid? customerId, CancellationToken ct = default)
     {
         actor.Require(Permissions.SalesView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var end = to ?? today;
         var start = from ?? new DateOnly(end.Year, end.Month, 1);
         if (start > end) throw new BusinessRuleException("report.range", "The start date is after the end date.");

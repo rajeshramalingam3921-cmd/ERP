@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Manufacturing;
 using Rajex.Domain.Sales;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Manufacturing;
@@ -37,7 +38,7 @@ public class PriceListsController(PriceListService svc) : PurchasingControllerBa
     [HttpGet("resolve")]
     public Task<ResolvedPrice> Resolve(Guid companyId, [FromQuery] Guid itemId, [FromQuery] Guid? customerId, [FromQuery] Guid? priceListId,
         [FromQuery] decimal quantity = 1m, [FromQuery] DateOnly? date = null, [FromQuery] PriceListKind kind = PriceListKind.Sales, CancellationToken ct = default) =>
-        svc.ResolveAsync(Actor, itemId, customerId, priceListId, quantity, date ?? DateOnly.FromDateTime(DateTime.UtcNow), kind, ct);
+        svc.ResolveAsync(Actor, itemId, customerId, priceListId, quantity, date ?? CompanyClock.Today, kind, ct);
 
     [HttpPost("assign-customer/{customerId:guid}")]
     public async Task<IActionResult> AssignCustomer(Guid companyId, Guid customerId, AssignCustomerBody body, CancellationToken ct)
@@ -91,7 +92,7 @@ public class MultiCurrencyController(MultiCurrencyService svc) : PurchasingContr
 
     [HttpGet("resolve")]
     public Task<ResolvedRateView> Resolve(Guid companyId, [FromQuery] string? currencyCode, [FromQuery] DateOnly? date, CancellationToken ct) =>
-        svc.ResolveRateAsync(Actor, currencyCode, date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        svc.ResolveRateAsync(Actor, currencyCode, date ?? CompanyClock.Today, ct);
 
     [HttpPost("forex-gain-loss")]
     public Task<ForexGainLossResult> PostForex(Guid companyId, ForexGainLossInput body, CancellationToken ct) =>

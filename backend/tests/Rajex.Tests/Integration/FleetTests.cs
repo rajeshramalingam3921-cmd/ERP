@@ -20,7 +20,7 @@ public class FleetTests(ApiFixture fx)
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
         var tBase = $"{co.Base}/transport";
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
 
         var carrier = Ok(await co.Admin.PostAsync($"{tBase}/carriers", new
         {
@@ -125,7 +125,7 @@ public class FleetTests(ApiFixture fx)
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
         var tBase = $"{co.Base}/transport";
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var viewer = (await co.UserAsync("Viewer")).Api;
 
         var carrierId = Id(Ok(await co.Admin.PostAsync($"{tBase}/carriers", new

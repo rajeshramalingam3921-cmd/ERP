@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { monthAround, today } from "./days";
 
 // Phase 6 people and fixed-asset flows through the UI. Requires the same stack and admin as accounting.spec.ts.
 // Pay and depreciation figures here are test data entered by the test, not statutory values.
@@ -12,10 +13,8 @@ const approverEmail = `approver-${code.toLowerCase()}@e2e.test`;
 const approverPassword = "Approver-Pass-2026";
 
 const nav = (page: Page, name: string) => page.getByRole("complementary").getByRole("link", { name, exact: true });
-const now = new Date();
-const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-const monthStart = `${ym}-01`;
-const monthEnd = `${ym}-${String(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()).padStart(2, "0")}`;
+const { start: monthStart, end: monthEnd } = monthAround(today());
+const ym = monthStart.slice(0, 7);
 
 async function login(page: Page, user = email, pass = password) {
   await page.goto("/login");

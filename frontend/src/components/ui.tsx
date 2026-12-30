@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { STATUS_LABEL, words } from "@/lib/format";
+import { listenOnTop } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 
 /** Plain-text props are translated (English source text is the key); anything else is shown as given. */
@@ -16,10 +17,11 @@ export function Button({ variant = "secondary", busy, children, ...p }: React.Bu
   );
 }
 
-export function Field({ label, hint, error, children, wide, required }: { label: string; hint?: string; error?: string; children: React.ReactNode; wide?: boolean; required?: boolean }) {
+/** `broad`: in a row of filters, more room for the long names of ledgers. */
+export function Field({ label, hint, error, children, wide, broad, required }: { label: string; hint?: string; error?: string; children: React.ReactNode; wide?: boolean; broad?: boolean; required?: boolean }) {
   const t = useT();
   return (
-    <label className={`field ${wide ? "wide" : ""}`}>
+    <label className={`field ${wide ? "wide" : ""} ${broad ? "broad" : ""}`}>
       <span className="field-label">{t(label)}{required && <span aria-hidden="true"> *</span>}</span>
       {children}
       {hint && !error && <span className="field-hint">{t(hint)}</span>}
@@ -73,18 +75,29 @@ export function Badge({ children, tone = "neutral" }: { children: React.ReactNod
 export function Modal({ title, open, onClose, children, footer, size = "md" }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; size?: "md" | "lg" }) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
+  const [refusal, setRefusal] = useState<string | null>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
+    if (!open) return;
+    setRefusal(null);
+    return listenOnTop(setRefusal);
   }, [open]);
+  // Many dialogs show the refusal themselves, at the top: then that one is brought into view, and it is not told twice.
+  useLayoutEffect(() => {
+    const d = ref.current, said = refusal && d?.querySelector(".modal-refusal")?.textContent;
+    const own = said && [...d.querySelectorAll(".modal-body .alert-error")].find((a) => a.textContent === said);
+    if (own) { own.scrollIntoView({ block: "nearest" }); setRefusal(null); }
+  }, [refusal]);
   return (
     <dialog ref={ref} className={`modal modal-${size}`} onClose={onClose} onCancel={onClose} aria-labelledby="modal-title">
       {open && (
         <>
           <div className="modal-head"><h2 id="modal-title">{t(title)}</h2><button className="icon-btn" onClick={onClose} aria-label={t("Close")}>✕</button></div>
           <div className="modal-body">{children}</div>
+          {refusal && <div className="modal-refusal"><Alert>{refusal}</Alert></div>}
           {footer && <div className="modal-foot">{footer}</div>}
         </>
       )}

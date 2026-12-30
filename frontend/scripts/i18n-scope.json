@@ -258,6 +258,12 @@
   ],
   "src/app/c/[companyId]/assets/[id]/page.tsx": [
    "TX_TITLE"
+  ],
+  "src/lib/phase10Types.ts": [
+   "GSTR2B_LABEL"
+  ],
+  "src/app/c/[companyId]/reports/schedules/page.tsx": [
+   "RUN_LABEL"
   ]
  },
  "_server_note": "Fixed texts that the API sends with its figures (labels, formulas, notes), shown through tl(). Keep the wording equal to the C# source named here; if it differs, the page shows the English text.",
@@ -379,7 +385,6 @@
    "Reversal",
    "System",
    "Capitalisation",
-   "OpeningDepreciation",
    "Depreciation",
    "Impairment",
    "Disposal",
@@ -389,9 +394,6 @@
    "Purchase",
    "Production",
    "Matched",
-   "ValueMismatch",
-   "MissingIn2B",
-   "MissingInBooks",
    "In",
    "Out",
    "Value",
@@ -588,7 +590,8 @@
    "Week off",
    "Withdrawn",
    "Won",
-   "Yes"
+   "Yes",
+   "Opening depreciation"
   ],
   "Phase3Overviews.cs (HR and CRM)": [
    "Headcount",
@@ -935,40 +938,31 @@
   "SodAuditService.cs": [
    "Finance — GL",
    "Journal maker and approver combined",
-   "Runtime maker-checker enforced on JournalService — creator cannot approve own journal",
+   "The server refuses an approval by the person who created or submitted the document, whatever roles that person has.",
    "Journal creator can post directly without independent approval",
-   "Company RequireJournalApproval policy overrides direct posting",
+   "When the company requires approval of journals, nobody can post one directly.",
    "AP / Treasury",
    "Vendor bank account editor and payment approver combined",
-   "Runtime maker-checker enforced on SupplierBankService — requester cannot approve own bank change",
    "Payment creator and payment approver combined",
-   "Runtime maker-checker enforced on SupplierPaymentService & PaymentProposalService",
    "Procurement",
    "PO/PR creator and approver combined",
-   "Runtime maker-checker enforced on RequisitionService, PurchaseOrderService, PurchaseOrderAmendmentService",
    "Procurement — 3-Way Control",
    "Goods receipt (GRN) receiver and supplier invoice booker combined",
    "Separate Storekeeper and Accounts Payable roles recommended; 3-way match tolerances enforced",
    "Payroll",
    "Payroll preparer and payroll approver combined",
-   "Runtime maker-checker enforced on PayrollService",
    "Fixed Assets",
    "Fixed asset requester and approver combined",
-   "Runtime maker-checker enforced on AssetService",
    "Inventory",
    "Stock adjustment creator and approver combined",
-   "Runtime maker-checker enforced on StockAdjustmentService",
    "Sales & AR",
    "Sales order creator and credit-override/approver combined",
-   "Runtime maker-checker enforced on SalesOrderService",
    "Sales billing and customer receipt collection combined",
    "Bank reconciliation and AR aging review recommended",
    "Budgets",
    "Budget preparer and approver combined",
-   "Runtime maker-checker enforced on BudgetService",
    "Engineering / PLM",
    "Engineering change (ECO) requester and approver combined",
-   "Runtime maker-checker enforced on EngineeringChangeService",
    "Identity & Governance",
    "Role administrator also holds payment approval authority",
    "Restrict Administrator role to break-glass / IT accounts; review audit log regularly",
@@ -1215,7 +1209,8 @@
    "Planned cost",
    "At today's cost",
    "Overhead",
-   "Cost not known"
+   "Cost not known",
+   "Estimated value"
   ],
   "MisService.cs": [
    "Journals",
@@ -1652,6 +1647,7 @@
   "src/components/sessions.tsx"
  ],
  "workspace": [
+  "src/lib/auth.tsx",
   "src/app/c/[companyId]/approvals/page.tsx",
   "src/app/c/[companyId]/assistant/page.tsx",
   "src/app/c/[companyId]/dashboard/page.tsx",

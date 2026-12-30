@@ -2,6 +2,7 @@ using System.Globalization;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.Rendering;
 using PdfSharp.Fonts;
+using Rajex.Domain.Common;
 
 namespace Rajex.Infrastructure.Documents;
 
@@ -52,8 +53,10 @@ public static class PdfSupport
         normal.Font.Size = 8.5;
         var sec = doc.AddSection();
         sec.PageSetup = doc.DefaultPageSetup.Clone();
-        sec.PageSetup.PageFormat = PageFormat.A4;
+        // The copied set-up has a width and a height of its own (upright), and those decide, whatever the orientation says.
         sec.PageSetup.Orientation = landscape ? Orientation.Landscape : Orientation.Portrait;
+        sec.PageSetup.PageWidth = Unit.FromCentimeter(landscape ? 29.7 : 21.0);
+        sec.PageSetup.PageHeight = Unit.FromCentimeter(landscape ? 21.0 : 29.7);
         sec.PageSetup.LeftMargin = sec.PageSetup.RightMargin = Unit.FromCentimeter(1.5);
         sec.PageSetup.TopMargin = Unit.FromCentimeter(1.5);
         sec.PageSetup.BottomMargin = Unit.FromCentimeter(1.8);
@@ -71,17 +74,26 @@ public static class PdfSupport
         p.AddNumPagesField();
     }
 
+    /// <summary>
+    /// One file is made after the other. MigraDoc keeps the font that was used last in one place for all threads (FontHandler.FontToXFont): files made at the same
+    /// time would measure their texts with each other's fonts, and print words and amounts in the wrong place.
+    /// </summary>
+    private static readonly object OneAtATime = new();
+
     public static byte[] Render(Document doc)
     {
-        var r = new PdfDocumentRenderer { Document = doc };
-        r.RenderDocument();
-        using var ms = new MemoryStream();
-        r.PdfDocument.Save(ms, false);
-        return ms.ToArray();
+        lock (OneAtATime)
+        {
+            var r = new PdfDocumentRenderer { Document = doc };
+            r.RenderDocument();
+            using var ms = new MemoryStream();
+            r.PdfDocument.Save(ms, false);
+            return ms.ToArray();
+        }
     }
 
     public static double Width(Section sec) =>
-        (sec.PageSetup.Orientation == Orientation.Landscape ? 29.7 : 21.0) - sec.PageSetup.LeftMargin.Centimeter - sec.PageSetup.RightMargin.Centimeter;
+        sec.PageSetup.PageWidth.Centimeter - sec.PageSetup.LeftMargin.Centimeter - sec.PageSetup.RightMargin.Centimeter;
 
     /// <summary>Indian digit grouping (1,23,45,678.90), independent of the server's culture settings.</summary>
     public static string Money(decimal v)
@@ -118,36 +130,14 @@ public static class TablePdf
         var t = sec.AddParagraph(title);
         t.Format.Font.Size = 14; t.Format.Font.Bold = true; t.Format.SpaceAfter = Unit.FromPoint(2);
         if (subtitle is not null) sec.AddParagraph(subtitle).Format.SpaceAfter = Unit.FromPoint(8);
-        PdfSupport.Footer(sec, $"{company} · {title} · generated {generatedAt:dd MMM yyyy HH:mm} UTC");
+        PdfSupport.Footer(sec, $"{company} · {title} · generated {CompanyClock.Local(generatedAt):dd MMM yyyy HH:mm}");
 
-        var numeric = Enumerable.Range(0, header.Length).Select(c => data.Any(r => c < r.Length && r[c] is decimal or int or long)).ToArray();
-        var weights = Enumerable.Range(0, header.Length).Select(c =>
-        {
-            var max = Math.Max(header[c].Length, data.Take(500).Select(r => c < r.Length ? Cell(r[c]).Length : 0).DefaultIfEmpty(0).Max());
-            return Math.Clamp(max, 4, 45);
-        }).ToArray();
-        var total = weights.Sum();
-        var width = PdfSupport.Width(sec);
-        var table = sec.AddTable();
+        var numeric = Enumerable.Range(0, header.Length).Select(c => data.Any(r => c < r.Length && r[c] is decimal or int or long or PlainNumber)).ToArray();
+        var texts = data.Select(r => Enumerable.Range(0, header.Length).Select(c => c < r.Length ? Cell(r[c]) : "").ToArray()).ToList();
+        var (widths, size) = TableWidths.Report(header, texts, PdfSupport.Width(sec));
+        var table = PrintedTable.Add(sec, header, texts, widths, size, c => numeric[c]);
         table.Borders.Bottom.Width = 0.25; table.Borders.Bottom.Color = Colors.LightGray;
-        table.Format.Font.Size = header.Length > 9 ? 7 : 8;
-        for (var c = 0; c < header.Length; c++) table.AddColumn(Unit.FromCentimeter(width * weights[c] / total));
-        var hr = table.AddRow();
-        hr.HeadingFormat = true; hr.Shading.Color = new Color(232, 236, 242); hr.Format.Font.Bold = true;
-        for (var c = 0; c < header.Length; c++)
-        {
-            hr.Cells[c].AddParagraph(header[c]);
-            if (numeric[c]) hr.Cells[c].Format.Alignment = ParagraphAlignment.Right;
-        }
-        foreach (var r in data)
-        {
-            var row = table.AddRow();
-            for (var c = 0; c < header.Length && c < r.Length; c++)
-            {
-                row.Cells[c].AddParagraph(Cell(r[c]));
-                if (numeric[c]) row.Cells[c].Format.Alignment = ParagraphAlignment.Right;
-            }
-        }
+        table.Rows[0].Shading.Color = new Color(232, 236, 242);
         if (data.Count == 0) sec.AddParagraph("No rows.").Format.SpaceBefore = Unit.FromPoint(6);
         return PdfSupport.Render(doc);
     }
@@ -158,6 +148,7 @@ public static class TablePdf
         decimal d => PdfSupport.Money(d),
         DateOnly d => PdfSupport.Date(d),
         bool b => b ? "Yes" : "No",
+        Enum e => Wording.Words(e),
         _ => v.ToString() ?? "",
     };
 }

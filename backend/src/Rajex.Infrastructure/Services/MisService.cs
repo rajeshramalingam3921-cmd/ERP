@@ -73,6 +73,8 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         var prevFrom = prevTo.AddDays(1 - days);
         var notes = new List<string>();
         var branches = BranchFilter(actor, branchId);
+        // What is overdue is overdue today: a period that is still running (the financial year, by default) ends on a day that has not come yet.
+        var agingDay = to < CompanyClock.Today ? to : CompanyClock.Today;
         var disabled = ModuleSwitches.Parse(await db.Companies.AsNoTracking().Where(c => c.Id == actor.CompanyId).Select(c => c.DisabledModules).FirstAsync(ct));
 
         var finance = actor.Has(Permissions.ReportsView) ? await FinanceAsync(actor, from, to, prevFrom, prevTo, branchId, ct) : null;
@@ -89,8 +91,8 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             AgingSummary? aging = null;
             if (branchId is null)
             {
-                var a = await salesReports.CustomerAgingAsync(actor, to, ct);
-                aging = new AgingSummary(to, a.TotalNotDue, a.TotalDays1To30 + a.TotalDays31To60 + a.TotalDays61To90 + a.TotalOver90, a.TotalOver90, a.TotalOpenInvoices);
+                var a = await salesReports.CustomerAgingAsync(actor, agingDay, ct);
+                aging = new AgingSummary(agingDay, a.TotalNotDue, a.TotalDays1To30 + a.TotalDays31To60 + a.TotalDays61To90 + a.TotalOver90, a.TotalOver90, a.TotalOpenInvoices);
             }
             sales = new SalesSection(cur.Count(d => d.Kind == "Invoice"), cur.Count(d => d.Kind != "Invoice"), cur.Sum(d => d.Taxable), cur.Sum(d => d.Tax),
                 cur.Sum(d => d.Total), prev.Sum(d => d.Taxable),
@@ -109,8 +111,8 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
             AgingSummary? aging = null;
             if (branchId is null)
             {
-                var a = await purchaseReports.SupplierAgingAsync(actor, to, ct);
-                aging = new AgingSummary(to, a.TotalNotDue, a.TotalDays1To30 + a.TotalDays31To60 + a.TotalDays61To90 + a.TotalOver90, a.TotalOver90, a.TotalOpenInvoices);
+                var a = await purchaseReports.SupplierAgingAsync(actor, agingDay, ct);
+                aging = new AgingSummary(agingDay, a.TotalNotDue, a.TotalDays1To30 + a.TotalDays31To60 + a.TotalDays61To90 + a.TotalOver90, a.TotalOver90, a.TotalOpenInvoices);
             }
             purchases = new PurchaseSection(cur.Count, cur.Sum(d => d.Taxable), cur.Sum(d => d.Tax), cur.Sum(d => d.Total), prev.Sum(d => d.Taxable),
                 supIds.Select(id => new PartyTotal(id, names.GetValueOrDefault(id, ""), cur.Where(d => d.PartyId == id).Sum(d => d.Taxable))).ToList(), aging);
@@ -344,7 +346,7 @@ public class MisService(RajexDbContext db, ReportService reports, SalesReportSer
         var hasFrom = from is { } f && f != default;
         var hasTo = to is { } t && t != default;
         if (hasFrom && hasTo) return (from!.Value, to!.Value);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var fy = await db.FinancialYears.AsNoTracking()
                      .Where(y => y.CompanyId == companyId && y.StartDate <= today && today <= y.EndDate)
                      .OrderByDescending(y => y.StartDate)

@@ -2,7 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
 using Rajex.Domain.Inventory;
+using Rajex.Infrastructure.Documents;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Inventory;
 
@@ -149,7 +152,7 @@ public class SerialNumbersController(SerialNumberService svc) : PurchasingContro
 [Route("api/v1/companies/{companyId:guid}/inventory")]
 public class InventoryReportsController(InventoryReportService reports) : PurchasingControllerBase
 {
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => CompanyClock.Today;
 
     [HttpGet("stock-summary")]
     public async Task<IActionResult> StockSummary(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] Guid? warehouseId, [FromQuery] Guid? categoryId,
@@ -159,12 +162,12 @@ public class InventoryReportsController(InventoryReportService reports) : Purcha
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"stock-valuation_{r.AsOf:yyyyMMdd}", "Stock valuation", $"As of {r.AsOf:dd MMM yyyy}",
             ["Item code", "Item", "Category", "Warehouse", "Unit", "Quantity", "Average cost", "Value"],
-            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Category, x.WarehouseCode, x.Unit, x.Quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Category, x.WarehouseCode, x.Unit, Q(x.Quantity),
                 x.AverageCost, x.Value })
              .Append(["", "TOTAL", "", "", "", "", null, r.TotalValue]));
     }
 
-    private static string Q(decimal v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    private static PlainNumber Q(decimal v) => new(v);
 
     [HttpGet("movements")]
     public async Task<IActionResult> Movements(Guid companyId, [FromQuery] Guid itemId, [FromQuery] Guid? warehouseId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
@@ -176,7 +179,7 @@ public class InventoryReportsController(InventoryReportService reports) : Purcha
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · unit {r.Unit}" + (warehouseId is null ? " · all warehouses" : ""),
             ["Date", "Warehouse", "Source", "Number", "Batch", "In", "Out", "Unit cost", "Value", "Balance quantity", "Balance value"],
             new[] { new object?[] { from, "", "Opening balance", "", "", "", "", null, null, Q(r.OpeningQuantity), r.OpeningValue } }
-                .Concat(r.Rows.Select(x => new object?[] { x.Date, x.WarehouseCode, x.SourceType + (x.IsReversal ? " (reversal)" : ""), x.SourceNumber ?? "", x.BatchNo ?? "",
+                .Concat(r.Rows.Select(x => new object?[] { x.Date, x.WarehouseCode, Wording.Words(x.SourceType) + (x.IsReversal ? " (reversal)" : ""), x.SourceNumber ?? "", x.BatchNo ?? "",
                     Q(x.InQuantity), Q(x.OutQuantity), x.UnitCost, x.Value, Q(x.BalanceQuantity), x.BalanceValue }))
                 .Append([to, "", "Closing balance", "", "", Q(r.InQuantity), Q(r.OutQuantity), null, null, Q(r.ClosingQuantity), r.ClosingValue]));
     }
@@ -203,7 +206,7 @@ public class InventoryReportsController(InventoryReportService reports) : Purcha
         return await ReportExport.FileAsync(this, format, $"slow-moving-stock_{r.AsOf:yyyyMMdd}", "Slow-moving and non-moving stock",
             $"As of {r.AsOf:dd MMM yyyy} · window {r.Days} days" + (warehouseId is null ? " · all warehouses" : ""),
             ["Item code", "Item", "Unit", "On hand", "Value", "Last issue", "Days since last issue", "Issued in window", "Class"],
-            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Unit, Q(x.OnHand), x.Value, x.LastIssueDate, x.DaysSinceLastIssue?.ToString() ?? "",
+            r.Rows.Select(x => new object?[] { x.ItemCode, x.ItemName, x.Unit, Q(x.OnHand), x.Value, x.LastIssueDate, x.DaysSinceLastIssue,
                 Q(x.IssuedInWindow), x.Class switch { MovementClass.NonMoving => "Non-moving", MovementClass.SlowMoving => "Slow-moving", _ => "Moving" } })
              .Append(["", "Non-moving value", "", "", r.NonMovingValue, null, "", "", ""])
              .Append(["", "Slow-moving value", "", "", r.SlowMovingValue, null, "", "", ""]));
@@ -219,7 +222,7 @@ public class InventoryReportsController(InventoryReportService reports) : Purcha
         return await ReportExport.FileAsync(this, format, $"batch-expiry_{on:yyyyMMdd}", "Batch expiry",
             $"As of {on:dd MMM yyyy} · expired or expiring within {withinDays} days" + (warehouseId is null ? " · all warehouses" : ""),
             ["Item code", "Item", "Warehouse", "Batch", "Expiry date", "Quantity", "Unit", "Days to expiry", "Expired"],
-            r.Select(x => new object?[] { x.ItemCode, x.ItemName, x.WarehouseCode, x.BatchNo, x.ExpiryDate, Q(x.Quantity), x.Unit, x.DaysToExpiry.ToString(), x.Expired ? "Yes" : "No" }));
+            r.Select(x => new object?[] { x.ItemCode, x.ItemName, x.WarehouseCode, x.BatchNo, x.ExpiryDate, Q(x.Quantity), x.Unit, x.DaysToExpiry, x.Expired ? "Yes" : "No" }));
     }
 
     /// <summary>Stock movements caused by one document, e.g. sourceType=Delivery.</summary>

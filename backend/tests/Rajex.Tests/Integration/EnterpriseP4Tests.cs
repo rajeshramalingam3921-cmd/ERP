@@ -198,10 +198,10 @@ public class EnterpriseP4Tests(ApiFixture fx)
         // Gauges: new gauges are due until calibrated; a fail takes them out of calibration.
         var gauge = Ok(await qa.PostAsync($"{q}/gauges", new { code = "MIC-01", name = "Micrometer 0-25", intervalDays = 180 }));
         Assert.True(gauge["due"]!.GetValue<bool>());
-        var passed = Ok(await qa.PostAsync($"{q}/gauges/{Id(gauge)}/calibrations", new { calibrationDate = DateTime.UtcNow.ToString("yyyy-MM-dd"), passed = true, certificateNo = "CAL-778" }));
+        var passed = Ok(await qa.PostAsync($"{q}/gauges/{Id(gauge)}/calibrations", new { calibrationDate = CompanyClock.Today.ToString("yyyy-MM-dd"), passed = true, certificateNo = "CAL-778" }));
         Assert.Equal("Active", S(passed, "status"));
         Assert.False(passed["due"]!.GetValue<bool>());
-        var failed = Ok(await qa.PostAsync($"{q}/gauges/{Id(gauge)}/calibrations", new { calibrationDate = DateTime.UtcNow.ToString("yyyy-MM-dd"), passed = false }));
+        var failed = Ok(await qa.PostAsync($"{q}/gauges/{Id(gauge)}/calibrations", new { calibrationDate = CompanyClock.Today.ToString("yyyy-MM-dd"), passed = false }));
         Assert.Equal("OutOfCalibration", S(failed, "status"));
         Assert.True(failed["due"]!.GetValue<bool>());
         Assert.Equal(2, failed["history"]!.AsArray().Count);
@@ -223,7 +223,7 @@ public class EnterpriseP4Tests(ApiFixture fx)
     public async Task Preventive_plans_generate_work_orders_once_and_breakdowns_feed_mttr_and_mtbf()
     {
         // Due dates are worked out against today, so the company's first year is the one that holds today.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var fyStart = new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
         string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");
         var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: Iso(fyStart));

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 
 namespace Rajex.Api.Controllers;
@@ -45,14 +47,14 @@ public class ReportBuilderController(ReportBuilderService svc) : ControllerBase
         if (from.HasValue && to.HasValue) parts.Add($"{from.Value:dd MMM yyyy} to {to.Value:dd MMM yyyy}");
         else if (from.HasValue) parts.Add($"From {from.Value:dd MMM yyyy}");
         else if (to.HasValue) parts.Add($"Through {to.Value:dd MMM yyyy}");
-        if (!string.IsNullOrWhiteSpace(status)) parts.Add($"Status: {status.Trim()}");
-        if (!string.IsNullOrWhiteSpace(result.GroupBy)) parts.Add($"Grouped by: {result.GroupBy}");
+        if (!string.IsNullOrWhiteSpace(status)) parts.Add($"Status: {Wording.Words(status.Trim())}");
+        if (!string.IsNullOrWhiteSpace(result.GroupBy)) parts.Add($"Grouped by: {result.Columns.FirstOrDefault(c => c.Key == result.GroupBy)?.Label ?? result.GroupBy}");
         parts.Add($"{result.RowCount} row(s)");
         var subtitle = string.Join(" · ", parts);
 
         var header = result.Columns.Select(c => c.Label).ToArray();
         var exportRows = result.Rows
-            .Select(row => result.Columns.Select(col => row.TryGetValue(col.Key, out var v) ? v : null).ToArray())
+            .Select(row => result.Columns.Select(col => ReportBuilderService.Shown(col, row.GetValueOrDefault(col.Key))).ToArray())
             .ToList();
 
         if (result.Totals.Count > 0)
@@ -76,7 +78,7 @@ public class ReportBuilderController(ReportBuilderService svc) : ControllerBase
             exportRows.Add(totalRow);
         }
 
-        var fileName = $"report_{result.DataSource}_{DateTime.UtcNow:yyyyMMdd_HHmm}";
+        var fileName = $"report_{result.DataSource}_{CompanyClock.Local(DateTimeOffset.UtcNow):yyyyMMdd_HHmm}";
         return await ReportExport.FileAsync(this, format, fileName, result.SourceLabel, subtitle, header, exportRows);
     }
 

@@ -92,7 +92,7 @@ public class CrmService(RajexDbContext db, CustomerService customers, ServiceCon
     {
         actor.Require(Permissions.SalesCreate);
         var code = string.IsNullOrWhiteSpace(input.Code)
-            ? $"LD-{DateTime.UtcNow:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}"
+            ? $"LD-{CompanyClock.Today:yyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}"
             : input.Code.Trim().ToUpperInvariant();
         if (await db.Leads.AnyAsync(l => l.CompanyId == actor.CompanyId && l.Code == code && l.Id != id, ct))
             throw new BusinessRuleException("lead.duplicate_code", $"Lead code '{code}' already exists.");
@@ -197,7 +197,7 @@ public class CrmService(RajexDbContext db, CustomerService customers, ServiceCon
         if (id is null)
         {
             var count = await db.ServiceTickets.CountAsync(x => x.CompanyId == actor.CompanyId, ct);
-            t = new ServiceTicket { CompanyId = actor.CompanyId, Number = $"SRV-{DateTime.UtcNow:yyyy}-{count + 1:D5}" };
+            t = new ServiceTicket { CompanyId = actor.CompanyId, Number = $"SRV-{CompanyClock.Today:yyyy}-{count + 1:D5}" };
             db.ServiceTickets.Add(t);
         }
         else
@@ -225,7 +225,7 @@ public class CrmService(RajexDbContext db, CustomerService customers, ServiceCon
         t.Status = input.Status;
         t.OpenedOn = input.OpenedOn;
         t.DueOn = input.DueOn;
-        t.ResolvedOn = input.Status is TicketStatus.Resolved or TicketStatus.Closed ? (input.ResolvedOn ?? DateOnly.FromDateTime(DateTime.UtcNow)) : null;
+        t.ResolvedOn = input.Status is TicketStatus.Resolved or TicketStatus.Closed ? (input.ResolvedOn ?? CompanyClock.Today) : null;
         t.ResolutionNotes = PurchasingSupport.Clean(input.ResolutionNotes, 2000);
         t.AssignedToUserId = input.AssignedToUserId;
         audit.Add(actor.CompanyId, id is null ? "ticket.created" : "ticket.updated", nameof(ServiceTicket), t.Id, new { t.Number, t.Status, t.Priority });

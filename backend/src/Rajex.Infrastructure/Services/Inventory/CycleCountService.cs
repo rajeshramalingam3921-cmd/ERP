@@ -79,7 +79,7 @@ public class CycleCountService(RajexDbContext db, PurchasingSupport support, Inv
     {
         actor.Require(Permissions.InventoryView);
         var w = await inventory.WarehouseAsync(actor, warehouseId, null, ct);
-        var date = asOf ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var date = asOf ?? CompanyClock.Today;
         var plan = PlanView(await db.CycleCountPlans.AsNoTracking().FirstOrDefaultAsync(p => p.CompanyId == actor.CompanyId && p.WarehouseId == w.Id, ct), w);
 
         var stocked = await (from b in db.StockBalances.AsNoTracking()

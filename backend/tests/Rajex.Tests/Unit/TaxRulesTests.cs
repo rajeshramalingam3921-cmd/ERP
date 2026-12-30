@@ -9,6 +9,10 @@ public class TaxRulesTests
     private static TdsSectionRate Rate(decimal ind = 1, decimal other = 2, decimal noPan = 20, decimal? single = null, decimal? aggregate = null) =>
         new() { EffectiveFrom = new DateOnly(2026, 4, 1), RateIndividual = ind, RateOther = other, RateNoPan = noPan, SingleThreshold = single, AggregateThreshold = aggregate };
 
+    [Fact]
+    public void A_printed_place_of_supply_names_the_state() =>
+        Assert.Equal(["33-Tamil Nadu", "07-Delhi", "28", null], new[] { "33", "07", "28", null }.Select(TaxRules.State));
+
     [Theory]
     [InlineData("33", true)]
     [InlineData("96", true)]

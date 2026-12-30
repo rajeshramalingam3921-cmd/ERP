@@ -65,7 +65,7 @@ public class EngineeringChangeService(RajexDbContext db, PurchasingSupport suppo
         var e = new EngineeringChange { CompanyId = actor.CompanyId, BranchId = branch.Id, BomId = bom.Id, BaseRevision = bom.Revision, Status = EngineeringChangeStatus.Draft };
         await ApplyAsync(actor, e, bom, input, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        e.Number = await support.NumberAsync(actor.CompanyId, branch.Id, DateOnly.FromDateTime(DateTime.UtcNow), DocType, "ECO", ct);
+        e.Number = await support.NumberAsync(actor.CompanyId, branch.Id, CompanyClock.Today, DocType, "ECO", ct);
         db.EngineeringChanges.Add(e);
         audit.Add(actor.CompanyId, "eco.created", nameof(EngineeringChange), e.Id, new { e.Number, bom.Code, e.BaseRevision });
         await db.SaveChangesAsync(ct);

@@ -4,6 +4,8 @@ using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Common;
 using Rajex.Domain.Purchasing;
+using Rajex.Infrastructure.Documents;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Purchasing;
 
@@ -299,7 +301,7 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
     [HttpGet("supplier-aging")]
     public async Task<IActionResult> Aging(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] string? format, CancellationToken ct)
     {
-        var r = await reports.SupplierAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        var r = await reports.SupplierAgingAsync(Actor, asOf ?? CompanyClock.Today, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"payables-aging_{r.AsOf:yyyyMMdd}", "Payables aging", $"As of {r.AsOf:dd MMM yyyy}",
             ["Code", "Supplier", "Not due", "1-30 days", "31-60 days", "61-90 days", "Over 90 days", "Open invoices", "Unallocated", "Ledger balance"],
@@ -317,7 +319,7 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · balance owed to the supplier (credit positive)",
             ["Date", "Number", "Narration", "Description", "Source", "Debit", "Credit", "Balance"],
             new[] { new object?[] { from, "", "Opening balance", "", "", null, null, l.OpeningBalance } }
-                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance }))
+                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", Wording.Words(e.SourceType), e.Debit, e.Credit, e.Balance }))
                 .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
     }
 
@@ -327,12 +329,12 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
     {
         var r = await reports.PoVarianceAsync(Actor, from, to, supplierId, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
-        static string Q(decimal v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        static PlainNumber Q(decimal v) => new(v);
         return await ReportExport.FileAsync(this, format, $"po-variance_{from:yyyyMMdd}_{to:yyyyMMdd}", "Purchase order vs receipt vs invoice",
             $"Orders dated {from:dd MMM yyyy} to {to:dd MMM yyyy}" + (supplierId is null ? "" : " · one supplier"),
             ["PO", "Order date", "Status", "Supplier", "Line", "Description", "Unit", "Ordered", "Received", "Invoiced", "PO rate", "Received value", "Invoiced value",
              "Cleared at PO rate", "Price variance", "Pending receipt", "Pending invoice"],
-            r.Rows.Select(x => new object?[] { x.PoNumber ?? "", x.OrderDate, x.Status.ToString(), x.SupplierName, x.LineNo.ToString(), x.Description, x.Uom,
+            r.Rows.Select(x => new object?[] { x.PoNumber ?? "", x.OrderDate, x.Status, x.SupplierName, x.LineNo, x.Description, x.Uom,
                 Q(x.OrderedQuantity), Q(x.ReceivedQuantity), Q(x.InvoicedQuantity), x.PoRate, x.ReceivedValue, x.InvoicedValue, x.ClearedValue, x.PriceVariance,
                 Q(x.PendingReceipt), Q(x.PendingInvoice) })
              .Append(["", null, "", "TOTAL", "", "", "", "", "", "", null, null, null, null, r.TotalPriceVariance, "", ""]));
@@ -343,13 +345,12 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
     {
         var r = await reports.SupplierScorecardAsync(Actor, from, to, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
-        static string P(decimal? v) => v is null ? "" : v.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
         return await ReportExport.FileAsync(this, format, $"supplier-scorecard_{from:yyyyMMdd}_{to:yyyyMMdd}", "Supplier evaluation",
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · {r.Method}",
             ["Code", "Supplier", "Orders", "Ordered value", "Receipts", "On time", "On-time %", "Avg lead days", "Received value", "Returned value", "Return %",
              "Price/shortage notes", "Score", "Grade"],
-            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.Orders.ToString(), x.OrderedValue, x.Receipts.ToString(), $"{x.OnTimeReceipts}/{x.ReceiptsWithDueDate}",
-                P(x.OnTimePercent), P(x.AverageLeadDays), x.ReceivedValue, x.ReturnedValue, P(x.ReturnPercent), x.IssueNotes.ToString(), P(x.Score), x.Grade }));
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.Orders, x.OrderedValue, x.Receipts, $"{x.OnTimeReceipts}/{x.ReceiptsWithDueDate}",
+                PlainNumber.Of(x.OnTimePercent), PlainNumber.Of(x.AverageLeadDays), x.ReceivedValue, x.ReturnedValue, PlainNumber.Of(x.ReturnPercent), x.IssueNotes, PlainNumber.Of(x.Score), x.Grade }));
     }
 
     [HttpGet("grni")]
@@ -359,8 +360,8 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"grni_{r.AsOf:yyyyMMdd}", "Goods received not invoiced", $"As of {r.AsOf:dd MMM yyyy}",
             ["GRN", "Receipt date", "Supplier", "PO", "Line", "Description", "Uninvoiced quantity", "Uninvoiced amount", "Age (days)"],
-            r.Rows.Select(x => new object?[] { x.GrnNumber ?? "", x.ReceiptDate, x.SupplierName, x.PoNumber ?? "", x.LineNo.ToString(), x.Description,
-                x.UninvoicedQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), x.UninvoicedAmount, x.AgeDays.ToString() })
+            r.Rows.Select(x => new object?[] { x.GrnNumber ?? "", x.ReceiptDate, x.SupplierName, x.PoNumber ?? "", x.LineNo, x.Description,
+                new PlainNumber(x.UninvoicedQuantity), x.UninvoicedAmount, x.AgeDays })
              .Append(["", null, "TOTAL", "", "", "", "", r.TotalUninvoiced, ""])
              .Append(["", null, "GRNI ledger balance", "", "", "", "", r.LedgerBalance, ""])
              .Append(["", null, "Difference", "", "", "", "", r.Difference, ""]));
@@ -375,7 +376,7 @@ public class PurchaseReportsController(PurchaseReportService reports) : Purchasi
         return await ReportExport.FileAsync(this, format, $"purchase-register_{from:yyyyMMdd}_{to:yyyyMMdd}", "Purchase register",
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + (supplierId is null ? "" : " · one supplier"),
             ["Document", "Number", "Supplier bill", "Date", "Branch", "Supplier", "GSTIN", "Taxable", "CGST", "SGST", "IGST", "TDS", "Total", "Net payable"],
-            r.Rows.Select(x => new object?[] { x.DocumentType, x.Number, x.SupplierBillNumber, x.Date, x.BranchName, x.SupplierName, x.SupplierGstin,
+            r.Rows.Select(x => new object?[] { Wording.Words(x.DocumentType), x.Number, x.SupplierBillNumber, x.Date, x.BranchName, x.SupplierName, x.SupplierGstin,
                 x.TaxableAmount, x.Cgst, x.Sgst, x.Igst, x.TdsAmount, x.TotalAmount, x.NetPayable })
              .Append(["TOTAL", "", "", null, "", "", "", r.TotalTaxable, r.TotalCgst, r.TotalSgst, r.TotalIgst, r.TotalTds, r.TotalAmount, r.TotalNetPayable]));
     }

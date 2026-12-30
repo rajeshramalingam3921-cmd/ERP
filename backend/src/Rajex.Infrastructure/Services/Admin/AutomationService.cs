@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -46,7 +47,7 @@ public record RunScheduleResult(ScheduledReportRunView Run, string CsvContent, s
 /// Outgoing HMAC-signed webhooks with SSRF protection and retry queue, plus recurring scheduled report delivery built on saved reports.
 /// </summary>
 public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuilderService reportBuilder,
-    IEmailSender emailSender, ILogger<AutomationService> log)
+    IEmailSender emailSender, CompanyTimeZones zones, ILogger<AutomationService> log)
 {
     private static readonly HttpClient WebhookHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }) { Timeout = TimeSpan.FromSeconds(10) };
 
@@ -409,6 +410,7 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
             try
             {
                 if (await DueAsync(id, ct) is not { } s) continue;
+                CompanyClock.Use(await zones.GetAsync(s.CompanyId, ct));
                 var owner = await BuildOwnerActorAsync(s.CompanyId, s.OwnerUserId, ct) ?? throw new ForbiddenException("Schedule owner is inactive.");
                 await ExecuteScheduleAsync(owner, s, ct);
             }
@@ -461,7 +463,7 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
         var result = await reportBuilder.RunAsync(actor, query, ct);
         var csv = BuildCsv(result);
         var safeName = new string(s.Name.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray()).Trim('_');
-        var fileName = $"{(string.IsNullOrEmpty(safeName) ? "report" : safeName)}_{now:yyyyMMdd}.csv";
+        var fileName = $"{(string.IsNullOrEmpty(safeName) ? "report" : safeName)}_{CompanyClock.DateOf(now):yyyyMMdd}.csv";
 
         var status = "GeneratedOnly";
         string? err = null;
@@ -476,7 +478,7 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
                     await emailSender.SendAsync(new OutgoingEmail(
                         to,
                         $"[Vornlo ERP] Scheduled report: {s.Name}",
-                        $"Attached is the scheduled report '{s.Name}' ({result.Rows.Count} row(s), generated {now:dd MMM yyyy HH:mm} UTC).",
+                        $"Attached is the scheduled report '{s.Name}' ({result.Rows.Count} row(s), generated {CompanyClock.Local(now):dd MMM yyyy HH:mm}).",
                         new EmailAttachment(fileName, "text/csv", bytes)), ct);
                 }
                 status = "Sent";
@@ -513,7 +515,11 @@ public class AutomationService(RajexDbContext db, AuditWriter audit, ReportBuild
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(',', r.Columns.Select(c => CsvEscape(c.Label))));
         foreach (var row in r.Rows)
-            sb.AppendLine(string.Join(',', r.Columns.Select(c => CsvEscape(row.GetValueOrDefault(c.Key)?.ToString() ?? ""))));
+            sb.AppendLine(string.Join(',', r.Columns.Select(c => CsvEscape(ReportBuilderService.Shown(c, row.GetValueOrDefault(c.Key)) switch
+            {
+                DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                var v => v?.ToString() ?? "",
+            }))));
         return sb.ToString();
     }
 

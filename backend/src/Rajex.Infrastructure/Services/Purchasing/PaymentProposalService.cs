@@ -48,7 +48,7 @@ public class PaymentProposalService(RajexDbContext db, PurchasingSupport support
         var inProposal = await LiveProposalsAsync(ids, null, ct);
         var sids = list.Select(i => i.SupplierId).Distinct().ToList();
         var sup = await db.Suppliers.AsNoTracking().Where(x => sids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return list.Where(i => outstanding.GetValueOrDefault(i.Id) > 0).Select(i => new DueBillView(i.Id, i.Number, i.SupplierInvoiceNumber, i.SupplierId,
             sup[i.SupplierId].Code, sup[i.SupplierId].Name, i.InvoiceDate, i.DueDate, Math.Max(0, today.DayNumber - i.DueDate.DayNumber), i.PayableAmount,
             outstanding[i.Id], inProposal.GetValueOrDefault(i.Id))).ToList();

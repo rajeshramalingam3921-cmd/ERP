@@ -34,7 +34,7 @@ public class FinanceOverviewService(RajexDbContext db, ReportService reports, Fi
     public async Task<FinanceOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.ReportsView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
 
         // Month-end balance sheet and the month's ratios for each trend month.

@@ -30,7 +30,7 @@ public class DispatchPlanningService(RajexDbContext db)
     public async Task<DispatchBoardView> BoardAsync(Actor actor, CancellationToken ct = default)
     {
         actor.Require(Permissions.SalesView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var scope = actor.BranchScope;
 
         var dq = db.Deliveries.AsNoTracking().Where(d => d.CompanyId == actor.CompanyId && d.Status == DeliveryStatus.Dispatched

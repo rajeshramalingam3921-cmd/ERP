@@ -35,7 +35,7 @@ public class PlannedCostService(RajexDbContext db)
             .GroupBy(b => b.ItemId).Select(g => new { g.Key, Cost = g.Sum(x => x.Value) / g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Cost, ct);
         var receipts = await db.StockMovements.Where(m => m.CompanyId == companyId && ids.Contains(m.ItemId) && m.Quantity > 0 && m.ReversalOfId == null)
             .GroupBy(m => m.ItemId).Select(g => new { g.Key, Cost = g.OrderByDescending(m => m.Sequence).Select(m => m.UnitCost).First() }).ToDictionaryAsync(x => x.Key, x => x.Cost, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var standards = (await db.StandardCosts.Where(s => s.CompanyId == companyId && ids.Contains(s.ItemId) && s.Status == StandardCostStatus.Released && s.EffectiveFrom <= today)
             .Select(s => new { s.ItemId, s.EffectiveFrom, s.TotalCost }).ToListAsync(ct)).GroupBy(s => s.ItemId).ToDictionary(g => g.Key, g => g.MaxBy(s => s.EffectiveFrom)!.TotalCost);
         decimal? CostOf(Guid item) => averages.TryGetValue(item, out var a) ? a : receipts.TryGetValue(item, out var r) ? r : standards.TryGetValue(item, out var s) ? s : null;

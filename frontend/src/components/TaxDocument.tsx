@@ -46,7 +46,7 @@ export function TaxDocument({ title, number, docDate, branchId, customer, custom
         <div><h4>{tl("Bill to")}</h4><p><strong>{customer?.legalName || customerName}</strong></p><p>{billing ?? customer?.billingAddress}</p>
           {customer?.gstin ? <p>{tl("GSTIN")}{" "}<span className="mono">{customer.gstin}</span></p> : <p className="muted">{tl("Unregistered")}</p>}</div>
         {shipping && shipping !== billing && <div><h4>{tl("Ship to")}</h4><p>{shipping}</p></div>}
-        <div><h4>{tl("Place of supply")}</h4><p>{tl("State code")}{" "}{placeOfSupply ?? "—"} · {doc.isInterState ? tl("inter-state (IGST)") : tl("intra-state (CGST + SGST)")}</p></div>
+        <div><h4>{tl("Place of supply")}</h4><p>{placeOfSupply ?? "—"} · {doc.isInterState ? tl("inter-state (IGST)") : tl("intra-state (CGST + SGST)")}</p></div>
       </div>
       <div className="table-wrap"><table>
         <thead><tr><th>#</th><th>{tl("Description")}</th><th>{tl("HSN/SAC")}</th><th className="num">{tl("Qty")}</th><th className="num">{tl("Rate")}</th>{hasDiscount && <th className="num">{tl("Disc %")}</th>}

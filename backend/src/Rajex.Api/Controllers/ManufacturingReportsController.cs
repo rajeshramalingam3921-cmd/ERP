@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Manufacturing;
 
@@ -24,7 +25,7 @@ public class ManufacturingReportsController(ManufacturingReportService svc) : Co
         return await ReportExport.FileAsync(this, format, $"batch-genealogy_{r.ItemCode}_{r.BatchNo}_{direction.ToString().ToLowerInvariant()}",
             $"Batch genealogy ({(direction == GenealogyDirection.Backward ? "where it came from" : "where it went")})", $"{r.ItemCode} · {r.ItemName} batch {r.BatchNo}",
             ["Level", "Item", "Batch", "Document", "Type", "Date", "Quantity", "Party / produced from"],
-            r.Nodes.SelectMany(n => n.Events.Select(e => new object?[] { n.Level, n.ItemCode, n.BatchNo ?? "(not batch-tracked)", e.Number, e.SourceType, e.Date, e.Quantity, e.Party })
+            r.Nodes.SelectMany(n => n.Events.Select(e => new object?[] { n.Level, n.ItemCode, n.BatchNo ?? "(not batch-tracked)", e.Number, Wording.Words(e.SourceType), e.Date, e.Quantity, e.Party })
                 .DefaultIfEmpty([n.Level, n.ItemCode, n.BatchNo ?? "(not batch-tracked)", null, null, null, null, null]))
                 .Concat(r.Links.Select(l => new object?[] { null, Label(l.FromKey), "→ " + Label(l.ToKey), l.OrderNumber, "Production order", l.Date, l.ComponentQuantity, $"{l.FinishedQuantity:0.###} produced" })));
     }

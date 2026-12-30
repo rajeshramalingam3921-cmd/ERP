@@ -243,7 +243,7 @@ public class CustomerNoteService(RajexDbContext db, SalesSupport support, Journa
 
         var lines = new List<JournalLineInput>();
         foreach (var g in n.Lines.Where(l => l.TaxableAmount > 0).GroupBy(l => l.AccountId))
-            lines.Add(Line(g.Key, g.Sum(l => l.TaxableAmount), $"{n.Reason}"));
+            lines.Add(Line(g.Key, g.Sum(l => l.TaxableAmount), Wording.Words(n.Reason)));
         if (n.Cgst > 0) lines.Add(Line(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputCgst, ct), n.Cgst, "Output CGST"));
         if (n.Sgst > 0) lines.Add(Line(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputSgst, ct), n.Sgst, "Output SGST"));
         if (n.Igst > 0) lines.Add(Line(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.OutputIgst, ct), n.Igst, "Output IGST"));

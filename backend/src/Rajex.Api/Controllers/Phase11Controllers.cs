@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Crm;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services.Crm;
 using Rajex.Infrastructure.Services.Sales;
 
@@ -81,7 +82,7 @@ public class InterestCalculationController(InterestCalculationService svc) : Pur
     public async Task<IActionResult> Calculate(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] decimal annualRate = 18m,
         [FromQuery] int graceDays = 0, [FromQuery] Guid? customerId = null, [FromQuery] string? format = null, CancellationToken ct = default)
     {
-        var date = asOf ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var date = asOf ?? CompanyClock.Today;
         var r = await svc.CalculateAsync(Actor, date, annualRate, graceDays, customerId, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"overdue-interest_{date:yyyyMMdd}", "Overdue bill interest calculation",

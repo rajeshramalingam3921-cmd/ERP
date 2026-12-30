@@ -9,12 +9,7 @@ namespace Rajex.Tests.Integration;
 public class PayrollTests(ApiFixture fx)
 {
     private static Guid Id(JsonNode n) => n["id"]!.GetValue<Guid>();
-    private async Task NotifyAsync()
-    {
-        using var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(fx.Factory.Services);
-        await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
-            .GetRequiredService<Rajex.Infrastructure.Services.Notifications.NotificationProcessor>(scope.ServiceProvider).RunOnceAsync();
-    }
+    private Task NotifyAsync() => fx.NotifyAsync();
     private static decimal D(JsonNode n, string p) => n[p]!.GetValue<decimal>();
     private static string S(JsonNode n, string p) => n[p]!.GetValue<string>();
 

@@ -138,7 +138,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
 
     private async Task<List<PlanView>> PlanViewsAsync(IReadOnlyList<MaintenancePlan> list, CancellationToken ct, DateOnly? asOf = null)
     {
-        var today = asOf ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = asOf ?? CompanyClock.Today;
         var eqIds = list.Select(p => p.EquipmentId).Distinct().ToList();
         var eqs = await db.Equipment.AsNoTracking().Where(e => eqIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Code, ct);
         var planIds = list.Select(p => p.Id).ToList();
@@ -147,7 +147,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
             .Select(w => new { Plan = w.PlanId!.Value, w.Id }).ToListAsync(ct);
         return list.Select(p =>
         {
-            var next = p.LastDoneDate?.AddDays(p.IntervalDays) ?? DateOnly.FromDateTime(p.CreatedAt.UtcDateTime);
+            var next = p.LastDoneDate?.AddDays(p.IntervalDays) ?? CompanyClock.DateOf(p.CreatedAt);
             return new PlanView(p.Id, p.EquipmentId, eqs.GetValueOrDefault(p.EquipmentId, ""), p.Name, p.IntervalDays, p.Tasks, p.LastDoneDate, next,
                 p.IsActive && next <= today, p.IsActive, open.FirstOrDefault(o => o.Plan == p.Id)?.Id);
         }).ToList();
@@ -263,8 +263,8 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
         var wo = await LoadAsync(actor, id, true, ct);
         if (wo.Status == MaintenanceStatus.Completed) return (await WorkOrderViewsAsync([wo], ct))[0];
         if (wo.Status is not (MaintenanceStatus.Open or MaintenanceStatus.InProgress)) throw new BusinessRuleException("work_order.state", $"A {wo.Status} work order cannot be completed.");
-        if (input.CompletedDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("work_order.date", "The completion date is in the future.");
-        if (wo.BreakdownAt is { } b && input.CompletedDate < DateOnly.FromDateTime(b.UtcDateTime)) throw new BusinessRuleException("work_order.date", "Completed before the breakdown.");
+        if (input.CompletedDate > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("work_order.date", "The completion date is in the future.");
+        if (wo.BreakdownAt is { } b && input.CompletedDate < CompanyClock.DateOf(b)) throw new BusinessRuleException("work_order.date", "Completed before the breakdown.");
         decimal[] nums = [input.DowntimeMinutes, input.LabourHours, input.PartsCost];
         if (nums.Any(n => n < 0 || decimal.Round(n, 2) != n)) throw new BusinessRuleException("work_order.values", "Downtime, hours and cost must be zero or more with at most 2 decimals.");
         if (wo.Type == MaintenanceType.Breakdown && input.DowntimeMinutes == 0) throw new BusinessRuleException("work_order.downtime", "Record how long the equipment was down.");
@@ -311,7 +311,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
 
     private async Task<List<WorkOrderView>> WorkOrderViewsAsync(IReadOnlyList<MaintenanceWorkOrder> list, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var eqIds = list.Select(w => w.EquipmentId).Distinct().ToList();
         var eqs = await db.Equipment.AsNoTracking().Where(e => eqIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
         var planIds = list.Where(w => w.PlanId != null).Select(w => w.PlanId!.Value).Distinct().ToList();
@@ -349,7 +349,7 @@ public class MaintenanceService(RajexDbContext db, PurchasingSupport support, Au
         var open = await db.MaintenanceWorkOrders.AsNoTracking()
             .Where(w => ids.Contains(w.EquipmentId) && (w.Status == MaintenanceStatus.Open || w.Status == MaintenanceStatus.InProgress)).ToListAsync(ct);
         var spares = await SparesAsync(done.Select(w => w.Id).ToList(), ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var hours = (end.DayNumber - start.DayNumber + 1) * 24m;
         var plans = await PlansAsync(actor, null, ct);
         var rows = eqs.Select(e =>

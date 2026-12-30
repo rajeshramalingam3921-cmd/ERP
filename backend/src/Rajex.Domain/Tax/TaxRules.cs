@@ -28,6 +28,9 @@ public static class TaxRules
         if (!StateCodes.ContainsKey(code)) throw new BusinessRuleException("gst.state_code", $"{field} '{code}' is not a valid GST state code.");
     }
 
+    /// <summary>"33-Tamil Nadu": a tax invoice names the state of the place of supply, not its code alone (CGST rule 46).</summary>
+    public static string? State(string? code) => code is not null && StateCodes.TryGetValue(code, out var name) ? $"{code}-{name}" : code;
+
     /// <summary>HSN/SAC: digits only, 4, 6 or 8 long; at least <paramref name="minDigits"/> digits when the company requires it (0 = optional).</summary>
     public static string? ValidateHsn(string? hsn, int minDigits, string where)
     {

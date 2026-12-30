@@ -159,7 +159,7 @@ public class GlClearingService(RajexDbContext db, PurchasingSupport support, Aud
         var ids = (input.JournalLineIds ?? []).Distinct().ToList();
         if (ids.Count < 2) throw new BusinessRuleException("gl_clearing.lines", "Choose at least two items to clear.");
         if (ids.Count > MaxLines) throw new BusinessRuleException("gl_clearing.lines", $"Clear at most {MaxLines} items at a time.");
-        if (input.ClearingDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1))
+        if (input.ClearingDate > CompanyClock.Today.AddDays(1))
             throw new BusinessRuleException("gl_clearing.date", "The clearing date cannot be in the future.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);

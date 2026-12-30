@@ -95,6 +95,15 @@ public class ReportBuilderService(RajexDbContext db, AuditWriter audit)
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    private static readonly string[] NameColumns = ["status", "kind", "severity", "employmentType", "category"];
+    /// <summary>A cell as a downloaded or mailed report shows it: a date is a date, and a name from the program is told in words, as the page does.</summary>
+    public static object? Shown(ReportColumnDef column, object? value) => value switch
+    {
+        string day when column.Type == "date" && DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) => date,
+        string name when NameColumns.Contains(column.Key) => Wording.Words(name),
+        _ => value,
+    };
+
     private static readonly string[] SaveWritePermissions =
     [
         Permissions.CompanyManage,
@@ -786,12 +795,12 @@ public class ReportBuilderService(RajexDbContext db, AuditWriter audit)
                 var q = db.EhsIncidents.AsNoTracking().Where(x => x.CompanyId == c && (br == null || br.Contains(x.BranchId)));
                 if (from.HasValue)
                 {
-                    var fromUtc = new DateTimeOffset(from.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                    var fromUtc = CompanyClock.StartOf(from.Value);
                     q = q.Where(x => x.OccurredAt >= fromUtc);
                 }
                 if (to.HasValue)
                 {
-                    var toExclusiveUtc = new DateTimeOffset(to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                    var toExclusiveUtc = CompanyClock.StartOf(to.Value.AddDays(1));
                     q = q.Where(x => x.OccurredAt < toExclusiveUtc);
                 }
                 if (!string.IsNullOrEmpty(status))
@@ -806,7 +815,7 @@ public class ReportBuilderService(RajexDbContext db, AuditWriter audit)
                 {
                     ["number"] = x.Number,
                     ["kind"] = x.Kind.ToString(),
-                    ["occurredAt"] = x.OccurredAt.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["occurredAt"] = CompanyClock.DateOf(x.OccurredAt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["location"] = x.Location ?? "",
                     ["severity"] = x.Severity.ToString(),
                     ["status"] = x.Status.ToString(),

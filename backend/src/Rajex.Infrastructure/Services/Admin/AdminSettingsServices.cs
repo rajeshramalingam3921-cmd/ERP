@@ -18,10 +18,11 @@ public record LocalizationView(string TimeZone, DateDisplayFormat DateFormat, Nu
     IReadOnlyList<string> TimeZones, IReadOnlyList<string> Languages);
 
 /// <summary>
-/// How dates, times and numbers are shown to the company's users (12). Display only: amounts, tax, posting dates and the books are not
-/// changed by it. The company's default screen language is kept here too; each user may pick another on their own device.
+/// How dates, times and numbers are shown to the company's users (12), and which day is "today" for them (CompanyClock). Amounts, tax and
+/// what is in the books already are not changed by it. The company's default screen language is kept here too; each user may pick another on
+/// their own device.
 /// </summary>
-public class LocalizationService(RajexDbContext db, AuditWriter audit, CompanyLanguages companyLanguages)
+public class LocalizationService(RajexDbContext db, AuditWriter audit, CompanyLanguages companyLanguages, CompanyTimeZones zones)
 {
     /// <summary>Time zones offered. A fixed list, so the setting never depends on the server's time-zone database.</summary>
     public static readonly string[] TimeZones =
@@ -64,11 +65,12 @@ public class LocalizationService(RajexDbContext db, AuditWriter audit, CompanyLa
             throw new ConflictException("localization.concurrent", "Someone else saved these settings at the same time; reload and try again.");
         }
         companyLanguages.Changed(actor.CompanyId);
+        zones.Changed(actor.CompanyId);
         return View(row);
     }
 
     private static LocalizationView View(CompanyLocalization? r) =>
-        new(r?.TimeZone ?? "Asia/Kolkata", r?.DateFormat ?? DateDisplayFormat.DayMonthNameYear, r?.NumberGrouping ?? NumberGrouping.Indian,
+        new(r?.TimeZone ?? CompanyClock.DefaultZone, r?.DateFormat ?? DateDisplayFormat.DayMonthNameYear, r?.NumberGrouping ?? NumberGrouping.Indian,
             r?.Language ?? "en", r is not null, TimeZones, Languages);
 }
 
@@ -215,7 +217,7 @@ public class ApiKeyService(RajexDbContext db, AuditWriter audit, IEmailSender em
             if (!actor.Has(spec.Permission)) throw new ForbiddenException($"You cannot give the {s} scope: you do not have {spec.Permission} yourself.");
         }
         var now = DateTimeOffset.UtcNow;
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = CompanyClock.DateOf(now);
         if (input.ExpiresOn <= today) throw new BusinessRuleException("api_key.expiry", "The expiry date must be in the future.");
         if (input.ExpiresOn > today.AddYears(1)) throw new BusinessRuleException("api_key.expiry", "A key may last at most one year.");
 
@@ -225,7 +227,7 @@ public class ApiKeyService(RajexDbContext db, AuditWriter audit, IEmailSender em
         var key = new ApiKey
         {
             CompanyId = actor.CompanyId, Name = name, Prefix = prefix, KeyHash = Hash(full), Scopes = string.Join(',', scopes),
-            ExpiresAt = new DateTimeOffset(input.ExpiresOn.ToDateTime(new TimeOnly(23, 59, 59)), TimeSpan.Zero),
+            ExpiresAt = CompanyClock.At(input.ExpiresOn, new TimeOnly(23, 59, 59)),
         };
         db.ApiKeys.Add(key);
         audit.Add(actor.CompanyId, "api_key.created", nameof(ApiKey), key.Id, new { name, prefix, scopes, key.ExpiresAt });

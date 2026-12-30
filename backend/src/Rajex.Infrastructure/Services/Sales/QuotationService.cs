@@ -148,7 +148,7 @@ public class QuotationService(RajexDbContext db, SalesSupport support, AuditWrit
         var ids = list.Select(x => x.Id).ToList();
         var orders = await db.SalesOrders.AsNoTracking().Where(o => o.QuotationId != null && ids.Contains(o.QuotationId.Value) && o.Status != SalesOrderStatus.Cancelled)
             .Select(o => new { QuotationId = o.QuotationId!.Value, o.Id, o.Number }).ToListAsync(ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return list.Select(q =>
         {
             var o = orders.FirstOrDefault(x => x.QuotationId == q.Id);

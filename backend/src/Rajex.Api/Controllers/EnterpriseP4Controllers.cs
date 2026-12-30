@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Manufacturing;
 
@@ -118,7 +119,7 @@ public class MaintenanceController(Rajex.Infrastructure.Services.Maintenance.Mai
     public Task<Rajex.Infrastructure.Services.Maintenance.PlanView> UpdatePlan(Guid companyId, Guid id, Rajex.Infrastructure.Services.Maintenance.PlanInput b, CancellationToken ct) => svc.SavePlanAsync(Actor, id, b, ct);
     [HttpPost("plans/generate")]
     public Task<Rajex.Infrastructure.Services.Maintenance.GenerateResult> Generate(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int lookAheadDays = 0, CancellationToken ct = default) =>
-        svc.GenerateDueAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), lookAheadDays, ct);
+        svc.GenerateDueAsync(Actor, asOf ?? CompanyClock.Today, lookAheadDays, ct);
 
     [HttpGet("work-orders")]
     public Task<Paged<Rajex.Infrastructure.Services.Maintenance.WorkOrderView>> WorkOrders(Guid companyId, [FromQuery] Rajex.Domain.Maintenance.MaintenanceStatus? status, [FromQuery] Guid? equipmentId,

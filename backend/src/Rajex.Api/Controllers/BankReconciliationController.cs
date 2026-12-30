@@ -63,7 +63,7 @@ public class BankReconciliationController(BankReconciliationService svc) : Contr
     {
         var r = await svc.StatementAsync(Actor, accountId, asOf, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
-        IEnumerable<object[]> Items(string section, List<ReconItem> items) => items.Select(i => new object[] { section, i.Date.ToString("yyyy-MM-dd"), i.Description, i.Reference ?? "", i.Amount });
+        IEnumerable<object[]> Items(string section, List<ReconItem> items) => items.Select(i => new object[] { section, i.Date, i.Description, i.Reference ?? "", i.Amount });
         var rows = new List<object[]> { new object[] { "Balance per books", "", "", "", r.BookBalance } }
             .Concat(Items("Deposits not yet credited by the bank (less)", r.DepositsNotCredited))
             .Concat(Items("Payments not yet presented (add)", r.PaymentsNotPresented))
@@ -71,8 +71,8 @@ public class BankReconciliationController(BankReconciliationService svc) : Contr
             .Concat(Items("Bank debits not in books (less)", r.BankDebitsNotInBooks))
             .Append(["Opening difference not yet cleared (less)", "", "", "", r.OpeningDifference])
             .Append(["Calculated balance per bank", "", "", "", r.CalculatedBankBalance])
-            .Append(["Balance per bank statement", "", "", "", r.StatementBalance?.ToString() ?? "no statement"])
-            .Append(["Difference", "", "", "", r.Difference?.ToString() ?? ""]);
+            .Append(["Balance per bank statement", "", "", "", (object?)r.StatementBalance ?? "no statement"])
+            .Append(["Difference", "", "", "", (object?)r.Difference ?? ""]);
         return await ReportExport.FileAsync(this, format, $"bank-reconciliation_{r.Code}_{r.AsOf:yyyyMMdd}", $"Bank reconciliation {r.Code} {r.Name}", $"As of {r.AsOf:dd MMM yyyy}", ["Section", "Date", "Description", "Reference", "Amount"], rows);
     }
 }

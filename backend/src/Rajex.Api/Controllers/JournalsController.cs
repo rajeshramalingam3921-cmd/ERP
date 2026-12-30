@@ -5,6 +5,7 @@ using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Accounting;
 using Rajex.Domain.Common;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services;
 
@@ -64,12 +65,12 @@ public class JournalsController(JournalService journals, RajexDbContext db) : Co
     /// <summary>Accruals: posted journals marked to reverse, with those due on or before <paramref name="asOf"/> (default today) flagged.</summary>
     [HttpGet("auto-reversals")]
     public Task<IReadOnlyList<AutoReversalRow>> AutoReversals(Guid companyId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
-        journals.PendingAutoReversalsAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        journals.PendingAutoReversalsAsync(Actor, asOf ?? CompanyClock.Today, ct);
 
     /// <summary>Posts the reversal of every accrual due on or before the given date (default today), each dated on its own reversal date.</summary>
     [HttpPost("auto-reversals/run")]
     public Task<AutoReversalRun> RunAutoReversals(Guid companyId, AutoReversalRunBody b, CancellationToken ct) =>
-        journals.RunAutoReversalsAsync(Actor, b.AsOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        journals.RunAutoReversalsAsync(Actor, b.AsOf ?? CompanyClock.Today, ct);
 
     private static JournalInput Map(JournalBody b) => new(b.BranchId, b.JournalDate, b.Narration, b.Reference, b.Type,
         b.Lines.Select(l => new JournalLineInput(l.AccountId, l.Debit, l.Credit, l.Description, l.CostCentreId, l.PartyType, l.PartyId, l.InternalOrderId)).ToList(),

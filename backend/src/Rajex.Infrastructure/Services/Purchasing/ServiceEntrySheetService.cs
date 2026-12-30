@@ -255,7 +255,7 @@ public class ServiceEntrySheetService(RajexDbContext db, PurchasingSupport suppo
         if (input.PeriodTo < input.PeriodFrom) throw new BusinessRuleException("service_entry.period", "The period ends before it starts.");
         if (input.EntryDate < po.OrderDate) throw new BusinessRuleException("service_entry.date", "The entry date is before the order date.");
         if (input.EntryDate < input.PeriodFrom) throw new BusinessRuleException("service_entry.date", "The entry date is before the service period starts.");
-        if (input.EntryDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("service_entry.date", "The entry date is in the future.");
+        if (input.EntryDate > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("service_entry.date", "The entry date is in the future.");
         s.PurchaseOrderId = po.Id; s.BranchId = po.BranchId; s.SupplierId = po.SupplierId;
         s.EntryDate = input.EntryDate; s.PeriodFrom = input.PeriodFrom; s.PeriodTo = input.PeriodTo;
         s.WorkDone = PurchasingSupport.Clean(input.WorkDone, 2000) ?? throw new BusinessRuleException("service_entry.work_done", "Describe the work done.");

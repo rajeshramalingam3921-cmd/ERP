@@ -110,7 +110,7 @@ public class MaintenanceRegisterService(RajexDbContext db)
     /// <summary>Default: the last twelve months to today. At most a year (366 days).</summary>
     private static (DateOnly Start, DateOnly End) Range(DateOnly? from, DateOnly? to)
     {
-        var end = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var end = to ?? CompanyClock.Today;
         var start = from ?? new DateOnly(end.Year, end.Month, 1).AddMonths(-11);
         if (end < start || end.DayNumber - start.DayNumber > 366) throw new BusinessRuleException("report.range", "Choose a range of up to a year.");
         return (start, end);

@@ -59,7 +59,7 @@ public class EhsIncidentService(RajexDbContext db, EhsSupport support, AuditWrit
         var i = new EhsIncident { CompanyId = actor.CompanyId, BranchId = input.BranchId, Status = IncidentStatus.Reported, IdempotencyKey = key };
         await ApplyAsync(actor, i, input, ct);
         i.ReportedDate = input.ReportedDate ?? EhsSupport.Today;
-        if (i.ReportedDate < DateOnly.FromDateTime(i.OccurredAt.UtcDateTime.AddDays(-1)) || i.ReportedDate > EhsSupport.Today)
+        if (i.ReportedDate < CompanyClock.DateOf(i.OccurredAt).AddDays(-1) || i.ReportedDate > EhsSupport.Today)
             throw new BusinessRuleException("incident.reported_date", "The report date must be on or after the incident and not in the future.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         i.Number = await support.NumberAsync(actor.CompanyId, i.BranchId, i.ReportedDate, DocType, Prefix, ct);

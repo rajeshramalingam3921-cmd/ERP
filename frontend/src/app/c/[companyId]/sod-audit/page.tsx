@@ -243,7 +243,7 @@ export default function SodAuditPage() {
                           <th>{tl("Rule")}</th>
                           <th>{tl("Conflicting permissions")}</th>
                           <th>{tl("Granted via role(s)")}</th>
-                          <th>{tl("Runtime mitigation")}</th>
+                          <th>{tl("Protection or advice")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -381,7 +381,7 @@ export default function SodAuditPage() {
                           <th>{tl("Permission A")}</th>
                           <th>{tl("Permission B")}</th>
                           <th>{tl("Risk description")}</th>
-                          <th>{tl("Runtime control / mitigation")}</th>
+                          <th>{tl("Protection or advice")}</th>
                         </tr>
                       </thead>
                       <tbody>

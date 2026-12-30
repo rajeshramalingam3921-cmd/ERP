@@ -213,7 +213,7 @@ public class SalesEnquiryService(RajexDbContext db, SalesSupport support, Quotat
         return e;
     }
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => CompanyClock.Today;
 
     private async Task<List<SalesEnquiryView>> ViewsAsync(IReadOnlyList<SalesEnquiry> rows, CancellationToken ct)
     {

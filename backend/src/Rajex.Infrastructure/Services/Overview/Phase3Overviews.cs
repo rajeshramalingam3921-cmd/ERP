@@ -24,7 +24,7 @@ public class HrOverviewService(RajexDbContext db)
     public async Task<HrOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.HrView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
         var c = actor.CompanyId;
         var eq = db.Employees.AsNoTracking().Where(e => e.CompanyId == c);
@@ -108,12 +108,12 @@ public class CrmOverviewService(RajexDbContext db)
     public async Task<CrmOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.SalesView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
         var c = actor.CompanyId;
         var leads = await db.Leads.AsNoTracking().Where(l => l.CompanyId == c)
             .Select(l => new { l.Id, l.Code, l.Name, l.Stage, l.ExpectedValue, l.ProbabilityPercent, l.Source, l.CreatedAt }).ToListAsync(ct);
-        DateOnly Created(DateTimeOffset t) => DateOnly.FromDateTime(t.UtcDateTime);
+        DateOnly Created(DateTimeOffset t) => CompanyClock.DateOf(t);
         var created = OverviewSupport.Monthly(p, leads.Select(l => (Created(l.CreatedAt), 1m)));
         var won = OverviewSupport.Monthly(p, leads.Where(l => l.Stage == LeadStage.Won).Select(l => (Created(l.CreatedAt), 1m)));
         var lost = OverviewSupport.Monthly(p, leads.Where(l => l.Stage == LeadStage.Lost).Select(l => (Created(l.CreatedAt), 1m)));
@@ -167,7 +167,7 @@ public class ProjectOverviewService(RajexDbContext db)
     public async Task<ProjectOverview> GetAsync(Actor actor, CancellationToken ct = default)
     {
         actor.Require(Permissions.ReportsView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var c = actor.CompanyId;
         var projects = await db.Projects.AsNoTracking().Include(x => x.Milestones).Where(x => x.CompanyId == c).ToListAsync(ct);
         var ids = projects.Select(x => x.Id).ToList();

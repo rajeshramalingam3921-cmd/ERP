@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ApprovalInboxService>();
         services.AddMemoryCache();
         services.AddScoped<CompanyLanguages>();
+        services.AddScoped<CompanyTimeZones>();
         services.AddScoped<PurchasingSupport>();
         services.AddScoped<SupplierService>();
         services.AddScoped<Services.Purchasing.SupplierBankService>();

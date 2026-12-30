@@ -102,7 +102,7 @@ export default function BudgetPage() {
       {editable && (
         <div className="filters">
           <Field label="Budget name"><input value={name} maxLength={100} onChange={(e) => change(() => setName(e.target.value))} /></Field>
-          <Field label="Notes"><input value={notes} maxLength={1000} onChange={(e) => change(() => setNotes(e.target.value))} style={{ minWidth: 320 }} /></Field>
+          <Field label="Notes" broad><input value={notes} maxLength={1000} onChange={(e) => change(() => setNotes(e.target.value))} /></Field>
         </div>
       )}
       {invalid && <Alert>{tl("Amounts must be positive numbers with at most two decimals.")}</Alert>}

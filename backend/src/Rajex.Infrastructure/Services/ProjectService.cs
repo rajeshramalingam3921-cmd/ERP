@@ -59,7 +59,7 @@ public class ProjectService(RajexDbContext db, AuditWriter audit)
     {
         actor.Require(Permissions.CompanyManage);
         var code = string.IsNullOrWhiteSpace(input.Code)
-            ? $"PRJ-{DateTime.UtcNow:yyMM}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}"
+            ? $"PRJ-{CompanyClock.Today:yyMM}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}"
             : input.Code.Trim().ToUpperInvariant();
         if (await db.Projects.AnyAsync(p => p.CompanyId == actor.CompanyId && p.Code == code && p.Id != id, ct))
             throw new BusinessRuleException("project.duplicate_code", $"Project code '{code}' already exists.");
@@ -104,7 +104,7 @@ public class ProjectService(RajexDbContext db, AuditWriter audit)
         var ms = new ProjectMilestone
         {
             ProjectId = proj.Id, Title = input.Title.Trim(), DueDate = input.DueDate, BillingAmount = input.BillingAmount,
-            IsCompleted = input.IsCompleted, CompletedOn = input.IsCompleted ? (input.CompletedOn ?? DateOnly.FromDateTime(DateTime.UtcNow)) : null,
+            IsCompleted = input.IsCompleted, CompletedOn = input.IsCompleted ? (input.CompletedOn ?? CompanyClock.Today) : null,
             Notes = PurchasingSupport.Clean(input.Notes, 1000)
         };
         db.ProjectMilestones.Add(ms);
@@ -120,7 +120,7 @@ public class ProjectService(RajexDbContext db, AuditWriter audit)
             ?? throw new NotFoundException("Project not found.");
         var ms = proj.Milestones.FirstOrDefault(m => m.Id == milestoneId) ?? throw new NotFoundException("Milestone not found.");
         ms.IsCompleted = isCompleted;
-        ms.CompletedOn = isCompleted ? DateOnly.FromDateTime(DateTime.UtcNow) : null;
+        ms.CompletedOn = isCompleted ? CompanyClock.Today : null;
         await db.SaveChangesAsync(ct);
         return (await ViewsAsync([proj], ct))[0];
     }

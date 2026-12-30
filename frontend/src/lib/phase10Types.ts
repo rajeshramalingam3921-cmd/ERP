@@ -18,8 +18,10 @@ export type Gstr3bReport = {
   netPayableIgst: number; netPayableCgst: number; netPayableSgst: number;
   tcsCollected: number; disclaimer: string;
 };
+/** How a supplier bill compares with the GSTR-2B file: the API's status values. */
+export const GSTR2B_LABEL = { Matched: "Matched", ValueMismatch: "Value mismatch", MissingInBooks: "Missing in books", MissingIn2B: "Missing in 2B" };
 export type Gstr2bReconcileRow = {
-  status: "Matched" | "ValueMismatch" | "MissingInBooks" | "MissingIn2B";
+  status: keyof typeof GSTR2B_LABEL;
   supplierGstin: string; supplierName: string; invoiceNumber: string; invoiceDate: string | null;
   booksTaxable: number; booksTax: number; portalTaxable: number; portalTax: number; difference: number; supplierInvoiceId: string | null;
 };

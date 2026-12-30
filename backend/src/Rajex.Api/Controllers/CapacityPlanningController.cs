@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services.Manufacturing;
 
 namespace Rajex.Api.Controllers;
@@ -21,7 +22,7 @@ public class CapacityPlanningController(CapacityPlanningService svc) : Purchasin
         [FromQuery] string? format = null,
         CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var start = from ?? today;
         var end = to ?? start.AddDays(13);
         var report = await svc.PlanAsync(Actor, start, end, branchId, workCentreId, includeDrafts, ct);

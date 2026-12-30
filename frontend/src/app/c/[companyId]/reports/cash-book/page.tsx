@@ -27,8 +27,8 @@ function Book() {
     <>
       <PageHeader title="Cash and bank book" subtitle={data ? tl("{kind} book · {ledger} · {from} to {to}", { kind: tl(kind), ledger: `${data.code} · ${data.name}`, from: date(p.from), to: date(p.to) }) : tl("Day-wise receipts, payments and running balance")} />
       <ReportToolbar from={p.from} to={p.to} branchId={p.branchId} onChange={p.set} csvPath={`${c.base}/reports/cash-book/${account}${query}&format=csv`} csvName="cash-book.csv">
-        <Field label="Cash or bank account">
-          <select value={account} onChange={(e) => setAccount(e.target.value)} style={{ minWidth: 260 }} aria-label={tl("Cash or bank account")}>
+        <Field label="Cash or bank account" broad>
+          <select value={account} onChange={(e) => setAccount(e.target.value)} aria-label={tl("Cash or bank account")}>
             <option value="">{tl("Select account…")}</option>
             {["Cash", "Bank"].map((t) => <optgroup key={t} label={tl(t)}>{books.filter((a) => a.subtype === t).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</optgroup>)}
           </select>

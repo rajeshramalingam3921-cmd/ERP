@@ -47,7 +47,7 @@ internal sealed record RequestRule(string? Permission, bool LimitApplies, Notifi
 /// the same transaction as the notifications. A global advisory lock keeps two API instances from doing the same work.
 /// </summary>
 public class NotificationProcessor(RajexDbContext db, PermissionService permissions, IEmailSender email, Microsoft.Extensions.Options.IOptions<NotificationOptions> options,
-    CompanyLanguages languages, Admin.BackupMonitor backups, WorkflowService workflow)
+    CompanyLanguages languages, CompanyTimeZones zones, Admin.BackupMonitor backups, WorkflowService workflow)
 {
     private static readonly Dictionary<string, RequestRule> Requests = new()
     {
@@ -281,6 +281,7 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
         var company = a.CompanyId!.Value;
         var doc = await LoadAsync(type, entityId, company, ct);
         if (doc is null || !doc.Pending) return [];
+        CompanyClock.Use(await zones.GetAsync(company, ct));   // a delegation counts from and to a day
         var turn = await workflow.TurnAsync(company, type, entityId, ct);
         if (turn is null && rule.Permission is null) return [];
         var needed = turn?.Permissions ?? [rule.Permission!];
@@ -414,9 +415,10 @@ public class NotificationProcessor(RajexDbContext db, PermissionService permissi
                     .Select(x => new DocInfo((x.Kind == NoteKind.CreditNote ? "Credit note " : "Debit note ") + (x.Number ?? "(draft)"), x.BranchId,
                         x.Status == NoteStatus.PendingApproval, x.SubmittedBy ?? x.CreatedBy, "customer-notes/" + x.Id, x.TotalAmount, null)).FirstOrDefaultAsync(ct);
             case nameof(StockAdjustment):
+                var worth = Inventory.StockAdjustmentWorth.Lines(db, company);
                 return await db.StockAdjustments.AsNoTracking().Where(x => x.Id == id && x.CompanyId == company)
                     .Select(x => new DocInfo("Stock adjustment " + (x.Number ?? "(draft)"), x.BranchId, x.Status == StockAdjustmentStatus.PendingApproval,
-                        x.SubmittedBy ?? x.CreatedBy, "stock-adjustments/" + x.Id, x.TotalValue, x.Reason)).FirstOrDefaultAsync(ct);
+                        x.SubmittedBy ?? x.CreatedBy, "stock-adjustments/" + x.Id, worth.Where(l => l.AdjustmentId == x.Id).Sum(l => l.Value), x.Reason)).FirstOrDefaultAsync(ct);
             case nameof(ProductionOrder):
                 return await (from x in db.ProductionOrders join i in db.Items on x.FinishedItemId equals i.Id
                               where x.Id == id && x.CompanyId == company

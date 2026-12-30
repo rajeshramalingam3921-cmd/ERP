@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { monthAround, today as todayIso } from "./days";
 
 // Phase 5 enterprise upgrade: workforce, project WBS, supply chain, PLM, transport and service contracts.
 // Masters are set up through the API; everything this phase adds is driven through the UI.
@@ -38,7 +39,6 @@ async function apiClient(request: APIRequestContext, companyId: string) {
 }
 
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
 
 test("workforce: shift roster, WBS, timesheet booking, training", async ({ page }) => {
   const code = `WF${Date.now().toString(36).toUpperCase()}`;
@@ -110,7 +110,7 @@ test("workforce: shift roster, WBS, timesheet booking, training", async ({ page 
 });
 
 test("supply chain: demand history, safety stock, reorder point applied", async ({ page }) => {
-  test.skip(new Date().getUTCMonth() === 3, "last month falls in the previous financial year in April");
+  test.skip(todayIso().slice(5, 7) === "04", "last month falls in the previous financial year in April");
   const code = `SC${Date.now().toString(36).toUpperCase()}`;
   const companyId = await newCompany(page, code, "E2E Supply chain");
   const call = await apiClient(page.request, companyId);
@@ -122,8 +122,7 @@ test("supply chain: demand history, safety stock, reorder point applied", async 
   const accounts = await call("GET", "/accounts");
   const income = accounts.find((a: { code: string }) => a.code === "4100").id;
   const item = await call("POST", "/items", { code: "VALVE", name: "Ball valve", unitId: nos, type: "Stock", hsnCode: "8481", gstRate: 18, salesRate: 200 });
-  const now = new Date();
-  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+  const lastMonth = monthAround(todayIso(), -1).start;
   const adj = await call("POST", "/stock-adjustments", { warehouseId: wh, kind: "Opening", adjustmentDate: lastMonth, reason: "opening", lines: [{ itemId: item.id, quantity: 100, unitCost: 100 }] });
   await call("POST", `/stock-adjustments/${adj.id}/submit`);
   const customer = await call("POST", "/customers", { code: "C1", name: "Acme Traders", stateCode: "33", creditDays: 30 });
@@ -208,7 +207,7 @@ test("transport: carrier, shipment of dispatched deliveries, proof of delivery",
   const branch = (await call("GET", "/branches"))[0].id;
   const income = (await call("GET", "/accounts")).find((a: { code: string }) => a.code === "4100").id;
   const item = await call("POST", "/items", { code: "PUMP", name: "Pump", unitId: nos, type: "Stock", hsnCode: "8413", gstRate: 18, salesRate: 500 });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const adj = await call("POST", "/stock-adjustments", { warehouseId: wh, kind: "Opening", adjustmentDate: today, reason: "opening", lines: [{ itemId: item.id, quantity: 50, unitCost: 100 }] });
   await call("POST", `/stock-adjustments/${adj.id}/submit`);
   const customer = await call("POST", "/customers", { code: "C1", name: "Acme Traders", stateCode: "33", creditDays: 30 });

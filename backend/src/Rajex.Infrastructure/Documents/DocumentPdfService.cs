@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
+using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Sales;
@@ -31,7 +32,7 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
 
         var doc = PdfSupport.NewDocument($"{title} {v.Number}", landscape: false);
         var sec = doc.LastSection;
-        PdfSupport.Footer(sec, $"{seller} · {(v.Number ?? "draft")} · generated {DateTimeOffset.UtcNow:dd MMM yyyy HH:mm} UTC");
+        PdfSupport.Footer(sec, $"{seller} · {(v.Number ?? "draft")} · generated {CompanyClock.Local(DateTimeOffset.UtcNow):dd MMM yyyy HH:mm}");
 
         var head = sec.AddTable();
         var w = PdfSupport.Width(sec);
@@ -65,22 +66,17 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
         var ship = pr.Cells[1];
         Bold(ship.AddParagraph("Ship to"), 8).Format.Font.Color = Colors.Gray;
         AddLines(ship, v.ShippingAddress ?? v.BillingAddress ?? customer.BillingAddress);
-        Optional(ship, "Place of supply", v.PlaceOfSupply);
+        Optional(ship, "Place of supply", v.PlaceOfSupplyState);
         ship.AddParagraph(v.IsInterState ? "Inter-state supply (IGST)" : "Intra-state supply (CGST + SGST)");
         Space(sec, 8);
 
         var cols = v.IsInterState
             ? new[] { ("#", 0.5), ("Description", 5.0), ("HSN/SAC", 1.6), ("Qty", 1.3), ("Rate", 1.8), ("Disc.", 1.4), ("Taxable", 2.0), ("GST%", 1.2), ("IGST", 1.7), ("Total", 2.0) }
             : new[] { ("#", 0.5), ("Description", 4.4), ("HSN/SAC", 1.5), ("Qty", 1.2), ("Rate", 1.7), ("Disc.", 1.3), ("Taxable", 1.9), ("GST%", 1.1), ("CGST", 1.5), ("SGST", 1.5), ("Total", 1.9) };
-        var lines = Table(sec, cols, w, numericFrom: 3);
-        foreach (var l in v.Lines.OrderBy(l => l.LineNo))
-        {
-            var cells = new List<string> { l.LineNo.ToString(), l.Description, l.HsnCode ?? "", $"{l.Quantity:0.###} {l.Uom}", PdfSupport.Money(l.Rate),
-                PdfSupport.Money(l.DiscountAmount), PdfSupport.Money(l.TaxableAmount), $"{l.GstRate:0.##}" };
-            if (v.IsInterState) cells.Add(PdfSupport.Money(l.Igst)); else { cells.Add(PdfSupport.Money(l.Cgst)); cells.Add(PdfSupport.Money(l.Sgst)); }
-            cells.Add(PdfSupport.Money(l.Total));
-            Row(lines, cells, numericFrom: 3);
-        }
+        Lines(sec, cols, w, c => c >= 3, v.Lines.OrderBy(l => l.LineNo).Select(l => (string[])[
+            l.LineNo.ToString(), l.Description, l.HsnCode ?? "", $"{l.Quantity:0.###} {l.Uom}", PdfSupport.Money(l.Rate),
+            PdfSupport.Money(l.DiscountAmount), PdfSupport.Money(l.TaxableAmount), $"{l.GstRate:0.##}",
+            .. (v.IsInterState ? new[] { l.Igst, l.Total } : [l.Cgst, l.Sgst, l.Total]).Select(PdfSupport.Money)]));
         Space(sec, 6);
 
         var totals = sec.AddTable();
@@ -107,15 +103,12 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
         var hsnCols = v.IsInterState
             ? new[] { ("HSN/SAC", 3.0), ("GST %", 2.0), ("Taxable", 3.5), ("IGST", 3.5), ("Total tax", 3.5) }
             : new[] { ("HSN/SAC", 3.0), ("GST %", 2.0), ("Taxable", 3.0), ("CGST", 3.0), ("SGST", 3.0), ("Total tax", 3.0) };
-        var hsn = Table(sec, hsnCols, w * 0.75, numericFrom: 1);
-        foreach (var g in v.Lines.GroupBy(l => (l.HsnCode ?? "", l.GstRate)).OrderBy(g => g.Key.Item1).ThenBy(g => g.Key.GstRate))
+        Lines(sec, hsnCols, w * 0.75, c => c >= 1, v.Lines.GroupBy(l => (l.HsnCode ?? "", l.GstRate)).OrderBy(g => g.Key.Item1).ThenBy(g => g.Key.GstRate).Select(g =>
         {
-            var cells = new List<string> { g.Key.Item1 == "" ? "—" : g.Key.Item1, $"{g.Key.GstRate:0.##}", PdfSupport.Money(g.Sum(l => l.TaxableAmount)) };
-            if (v.IsInterState) cells.Add(PdfSupport.Money(g.Sum(l => l.Igst)));
-            else { cells.Add(PdfSupport.Money(g.Sum(l => l.Cgst))); cells.Add(PdfSupport.Money(g.Sum(l => l.Sgst))); }
-            cells.Add(PdfSupport.Money(g.Sum(l => l.Cgst + l.Sgst + l.Igst)));
-            Row(hsn, cells, numericFrom: 1);
-        }
+            decimal igst = g.Sum(l => l.Igst), cgst = g.Sum(l => l.Cgst), sgst = g.Sum(l => l.Sgst);
+            var tax = (v.IsInterState ? new[] { igst } : [cgst, sgst]).Append(igst + cgst + sgst);
+            return (string[])[g.Key.Item1 == "" ? "—" : g.Key.Item1, $"{g.Key.GstRate:0.##}", PdfSupport.Money(g.Sum(l => l.TaxableAmount)), .. tax.Select(PdfSupport.Money)];
+        }));
         Space(sec, 8);
 
         if (!string.IsNullOrWhiteSpace(inv.Irn))
@@ -148,16 +141,17 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
         var doc = PdfSupport.NewDocument($"Payslip {p.EmployeeCode} {month}", landscape: false);
         var sec = doc.LastSection;
         var w = PdfSupport.Width(sec);
-        PdfSupport.Footer(sec, $"Payslip {p.EmployeeCode} {month} · computer-generated · {DateTimeOffset.UtcNow:dd MMM yyyy HH:mm} UTC");
+        PdfSupport.Footer(sec, $"Payslip {p.EmployeeCode} {month} · computer-generated · {CompanyClock.Local(DateTimeOffset.UtcNow):dd MMM yyyy HH:mm}");
         Bold(sec.AddParagraph(employer), 12);
         AddLines(sec, company.Address);
         Space(sec, 4);
         Bold(sec.AddParagraph($"Payslip for {month}"), 14);
-        if (!final) Bold(sec.AddParagraph($"Payroll run status: {p.RunStatus} — not final"), 9).Format.Font.Color = Colors.DarkRed;
+        if (!final) Bold(sec.AddParagraph($"Payroll run status: {Wording.Words(p.RunStatus)} — not final"), 9).Format.Font.Color = Colors.DarkRed;
         Space(sec, 6);
 
         var info = sec.AddTable();
         info.Borders.Width = 0.25; info.Borders.Color = Colors.LightGray;
+        info.TopPadding = info.BottomPadding = Unit.FromPoint(1);
         foreach (var c in new[] { 0.2, 0.3, 0.2, 0.3 }) info.AddColumn(Unit.FromCentimeter(w * c));
         void Pair(string l1, string? v1, string l2, string? v2)
         {
@@ -174,28 +168,16 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
 
         var earnings = p.Lines.Where(l => l.Kind is PayslipLineKind.Earning or PayslipLineKind.Reimbursement).ToList();
         var deductions = p.Lines.Where(l => l.Kind is PayslipLineKind.Deduction or PayslipLineKind.AdvanceRecovery).ToList();
-        var t = Table(sec, [("Earnings", 5.5), ("Full month", 2.3), ("Amount", 2.3), ("Deductions", 5.6), ("Amount", 2.3)], w);
-        foreach (var i in new[] { 1, 2, 4 }) t.Rows[0].Cells[i].Format.Alignment = ParagraphAlignment.Right;
-        for (var i = 0; i < Math.Max(earnings.Count, deductions.Count); i++)
-        {
-            var e = i < earnings.Count ? earnings[i] : null;
-            var d = i < deductions.Count ? deductions[i] : null;
-            var row = t.AddRow();
-            if (e is not null)
-            {
-                row.Cells[0].AddParagraph(e.Kind == PayslipLineKind.Reimbursement ? $"{e.Name} (reimbursement)" : e.Name);
-                Right(row.Cells[1], PdfSupport.Money(e.FullAmount)); Right(row.Cells[2], PdfSupport.Money(e.Amount));
-            }
-            if (d is not null)
-            {
-                row.Cells[3].AddParagraph(d.Kind == PayslipLineKind.AdvanceRecovery ? $"{d.Name} (advance recovery)" : d.Name);
-                Right(row.Cells[4], PdfSupport.Money(d.Amount));
-            }
-        }
-        var tot = t.AddRow();
+        string[] Earned(PayslipLineView? l) => l is null ? ["", "", ""] :
+            [l.Kind == PayslipLineKind.Reimbursement ? $"{l.Name} (reimbursement)" : l.Name, PdfSupport.Money(l.FullAmount), PdfSupport.Money(l.Amount)];
+        string[] Deducted(PayslipLineView? l) => l is null ? ["", ""] :
+            [l.Kind == PayslipLineKind.AdvanceRecovery ? $"{l.Name} (advance recovery)" : l.Name, PdfSupport.Money(l.Amount)];
+        var t = Lines(sec, [("Earnings", 5.5), ("Full month", 2.3), ("Amount", 2.3), ("Deductions", 5.6), ("Amount", 2.3)], w, c => c is 1 or 2 or 4,
+            Enumerable.Range(0, Math.Max(earnings.Count, deductions.Count))
+                .Select(i => (string[])[.. Earned(earnings.ElementAtOrDefault(i)), .. Deducted(deductions.ElementAtOrDefault(i))])
+                .Append(["Total earnings", "", PdfSupport.Money(p.Gross + p.Reimbursements), "Total deductions", PdfSupport.Money(p.Deductions + p.AdvanceRecovery)]));
+        var tot = t.Rows[^1];
         tot.Format.Font.Bold = true; tot.Shading.Color = new Color(245, 246, 248);
-        tot.Cells[0].AddParagraph("Total earnings"); Right(tot.Cells[2], PdfSupport.Money(p.Gross + p.Reimbursements));
-        tot.Cells[3].AddParagraph("Total deductions"); Right(tot.Cells[4], PdfSupport.Money(p.Deductions + p.AdvanceRecovery));
         Space(sec, 8);
         var net = sec.AddParagraph($"Net pay: ₹ {PdfSupport.Money(p.Net)}");
         Bold(net, 12);
@@ -207,40 +189,18 @@ public class DocumentPdfService(RajexDbContext db, SalesInvoiceService invoices,
         {
             Space(sec, 8);
             Bold(sec.AddParagraph("Employer contributions (not part of net pay)"), 9).Format.SpaceAfter = Unit.FromPoint(2);
-            var ec = Table(sec, [("Component", 6.0), ("Amount", 2.5)], w * 0.5, numericFrom: 1);
-            foreach (var l in employerLines) Row(ec, [l.Name, PdfSupport.Money(l.Amount)], numericFrom: 1);
+            Lines(sec, [("Component", 6.0), ("Amount", 2.5)], w * 0.5, c => c >= 1, employerLines.Select(l => (string[])[l.Name, PdfSupport.Money(l.Amount)]));
         }
         return (PdfSupport.Render(doc), $"payslip_{Safe(p.EmployeeCode)}_{p.Month:yyyyMM}.pdf");
     }
 
-    private static Table Table(Section sec, (string Name, double Weight)[] cols, double width, int numericFrom = int.MaxValue)
+    private static Table Lines(Section sec, (string Name, double Weight)[] cols, double width, Func<int, bool> amounts, IEnumerable<string[]> rows)
     {
-        var t = sec.AddTable();
+        var t = PrintedTable.Lines(sec, cols, width, amounts, rows);
         t.Borders.Bottom.Width = 0.25; t.Borders.Bottom.Color = Colors.LightGray;
-        t.Format.Font.Size = 7.5;
-        var total = cols.Sum(c => c.Weight);
-        foreach (var c in cols) t.AddColumn(Unit.FromCentimeter(width * c.Weight / total));
-        var h = t.AddRow();
-        h.HeadingFormat = true; h.Format.Font.Bold = true; h.Shading.Color = new Color(232, 236, 242);
-        for (var i = 0; i < cols.Length; i++)
-        {
-            h.Cells[i].AddParagraph(cols[i].Name);
-            if (i >= numericFrom) h.Cells[i].Format.Alignment = ParagraphAlignment.Right;
-        }
+        t.Rows[0].Shading.Color = new Color(232, 236, 242);
         return t;
     }
-
-    private static void Row(Table t, IList<string> cells, int numericFrom)
-    {
-        var r = t.AddRow();
-        for (var i = 0; i < cells.Count; i++)
-        {
-            r.Cells[i].AddParagraph(cells[i]);
-            if (i >= numericFrom) r.Cells[i].Format.Alignment = ParagraphAlignment.Right;
-        }
-    }
-
-    private static void Right(Cell c, string text) => c.AddParagraph(text).Format.Alignment = ParagraphAlignment.Right;
 
     private static Paragraph Bold(Paragraph p, double size)
     {

@@ -114,8 +114,8 @@ public class StockAdjustmentService(RajexDbContext db, PurchasingSupport support
         if (a.Status != StockAdjustmentStatus.Draft) throw new BusinessRuleException("stock_adjustment.state", $"Only drafts can be submitted (current: {a.Status}).");
         a.SubmittedBy = actor.UserId; a.SubmittedAt = DateTimeOffset.UtcNow; a.RejectionReason = null;
         var company = await support.CompanyAsync(actor.CompanyId, ct);
-        var estimated = a.TotalValue != 0m ? Math.Abs(a.TotalValue) : a.Lines.Sum(l => l.Quantity * (l.UnitCost ?? 0m));
-        if (company.RequireStockAdjustmentApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(StockAdjustment), estimated, ct))
+        if (company.RequireStockAdjustmentApproval || await workflow.AppliesAsync(actor.CompanyId, nameof(StockAdjustment),
+                await StockAdjustmentWorth.Lines(db, actor.CompanyId).Where(l => l.AdjustmentId == a.Id).SumAsync(l => l.Value, ct), ct))
         {
             a.Status = StockAdjustmentStatus.PendingApproval;
             audit.Add(actor.CompanyId, "stock_adjustment.submitted", nameof(StockAdjustment), a.Id);

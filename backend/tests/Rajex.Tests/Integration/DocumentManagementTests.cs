@@ -224,7 +224,7 @@ public class DocumentManagementTests(ApiFixture fx)
         var co = await fx.NewCompanyAsync();
         var (eng1, _) = await co.UserAsync("Engineering");
         var (eng2, _) = await co.UserAsync("Engineering");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
 
         // Invalid extension rejected
         var badExt = await eng1.PostAsync($"{co.Base}/documents", new

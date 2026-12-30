@@ -1,7 +1,8 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, refreshSession, setAccessToken, setSessionLostHandler } from "./api";
+import { Loading } from "@/components/ui";
+import { api, resumeSession, setAccessToken, setSessionLostHandler } from "./api";
 import type { Me } from "./types";
 
 /** A sign-in whose password was right but which needs a second step (two-factor code, or setup required by a company). */
@@ -40,27 +41,31 @@ const Ctx = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [ready, setReady] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const router = useRouter();
 
   const reload = useCallback(async () => setMe(await api<Me>("/api/v1/auth/me")), []);
 
   useEffect(() => {
     setSessionLostHandler(() => { setSessionHint(false); setMe(null); setAccessToken(null); router.replace("/login"); });
+    const isPublic = () => PUBLIC_PATHS.has(window.location.pathname);
+    let gone = false;
     (async () => {
-      try {
-        const path = typeof window !== "undefined" ? window.location.pathname : "";
-        if (PUBLIC_PATHS.has(path) && !hasSessionHint()) {
-          setMe(null);
-          return;
+      if (!isPublic() || hasSessionHint()) {
+        let answer = await resumeSession(reload);
+        // A public page can be used meanwhile; any other waits for the server instead of asking for a password that may not be needed.
+        while (answer === "busy" && !isPublic() && !gone) {
+          setWaiting(true);
+          await new Promise((done) => setTimeout(done, 5000));
+          answer = await resumeSession(reload);
         }
-        if (await refreshSession()) {
-          setSessionHint(true);
-          await reload();
-        } else {
-          setSessionHint(false);
-        }
-      } catch { setSessionHint(false); setMe(null); } finally { setReady(true); }
+        if (answer !== "busy") setSessionHint(answer === "renewed");
+      }
+      if (gone) return;
+      setWaiting(false);
+      setReady(true);
     })();
+    return () => { gone = true; };
   }, [reload, router]);
 
   const finishLogin = useCallback(async (accessToken: string) => {
@@ -90,7 +95,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(null); setMe(null); router.replace("/login");
   }, [router]);
 
-  return <Ctx.Provider value={{ me, ready, login, finishLogin, logout, signedOut, reload }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ me, ready, login, finishLogin, logout, signedOut, reload }}>
+      {waiting ? <Loading label="The server does not answer at the moment. This page opens by itself as soon as it does." /> : children}
+    </Ctx.Provider>
+  );
 }
 
 export function useAuth() {

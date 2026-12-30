@@ -12,7 +12,7 @@ public class Phase3BTests(ApiFixture fx)
     private static int I(JsonNode n, string p) => n[p]!.GetValue<int>();
     private static decimal D(JsonNode n, string p) => n[p]!.GetValue<decimal>();
     private static JsonNode Ok(ApiResult r) { r.EnsureOk(); return r.Body!; }
-    private static string Day(int d) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(d).ToString("yyyy-MM-dd");
+    private static string Day(int d) => CompanyClock.Today.AddDays(d).ToString("yyyy-MM-dd");
 
     [PgFact]
     public async Task Crm_contacts_keep_one_primary_and_follow_ups_are_closed_with_an_outcome()
@@ -215,7 +215,7 @@ public class Phase3BTests(ApiFixture fx)
         var course = Ok(await co.Admin.PostAsync($"{co.Base}/workforce/courses", new { code = "FIRE", name = "Fire safety", validityMonths = 12, isActive = true, isSafety = true }));
         Assert.True(course["isSafety"]!.GetValue<bool>());
         Ok(await co.Admin.PostAsync($"{co.Base}/workforce/courses", new { code = "EXCEL", name = "Excel", isActive = true }));
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         async Task Train(string emp, DateOnly on) => Ok(await co.Admin.PostAsync($"{co.Base}/workforce/training", new
         {
             employeeId = emps[emp], courseId = Id(course), completedOn = on.ToString("yyyy-MM-dd"), passed = true,
@@ -238,7 +238,7 @@ public class Phase3BTests(ApiFixture fx)
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
         var tBase = $"{co.Base}/transport";
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var carrierId = Id(Ok(await co.Admin.PostAsync($"{tBase}/carriers", new { code = "FAST", name = "FastLine", mode = "Road", isActive = true })));
         var vehicle = await co.Admin.PostAsync($"{tBase}/vehicles", new
         {

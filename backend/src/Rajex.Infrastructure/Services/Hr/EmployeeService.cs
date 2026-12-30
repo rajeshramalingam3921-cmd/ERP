@@ -48,7 +48,7 @@ public partial class EmployeeService(RajexDbContext db, AuditWriter audit)
     [GeneratedRegex("^[0-9A-Z]{6,20}$")] private static partial Regex AccountRx();
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")] private static partial Regex EmailRx();
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => CompanyClock.Today;
     private static string? Clean(string? s, int max) => PurchasingSupport.Clean(s, max);
 
     // ------------------------------------------------------------------ designations
@@ -256,7 +256,7 @@ public partial class EmployeeService(RajexDbContext db, AuditWriter audit)
         db.EmploymentEvents.Add(new EmploymentEvent
         {
             CompanyId = actor.CompanyId, EmployeeId = e.Id, Type = EmploymentEventType.Exited, EffectiveDate = input.ExitDate,
-            Details = $"Exited: {input.Reason}", Notes = Clean(input.Notes, 500),
+            Details = $"Exited: {Wording.Words(input.Reason)}", Notes = Clean(input.Notes, 500),
         });
         audit.Add(actor.CompanyId, "employee.exited", nameof(Employee), e.Id, new { e.Code, input.ExitDate, input.Reason });
         await db.SaveChangesAsync(ct);

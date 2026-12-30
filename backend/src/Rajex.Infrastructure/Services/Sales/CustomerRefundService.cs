@@ -198,7 +198,7 @@ public class CustomerRefundService(RajexDbContext db, SalesSupport support, Jour
         var lines = new List<JournalLineInput>
         {
             new(customer.ReceivableAccountId, r.Amount, 0, $"Refund of {(r.Source == RefundSource.Receipt ? "receipt" : "credit note")} {sourceNumber}", null, PartyType.Customer, customer.Id),
-            new(r.PaidFromAccountId, 0, r.Amount, $"Refund to {customer.Name} {r.Mode}{(r.Reference is null ? "" : " " + r.Reference)}"),
+            new(r.PaidFromAccountId, 0, r.Amount, $"Refund to {customer.Name} {Wording.Words(r.Mode)}{(r.Reference is null ? "" : " " + r.Reference)}"),
         };
         var j = await journals.PostSystemJournalAsync(actor, r.BranchId, r.RefundDate, $"Refund to {customer.Name}", r.Number, Source, r.Id, lines, ct);
         r.JournalId = j.Id; r.Status = RefundStatus.Posted;

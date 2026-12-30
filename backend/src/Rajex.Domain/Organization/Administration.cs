@@ -23,13 +23,13 @@ public enum DateDisplayFormat { DayMonthNameYear, DayMonthYearSlash, MonthDayYea
 public enum NumberGrouping { Indian, International }
 
 /// <summary>
-/// How the company's screens show dates, times and numbers (12, administration). Display only: stored dates, amounts and every
-/// calculation are unchanged. English is the only language the application has.
+/// How the company's screens show dates, times and numbers (12, administration). The time zone also decides which day is today for the
+/// company (CompanyClock). Dates and amounts that are stored already do not change with it.
 /// </summary>
 public class CompanyLocalization : Entity, ICompanyOwned
 {
     public Guid CompanyId { get; set; }
-    /// <summary>IANA time zone used to show times, for example "Asia/Kolkata".</summary>
+    /// <summary>IANA time zone of the company's calendar and of the times shown, for example "Asia/Kolkata".</summary>
     public string TimeZone { get; set; } = "Asia/Kolkata";
     public DateDisplayFormat DateFormat { get; set; }
     public NumberGrouping NumberGrouping { get; set; }

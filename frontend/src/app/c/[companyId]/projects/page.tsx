@@ -3,15 +3,13 @@ import Link from "@/components/Link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, fyRange, money } from "@/lib/format";
+import { date, fyRange, money, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { ProjectProfitabilityReport, ProjectStatus, ProjectView } from "@/lib/phase12Types";
 import type { Customer, Paged } from "@/lib/types";
 import { Alert, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
 import { useT } from "@/lib/i18n";
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function ProjectsPage() {
   const tl = useT();
@@ -32,7 +30,7 @@ export default function ProjectsPage() {
   const [customerId, setCustomerId] = useState("");
   const [costCentreId, setCostCentreId] = useState("");
   const [status, setStatus] = useState<ProjectStatus>("Active");
-  const [startDate, setStartDate] = useState(today());
+  const [startDate, setStartDate] = useState(todayIso());
   const [targetEndDate, setTargetEndDate] = useState("");
   const [contractValue, setContractValue] = useState("0");
   const [budgetCost, setBudgetCost] = useState("0");
@@ -40,7 +38,7 @@ export default function ProjectsPage() {
 
   const [msProject, setMsProject] = useState<ProjectView | null>(null);
   const [msTitle, setMsTitle] = useState("");
-  const [msDue, setMsDue] = useState(today());
+  const [msDue, setMsDue] = useState(todayIso());
   const [msAmt, setMsAmt] = useState("0");
   const act = useAction();
 

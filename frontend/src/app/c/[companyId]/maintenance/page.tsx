@@ -2,19 +2,18 @@
 import Link from "@/components/Link";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
-import { money, todayIso } from "@/lib/format";
+import { addDays, money, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { CRITICALITY_TONE, pct, type MaintenanceReport } from "@/lib/enterpriseP4Types";
 import { Alert, Badge, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-const daysAgo = (n: number) => { const d = new Date(`${todayIso()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 const hrs = (n: number | null) => (n === null ? "—" : `${n} h`);
 
 export default function MaintenanceOverviewPage() {
   const tl = useT();
   const c = useCompany();
-  const [from, setFrom] = useState(() => daysAgo(89));
+  const [from, setFrom] = useState(() => addDays(todayIso(), -89));
   const [to, setTo] = useState(todayIso);
   const { data, error, loading } = useApi<MaintenanceReport>(`${c.base}/maintenance/report?from=${from}&to=${to}`);
   return (

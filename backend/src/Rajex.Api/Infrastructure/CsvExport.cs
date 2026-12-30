@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Rajex.Domain.Common;
 
 namespace Rajex.Api.Infrastructure;
 
@@ -17,6 +18,7 @@ public static class CsvExport
         {
             decimal d => d.ToString("0.00", CultureInfo.InvariantCulture),
             DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Enum e => Wording.Words(e),
             _ => v?.ToString() ?? "",
         }))));
         return controller.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", name);

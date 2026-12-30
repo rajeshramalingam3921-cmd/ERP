@@ -3,18 +3,16 @@ import Link from "@/components/Link";
 import { useState } from "react";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, qtyFmt, todayIso } from "@/lib/format";
+import { addDays, date, qtyFmt, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { DOWNTIME_LABEL, pct, type ShopFloorReport } from "@/lib/enterpriseP4Types";
 import { Alert, Badge, Empty, Field, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-const weekAgo = () => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toISOString().slice(0, 10); };
-
 export default function ShopFloorPage() {
   const tl = useT();
   const c = useCompany();
-  const [from, setFrom] = useState(weekAgo());
+  const [from, setFrom] = useState(addDays(todayIso(), -6));
   const [to, setTo] = useState(todayIso());
   const [branchId, setBranchId] = useState("");
   const { data, error, loading } = useApi<ShopFloorReport>(from && to ? `${c.base}/manufacturing/shop-floor${qs({ from, to, branchId })}` : null);

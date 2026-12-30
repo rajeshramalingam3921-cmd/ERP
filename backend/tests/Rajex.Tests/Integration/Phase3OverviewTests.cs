@@ -68,7 +68,7 @@ public class Phase3OverviewTests(ApiFixture fx)
         await Lead("L2", "Proposal", 50000m, 80, "Web");
         await Lead("L3", "Won", 70000m, 100, "Referral");
         await Lead("L4", "Lost", 30000m, 0, "Referral");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         Ok(await co.Admin.PostAsync($"{co.Base}/crm/leads/{open1}/activities", new { kind = "Call", summary = "Discussed scope", nextFollowUp = today.AddDays(-1).ToString("yyyy-MM-dd") }));
 
         var o = Ok(await co.Admin.GetAsync($"{co.Base}/crm/overview"));
@@ -94,7 +94,7 @@ public class Phase3OverviewTests(ApiFixture fx)
     public async Task Project_dashboard_lists_the_timeline_and_flags_projects_at_risk()
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         string Day(int d) => today.AddDays(d).ToString("yyyy-MM-dd");
         async Task<Guid> Project(string code, string status, string start, string end) => Id(Ok(await co.Admin.PostAsync($"{co.Base}/projects", new
         {

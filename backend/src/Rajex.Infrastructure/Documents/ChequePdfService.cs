@@ -60,7 +60,7 @@ public class ChequePdfService(RajexDbContext db, SupplierPaymentService payments
         mid.AddColumn(Unit.FromMillimeter(126));
         mid.AddColumn(Unit.FromMillimeter(52));
         var mr = mid.AddRow();
-        var words = mr.Cells[0].AddParagraph($"Rupees:  {SalesRules.AmountInWords(p.Amount)}");
+        var words = mr.Cells[0].AddParagraph(SalesRules.AmountInWords(p.Amount));
         words.Format.Font.Size = 9;
         var fig = mr.Cells[1].AddParagraph($"₹ {PdfSupport.Money(p.Amount)} /-");
         fig.Format.Alignment = ParagraphAlignment.Right;

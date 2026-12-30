@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Assets;
+using Rajex.Infrastructure.Documents;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Assets;
 
@@ -117,7 +118,7 @@ public class DepreciationController(DepreciationService svc) : PurchasingControl
         return await ReportExport.FileAsync(this, format, $"tax-depreciation_{r.YearStart:yyyyMMdd}", "Depreciation as per tax blocks (working aid)",
             $"{r.YearStart:dd MMM yyyy} to {r.YearEnd:dd MMM yyyy} · rates as configured by the company; to be reviewed by a tax professional",
             ["Code", "Block", "Rate %", "Opening WDV", "Additions", "Additions at half rate", "Deletions", "Base", "Depreciation", "Closing WDV", "Note"],
-            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.Rate?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "", x.Opening, x.Additions,
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, PlainNumber.Of(x.Rate), x.Opening, x.Additions,
                 x.AdditionsHalfRate, x.Deletions, x.Base, x.Depreciation, x.Closing, x.Note ?? "" })
              .Append(["", "TOTAL", "", null, null, null, null, null, r.Depreciation, null, ""]));
     }

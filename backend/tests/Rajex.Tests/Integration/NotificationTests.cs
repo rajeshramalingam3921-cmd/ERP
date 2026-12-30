@@ -18,11 +18,7 @@ public class NotificationTests(ApiFixture fx)
     private static Guid Id(JsonNode n) => n["id"]!.GetValue<Guid>();
     private static JsonNode Ok(ApiResult r) { r.EnsureOk(); return r.Body!; }
 
-    private async Task<int> ProcessAsync(IServiceProvider? services = null)
-    {
-        using var scope = (services ?? fx.Factory.Services).CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<NotificationProcessor>().RunOnceAsync();
-    }
+    private Task<int> ProcessAsync(IServiceProvider? services = null) => fx.NotifyAsync(services);
 
     private static async Task<JsonNode> ListAsync(Api api, CompanyCtx co, bool unreadOnly = false) =>
         Ok(await api.GetAsync($"{co.Base}/notifications?unreadOnly={unreadOnly}"));

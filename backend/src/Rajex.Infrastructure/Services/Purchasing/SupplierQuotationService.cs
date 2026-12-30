@@ -41,7 +41,7 @@ public class SupplierQuotationService(RajexDbContext db, PurchasingSupport suppo
     public const string DocType = "SUPPLIER_QUOTATION";
     public const string Prefix = "SQ";
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => CompanyClock.Today;
 
     public async Task<Paged<SupplierQuotationView>> ListAsync(Actor actor, SupplierQuotationStatus? status, Guid? requisitionId, Guid? supplierId, PageRequest page, CancellationToken ct = default)
     {

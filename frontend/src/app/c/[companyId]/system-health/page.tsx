@@ -1,6 +1,6 @@
 "use client";
 import { useCompany } from "@/lib/company";
-import { dateTime } from "@/lib/format";
+import { dateTime, words } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -36,7 +36,7 @@ export default function SystemHealthPage() {
         <div className="grid grid-4">
           <div className="stat card"><div className="stat-label">{tl("Overall")}</div><div className="stat-value"><Badge tone={tone(h.overall)}>{h.overall}</Badge></div></div>
           <div className="stat card"><div className="stat-label">{tl("Database")}</div><div className="stat-value"><Badge tone={h.database.connected ? "good" : "bad"}>{h.database.connected ? tl("Connected") : tl("Not reachable")}</Badge></div></div>
-          <div className="stat card"><div className="stat-label">{tl("Backups")}</div><div className="stat-value"><Badge tone={tone(h.backup.status)}>{h.backup.status}</Badge></div></div>
+          <div className="stat card"><div className="stat-label">{tl("Backups")}</div><div className="stat-value"><Badge tone={tone(h.backup.status)}>{words(h.backup.status)}</Badge></div></div>
           <div className="stat card"><div className="stat-label">{tl("Integrity guards")}</div><div className="stat-value">{h.database.integrityGuards}</div></div>
         </div>
         <div className="card">

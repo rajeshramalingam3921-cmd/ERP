@@ -248,7 +248,7 @@ public class JournalService(RajexDbContext db, AuditWriter audit, SequenceServic
     public async Task<AutoReversalRun> RunAutoReversalsAsync(Actor actor, DateOnly asOf, CancellationToken ct = default)
     {
         actor.Require(Permissions.JournalReverse);
-        if (asOf > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
+        if (asOf > CompanyClock.Today.AddDays(1))
             throw new BusinessRuleException("journal.auto_reverse_future", "Reversals can be run up to today only.");
         var due = (await PendingAutoReversalsAsync(actor, asOf, ct)).Where(r => r.Due).ToList();
         var done = new List<AutoReversalDone>();

@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
+using Rajex.Domain.Common;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
+using Rajex.Domain.Tax;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Purchasing;
@@ -31,7 +33,7 @@ public class ExtraDocumentPdfService(
         var customer = await db.Customers.AsNoTracking().FirstAsync(c => c.Id == q.CustomerId, ct);
         var title = q.Status == QuotationStatus.Draft ? "Quotation (Draft)" : "Sales Quotation";
         var doc = Begin(company, branch, title, q.Number ?? "Draft",
-            [("Date", PdfSupport.Date(q.QuoteDate)), ("Valid until", q.ValidUntil is { } v ? PdfSupport.Date(v) : "—"), ("Status", q.Status.ToString())],
+            [("Date", PdfSupport.Date(q.QuoteDate)), ("Valid until", q.ValidUntil is { } v ? PdfSupport.Date(v) : "—"), ("Status", Wording.Words(q.Status))],
             "Customer", customer.LegalName ?? customer.Name, customer.BillingAddress, customer.Gstin, q.PlaceOfSupply, q.IsInterState);
         var sec = doc.LastSection;
         var w = PdfSupport.Width(sec);
@@ -48,7 +50,7 @@ public class ExtraDocumentPdfService(
         var (company, branch) = await OrgAsync(actor.CompanyId, so.BranchId, ct);
         var customer = await db.Customers.AsNoTracking().FirstAsync(c => c.Id == so.CustomerId, ct);
         var title = so.Status == SalesOrderStatus.Draft ? "Sales Order (Draft)" : "Sales Order";
-        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(so.OrderDate)), ("Status", so.Status.ToString()) };
+        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(so.OrderDate)), ("Status", Wording.Words(so.Status)) };
         if (so.ExpectedDeliveryDate is { } ed) meta.Add(("Expected delivery", PdfSupport.Date(ed)));
         if (!string.IsNullOrWhiteSpace(so.CustomerPoNumber)) meta.Add(("Customer PO", so.CustomerPoNumber));
         var doc = Begin(company, branch, title, so.Number ?? "Draft", meta,
@@ -68,7 +70,7 @@ public class ExtraDocumentPdfService(
         var (company, branch) = await OrgAsync(actor.CompanyId, d.BranchId, ct);
         var customer = await db.Customers.AsNoTracking().FirstAsync(c => c.Id == d.CustomerId, ct);
         var title = d.Status == DeliveryStatus.Cancelled ? "Delivery Challan (CANCELLED)" : "Delivery Challan";
-        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(d.DeliveryDate)), ("Sales order", d.SalesOrderNumber ?? "—"), ("Status", d.Status.ToString()) };
+        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(d.DeliveryDate)), ("Sales order", d.SalesOrderNumber ?? "—"), ("Status", Wording.Words(d.Status)) };
         if (!string.IsNullOrWhiteSpace(d.Transporter)) meta.Add(("Transporter", d.Transporter));
         if (!string.IsNullOrWhiteSpace(d.VehicleNumber)) meta.Add(("Vehicle", d.VehicleNumber));
         if (!string.IsNullOrWhiteSpace(d.TrackingNumber)) meta.Add(("LR / Tracking", d.TrackingNumber));
@@ -77,9 +79,8 @@ public class ExtraDocumentPdfService(
         var sec = doc.LastSection;
         var w = PdfSupport.Width(sec);
         var cols = new[] { ("#", 0.7), ("Description", 7.8), ("HSN/SAC", 2.2), ("Batch", 2.8), ("Quantity", 2.5), ("Warehouse", 2.0) };
-        var tbl = MakeTable(sec, cols, w, numericFrom: 4);
-        foreach (var l in d.Lines.OrderBy(x => x.LineNo))
-            AddRow(tbl, [l.LineNo.ToString(), l.Description, l.HsnCode ?? "", l.BatchNo ?? "", $"{l.Quantity:0.###} {l.Uom}", d.WarehouseCode ?? "—"], numericFrom: 4);
+        Lines(sec, cols, w, c => c >= 4, d.Lines.OrderBy(x => x.LineNo).Select(l => (string[])[
+            l.LineNo.ToString(), l.Description, l.HsnCode ?? "", l.BatchNo ?? "", $"{l.Quantity:0.###} {l.Uom}", d.WarehouseCode ?? "—"]));
         if (!string.IsNullOrWhiteSpace(d.ReceivedBy))
         {
             Space(sec, 8);
@@ -95,17 +96,16 @@ public class ExtraDocumentPdfService(
         var (company, branch) = await OrgAsync(actor.CompanyId, po.BranchId, ct);
         var supplier = await db.Suppliers.AsNoTracking().FirstAsync(s => s.Id == po.SupplierId, ct);
         var title = po.Status == PurchaseOrderStatus.Draft ? "Purchase Order (Draft)" : "Purchase Order";
-        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(po.OrderDate)), ("Status", po.Status.ToString()) };
+        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(po.OrderDate)), ("Status", Wording.Words(po.Status)) };
         if (po.ExpectedDate is { } ed) meta.Add(("Expected", PdfSupport.Date(ed)));
         var doc = Begin(company, branch, title, po.Number ?? "Draft", meta,
             "Supplier", supplier.LegalName ?? supplier.Name, supplier.Address, supplier.Gstin, supplier.StateCode, po.IsInterState);
         var sec = doc.LastSection;
         var w = PdfSupport.Width(sec);
         var cols = new[] { ("#", 0.6), ("Description", 6.4), ("Qty", 2.0), ("Rate", 2.3), ("Taxable", 2.4), ("GST%", 1.4), ("Tax", 2.0), ("Total", 2.4) };
-        var tbl = MakeTable(sec, cols, w, numericFrom: 2);
-        foreach (var l in po.Lines.OrderBy(x => x.LineNo))
-            AddRow(tbl, [l.LineNo.ToString(), l.Description, $"{l.Quantity:0.###} {l.Uom}", PdfSupport.Money(l.Rate),
-                PdfSupport.Money(l.TaxableAmount), $"{l.GstRate:0.##}", PdfSupport.Money(l.TaxAmount), PdfSupport.Money(l.TaxableAmount + l.TaxAmount)], numericFrom: 2);
+        Lines(sec, cols, w, c => c >= 2, po.Lines.OrderBy(x => x.LineNo).Select(l => (string[])[
+            l.LineNo.ToString(), l.Description, $"{l.Quantity:0.###} {l.Uom}", PdfSupport.Money(l.Rate), PdfSupport.Money(l.TaxableAmount), $"{l.GstRate:0.##}",
+            PdfSupport.Money(l.TaxAmount), PdfSupport.Money(l.TaxableAmount + l.TaxAmount)]));
         Space(sec, 6);
         var cgst = po.IsInterState ? 0m : Math.Round(po.TaxAmount / 2m, 2, MidpointRounding.AwayFromZero);
         var sgst = po.IsInterState ? 0m : po.TaxAmount - cgst;
@@ -122,7 +122,7 @@ public class ExtraDocumentPdfService(
         var customer = await db.Customers.AsNoTracking().FirstAsync(c => c.Id == r.CustomerId, ct);
         var bank = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == r.DepositAccountId, ct);
         var title = r.Status == CustomerReceiptStatus.Cancelled ? "Receipt Voucher (CANCELLED)" : "Receipt Voucher";
-        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(r.ReceiptDate)), ("Mode", r.Mode.ToString()), ("Status", r.Status.ToString()) };
+        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(r.ReceiptDate)), ("Mode", Wording.Words(r.Mode)), ("Status", Wording.Words(r.Status)) };
         if (!string.IsNullOrWhiteSpace(r.Reference)) meta.Add(("Reference", r.Reference));
         if (bank is not null) meta.Add(("Deposited to", $"{bank.Code} · {bank.Name}"));
         var doc = Begin(company, branch, title, r.Number ?? "Draft", meta,
@@ -133,9 +133,7 @@ public class ExtraDocumentPdfService(
         if (r.Allocations.Count > 0)
         {
             var cols = new[] { ("Invoice no.", 6.0), ("Allocated amount (₹)", 4.0) };
-            var tbl = MakeTable(sec, cols, w * 0.6, numericFrom: 1);
-            foreach (var a in r.Allocations)
-                AddRow(tbl, [a.InvoiceNumber ?? "—", PdfSupport.Money(a.Amount)], numericFrom: 1);
+            Lines(sec, cols, w * 0.6, c => c >= 1, r.Allocations.Select(a => (string[])[a.InvoiceNumber ?? "—", PdfSupport.Money(a.Amount)]));
             Space(sec, 6);
         }
         var sum = sec.AddTable();
@@ -163,7 +161,7 @@ public class ExtraDocumentPdfService(
         var supplier = await db.Suppliers.AsNoTracking().FirstAsync(s => s.Id == p.SupplierId, ct);
         var bank = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == p.PaidFromAccountId, ct);
         var title = p.Status == PaymentStatus.Cancelled ? "Payment Voucher (CANCELLED)" : "Payment Voucher";
-        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(p.PaymentDate)), ("Mode", p.Mode.ToString()), ("Status", p.Status.ToString()) };
+        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(p.PaymentDate)), ("Mode", Wording.Words(p.Mode)), ("Status", Wording.Words(p.Status)) };
         if (!string.IsNullOrWhiteSpace(p.Reference)) meta.Add(("Reference", p.Reference));
         if (bank is not null) meta.Add(("Paid from", $"{bank.Code} · {bank.Name}"));
         var doc = Begin(company, branch, title, p.Number ?? "Draft", meta,
@@ -174,9 +172,7 @@ public class ExtraDocumentPdfService(
         if (p.Allocations.Count > 0)
         {
             var cols = new[] { ("Supplier bill", 6.0), ("Allocated amount (₹)", 4.0) };
-            var tbl = MakeTable(sec, cols, w * 0.6, numericFrom: 1);
-            foreach (var a in p.Allocations)
-                AddRow(tbl, [a.SupplierInvoiceNumber ?? "—", PdfSupport.Money(a.Amount)], numericFrom: 1);
+            Lines(sec, cols, w * 0.6, c => c >= 1, p.Allocations.Select(a => (string[])[a.SupplierInvoiceNumber ?? "—", PdfSupport.Money(a.Amount)]));
             Space(sec, 6);
         }
         var sum = sec.AddTable();
@@ -198,7 +194,7 @@ public class ExtraDocumentPdfService(
         var customer = await db.Customers.AsNoTracking().FirstAsync(c => c.Id == n.CustomerId, ct);
         var kindTitle = n.Kind == NoteKind.CreditNote ? "Credit Note" : "Debit Note";
         var title = n.Status == NoteStatus.Cancelled ? $"{kindTitle} (CANCELLED)" : kindTitle;
-        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(n.NoteDate)), ("Against invoice", n.InvoiceNumber ?? "—"), ("Reason", n.Reason.ToString()), ("Status", n.Status.ToString()) };
+        var meta = new List<(string, string)> { ("Date", PdfSupport.Date(n.NoteDate)), ("Against invoice", n.InvoiceNumber ?? "—"), ("Reason", Wording.Words(n.Reason)), ("Status", Wording.Words(n.Status)) };
         var doc = Begin(company, branch, title, n.Number ?? "Draft", meta,
             "Customer", customer.LegalName ?? customer.Name, customer.BillingAddress, customer.Gstin, customer.StateCode, n.IsInterState);
         var sec = doc.LastSection;
@@ -225,7 +221,7 @@ public class ExtraDocumentPdfService(
         var doc = PdfSupport.NewDocument($"{title} {number}", landscape: false);
         var sec = doc.LastSection;
         var w = PdfSupport.Width(sec);
-        PdfSupport.Footer(sec, $"{seller} · {number} · generated {DateTimeOffset.UtcNow:dd MMM yyyy HH:mm} UTC");
+        PdfSupport.Footer(sec, $"{seller} · {number} · generated {CompanyClock.Local(DateTimeOffset.UtcNow):dd MMM yyyy HH:mm}");
 
         var head = sec.AddTable();
         head.AddColumn(Unit.FromCentimeter(w * 0.58)); head.AddColumn(Unit.FromCentimeter(w * 0.42));
@@ -251,7 +247,7 @@ public class ExtraDocumentPdfService(
         Bold(pr.Cells[0].AddParagraph(partyName), 9);
         AddLines(pr.Cells[0], partyAddress);
         Optional(pr.Cells[0], "GSTIN", partyGstin);
-        if (!string.IsNullOrWhiteSpace(placeOfSupply)) Optional(pr.Cells[1], "Place of supply", placeOfSupply);
+        if (!string.IsNullOrWhiteSpace(placeOfSupply)) Optional(pr.Cells[1], "Place of supply", TaxRules.State(placeOfSupply));
         if (interState is { } isInter) pr.Cells[1].AddParagraph(isInter ? "Inter-state (IGST)" : "Intra-state (CGST + SGST)");
         Space(sec, 8);
         return doc;
@@ -263,14 +259,9 @@ public class ExtraDocumentPdfService(
         var cols = interState
             ? new[] { ("#", 0.5), ("Description", 5.0), ("HSN/SAC", 1.6), ("Qty", 1.5), ("Rate", 1.8), ("Disc.", 1.3), ("Taxable", 2.0), ("GST%", 1.1), ("IGST", 1.7), ("Total", 2.0) }
             : new[] { ("#", 0.5), ("Description", 4.4), ("HSN/SAC", 1.5), ("Qty", 1.4), ("Rate", 1.7), ("Disc.", 1.2), ("Taxable", 1.9), ("GST%", 1.1), ("CGST", 1.5), ("SGST", 1.5), ("Total", 1.9) };
-        var tbl = MakeTable(sec, cols, w, numericFrom: 3);
-        foreach (var l in items)
-        {
-            var cells = new List<string> { l.LineNo.ToString(), l.Desc, l.Hsn ?? "", l.Qty, PdfSupport.Money(l.Rate), PdfSupport.Money(l.Disc), PdfSupport.Money(l.Taxable), $"{l.GstRate:0.##}" };
-            if (interState) cells.Add(PdfSupport.Money(l.Igst)); else { cells.Add(PdfSupport.Money(l.Cgst)); cells.Add(PdfSupport.Money(l.Sgst)); }
-            cells.Add(PdfSupport.Money(l.Total));
-            AddRow(tbl, cells, numericFrom: 3);
-        }
+        Lines(sec, cols, w, c => c >= 3, items.Select(l => (string[])[
+            l.LineNo.ToString(), l.Desc, l.Hsn ?? "", l.Qty, PdfSupport.Money(l.Rate), PdfSupport.Money(l.Disc), PdfSupport.Money(l.Taxable), $"{l.GstRate:0.##}",
+            .. (interState ? new[] { l.Igst, l.Total } : [l.Cgst, l.Sgst, l.Total]).Select(PdfSupport.Money)]));
         Space(sec, 6);
     }
 
@@ -303,31 +294,11 @@ public class ExtraDocumentPdfService(
         sec.AddParagraph("Authorised signatory").Format.Alignment = ParagraphAlignment.Right;
     }
 
-    private static Table MakeTable(Section sec, (string Name, double Weight)[] cols, double widthCm, int numericFrom)
+    private static void Lines(Section sec, (string Name, double Weight)[] cols, double width, Func<int, bool> amounts, IEnumerable<string[]> rows)
     {
-        var t = sec.AddTable();
+        var t = PrintedTable.Lines(sec, cols, width, amounts, rows);
         t.Borders.Width = 0.25; t.Borders.Color = Colors.LightGray;
-        t.Format.Font.Size = 7.5;
-        var sum = cols.Sum(c => c.Weight);
-        foreach (var c in cols) t.AddColumn(Unit.FromCentimeter(widthCm * c.Weight / sum));
-        var h = t.AddRow();
-        h.HeadingFormat = true; h.Format.Font.Bold = true; h.Shading.Color = Color.FromRgb(238, 241, 245);
-        for (var i = 0; i < cols.Length; i++)
-        {
-            h.Cells[i].AddParagraph(cols[i].Name);
-            if (i >= numericFrom) h.Cells[i].Format.Alignment = ParagraphAlignment.Right;
-        }
-        return t;
-    }
-
-    private static void AddRow(Table t, IList<string> cells, int numericFrom)
-    {
-        var r = t.AddRow();
-        for (var i = 0; i < cells.Count; i++)
-        {
-            r.Cells[i].AddParagraph(cells[i]);
-            if (i >= numericFrom) r.Cells[i].Format.Alignment = ParagraphAlignment.Right;
-        }
+        t.Rows[0].Shading.Color = Color.FromRgb(238, 241, 245);
     }
 
     private static Paragraph Bold(Paragraph p, double size) { p.Format.Font.Bold = true; p.Format.Font.Size = size; return p; }

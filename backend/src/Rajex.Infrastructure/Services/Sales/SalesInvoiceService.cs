@@ -5,6 +5,7 @@ using Rajex.Domain.Common;
 using Rajex.Domain.Identity;
 using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
+using Rajex.Domain.Tax;
 using Rajex.Infrastructure.Persistence;
 using Rajex.Infrastructure.Services.Purchasing;
 
@@ -27,7 +28,11 @@ public record SalesInvoiceView(Guid Id, string? Number, Guid BranchId, Guid Cust
     bool IsInterState, decimal DiscountAmount, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst, decimal TotalAmount, string AmountInWords,
     decimal ReceivedAmount, decimal CreditedAmount, decimal DebitedAmount, decimal Outstanding, [property: ServerText] string? CreditHoldNote, Guid? JournalId, string? Notes,
     string? RejectionReason, Guid? CreatedBy, DateTimeOffset CreatedAt, Guid? ApprovedBy, DateTimeOffset? ApprovedAt, IReadOnlyList<SalesLineView> Lines,
-    string? TcsSection = null, decimal TcsRate = 0m, decimal TcsAmount = 0m, string? CurrencyCode = null, decimal ExchangeRate = 1m);
+    string? TcsSection = null, decimal TcsRate = 0m, decimal TcsAmount = 0m, string? CurrencyCode = null, decimal ExchangeRate = 1m)
+{
+    /// <summary>The place of supply as it is printed, with the name of the state.</summary>
+    public string? PlaceOfSupplyState => TaxRules.State(PlaceOfSupply);
+}
 
 public record SalesInvoiceFilter(SalesInvoiceStatus? Status, Guid? CustomerId, bool? OpenOnly, string? Search);
 

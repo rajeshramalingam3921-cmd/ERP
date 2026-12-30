@@ -5,21 +5,17 @@ import { api, download } from "@/lib/api";
 import { useCompany } from "@/lib/company";
 import { date, money, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
-import type { Gstr2bReconcileReport, Gstr3bReport } from "@/lib/phase10Types";
+import { GSTR2B_LABEL, type Gstr2bReconcileReport, type Gstr3bReport } from "@/lib/phase10Types";
 import { ExportButtons } from "@/components/ExportButtons";
+import { thisMonthStart } from "@/components/hr";
 import { Alert, Badge, Button, Field, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-
-function monthStart() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
 
 export default function GstCompliancePage() {
   const tl = useT();
   const c = useCompany();
   const [tab, setTab] = useState<"3b" | "2b">("3b");
-  const [from, setFrom] = useState(monthStart);
+  const [from, setFrom] = useState(thisMonthStart);
   const [to, setTo] = useState(todayIso);
   const [branchId, setBranchId] = useState("");
   const act = useAction();
@@ -141,7 +137,7 @@ export default function GstCompliancePage() {
                 <tbody>
                   {recon.rows.map((r, i) => (
                     <tr key={i}>
-                      <td><Badge tone={r.status === "Matched" ? "good" : r.status === "MissingIn2B" ? "bad" : "warn"}>{r.status}</Badge></td>
+                      <td><Badge tone={r.status === "Matched" ? "good" : r.status === "MissingIn2B" ? "bad" : "warn"}>{GSTR2B_LABEL[r.status]}</Badge></td>
                       <td className="mono">{r.supplierGstin}</td>
                       <td>{r.supplierName || "—"}</td>
                       <td className="mono">{r.supplierInvoiceId ? <Link href={`${c.path}/supplier-invoices/${r.supplierInvoiceId}`}>{r.invoiceNumber}</Link> : r.invoiceNumber}</td>

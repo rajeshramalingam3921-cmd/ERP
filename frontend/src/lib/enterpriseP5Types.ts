@@ -29,11 +29,6 @@ export function mondayOf(iso: string) {
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 }
-export function addDays(iso: string, n: number) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
 export const hhmm = (t: string) => t.slice(0, 5);
 
 export type ForecastMethod = "MovingAverage3" | "LinearTrend";

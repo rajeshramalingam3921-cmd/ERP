@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Ehs;
 using Rajex.Domain.Manufacturing;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services.Phase3;
 
 namespace Rajex.Api.Controllers;
@@ -38,7 +39,7 @@ public class ProjectAllocationsController(ProjectAllocationService svc) : Purcha
     [HttpGet("resource-load")]
     public Task<ResourceLoadView> Load(Guid companyId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return svc.LoadAsync(Actor, from ?? today, to ?? today.AddDays(90), ct);
     }
 }
@@ -98,7 +99,7 @@ public class DispatchPlanningController(DispatchPlanningService svc) : Purchasin
     [HttpGet("freight-cost")]
     public Task<FreightCostView> Freight(Guid companyId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return svc.FreightCostAsync(Actor, from ?? new DateOnly(today.Year, today.Month, 1).AddMonths(-5), to ?? today, ct);
     }
 }

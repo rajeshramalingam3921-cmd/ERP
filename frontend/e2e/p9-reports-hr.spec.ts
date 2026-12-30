@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { monthAround, today } from "./days";
 
 // Phase 9 reports and HR through the UI: report exports, general-ledger paging, a gratuity provision rule and run, the bank
 // salary-transfer file, payslip e-mail (no e-mail provider in the test stack, so messages stay queued) and a full-and-final
@@ -11,20 +12,16 @@ const code = `P9H${Date.now().toString(36).toUpperCase()}`;
 const approverEmail = `approver-${code.toLowerCase()}@e2e.test`;
 const approverPassword = "Approver-Pass-2026";
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 // Everything happens in the previous calendar month, inside the financial year that contains it.
-const today = new Date();
-const mStartD = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-const mEndD = new Date(today.getFullYear(), today.getMonth(), 0);
-const mStart = iso(mStartD), mEnd = iso(mEndD);
+const { start: mStart, end: mEnd } = monthAround(today(), -1);
 const ym = mStart.slice(0, 7);
-const fyStart = `${mStartD.getMonth() >= 3 ? mStartD.getFullYear() : mStartD.getFullYear() - 1}-04-01`;
+const [year, month] = ym.split("-").map(Number);
+const fyStart = `${month >= 4 ? year : year - 1}-04-01`;
 const inr = (n: number) => new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const joined = "2019-04-01";
 // Completed years of service from the joining date to the end of the month (the as-of day counts).
 const completedYears = (() => {
-  const end = new Date(mEndD.getFullYear(), mEndD.getMonth(), mEndD.getDate() + 1);
+  const end = new Date(year, month, 1);
   let y = end.getFullYear() - 2019;
   if (end < new Date(2019 + y, 3, 1)) y--;
   return y;

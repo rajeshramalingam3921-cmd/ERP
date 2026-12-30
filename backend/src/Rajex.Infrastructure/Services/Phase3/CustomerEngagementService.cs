@@ -39,7 +39,7 @@ public class CustomerEngagementService(RajexDbContext db, AuditWriter audit)
         if (!a.Has(Permissions.CustomersManage) && !a.Has(Permissions.SalesCreate)) a.Require(Permissions.CustomersManage);
     }
 
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    public static DateOnly Today => CompanyClock.Today;
 
     public async Task<List<AccountRow>> AccountsAsync(Actor actor, string? search, CancellationToken ct = default)
     {
@@ -136,7 +136,7 @@ public class CustomerEngagementService(RajexDbContext db, AuditWriter audit)
             throw new BusinessRuleException("activity.contact", "That contact is not a contact of this customer.");
         var at = input.ActivityAt.ToUniversalTime();
         if (at > DateTimeOffset.UtcNow.AddHours(1)) throw new BusinessRuleException("activity.future", "Log an activity after it happens; use the follow-up date to plan the next one.");
-        var day = DateOnly.FromDateTime(at.UtcDateTime);
+        var day = CompanyClock.DateOf(at);
         if (input.FollowUpOn is { } fu && fu < day) throw new BusinessRuleException("activity.follow_up", "The follow-up date cannot be before the activity.");
         var a = new CustomerActivity
         {

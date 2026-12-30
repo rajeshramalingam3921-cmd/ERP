@@ -68,6 +68,8 @@ public sealed record SodAuditReport(
 /// </summary>
 public class SodAuditService(RajexDbContext db)
 {
+    private const string OwnApprovalRefused = "The server refuses an approval by the person who created or submitted the document, whatever roles that person has.";
+
     public static readonly IReadOnlyList<SodRule> Rules =
     [
         new(
@@ -77,7 +79,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.JournalCreate,
             Permissions.JournalApprove,
             "Journal maker and approver combined",
-            "Runtime maker-checker enforced on JournalService — creator cannot approve own journal"),
+            OwnApprovalRefused),
         new(
             "SOD-02",
             "Finance — GL",
@@ -85,7 +87,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.JournalCreate,
             Permissions.JournalPost,
             "Journal creator can post directly without independent approval",
-            "Company RequireJournalApproval policy overrides direct posting"),
+            "When the company requires approval of journals, nobody can post one directly."),
         new(
             "SOD-03",
             "AP / Treasury",
@@ -93,7 +95,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.SuppliersBank,
             Permissions.PaymentsApprove,
             "Vendor bank account editor and payment approver combined",
-            "Runtime maker-checker enforced on SupplierBankService — requester cannot approve own bank change"),
+            OwnApprovalRefused),
         new(
             "SOD-04",
             "AP / Treasury",
@@ -101,7 +103,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.PaymentsCreate,
             Permissions.PaymentsApprove,
             "Payment creator and payment approver combined",
-            "Runtime maker-checker enforced on SupplierPaymentService & PaymentProposalService"),
+            OwnApprovalRefused),
         new(
             "SOD-05",
             "Procurement",
@@ -109,7 +111,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.PurchaseCreate,
             Permissions.PurchaseApprove,
             "PO/PR creator and approver combined",
-            "Runtime maker-checker enforced on RequisitionService, PurchaseOrderService, PurchaseOrderAmendmentService"),
+            OwnApprovalRefused),
         new(
             "SOD-06",
             "Procurement — 3-Way Control",
@@ -125,7 +127,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.PayrollManage,
             Permissions.PayrollApprove,
             "Payroll preparer and payroll approver combined",
-            "Runtime maker-checker enforced on PayrollService"),
+            OwnApprovalRefused),
         new(
             "SOD-08",
             "Fixed Assets",
@@ -133,7 +135,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.AssetsManage,
             Permissions.AssetsApprove,
             "Fixed asset requester and approver combined",
-            "Runtime maker-checker enforced on AssetService"),
+            OwnApprovalRefused),
         new(
             "SOD-09",
             "Inventory",
@@ -141,7 +143,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.InventoryAdjust,
             Permissions.InventoryApprove,
             "Stock adjustment creator and approver combined",
-            "Runtime maker-checker enforced on StockAdjustmentService"),
+            OwnApprovalRefused),
         new(
             "SOD-10",
             "Sales & AR",
@@ -149,7 +151,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.SalesCreate,
             Permissions.SalesApprove,
             "Sales order creator and credit-override/approver combined",
-            "Runtime maker-checker enforced on SalesOrderService"),
+            OwnApprovalRefused),
         new(
             "SOD-11",
             "Sales & AR",
@@ -165,7 +167,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.BudgetManage,
             Permissions.BudgetApprove,
             "Budget preparer and approver combined",
-            "Runtime maker-checker enforced on BudgetService"),
+            OwnApprovalRefused),
         new(
             "SOD-13",
             "Engineering / PLM",
@@ -173,7 +175,7 @@ public class SodAuditService(RajexDbContext db)
             Permissions.PlmManage,
             Permissions.PlmApprove,
             "Engineering change (ECO) requester and approver combined",
-            "Runtime maker-checker enforced on EngineeringChangeService"),
+            OwnApprovalRefused),
         new(
             "SOD-14",
             "Identity & Governance",

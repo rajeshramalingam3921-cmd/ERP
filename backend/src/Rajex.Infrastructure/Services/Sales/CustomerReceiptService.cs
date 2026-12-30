@@ -102,7 +102,7 @@ public class CustomerReceiptService(RajexDbContext db, SalesSupport support, Jou
         if (r.TdsAmount > 0)
             lines.Add(new(await support.SystemAccountAsync(actor.CompanyId, AccountSubtype.TdsReceivable, ct), r.TdsAmount, 0,
                 $"TDS deducted by {customer.Name}{(r.TdsSection is null ? "" : " u/s " + r.TdsSection)}", null, PartyType.Customer, customer.Id));
-        lines.Add(new(customer.ReceivableAccountId, 0, r.Amount + r.TdsAmount, $"Receipt {r.Mode}{(r.Reference is null ? "" : " " + r.Reference)}", null, PartyType.Customer, customer.Id));
+        lines.Add(new(customer.ReceivableAccountId, 0, r.Amount + r.TdsAmount, $"Receipt {Wording.Words(r.Mode)}{(r.Reference is null ? "" : " " + r.Reference)}", null, PartyType.Customer, customer.Id));
         var j = await journals.PostSystemJournalAsync(actor, r.BranchId, r.ReceiptDate, $"Receipt from {customer.Name}", r.Number, Source, r.Id, lines, ct);
         r.JournalId = j.Id; r.Status = CustomerReceiptStatus.Posted; r.SubmittedBy = actor.UserId; r.SubmittedAt = DateTimeOffset.UtcNow;
         audit.Add(actor.CompanyId, "customer_receipt.posted", nameof(CustomerReceipt), r.Id, new { r.Number, r.Amount, r.TdsAmount, journal = j.Number });
