@@ -760,9 +760,10 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   built-in wording (the old wording is kept in the audit log). No template = built-in wording, exactly as before.
 - **17.9 Localization** (`admin/localization`; read `company.view`, change `company.manage`): time zone (fixed list of 13, so it never
   depends on the server's time-zone database), date format (21 Dec 2026, 21/12/2026, 12/21/2026, 2026-12-21) and number grouping (Indian
-  or international). **Display only**: the web app's shared date / time / amount formatters follow it; stored values, tax, posting dates and
-  the books are unchanged. Plain calendar dates are never shifted by the time zone. A few pages that format numbers themselves still use Indian
-  grouping. The company can also choose a default screen language (see "Screen languages" below).
+  or international). The date format and the grouping are **display only**: the web app's shared date / time / amount formatters follow them. The
+  time zone was display only at first; since 2026-12-30 it also decides **which day is today** in the company (see "Corrections from the walk through
+  all steps" below). What is already in the books is never changed by any of them, and a plain calendar date is never shifted by the time zone. A few
+  pages that format numbers themselves still use Indian grouping. The company can also choose a default screen language (see "Screen languages" below).
 - **17.10 Master data quality** (`admin/data-quality`; `company.manage` or `reports.view`): a read-only check of active customers,
   suppliers and items: missing state code, GSTIN length, GSTIN state ≠ state code, PAN inside the GSTIN ≠ PAN, no e-mail or phone,
   duplicate GSTIN / PAN / name (one PAN with a GSTIN per state is not a duplicate), item HSN missing or not 4/6/8 digits, duplicate item
@@ -1312,6 +1313,56 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **On the VPS since 2026-12-29** (merge commit `87873fb` on main, 04:20 UTC, all checks passed before it). The site went on during the 12 minutes of building;
   no migration. The API was healthy 12 seconds after it was replaced, the web server answered 6 seconds after its turn. Seen from outside: the page files of
   the live site hold the corrections of My approvals, RFQ, production order, inspection lot, journals and report builder, and its style sheet the new rules.
+
+### Corrections from the walk through all steps (built 2026-12-30)
+- **Why**: all 193 steps of the 15 business flows and their set-up (`docs/erp-test-plan.md`, section 2) were walked through on a copy of the version that is on the
+  VPS, with three sign-ins, shortly after midnight in India. Every flow went through and every amount was right. Fourteen mistakes were found around them; section 2
+  of that document lists each with its test.
+- **What is different for the users**:
+  - **Today is the company's own day.** The server counted in UTC, so from midnight to 05:30 in India its "today" was still yesterday. Job work sent out and received
+    in that time was posted on the day before, with its journal; goods in transit showed "−1 days"; "today" on a report or in a new form was the day before. Now
+    Administration → Localization → Time zone decides which day it is, in the server and in the browser, whatever the clock of the device says.
+  - **Reports as PDF are whole.** A report with more than six columns was printed on an upright page and cut off at the right: the general ledger came without
+    Debit, Credit and Balance. Such a report lies on its side now, and every column has room for its longest word and amount.
+  - **Quotations, orders, invoices and notes have room for large amounts.** From about a lakh a line, the tax and the total were printed over each other. The
+    columns take the room they need now; with amounts in crores the letters get smaller. The same holds for the receipt of a counter sale. Documents with small
+    amounts look as before.
+  - **Files made at the same moment do not disturb each other.** When two people made a PDF at the same time, words and amounts could stand in the wrong place, in
+    about one file of three. The files are made one after the other now; one takes some hundredths of a second.
+  - **The place of supply names the state** ("33-Tamil Nadu") on printed quotations, orders, invoices and notes and on the page of an invoice, as a tax invoice to
+    another state has to.
+  - **Excel files can be calculated with.** In 17 reports, all stock reports among them, quantities, counts, percentages or dates were texts, and the sum of such a
+    column was 0. They are numbers and dates now, also in the files of the report builder.
+  - **A refusal is told in the dialog that is open**, just above its buttons. About 40 dialogs left it on the page behind them, where it could hardly be seen. What
+    has been typed stays.
+  - **A busy or restarting server does not end a sign-in.** People who opened a page during a deployment, or after many pages in a short time, were sent to the
+    sign-in page. The page asks again by itself now and opens as soon as the server answers.
+  - **Stock issues and counts are decided by what they are worth.** Before they are posted they had no amount: My approvals and the notification showed 0.00, and an
+    approval chain "from 50,000" did not cover them. Their estimated value counts now: what goes out at the average cost in the warehouse, a count for its
+    difference from the books. A person's own approval limit had always been checked against the posted value.
+  - The menu entry of the page that is open loads it again, unless something has been typed into the page.
+  - The ageing on the dashboard is as of today, not as of the end of the financial year, which had shown everything as overdue.
+  - In the general ledger, the cash and bank book and the year-end closing, a long account name no longer covers the date field next to it.
+  - Names from the program ("BankTransfer", "PartiallyDelivered", "CustomerReceipt") are words: on GSTR-2B results, runs of a scheduled report, asset book history,
+    stock movements and the segregation-of-duties page, in all Excel, CSV and PDF files, on the vouchers, and in the text of new postings. What was posted before
+    keeps its text.
+- **How it works**: `CompanyClock` (Infrastructure, `Localization/`) holds the time zone of the company that a request or a piece of background work is for; the
+  middleware starts it and the access check sets it, with the zone kept in memory for a minute. About 75 files took the day from `DateTime.UtcNow` and take it from
+  there now. In the browser, `todayIso()` in `lib/format.ts` does the same with the zone that the page has loaded. `Modal` receives what `useAction` reports while it
+  is open. `refreshSession()` tells "the sign-in is over" (only the server's own word) from "the server could not be asked". `StockAdjustmentWorth` is the one place
+  that says what an adjustment is worth, for the chain, the notification and My approvals. `TableWidths` (Infrastructure, `Documents/`) measures the texts in the
+  bundled font and gives every printed table its columns. `PdfSupport.Render` holds a lock, because MigraDoc 6.2.4 keeps the font it used last in one static field
+  for all threads (`FontHandler.FontToXFont`). `PlainNumber` is a number of a report that is no amount; `Wording` (Domain) turns the name of a status
+  or a kind into words.
+- **Left as it was, on purpose**: the Integration API and its dates (UTC, as documented), the time a scheduled report runs, dates and texts that are already in the
+  books.
+- **API**: no new endpoint; a sales invoice has one more field to read, `placeOfSupplyState`. In the exported files, statuses, kinds and sources are words now
+  ("Partially delivered"); a program that reads these files by such a name has to follow. No migration.
+- **Tests**: 626 server tests and 95 browser tests pass, one browser test is left out because it needs a mail server. New are `CompanyClockTests`, `CompanyDayTests`,
+  `WordingTests` and `everyday-use.spec.ts`; extended are above all `DocumentWriterTests`, `ApprovalChainTests` and `MisTests`. The new browser tests, and the test
+  with files made at the same moment, fail on the version before.
+- **Rollback**: deploy the previous version; nothing is stored differently, except that the text of postings made meanwhile says "Bank transfer" instead of
+  "BankTransfer".
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.

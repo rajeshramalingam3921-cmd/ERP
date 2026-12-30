@@ -62,6 +62,62 @@ Found while correcting them, and corrected too:
 11. On about 20 pages (EHS, RFQ, standard costs, account reconciliation, projects, job work, Tally), buttons, fields and links stood against each other
     without a gap; the round buttons of a safety inspection were more than twice their size; two forms said "Branch" twice (`rfq.spec.ts`, `ehs.spec.ts`).
 
+**All 193 steps walked through on 2026-12-31, by the developer; not the user's own test.** The set-up and the 15 flows, step by step as the instructions of the
+test say, in a browser with three sign-ins (entry, approval, read only), in a new company on a throwaway copy of the VPS stack. A script pressed the buttons and
+filled in the fields; a step counted only when every value of the instructions had been used and every message and amount of the instructions had been on the
+screen. First on the version that is on the VPS (commit `0268efe`), then again from an empty database with the corrections below. Both times every step went
+through. The copy has no mail server, no e-invoice provider and no real data, and the live site itself was not touched. The columns of the table below stay as
+they are until the user has done the test.
+
+| Flow | Steps done | What was seen (among others) | Refused, as it must be |
+|---|---|---|---|
+| Set-up | 12 of 12 | company, people, opening balances and opening stock posted after a second person's approval | |
+| AT-01 Purchase | 20 of 20 | quotations scored 96 / 86.55; order amended to 1,298.00; price difference stopped the bill until it was approved; paid in one run; payables agree with the ledger, 0.00 left | 11 of 10 pieces received; own bank-account change approved |
+| AT-02 Supplier advance, return | 11 of 11 | 5,900.00 of 10,000.00 adjusted, 4,100.00 left; reversed: 10,000.00 again; 5,310.00 and −4,690.00 after the return, statement agrees | 6,000.00 against a bill of 5,900.00; cancelling a bill with an advance |
+| AT-03 Sales | 14 of 14 | credit limit 50,000.00 held the order until it was approved; margin 34,000.00 = 40.00 %; 61,800.00 receivable, 11,800.00 of it overdue; a reminder issued | dispatch before picking |
+| AT-04 Production | 13 of 13 | standard cost 200.00; two-level requirement; hold, new date, resume; backflushed at 200.00 a piece; yield 100.00 % | a BOM that needs itself; own standard cost released |
+| AT-05 Quality | 17 of 17 | 100 received into inspection; 70 accepted, 30 blocked, returned and scrapped; stock 34,800.00 = ledger | moving stock under inspection; accepting a failed check without a reason; closing an NCR without the root cause |
+| AT-06 Maintenance | 11 of 11 | work order from the plan, once only; spares 200.00 on the order; outside parts and labour to the ledger, 1,900.00; report 1,400.00 with the spares | cancelling an order with spares issued |
+| AT-07 Stock | 12 of 12 | 6,000.00 in transit = ledger, then nothing; landed cost split 80.00 / 20.00; blind count; stock 33,280.00 = ledger | own shortage written off; own landed cost posted |
+| AT-08 Bank and journal | 11 of 11 | accrual reversed by itself; items cleared and undone; 6 statement lines; bank charge 59.00; 4,60,021.20 / 4,59,962.20 reconciled | |
+| AT-10 Fixed assets | 12 of 12 | capitalised, depreciated 2,000.00, verified, impaired to 1,10,000.00, sold with a loss of 19,939.86 | |
+| AT-11 Payroll | 13 of 13 | 30,000.00 less 3,600.00 = 26,400.00, approved, posted, paid; payslip PDF; PF file with the same amounts | |
+| AT-12 GST and TDS | 13 of 13 | TDS 240.00 caught up on the second bill, 6,840.00 payable, deposited; IGST 180.00 on 1,000.00; returns agree with the ledger | GST 12 %; HSN 99; an e-invoice without a provider |
+| AT-13 BOM change, job work, project | 12 of 12 | engineering change raised the BOM to revision 2; job work 600.00 out and 700.00 back; timesheet 900.00 on the project; stock 33,380.00 = ledger | own change approved; own timesheet approved |
+| AT-14 Access | 5 of 5 | read-only user sees no buttons to change anything; Quality switched off and on again with its data | another company; a module that is switched off |
+| AT-15 Sign-in safety | 7 of 7 | two-factor with recovery codes, reset by an administrator; another person's devices signed out; audit log; System health with the times of backup and restore test | sign-in after five wrong passwords, also with the right one |
+| AT-09 Closing | 10 of 10 | loss 51,280.00 to retained earnings; cash flow 4,47,881.20 reconciled; closing reversed | closing a month with a journal waiting; posting into a closed month; closing the year with a month open |
+
+In the copy's database afterwards: 44 journals posted, debit = credit = 12,77,905.60, none out of balance, no number used twice, no document approved by the person who wrote or submitted it.
+
+**Fourteen mistakes were found on the way.** None is in an amount of the steps above. All are corrected (built 2026-12-30; see `docs/ENTERPRISE_UPGRADE.md`,
+"Corrections from the walk through all steps"):
+
+1. From midnight to 05:30 in India "today" was still the day before, because the server counted in UTC: job work was posted on 30 December instead of the 31st, an order
+   amendment carried that date, goods in transit showed "−1 days" (`CompanyClockTests`, `CompanyDayTests`, `everyday-use.spec.ts`).
+2. Reports as PDF with more than six columns were cut off at the right: the general ledger came without Debit, Credit and Balance (`DocumentWriterTests`).
+3. On quotations, orders, invoices and notes, lines of more than about a lakh had their tax and total printed over each other (`DocumentWriterTests`).
+4. A refusal stood on the page behind the open dialog: a BOM that needs itself, the shortage of one's own transfer, and by the source about 40 dialogs in all
+   (`everyday-use.spec.ts`).
+5. Many pages in a short time, or a server that was just restarting, sent a signed-in person to the sign-in page (`everyday-use.spec.ts`).
+6. Stock issues and counts were shown with 0.00 while they waited for approval, and an approval chain with a minimum amount did not cover them
+   (`ApprovalChainTests`).
+7. The menu entry of the page that is open did nothing: a list stayed as it was after someone else had changed it (`everyday-use.spec.ts`).
+8. The dashboard counted what is overdue at the end of the financial year, so that everything was (`MisTests`).
+9. In the general ledger and the cash and bank book, a long account name covered the field "From" (`everyday-use.spec.ts`).
+10. Two places without a gap between a table and the fields below it (measured on all pages; no automatic test of its own).
+11. Names from the program instead of words, on six pages, in nearly all Excel, CSV and PDF files, on vouchers and in the text of postings (`WordingTests`,
+    `SodAuditTests`, `P9AccountingTests`, `ReportBuilderAndApprovalsTests`; the pages were looked for by their type in the whole web app).
+12. In the Excel files of 17 reports, quantities, counts, percentages or dates were texts: the sum of the quantity column of the stock valuation was 0
+    (`DocumentWriterTests`, `WordingTests`; looked for in all files of the copy).
+13. Two PDF files made at the same moment were measured with each other's fonts, and words and amounts moved from their place, sometimes over the next one: with two
+    at a time, 51 of 160 copies of one invoice were not like the others (`DocumentWriterTests`). After the correction none of 800 was.
+14. Printed quotations, orders, invoices and notes gave the place of supply as a code alone ("33"); a tax invoice to another state has to name the state
+    (`TaxRulesTests`, `Phase10TallySapTests`, `sales.spec.ts`).
+
+At the end, every file that the application can make was fetched on the copy: 157 PDF, 130 Excel and 133 CSV files. No word on a printed page lies outside the page
+or over another one, every Excel file opens, and no amount, quantity or date in one is a text.
+
 | Test ID | Area | Preconditions | Steps | Expected Result | Automated Coverage (Existing Test Files) | Manual UAT Actual Result | Evidence | Pass / Fail / Blocked |
 |---|---|---|---|---|---|---|---|---|
 | **AT-01** | **Procure-to-Pay (P2P), 3-Way Match, PO Amendment, Supplier Bank & Payment Run** (`MM → IM → FI/CO → TAX`) | Company with `RequirePurchaseApproval=true`, `RequirePaymentApproval=true`, `PurchasePriceTolerancePercent=2`; active Supplier, Stock Item, Warehouse, Open Period; separate Purchaser, Storekeeper, Accountant (`suppliers.bank`), Approver users. | 1. Purchaser creates/submits PR → Approver approves PR.<br>2. Purchaser issues RFQ to ≥2 suppliers, scores bids, awards winner (creating Draft PO) → submits PO → Approver approves PO.<br>3. Purchaser requests PO Amendment (qty/rate) → Approver approves (version increments).<br>4. Storekeeper posts partial GRN.<br>5. Accountant enters Supplier Invoice with rate >2% above PO → posts (triggers 3-way match exception) → Approver overrides.<br>6. Accountant requests Supplier Bank change → Approver approves (maker self-approval fails `403`).<br>7. Accountant builds Payment Proposal → Approver approves → Accountant executes payment run.<br>8. Accountant runs Vendor Statement Reconciliation. | PR/PO/Amendment enforce maker-checker & `ApprovalLimit`; GRN posts `Dr Inventory / Cr GRNI`; match exception halts posting until second-person `purchase.approve`; clean/approved bill clears GRNI & posts `Cr AP` (+ GST/TDS); masked bank number for non-`suppliers.bank` users; payment run creates 1 posted payment per supplier atomically; AP Aging agrees with Payable GL; Vendor Reconciliation explains closing difference = 0. | `PurchasingTests.cs`, `RfqTests.cs`, `PoAmendmentTests.cs`, `SupplierBankTests.cs`, `PaymentProposalTests.cs`, `VendorReconciliationTests.cs`, `PurchaseRulesTests.cs`; E2E: `purchasing.spec.ts`, `rfq.spec.ts`, `po-amendment.spec.ts`, `supplier-bank.spec.ts`, `payment-proposal.spec.ts`, `vendor-reconciliation.spec.ts` | Not Tested | Awaiting UAT: Document numbers, GRNI & AP Aging PDFs, masked vs unmasked bank screenshots, audit rows | Blocked (Awaiting UAT) |
