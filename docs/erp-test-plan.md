@@ -37,8 +37,8 @@ automatic tests alone: the same request sent twice, approval limits, hard reserv
 GSTR-2B, asset transfers, salary advances and final settlement, group consolidation, branch restrictions, mandatory two-factor, closing a whole year. The
 columns below stay as they are until the user has done the test.
 
-Small points found on the way, none of them in an amount. All corrected on 2026-12-27 and covered by the browser tests named here; **not on the VPS yet**,
-so the instructions for the test still describe the screens as they were:
+Small points found on the way, none of them in an amount. All corrected on 2026-12-27 and covered by the browser tests named here; **on the VPS
+since 2026-12-29**. The instructions for the test describe the screens as they are now:
 
 1. RFQ: the link "Record a supplier quotation" led to a list where none can be recorded. It opens the form for the requisition of the RFQ now, and a second
    link opens the comparison of the quotations (`rfq.spec.ts`).

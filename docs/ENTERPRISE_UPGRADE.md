@@ -1290,7 +1290,7 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Room on the server**: 26 GB were free on 25 December, 9.8 GB after this deployment. Every version that is built leaves parts in Docker's cache. The last
   four deployments did not take more. `docker system df` on the server shows what takes the room.
 
-### Small corrections on the screens (built 2026-12-27, not on the VPS yet)
+### Small corrections on the screens (built 2026-12-27, on the VPS since 2026-12-29)
 - **Why**: a walk through the 15 business flows of `docs/erp-test-plan.md` found seven small mistakes on the screens, none of them in an amount. Four more were
   found while they were corrected. The list, with the test of each, is in section 2 of that document.
 - **What is different for the users**:
@@ -1309,6 +1309,9 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
 - **Rollback**: deploy the previous version; nothing is stored differently.
 - **Tests**: backend 590 passed. Browser suite 90 passed, 1 skipped (it needs a mail server). The six browser tests with new checks were run against the
   version before as well: each failed, at the new check. The pages were looked at in English, Tamil and Arabic.
+- **On the VPS since 2026-12-29** (merge commit `87873fb` on main, 04:20 UTC, all checks passed before it). The site went on during the 12 minutes of building;
+  no migration. The API was healthy 12 seconds after it was replaced, the web server answered 6 seconds after its turn. Seen from outside: the page files of
+  the live site hold the corrections of My approvals, RFQ, production order, inspection lot, journals and report builder, and its style sheet the new rules.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
