@@ -437,7 +437,7 @@ public class CrmProjectsEnterpriseService(RajexDbContext db, AuditWriter audit)
             throw new BusinessRuleException("campaign.dates", "End date must be on or after start date.");
 
         var code = string.IsNullOrWhiteSpace(input.Code)
-            ? $"CMP-{DateTime.UtcNow:yyMM}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}"
+            ? $"CMP-{CompanyClock.Today:yyMM}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}"
             : input.Code.Trim().ToUpperInvariant();
 
         if (await db.CrmCampaigns.AnyAsync(c => c.CompanyId == actor.CompanyId && c.Code == code && c.Id != id, ct))
@@ -723,7 +723,7 @@ public class CrmProjectsEnterpriseService(RajexDbContext db, AuditWriter audit)
                 })
                 .ToDictionaryAsync(x => x.InvoiceId, x => x.NetDelta, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var invoices = rawInvoices.Select(i =>
         {
             var paid = allocByInv.GetValueOrDefault(i.Id, 0m);
@@ -1052,7 +1052,7 @@ public class CrmProjectsEnterpriseService(RajexDbContext db, AuditWriter audit)
                 .Where(t => t.CompanyId == companyId && t.ProjectId == projectId && depIds.Contains(t.Id))
                 .ToDictionaryAsync(t => t.Id, t => t.Code, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return tasks.Select(t =>
         {
             var hasWbs = t.WbsElementId is { } wid && wbs.TryGetValue(wid, out _);

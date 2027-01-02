@@ -126,10 +126,12 @@ ends "no copy of a damaged backup" 1 "The backup set $(newest) is damaged" at "$
 new="$work/new-server"; mkdir "$work/download" "$new"; cp "$drive/$(newest)".* "$work/download/"
 part="$(ls "$work/download/"* | head -n 1)"
 open() { at "$new" "$work/opt/offsite.sh" open "$@"; }
+# turn_over <file> <position>: that byte becomes another one. A letter of our own choice is there already in one file of 256, which is encrypted anew each time.
+turn_over() { printf "\\$(printf %o $((255 - $(od -An -tu1 -j "$2" -N 1 "$1"))))" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none; }
 mkdir "$work/incomplete"; cp "$part" "${part/001-of/003-of}" "$work/incomplete/"
 ends "a part is missing" 1 "Not all parts are here: 2 of 3" open "$work/incomplete/$(basename "$part")" < /dev/null
 ends "another passphrase" 1 "It does not open" open "$part" <<< "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE"
-cp -r "$work/download" "$work/broken"; printf x | dd of="$work/broken/$(basename "$part")" bs=1 seek=3000000 conv=notrunc status=none
+cp -r "$work/download" "$work/broken"; turn_over "$work/broken/$(basename "$part")" 3000000
 ends "a file that was changed" 1 "It does not open" open "$work/broken/$(basename "$part")" <<< "$passphrase"
 [[ ! -e "$new/offsite" && -z "$(ls -A "$new/sets")" ]] && pass "nothing is left of what did not open" || fail "nothing is left of what did not open" "$(ls -A "$new" "$new/sets")"
 ends "the copy opens" 0 "Backup set: $new/sets/$(newest)" open "$part" <<< "$(tr 'A-Z-' 'a-z ' <<< "$passphrase")"

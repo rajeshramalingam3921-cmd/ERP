@@ -1,8 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Rajex.Infrastructure.Services.Notifications;
 
 namespace Rajex.Tests.Integration;
 
@@ -425,6 +423,71 @@ public class ApprovalChainTests(ApiFixture fx)
     }
 
     [PgFact]
+    public async Task A_stock_adjustment_is_decided_by_what_the_stock_is_worth_also_when_it_goes_out()
+    {
+        var co = await CompanyAsync();
+        await RoleAsync(co, "Junior", 1000m, "company.view", "inventory.view", "inventory.approve");
+        var maker = (await co.UserAsync("Storekeeper")).Api;
+        var head = (await co.UserAsync(Head)).Api;
+        var director = (await co.UserAsync(Director)).Api;
+        var (junior, juniorId) = await co.UserAsync("Junior");
+        var nos = Id(Ok(await co.Admin.GetAsync($"{co.Base}/units")).AsArray().Single(u => S(u!, "code") == "NOS")!);
+        var wh = Id(Ok(await co.Admin.GetAsync($"{co.Base}/warehouses")).AsArray().Single(w => S(w!, "code") == "MAIN")!);
+        async Task<Guid> ItemAsync(string code, bool batch) =>
+            Id(Created(await co.Admin.PostAsync($"{co.Base}/items", new { code, name = code, unitId = nos, type = "Stock", hsnCode = "7208", gstRate = 18m, trackBatch = batch })));
+        var (sheet, paint) = (await ItemAsync("SHEET", false), await ItemAsync("PAINT", true));
+        async Task<(Guid Id, string Status)> SendAsync(string kind, params object[] lines)
+        {
+            var id = Id(Created(await maker.PostAsync($"{co.Base}/stock-adjustments", new { warehouseId = wh, kind, adjustmentDate = "2026-05-10", reason = $"{kind} for a test", lines })));
+            return (id, S(Ok(await maker.PostAsync($"{co.Base}/stock-adjustments/{id}/submit")), "status"));
+        }
+        // 100 sheets at 40.00 and 60.00 on average, 50 tins in two batches at 10.00.
+        Assert.Equal("Posted", (await SendAsync("Opening", new { itemId = sheet, quantity = 50m, unitCost = 40m }, new { itemId = paint, quantity = 20m, unitCost = 10m, batchNo = "B1" })).Status);
+        Assert.Equal("Posted", (await SendAsync("Opening", new { itemId = sheet, quantity = 50m, unitCost = 60m }, new { itemId = paint, quantity = 30m, unitCost = 10m, batchNo = "B2" })).Status);
+        await ChainAsync(co, "StockAdjustment", 1000m, Head, Director);
+
+        // An issue names no price: what goes out is worth its average cost.
+        Assert.Equal("Posted", (await SendAsync("Issue", new { itemId = sheet, quantity = 19m })).Status);
+        var issue = await SendAsync("Issue", new { itemId = sheet, quantity = 20m });
+        Assert.Equal("PendingApproval", issue.Status);
+        var waiting = Assert.Single(await InboxAsync(co, head, "stock-adjustments"));
+        Assert.Equal((issue.Id, 1000m), (Id(waiting), D(waiting, "amount")));
+        var detail = Ok(await director.GetAsync($"{co.Base}/approvals/stock-adjustments/{issue.Id}"));
+        Assert.Contains(detail["fields"]!.AsArray(), f => S(f!, "label") == "Estimated value" && S(f!, "value").EndsWith("1,000.00"));
+        Assert.Equal(1000m, D(detail["lines"]![0]!, "amount"));
+
+        // A count is worth its difference from the books, whichever way it goes, and not all that was counted: 81 sheets and 20 tins of B1 are in the books.
+        var small = await SendAsync("Count", new { itemId = sheet, quantity = 80m }, new { itemId = paint, quantity = 21m, batchNo = "B1" });
+        Assert.Equal("Posted", small.Status);        // 50.00 missing and 10.00 found
+        var count = await SendAsync("Count", new { itemId = sheet, quantity = 65m, unitCost = 1m }, new { itemId = paint, quantity = 46m, unitCost = 11m, batchNo = "B1" });
+        Assert.Equal("PendingApproval", count.Status);       // 15 sheets missing at 50.00, 25 tins found at 11.00: 750.00 and 275.00
+        Assert.Equal(1025m, D(Ok(await head.GetAsync($"{co.Base}/approvals/stock-adjustments/{count.Id}"))["item"]!, "amount"));
+
+        // Both people of the chain decide, and what is posted is what they read.
+        Ok(await head.PostAsync($"{co.Base}/stock-adjustments/{issue.Id}/approve"));
+        Assert.Equal(-1000m, D(Ok(await director.PostAsync($"{co.Base}/stock-adjustments/{issue.Id}/approve")), "totalValue"));
+
+        // The books have changed while the count waited: of 60 sheets 65 were counted, 5 more at 1.00. That and the tins are worth less than the chain asks for.
+        Assert.Equal(280m, D(Ok(await director.GetAsync($"{co.Base}/approvals/stock-adjustments/{count.Id}"))["item"]!, "amount"));
+        Refused(await head.PostAsync($"{co.Base}/stock-adjustments/{count.Id}/approve"), "Missing permission 'inventory.approve'.");
+        var posted = Ok(await director.PostAsync($"{co.Base}/stock-adjustments/{count.Id}/approve"));
+        Assert.Equal([5m, 275m], posted["lines"]!.AsArray().Select(l => D(l!, "postedValue")));
+
+        // Without a chain, whoever may not approve so much is not asked either. A sheet is worth 3,005.00 / 65 now.
+        await SqlAsync<long>("WITH off AS (UPDATE approval_workflows SET is_active = false WHERE company_id = @co RETURNING 1) SELECT count(*) FROM off", ("co", co.Id));
+        var name = S(Ok(await co.Admin.GetAsync(co.Base)), "name");
+        Ok(await co.Admin.PutAsync(co.Base, new { name, stateCode = "33", requireJournalApproval = false, requirePurchaseApproval = false, requirePaymentApproval = false,
+            requireSalesOrderApproval = false, requireStockAdjustmentApproval = true, inventoryValuationMethod = "WeightedAverage" }));
+        var (within, above) = (await SendAsync("Issue", new { itemId = sheet, quantity = 1m }), await SendAsync("Issue", new { itemId = sheet, quantity = 22m }));
+        await fx.NotifyAsync();
+        Task<long> Told(Guid id) => SqlAsync<long>("SELECT count(*) FROM notifications WHERE entity_id = @id AND user_id = @user AND event = 'stock_adjustment.submitted'", ("id", id), ("user", juniorId));
+        Assert.Equal((1L, 0L), (await Told(within.Id), await Told(above.Id)));
+        Assert.Contains("46.23", await SqlAsync<string>("SELECT body FROM notifications WHERE entity_id = @id AND user_id = @user", ("id", within.Id), ("user", juniorId)));
+        Assert.Equal(HttpStatusCode.Forbidden, (await junior.PostAsync($"{co.Base}/stock-adjustments/{above.Id}/approve")).Status);
+        Ok(await junior.PostAsync($"{co.Base}/stock-adjustments/{within.Id}/approve"));
+    }
+
+    [PgFact]
     public async Task An_amendment_takes_the_chain_of_the_larger_value()
     {
         var co = await CompanyAsync();
@@ -589,7 +652,7 @@ public class ApprovalChainTests(ApiFixture fx)
         var small = (await co.UserAsync("Small director", Director)).Api;                   // holds the step's role too, and its unlimited approval
         async Task<List<JsonNode>> NewsAsync(Api api)
         {
-            using (var scope = fx.Factory.Services.CreateScope()) await scope.ServiceProvider.GetRequiredService<NotificationProcessor>().RunOnceAsync();
+            await fx.NotifyAsync();
             return Ok(await api.GetAsync($"{co.Base}/notifications"))["page"]!["items"]!.AsArray().Select(n => n!).ToList();
         }
         static bool Open(JsonNode n) => n["resolvedAt"] is null;

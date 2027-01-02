@@ -69,7 +69,7 @@ export default function CustomerNoteDetail() {
       <div className="grid grid-3">
         <div className="card">
           <TaxDocument title={posted || n.status === "Cancelled" ? label : credit ? tl("Draft — not a credit note") : tl("Draft — not a debit note")} number={n.number} docDate={n.noteDate} branchId={n.branchId}
-            customer={customer} customerName={n.customerName} placeOfSupply={invoice?.placeOfSupply ?? null} doc={n} amountInWords={n.amountInWords}
+            customer={customer} customerName={n.customerName} placeOfSupply={invoice?.placeOfSupplyState ?? null} doc={n} amountInWords={n.amountInWords}
             extra={invoice ? tl("Against invoice {number} dated {date}", { number: n.invoiceNumber, date: date(invoice.invoiceDate) }) : tl("Against invoice {number}", { number: n.invoiceNumber })}
             lines={n.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, description: l.description, hsnCode: billed.get(l.salesInvoiceLineId)?.hsnCode ?? null, quantity: l.quantity,
               uom: billed.get(l.salesInvoiceLineId)?.uom ?? "", rate: l.rate, taxableAmount: l.taxableAmount, gstRate: l.gstRate, cgst: l.cgst, sgst: l.sgst, igst: l.igst }))}

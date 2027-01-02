@@ -17,7 +17,7 @@ public class ExecutiveOperationsTests(ApiFixture fx)
     [PgFact]
     public async Task Executive_without_dates_defaults_to_active_financial_year_and_rejects_underflow()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var fyStart = new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
         var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: Iso(fyStart));
 
@@ -37,7 +37,7 @@ public class ExecutiveOperationsTests(ApiFixture fx)
     [PgFact]
     public async Task Administrator_sees_manufacturing_quality_maintenance_and_freshness_from_live_records()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var fyStart = new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
         var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: Iso(fyStart));
         var company = Ok(await co.Admin.GetAsync(co.Base));

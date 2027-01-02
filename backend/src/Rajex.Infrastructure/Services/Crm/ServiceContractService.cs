@@ -35,7 +35,7 @@ public class ServiceContractService(RajexDbContext db, PurchasingSupport support
         if (customerId is { } cid) q = q.Where(c => c.CustomerId == cid);
         if (expiringBy is { } by)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = CompanyClock.Today;
             q = q.Where(c => c.Status == ServiceContractStatus.Active && c.EndDate >= today && c.EndDate <= by);
         }
         return await ViewsAsync(await q.OrderBy(c => c.EndDate).ThenBy(c => c.Number).Take(500).ToListAsync(ct), ct);
@@ -161,7 +161,7 @@ public class ServiceContractService(RajexDbContext db, PurchasingSupport support
     }
 
     /// <summary>Contracts are numbered in the year they are drafted, which is open even when the contract starts in a later year.</summary>
-    private static DateOnly DraftDate() => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly DraftDate() => CompanyClock.Today;
 
     private static bool Covers(ServiceContract c, Guid? itemId, string? serial)
     {
@@ -236,7 +236,7 @@ public class ServiceContractService(RajexDbContext db, PurchasingSupport support
         var from = await db.ServiceContracts.AsNoTracking().Where(c => fromIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Number, ct);
         var renewals = await db.ServiceContracts.AsNoTracking().Where(c => c.RenewedFromId != null && ids.Contains(c.RenewedFromId.Value) && c.Status != ServiceContractStatus.Cancelled)
             .Select(c => new { From = c.RenewedFromId!.Value, c.Id, c.Number }).ToListAsync(ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return list.Select(c =>
         {
             var n = used.GetValueOrDefault(c.Id);

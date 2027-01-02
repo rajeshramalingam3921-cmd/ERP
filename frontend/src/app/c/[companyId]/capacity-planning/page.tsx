@@ -3,7 +3,7 @@ import Link from "@/components/Link";
 import { useState } from "react";
 import { api, download, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, qtyFmt, todayIso } from "@/lib/format";
+import { addDays, date, qtyFmt, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { WorkCentre } from "@/lib/enterpriseP4Types";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
@@ -116,12 +116,6 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
   Cancelled: "Cancelled",
 };
 
-function addDaysIso(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 function pctFmt(n: number | null | undefined): string {
   return n === null || n === undefined ? "—" : `${n.toFixed(1)}%`;
 }
@@ -172,7 +166,7 @@ export default function CapacityPlanningPage() {
   const tl = useT();
   const c = useCompany();
   const [from, setFrom] = useState(todayIso);
-  const [to, setTo] = useState(() => addDaysIso(13));
+  const [to, setTo] = useState(() => addDays(todayIso(), 13));
   const [branchId, setBranchId] = useState("");
   const [workCentreId, setWorkCentreId] = useState("");
   const [includeDrafts, setIncludeDrafts] = useState(false);

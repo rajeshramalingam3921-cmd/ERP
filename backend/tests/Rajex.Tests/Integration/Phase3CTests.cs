@@ -15,13 +15,9 @@ public class Phase3CTests(ApiFixture fx)
     private static Guid Id(JsonNode n) => n["id"]!.GetValue<Guid>();
     private static string S(JsonNode n, string p) => n[p]!.GetValue<string>();
     private static JsonNode Ok(ApiResult r) { r.EnsureOk(); return r.Body!; }
-    private static string Day(int d) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(d).ToString("yyyy-MM-dd");
+    private static string Day(int d) => CompanyClock.Today.AddDays(d).ToString("yyyy-MM-dd");
 
-    private async Task ProcessAsync()
-    {
-        using var scope = fx.Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<NotificationProcessor>().RunOnceAsync();
-    }
+    private Task ProcessAsync() => fx.NotifyAsync();
 
     private async Task<Api> RoleUserAsync(CompanyCtx co, string name, params string[] permissions)
     {
@@ -74,7 +70,7 @@ public class Phase3CTests(ApiFixture fx)
     }
 
     [PgFact]
-    public async Task Localization_is_display_only_and_takes_known_time_zones()
+    public async Task Localization_takes_known_time_zones_and_keeps_what_is_left_out()
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);
         var viewer = (await co.UserAsync("Viewer")).Api;

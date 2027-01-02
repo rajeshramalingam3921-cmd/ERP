@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, todayIso, words } from "@/lib/format";
+import { addDays, date, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Paged } from "@/lib/types";
 import type { Allocation, ResourceLoad } from "@/lib/phase3bTypes";
@@ -11,8 +11,6 @@ import { useT } from "@/lib/i18n";
 
 type ProjectRef = { id: string; code: string; name: string; status: string };
 type EmployeeRef = { id: string; code: string; name: string };
-
-const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
 /** 14 Project resource allocation: who works on which project, when, and at what share of their time (never over 100% on a day). */
 export default function ProjectResourcesPage() {

@@ -532,7 +532,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
 
     private async Task<List<NcrView>> NcrViewsAsync(IReadOnlyList<NonConformance> list, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var lotIds = list.Where(n => n.InspectionLotId != null).Select(n => n.InspectionLotId!.Value).ToList();
         var lots = await db.InspectionLots.AsNoTracking().Where(l => lotIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Number, ct);
         var itemIds = list.Where(n => n.ItemId != null).Select(n => n.ItemId!.Value).ToList();
@@ -583,7 +583,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         actor.Require(Permissions.QualityManage);
         var g = await db.Gauges.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == actor.CompanyId, ct) ?? throw new NotFoundException("Gauge not found.");
         if (g.Status == GaugeStatus.Retired) throw new BusinessRuleException("gauge.retired", "A retired gauge is not calibrated.");
-        if (input.CalibrationDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("gauge.date", "A calibration cannot be dated in the future.");
+        if (input.CalibrationDate > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("gauge.date", "A calibration cannot be dated in the future.");
         if (g.LastCalibrated is { } last && input.CalibrationDate < last) throw new BusinessRuleException("gauge.date", "A later calibration is already recorded.");
         db.CalibrationRecords.Add(new CalibrationRecord { CompanyId = actor.CompanyId, GaugeId = g.Id, CalibrationDate = input.CalibrationDate, Passed = input.Passed,
             CertificateNo = PurchasingSupport.Clean(input.CertificateNo, 60), PerformedBy = PurchasingSupport.Clean(input.PerformedBy, 100), Notes = PurchasingSupport.Clean(input.Notes, 500) });
@@ -597,7 +597,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
     private static GaugeView GaugeView(Gauge g, IEnumerable<CalibrationRecord> history)
     {
         var next = g.LastCalibrated?.AddDays(g.IntervalDays);
-        var due = g.Status != GaugeStatus.Retired && (g.Status == GaugeStatus.OutOfCalibration || next is null || next <= DateOnly.FromDateTime(DateTime.UtcNow));
+        var due = g.Status != GaugeStatus.Retired && (g.Status == GaugeStatus.OutOfCalibration || next is null || next <= CompanyClock.Today);
         return new GaugeView(g.Id, g.Code, g.Name, g.Location, g.IntervalDays, g.LastCalibrated, next, g.Status, due, g.Notes,
             history.Select(r => new CalibrationView(r.Id, r.CalibrationDate, r.Passed, r.CertificateNo, r.PerformedBy, r.Notes, r.CreatedAt)).ToList());
     }
@@ -614,7 +614,7 @@ public class QualityService(RajexDbContext db, PurchasingSupport support, AuditW
         var decided = await lots.Where(l => l.Status != InspectionStatus.Open && l.Status != InspectionStatus.Cancelled && l.InspectionDate >= start && l.InspectionDate <= end)
             .Select(l => new { l.AcceptedQuantity, l.RejectedQuantity, l.GoodsReceiptId }).ToListAsync(ct);
         var acc = decided.Sum(d => d.AcceptedQuantity); var rej = decided.Sum(d => d.RejectedQuantity);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var openNcrs = await ncrs.CountAsync(n => n.Status == NcrStatus.Open, ct);
         var overdue = await ncrs.Where(n => n.Status == NcrStatus.Open).SelectMany(n => n.Actions).CountAsync(a => a.Status == CapaStatus.Open && a.DueDate < today, ct);
         var gauges = await GaugesAsync(actor, ct);

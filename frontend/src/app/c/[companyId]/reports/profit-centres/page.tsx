@@ -1,23 +1,17 @@
 "use client";
 import { useState } from "react";
 import { useCompany } from "@/lib/company";
-import { money, todayIso } from "@/lib/format";
+import { fyRange, money, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { ProfitCentreReport } from "@/lib/enterpriseP3Types";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Alert, Field, Loading, PageHeader } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-function fyStart() {
-  const d = new Date();
-  const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
-  return `${y}-04-01`;
-}
-
 export default function ProfitCentrePnlPage() {
   const tl = useT();
   const c = useCompany();
-  const [from, setFrom] = useState(fyStart);
+  const [from, setFrom] = useState(() => fyRange(c.company.financialYearStartMonth).from);
   const [to, setTo] = useState(todayIso);
   const [branchId, setBranchId] = useState("");
   const path = `${c.base}/reports/profit-centres?from=${from}&to=${to}${branchId ? `&branchId=${branchId}` : ""}`;

@@ -1,5 +1,6 @@
 "use client";
 import { useCompany } from "@/lib/company";
+import { addDays, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { Employee } from "@/lib/hrTypes";
 import type { Paged } from "@/lib/types";
@@ -32,15 +33,8 @@ export function MonthField({ label = "Month", value, onChange }: { label?: strin
   return <Field label={label}><input type="month" value={value.slice(0, 7)} onChange={(e) => e.target.value && onChange(`${e.target.value}-01`)} /></Field>;
 }
 
-export const thisMonthStart = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-};
-export const previousMonthStart = () => {
-  const d = new Date();
-  d.setDate(1); d.setMonth(d.getMonth() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-};
+export const thisMonthStart = () => `${todayIso().slice(0, 8)}01`;
+export const previousMonthStart = () => `${addDays(thisMonthStart(), -1).slice(0, 8)}01`;
 
 export const EXIT_REASON_LABEL: Record<string, string> = {
   Resignation: "Resignation", Termination: "Termination", Retirement: "Retirement", ContractEnd: "Contract ended", Death: "Death", Other: "Other",

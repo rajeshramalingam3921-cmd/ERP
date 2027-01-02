@@ -48,6 +48,7 @@ public class LanguageMiddleware(RequestDelegate next)
     public async Task Invoke(HttpContext ctx)
     {
         ReplyLanguage.Begin(Preferred(ctx.Request.GetTypedHeaders().AcceptLanguage));
+        CompanyClock.Begin();
         await next(ctx);
     }
 

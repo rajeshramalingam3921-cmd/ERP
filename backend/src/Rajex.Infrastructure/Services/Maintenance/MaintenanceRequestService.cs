@@ -84,7 +84,7 @@ public class MaintenanceRequestService(RajexDbContext db, PurchasingSupport supp
         if (!Enum.IsDefined(input.Priority)) throw new BusinessRuleException("request.priority", "Unknown priority.");
         if (input.StoppedAt is { } at && at > DateTimeOffset.UtcNow.AddMinutes(5)) throw new BusinessRuleException("request.stopped_at", "The stop time is in the future.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var r = new MaintenanceRequest
         {
             CompanyId = actor.CompanyId, BranchId = eq.BranchId, EquipmentId = eq.Id, Priority = input.Priority, StoppedAt = input.StoppedAt, RequestedDate = today,
@@ -148,7 +148,7 @@ public class MaintenanceRequestService(RajexDbContext db, PurchasingSupport supp
         if (r.Status == MaintenanceRequestStatus.Approved) return (await ViewsAsync(actor, [r], ct))[0];
         if (r.Status != MaintenanceRequestStatus.Requested) throw new BusinessRuleException("request.decided", $"The request is already {r.Status.ToString().ToLowerInvariant()}.");
         if (input.Priority is { } p && !Enum.IsDefined(p)) throw new BusinessRuleException("request.priority", "Unknown priority.");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var planned = input.PlannedDate ?? today;
         if (planned < r.RequestedDate) throw new BusinessRuleException("request.planned_date", "The planned date is before the request date.");
         var note = PurchasingSupport.Clean(input.Note, 500);

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, setDisplaySettings, type DateDisplayFormat, type DisplaySettings, type NumberGrouping } from "@/lib/format";
+import { date, dateTime, money, setDisplaySettings, todayIso, type DateDisplayFormat, type DisplaySettings, type NumberGrouping } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { useI18n, useT } from "@/lib/i18n";
 import { languageOf } from "@/lib/language";
@@ -36,7 +36,7 @@ export default function LocalizationPage() {
     <>
       <PageHeader title="Localization" subtitle="How dates, times and amounts are shown to everyone in this company." />
       <Alert kind="info">
-        {t("Display only: amounts, tax, posting dates and the books are stored and calculated the same way whatever is chosen here.")}{" "}
+        {t("Whatever is chosen here, the dates, amounts and tax already in the books stay as they are.")}{" "}
         {t("All pages of the app, the public home page, server messages, notifications and e-mails are translated. Files the server makes (PDF, Excel) and the mobile app are in English. Translations are machine-assisted; have a native speaker review them.")}
       </Alert>
       <Alert>{error ?? act.error}</Alert>
@@ -44,7 +44,7 @@ export default function LocalizationPage() {
       {loading && !data ? <Loading /> : data && form && (
         <div className="card"><div className="card-body">
           <div className="form-grid">
-            <Field label="Time zone" hint="Used for times such as when a document was approved.">
+            <Field label="Time zone" hint="Decides which day is today in this company, and the times shown, such as when a document was approved.">
               <select value={form.timeZone} disabled={!canManage} onChange={(e) => setForm({ ...form, timeZone: e.target.value })}>
                 {data.timeZones.map((z) => <option key={z} value={z}>{z}</option>)}
               </select>
@@ -65,7 +65,7 @@ export default function LocalizationPage() {
               </select>
             </Field>
           </div>
-          <p className="small muted">{tl("Now shown as: {value}", { value: date(new Date().toISOString().slice(0, 10)) })}{" "}· {dateTime(new Date().toISOString())}{" "}· ₹{money(1234567.89)}</p>
+          <p className="small muted">{tl("Now shown as: {value}", { value: date(todayIso()) })}{" "}· {dateTime(new Date().toISOString())}{" "}· ₹{money(1234567.89)}</p>
           {canManage && <Button variant="primary" busy={act.busy} onClick={() => void save()}>{tl("Save")}</Button>}
         </div></div>
       )}

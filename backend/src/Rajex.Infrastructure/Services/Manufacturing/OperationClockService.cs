@@ -125,7 +125,7 @@ public class OperationClockService(RajexDbContext db, ShopFloorService shopFloor
             throw new BusinessRuleException("clock.too_long", "This clock has run for more than a week; cancel it and record the time as a confirmation instead.");
 
         var (conf, _) = await shopFloor.ConfirmAsync(actor, clock.ProductionOrderId, new ConfirmationInput(
-            clock.RoutingOperationId, clock.WorkCentreId, DateOnly.FromDateTime(now.UtcDateTime), input.Shift, clock.Operator,
+            clock.RoutingOperationId, clock.WorkCentreId, CompanyClock.DateOf(now), input.Shift, clock.Operator,
             input.GoodQuantity, input.ScrapQuantity, input.ReworkQuantity,
             clock.Activity == ClockActivity.Setup ? minutes : 0, clock.Activity == ClockActivity.Run ? minutes : 0, clock.Activity == ClockActivity.Downtime ? minutes : 0,
             clock.DowntimeReason, input.Notes), $"clock:{clock.Id:N}", ct);

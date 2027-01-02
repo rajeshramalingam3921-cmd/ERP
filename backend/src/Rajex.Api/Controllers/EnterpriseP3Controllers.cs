@@ -53,7 +53,7 @@ public class ControllingController(ControllingService svc) : PurchasingControlle
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · {r.Method}",
             ["Profit centre", "Name", "Cost centres", "Income", "Expense", "Net profit", "Margin %"],
             r.ProfitCentres.Select(x => new object?[] { x.Code, x.Name, string.Join(", ", x.CostCentres), x.Income, x.Expense, x.NetProfit,
-                x.MarginPercent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "" }));
+                x.MarginPercent }));
     }
 
     [HttpGet("internal-orders")]

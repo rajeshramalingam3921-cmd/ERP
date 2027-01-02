@@ -1,6 +1,6 @@
 import { shownLanguage } from "./language";
 
-/** Company display settings (Administration → Localization). Display only: the API stores and posts the same values whatever is chosen. */
+/** Company display settings (Administration → Localization). The time zone also decides which day is today, here and in the API; what is stored already stays as it is. */
 export type DateDisplayFormat = "DayMonthNameYear" | "DayMonthYearSlash" | "MonthDayYearSlash" | "IsoDate";
 export type NumberGrouping = "Indian" | "International";
 export interface DisplaySettings { timeZone: string; dateFormat: DateDisplayFormat; numberGrouping: NumberGrouping }
@@ -57,10 +57,14 @@ function inWords(day: string, month: string, year: string, style: "short" | "lon
   return parts.filter(Boolean).join(code === "en" ? " " : code === "zh" ? "\u2060" : "\u00a0");
 }
 
+function dayParts(d: Date, zone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d);
+  return (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+}
+
 /** Day, month and year in the chosen order. `zone` is UTC for plain dates (they are calendar days, not instants). */
 function formatDay(d: Date, zone: string): string {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d);
-  const p = (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+  const p = dayParts(d, zone);
   switch (display.dateFormat) {
     case "DayMonthYearSlash": return `${p("day")}/${p("month")}/${p("year")}`;
     case "MonthDayYearSlash": return `${p("month")}/${p("day")}/${p("year")}`;
@@ -101,10 +105,17 @@ export const monthShort = (month: string) => {
 /** A day of a week that is already known: "Thu, 24 Dec". */
 export const weekDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
+/** The day now by the company's clock (Administration → Localization), as the server takes it, whatever the user's device says. */
 export const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const p = dayParts(new Date(), display.timeZone);
+  return `${p("year")}-${p("month")}-${p("day")}`;
 };
+/** The day `n` days after (or, when negative, before) a yyyy-mm-dd day. */
+export function addDays(iso: string, n: number) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
 
 /** Financial year containing `iso`, for a company whose year starts in `startMonth`. */
 export function fyRange(startMonth: number, iso = todayIso()): { from: string; to: string } {
@@ -161,7 +172,8 @@ export const rupees = (n: number) => (n < 0 ? `−₹${inr.format(-n)}` : `₹${
 
 export const SOURCE_LABEL: Record<string, string> = {
   GoodsReceipt: "Goods receipt", Delivery: "Delivery", CustomerNote: "Sales return", StockAdjustment: "Stock adjustment", StockTransfer: "Stock transfer",
-  SupplierDebitNote: "Purchase return", LandedCost: "Landed cost",
+  SupplierDebitNote: "Purchase return", LandedCost: "Landed cost", ProductionIssue: "Production issue", ProductionReceipt: "Production receipt",
+  JobWorkDispatch: "Job work dispatch", JobWorkReceipt: "Job work receipt", PosCogs: "POS sale",
 };
 /** What a journal was posted by: the API's sourceType values. */
 export const JOURNAL_SOURCE_LABEL: Record<string, string> = {

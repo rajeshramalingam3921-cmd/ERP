@@ -187,7 +187,7 @@ function MonthlyAttendance() {
 function Calendar() {
   const tl = useT();
   const c = useCompany();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(Number(todayIso().slice(0, 4)));
   const { data: holidays, reload } = useApi<Holiday[]>(`${c.base}/holidays${qs({ year })}`);
   const { data: settings, setData } = useApi<HrSettings>(`${c.base}/hr-settings`);
   const [h, setH] = useState({ date: todayIso(), name: "", branchId: "" });

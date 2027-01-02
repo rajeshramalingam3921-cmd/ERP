@@ -82,7 +82,7 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
         {
             if (ai.IsConfigured)
             {
-                var todayAi = DateOnly.FromDateTime(DateTime.UtcNow);
+                var todayAi = CompanyClock.Today;
                 var dash = await mis.ExecutiveAsync(actor, new DateOnly(todayAi.Year, todayAi.Month, 1), todayAi, null, ct);
                 var snapshot = System.Text.Json.JsonSerializer.Serialize(new
                 {
@@ -100,7 +100,7 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
         if (topic.Module is { } m && (await DisabledAsync(actor, ct)).Contains(m))
             return Denied(topic, "That module is switched off for this company.");
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         return topic.Intent switch
         {
@@ -171,7 +171,7 @@ public class AssistantService(RajexDbContext db, MisService mis, ApprovalInboxSe
     {
         actor.Require(Permissions.PurchaseCreate);
         actor.Require(Permissions.InventoryView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var dash = await mis.ExecutiveAsync(actor, new DateOnly(today.Year, today.Month, 1), today, null, ct);
         var low = dash.Inventory?.LowStock ?? [];
         if (low.Count == 0) throw new BusinessRuleException("assistant.nothing_low", "No item is below its reorder level.");

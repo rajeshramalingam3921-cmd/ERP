@@ -442,6 +442,12 @@ public class P9AccountingTests(ApiFixture fx)
         var ledger = (await accountant.GetAsync($"{co.Base}/reports/sales/customer-ledger/{customer}?from=2026-04-01&to=2027-03-31")).Body!;
         Assert.Equal(-4000m, D(ledger, "closingBalance"));
         Assert.Contains(ledger["entries"]!.AsArray(), e => S(e!, "sourceType") == "CustomerRefund");
+        // People read "Bank transfer" and "Customer refund", in the books as in the file, not the program's names for them.
+        Assert.Contains(ledger["entries"]!.AsArray(), e => S(e!, "description") == "Receipt Bank transfer");
+        var file = await (await accountant.GetAsync($"{co.Base}/reports/sales/customer-ledger/{customer}?from=2026-04-01&to=2027-03-31&format=csv")).Raw.Content.ReadAsStringAsync();
+        Assert.Contains(",Receipt Bank transfer,Customer receipt,", file);
+        Assert.Contains(",Customer refund,", file);
+        Assert.DoesNotContain("BankTransfer", file);
         var aging = (await accountant.GetAsync($"{co.Base}/reports/sales/customer-aging?asOf=2026-06-30")).Body!;
         Assert.True(aging["isReconciled"]!.GetValue<bool>());
         Assert.Equal(-4000m, D(aging["rows"]!.AsArray().Single(r => r!["customerId"]!.GetValue<Guid>() == customer)!, "unapplied"));

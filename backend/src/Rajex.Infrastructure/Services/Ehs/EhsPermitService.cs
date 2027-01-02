@@ -92,7 +92,7 @@ public class EhsPermitService(RajexDbContext db, EhsSupport support, AuditWriter
         if (p.Status == PermitStatus.Requested) return await GetAsync(actor, id, ct);
         if (p.Status != PermitStatus.Draft) throw new BusinessRuleException("permit.state", $"This permit is {p.Status.ToString().ToLowerInvariant()}.");
         if (p.ValidTo <= DateTimeOffset.UtcNow) throw new BusinessRuleException("permit.expired", "The permit window has already ended; change it first.");
-        p.Number ??= await support.NumberAsync(actor.CompanyId, p.BranchId, DateOnly.FromDateTime(DateTime.UtcNow), DocType, Prefix, ct);
+        p.Number ??= await support.NumberAsync(actor.CompanyId, p.BranchId, CompanyClock.Today, DocType, Prefix, ct);
         p.Status = PermitStatus.Requested; p.RequestedBy = actor.UserId; p.RequestedAt = DateTimeOffset.UtcNow;
         audit.Add(actor.CompanyId, "ehs_permit.requested", nameof(EhsPermit), p.Id, new { p.Number, p.Kind });
         await db.SaveChangesAsync(ct);

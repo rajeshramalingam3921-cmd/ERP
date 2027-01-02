@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, dateTime } from "@/lib/format";
+import { addDays, date, dateTime, todayIso } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { useT, rich } from "@/lib/i18n";
@@ -24,7 +24,7 @@ type Delivery = {
   attempts: number; lastHttpStatus: number | null; lastError: string | null; nextAttemptAt: string; deliveredAt: string | null; createdAt: string;
 };
 
-const inDays = (d: number) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+const inDays = (d: number) => addDays(todayIso(), d);
 
 export default function IntegrationsPage() {
   const tl = useT();

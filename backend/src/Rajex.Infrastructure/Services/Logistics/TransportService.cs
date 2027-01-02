@@ -173,7 +173,7 @@ public class TransportService(RajexDbContext db, PurchasingSupport support, Audi
         var s = await LoadAsync(actor, id, true, ct);
         if (s.Status != ShipmentStatus.InTransit) throw new BusinessRuleException("shipment.state", $"Only a shipment in transit can be delivered; this one is {Label(s.Status)}.");
         if (input.DeliveredOn < s.PlannedDate) throw new BusinessRuleException("shipment.dates", "Delivered-on cannot be before the planned dispatch date.");
-        if (input.DeliveredOn > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1))) throw new BusinessRuleException("shipment.dates", "Delivered-on cannot be in the future.");
+        if (input.DeliveredOn > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("shipment.dates", "Delivered-on cannot be in the future.");
         var receiver = PurchasingSupport.Clean(input.ReceivedBy, 100) ?? throw new BusinessRuleException("shipment.pod", "Record who received the goods.");
         var ids = s.Deliveries.Where(d => d.Active).Select(d => d.DeliveryId).ToList();
         foreach (var d in await db.Deliveries.Where(d => ids.Contains(d.Id) && d.Status == DeliveryStatus.Dispatched).ToListAsync(ct))
@@ -216,7 +216,7 @@ public class TransportService(RajexDbContext db, PurchasingSupport support, Audi
         var all = await q.Where(s => (s.PlannedDate >= from && s.PlannedDate <= to) || s.Status == ShipmentStatus.InTransit).ToListAsync(ct);
         var inPeriod = all.Where(s => s.PlannedDate >= from && s.PlannedDate <= to).ToList();
         var carriers = await db.Carriers.AsNoTracking().Where(c => c.CompanyId == actor.CompanyId).ToDictionaryAsync(c => c.Id, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var rows = inPeriod.GroupBy(s => s.CarrierId).Select(g =>
         {
             var delivered = g.Where(s => s.Status == ShipmentStatus.Delivered).ToList();
@@ -302,7 +302,7 @@ public class TransportService(RajexDbContext db, PurchasingSupport support, Audi
         var deliveries = await (from d in db.Deliveries.AsNoTracking().Where(d => dIds.Contains(d.Id))
                                 join c in db.Customers on d.CustomerId equals c.Id
                                 select new ShipmentDeliveryView(d.Id, d.Number, d.DeliveryDate, c.Name, d.Status, d.ShippingAddress)).ToDictionaryAsync(d => d.DeliveryId, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return list.Select(s =>
         {
             var c = carriers[s.CarrierId];

@@ -22,7 +22,7 @@ public record EhsLookups(IReadOnlyList<EhsPerson> Employees, IReadOnlyList<EhsEq
 /// <summary>Shared EHS helpers: numbering, row locks, reference checks and the action tracker used by incidents, inspections and readings.</summary>
 public class EhsSupport(RajexDbContext db, PurchasingSupport purchasing)
 {
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    public static DateOnly Today => CompanyClock.Today;
 
     public Task<string> NumberAsync(Guid companyId, Guid branchId, DateOnly date, string docType, string prefix, CancellationToken ct) =>
         purchasing.NumberAsync(companyId, branchId, date, docType, prefix, ct);

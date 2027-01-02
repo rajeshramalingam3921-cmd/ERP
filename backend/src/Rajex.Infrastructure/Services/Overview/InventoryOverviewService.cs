@@ -24,7 +24,7 @@ public class InventoryOverviewService(RajexDbContext db, MisService mis)
     public async Task<InventoryOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.InventoryView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
         var c = actor.CompanyId;
         var wq = db.Warehouses.AsNoTracking().Where(w => w.CompanyId == c);

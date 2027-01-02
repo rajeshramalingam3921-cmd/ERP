@@ -87,7 +87,7 @@ public class ProductLifecycleService(RajexDbContext db, PurchasingSupport suppor
         if (r.Status != ChangeRequestStatus.Submitted)
         {
             if (r.Status != ChangeRequestStatus.Draft) throw new BusinessRuleException("ecr.state", $"This change request is {r.Status.ToString().ToLowerInvariant()}.");
-            r.Number ??= await support.NumberAsync(actor.CompanyId, r.BranchId, DateOnly.FromDateTime(DateTime.UtcNow), EcrDocType, "ECR", ct);
+            r.Number ??= await support.NumberAsync(actor.CompanyId, r.BranchId, CompanyClock.Today, EcrDocType, "ECR", ct);
             r.Status = ChangeRequestStatus.Submitted; r.SubmittedBy = actor.UserId; r.SubmittedAt = DateTimeOffset.UtcNow;
             r.DecidedBy = null; r.DecidedAt = null; r.DecisionNote = null;
             audit.Add(actor.CompanyId, "ecr.submitted", nameof(EngineeringChangeRequest), r.Id, new { r.Number });

@@ -73,7 +73,7 @@ public class CompanyService(RajexDbContext db, AuditWriter audit, FinancialYearS
 
         await db.SaveChangesAsync(ct);
 
-        var start = req.FirstFinancialYearStart ?? DefaultYearStart(DateOnly.FromDateTime(DateTime.UtcNow), req.FinancialYearStartMonth);
+        var start = req.FirstFinancialYearStart ?? DefaultYearStart(CompanyClock.Today, req.FinancialYearStartMonth);
         await years.CreateInternalAsync(company.Id, start, start.AddYears(1).AddDays(-1), ct);
 
         audit.Add(company.Id, "company.created", nameof(Company), company.Id, new { company.Code, company.Name }, creatorUserId);

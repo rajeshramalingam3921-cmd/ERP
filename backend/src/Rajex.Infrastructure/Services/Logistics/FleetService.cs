@@ -154,7 +154,7 @@ public class FleetService(RajexDbContext db, PurchasingSupport support, AuditWri
                 .Where(c => c.CompanyId == actor.CompanyId && carrierIds.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return vehicles.Select(v => ToVehicleView(v, v.CarrierId.HasValue ? carriers.GetValueOrDefault(v.CarrierId.Value) : null, today)).ToList();
     }
 
@@ -224,7 +224,7 @@ public class FleetService(RajexDbContext db, PurchasingSupport support, AuditWri
             throw new BusinessRuleException("vehicle.duplicate_registration", $"Vehicle registration '{regNo}' already exists.");
         }
 
-        return ToVehicleView(vehicle, carrierName, DateOnly.FromDateTime(DateTime.UtcNow));
+        return ToVehicleView(vehicle, carrierName, CompanyClock.Today);
     }
 
     // -------------------- Route & Trip Sheets --------------------
@@ -429,7 +429,7 @@ public class FleetService(RajexDbContext db, PurchasingSupport support, AuditWri
             .Where(v => v.CompanyId == actor.CompanyId)
             .ToListAsync(ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var activeVehicles = 0;
         var maintenanceVehicles = 0;
         var inactiveVehicles = 0;

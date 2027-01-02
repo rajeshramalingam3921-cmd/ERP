@@ -1,13 +1,13 @@
 "use client";
 import Link from "@/components/Link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CompanyContext, type CompanyCtx } from "@/lib/company";
 import type { Account, Branch, Company, CostCentre, FinancialYear } from "@/lib/types";
 import { disabledSet, locate, visibleModules } from "@/lib/modules";
-import { setDisplaySettings, type DisplaySettings } from "@/lib/format";
+import { setDisplaySettings, todayIso, type DisplaySettings } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { Alert, Loading } from "@/components/ui";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -32,6 +32,8 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
   const [ctx, setCtx] = useState<CompanyCtx | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [opened, setOpened] = useState(0);
+  const typed = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
@@ -90,7 +92,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     api<FinancialYear[]>(`${base}/financial-years`).then((ys) => {
       if (!live) return;
       setFinancialYears(ys);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIso();
       let stored: string | null = null;
       try { stored = localStorage.getItem(`vornlo-fy-${companyId}`); } catch { /* ignore */ }
       const chosen = ys.find((y) => y.id === stored) ?? ys.find((y) => y.startDate <= today && today <= y.endDate) ?? ys[0] ?? null;
@@ -101,7 +103,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
 
   useEffect(() => { if (ready && !me) router.replace("/login"); }, [ready, me, router]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => { setMenuOpen(false); typed.current = false; }, [pathname]);
   useEffect(() => {
     setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
     setClosedGroups(readClosedGroups());
@@ -118,6 +120,14 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     [membership, ctx]
   );
 
+  // The menu entry of the page that is open opens that page again, with what other people have changed meanwhile. What has been typed into it is not thrown away.
+  const openAgain = (e: React.MouseEvent, href: string) => {
+    if (pathname !== `/c/${companyId}/${href.split("?")[0]}` || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    setMenuOpen(false);
+    if (!typed.current) setOpened((n) => n + 1);
+  };
+  // A filter is chosen again quickly, and what was typed into a dialog went with it.
+  const onTyped = (e: React.FormEvent) => { if (!(e.target as Element).closest(".filters, .toolbar, dialog")) typed.current = true; };
   const toggleCollapsed = () => {
     setCollapsed((c) => { localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1"); return !c; });
   };
@@ -131,7 +141,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
 
   if (!ready || !me) return <Loading />;
   if (!membership) return <main className="content"><Alert>{t("You do not have access to this company.")} <Link href="/companies">{t("Choose another company")}</Link></Alert></main>;
-  if (error !== null) return <main className="content"><Alert>{error || t("Failed to load company.")}</Alert></main>;
+  if (error !== null) return <main className="content"><Alert>{error || t("Failed to load company.")} <button type="button" className="btn btn-secondary" onClick={() => { setError(null); void load(); }}>{t("Retry")}</button></Alert></main>;
   if (!fullCtx) return <Loading label={t("Loading company…")} />;
 
   const current = pathname.replace(`/c/${companyId}/`, "");
@@ -189,7 +199,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
                             const reportCat = current === "reports" ? searchParams.get("cat") : null;
                             const active = reportCat ? i.href === `reports?cat=${reportCat}` : here?.item === i;
                             return (
-                              <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={active ? "active" : ""}
+                              <Link key={i.href} href={`/c/${companyId}/${i.href}`} className={active ? "active" : ""} onClick={(e) => openAgain(e, i.href)}
                                 aria-current={active ? "page" : undefined} title={collapsed ? t(i.label) : undefined}>
                                 <span aria-hidden className="nav-icon">{i.icon}</span><span className="nav-label">{t(i.label)}</span>
                               </Link>
@@ -253,7 +263,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
               </ol>
             </nav>
           )}
-          <main className="content" id="main">{children}</main>
+          <main className="content" id="main" key={opened} onInput={onTyped}>{children}</main>
         </div>
       </div>
     </CompanyContext.Provider>

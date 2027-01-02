@@ -98,6 +98,7 @@ test.describe.serial("Phase 3 order-to-cash", () => {
     await expect(page.locator(".invoice-doc")).toContainText("6,372.00");
     await expect(page.locator(".invoice-doc")).toContainText("Rupees Six Thousand Three Hundred Seventy Two Only");
     await expect(page.locator(".invoice-doc")).toContainText("9401");
+    await expect(page.locator(".invoice-doc")).toContainText("33-Tamil Nadu · intra-state (CGST + SGST)");
     if (shots) await page.screenshot({ path: `${shots}/sales-invoice.png`, fullPage: true });
     const pdf = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download PDF" }).click();

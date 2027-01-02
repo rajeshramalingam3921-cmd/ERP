@@ -700,7 +700,7 @@ public class ManufacturingService(RajexDbContext db, PurchasingSupport support, 
                 drivenBy.TryGetValue(it.Id, out var parents) ? parents.ToList() : []));
         }
 
-        return new(DateOnly.FromDateTime(DateTime.UtcNow), rows.Count(r => r.NetShortage > 0),
+        return new(CompanyClock.Today, rows.Count(r => r.NetShortage > 0),
             rows.OrderByDescending(r => r.NetShortage).ThenBy(r => r.Level).ThenBy(r => r.ItemCode).ToList(),
             rows.Count == 0 ? 0 : rows.Max(r => r.Level) + 1, capped);
     }

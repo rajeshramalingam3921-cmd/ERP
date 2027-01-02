@@ -18,7 +18,7 @@ public class P1BinStockAndDelegationTests(ApiFixture fx)
     [PgFact]
     public async Task Bin_stock_putaway_transfer_capacity_and_utilisation_work_end_to_end()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var fyStart = new DateOnly(today.Month >= 4 ? today.Year : today.Year - 1, 4, 1);
         var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: Iso(fyStart));
         var company = Ok(await co.Admin.GetAsync(co.Base));
@@ -93,7 +93,7 @@ public class P1BinStockAndDelegationTests(ApiFixture fx)
     [PgFact]
     public async Task Purchase_requisition_chain_and_out_of_office_delegation_enforce_maker_checker()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var co = await fx.NewCompanyAsync(requireApproval: false);
         var company = Ok(await co.Admin.GetAsync(co.Base));
         Ok(await co.Admin.PutAsync(co.Base, new

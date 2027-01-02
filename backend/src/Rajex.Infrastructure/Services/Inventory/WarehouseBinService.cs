@@ -244,7 +244,7 @@ public class WarehouseBinService(RajexDbContext db, AuditWriter audit)
         await CheckCapacityAsync(actor.CompanyId, bin, input.Quantity, ct);
         await AddBinBalanceAsync(actor.CompanyId, wh.Id, bin.Id, item.Id, input.Quantity, ct);
 
-        var moveDate = input.MovementDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var moveDate = input.MovementDate ?? CompanyClock.Today;
         var mv = new BinStockMovement
         {
             CompanyId = actor.CompanyId, WarehouseId = wh.Id, ItemId = item.Id, ToBinId = bin.Id,
@@ -283,7 +283,7 @@ public class WarehouseBinService(RajexDbContext db, AuditWriter audit)
         src!.Quantity -= input.Quantity;
         await AddBinBalanceAsync(actor.CompanyId, wh.Id, toBin.Id, item.Id, input.Quantity, ct);
 
-        var moveDate = input.MovementDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var moveDate = input.MovementDate ?? CompanyClock.Today;
         var mv = new BinStockMovement
         {
             CompanyId = actor.CompanyId, WarehouseId = wh.Id, ItemId = item.Id, FromBinId = fromBin.Id, ToBinId = toBin.Id,
@@ -333,7 +333,7 @@ public class WarehouseBinService(RajexDbContext db, AuditWriter audit)
             bal!.Quantity -= absQty;
         }
 
-        var moveDate = input.MovementDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var moveDate = input.MovementDate ?? CompanyClock.Today;
         var mv = new BinStockMovement
         {
             CompanyId = actor.CompanyId, WarehouseId = wh.Id, ItemId = item.Id,

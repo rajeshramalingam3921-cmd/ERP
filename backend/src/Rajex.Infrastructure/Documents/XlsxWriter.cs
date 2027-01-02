@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
+using Rajex.Domain.Common;
 
 namespace Rajex.Infrastructure.Documents;
 
@@ -99,12 +100,13 @@ public static class XlsxWriter
                 {
                     case null: continue;
                     case decimal d: body.Append(Num(c, r, d.ToString(CultureInfo.InvariantCulture), StyleMoney)); len = 14; break;
+                    case PlainNumber n: body.Append(Num(c, r, n.ToString(), 0)); break;
                     case int or long or short: body.Append(Num(c, r, Convert.ToString(v, CultureInfo.InvariantCulture)!, 0)); len = 8; break;
                     case double or float: body.Append(Num(c, r, Convert.ToDouble(v).ToString("R", CultureInfo.InvariantCulture), 0)); break;
                     case DateOnly dt: body.Append(Num(c, r, (dt.DayNumber - new DateOnly(1899, 12, 30).DayNumber).ToString(CultureInfo.InvariantCulture), StyleDate)); len = 12; break;
                     case bool b: body.Append(Text(c, r, b ? "Yes" : "No", 0)); len = 4; break;
                     default:
-                        var s = v.ToString() ?? "";
+                        var s = (v is Enum e ? Wording.Words(e) : v.ToString()) ?? "";
                         if (s.Length == 0) continue;
                         body.Append(Text(c, r, s, 0)); len = s.Length; break;
                 }

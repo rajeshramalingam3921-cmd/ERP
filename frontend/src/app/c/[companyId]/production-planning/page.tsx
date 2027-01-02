@@ -10,7 +10,7 @@ import { TrendChart } from "@/components/TrendChart";
 import { KpiRow, MonthPicker, Panel, QuickLinks, thisMonth } from "@/components/Overview";
 import { useT } from "@/lib/i18n";
 
-const STATUS_LABEL: Record<string, string> = { Draft: "Draft", Released: "Released", InProgress: "In progress", Completed: "Completed", Cancelled: "Cancelled" };
+const STATUS_LABEL: Record<string, string> = { Draft: "Draft", PendingApproval: "Pending approval", Released: "Released", InProgress: "In progress", Completed: "Completed", Cancelled: "Cancelled" };
 
 export default function ProductionPlanningOverviewPage() {
   const tl = useT();

@@ -6,7 +6,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Notifications;
 
 namespace Rajex.Tests.Integration;
 
@@ -101,6 +105,22 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     public Task<Api> AdminAsync() => LoginAsync(AdminEmail, AdminPassword);
+
+    /// <summary>
+    /// Makes the notifications of everything done so far and returns how many there were. One run of the processor takes the oldest 1,000 entries
+    /// of the audit log, and the tests of one database leave thousands behind, so it runs until none is left.
+    /// </summary>
+    public async Task<int> NotifyAsync(IServiceProvider? services = null)
+    {
+        for (var made = 0; ;)
+        {
+            using var scope = (services ?? Factory.Services).CreateScope();
+            made += await scope.ServiceProvider.GetRequiredService<NotificationProcessor>().RunOnceAsync();
+            var db = scope.ServiceProvider.GetRequiredService<RajexDbContext>();
+            var since = DateTimeOffset.UtcNow.AddMinutes(1 - new NotificationOptions().LookbackMinutes);
+            if (!await db.AuditLogs.AnyAsync(a => a.CompanyId != null && a.Timestamp > since && !db.NotificationSources.Any(s => s.AuditLogId == a.Id))) return made;
+        }
+    }
 
     /// <summary>Creates a company (with its starter chart and current financial year) and returns a context for it.</summary>
     public async Task<CompanyCtx> NewCompanyAsync(bool requireApproval = true, string fyStart = "2026-04-01")

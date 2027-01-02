@@ -4,6 +4,8 @@ using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Common;
 using Rajex.Domain.Sales;
+using Rajex.Infrastructure.Documents;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Sales;
 
@@ -265,7 +267,7 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
     [HttpGet("customer-aging")]
     public async Task<IActionResult> Aging(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] string? format, CancellationToken ct)
     {
-        var r = await reports.CustomerAgingAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        var r = await reports.CustomerAgingAsync(Actor, asOf ?? CompanyClock.Today, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"receivables-aging_{r.AsOf:yyyyMMdd}", "Receivables aging", $"As of {r.AsOf:dd MMM yyyy}",
             ["Code", "Customer", "Credit limit", "Not due", "1-30 days", "31-60 days", "61-90 days", "Over 90 days", "Open invoices", "Unapplied", "Ledger balance"],
@@ -283,7 +285,7 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · balance due from the customer (debit positive)",
             ["Date", "Number", "Narration", "Description", "Source", "Debit", "Credit", "Balance"],
             new[] { new object?[] { from, "", "Opening balance", "", "", null, null, l.OpeningBalance } }
-                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance }))
+                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", Wording.Words(e.SourceType), e.Debit, e.Credit, e.Balance }))
                 .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
     }
 
@@ -295,7 +297,7 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"sales-register_{from:yyyyMMdd}_{to:yyyyMMdd}", "Sales register", $"{from:dd MMM yyyy} to {to:dd MMM yyyy}",
             ["Document", "Number", "Date", "Branch", "Customer", "GSTIN", "Salesperson", "Taxable", "CGST", "SGST", "IGST", "Total"],
-            r.Rows.Select(x => new object?[] { x.DocumentType, x.Number, x.Date, x.BranchName, x.CustomerName, x.CustomerGstin, x.SalespersonName, x.TaxableAmount, x.Cgst, x.Sgst,
+            r.Rows.Select(x => new object?[] { Wording.Words(x.DocumentType), x.Number, x.Date, x.BranchName, x.CustomerName, x.CustomerGstin, x.SalespersonName, x.TaxableAmount, x.Cgst, x.Sgst,
                 x.Igst, x.TotalAmount })
              .Append(["TOTAL", "", null, "", "", "", "", r.TotalTaxable, r.TotalCgst, r.TotalSgst, r.TotalIgst, r.TotalAmount]));
     }
@@ -305,13 +307,13 @@ public class SalesReportsController(SalesReportService reports) : PurchasingCont
     {
         var r = await reports.PendingOrdersAsync(Actor, customerId, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
-        static string Q(decimal v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        static PlainNumber Q(decimal v) => new(v);
+        var today = CompanyClock.Today;
         return await ReportExport.FileAsync(this, format, $"pending-sales-orders_{today:yyyyMMdd}", "Pending sales orders",
             $"As of {today:dd MMM yyyy}" + (customerId is null ? "" : " · one customer"),
             ["Order", "Order date", "Expected delivery", "Status", "Customer", "Line", "Description", "Unit", "Ordered", "Delivered", "Invoiced", "To deliver",
              "Delivered not invoiced", "Value to deliver", "Value to invoice"],
-            r.Rows.Select(x => new object?[] { x.OrderNumber ?? "", x.OrderDate, x.ExpectedDeliveryDate, x.Status.ToString(), x.CustomerName, x.LineNo.ToString(), x.Description,
+            r.Rows.Select(x => new object?[] { x.OrderNumber ?? "", x.OrderDate, x.ExpectedDeliveryDate, x.Status, x.CustomerName, x.LineNo, x.Description,
                 x.Uom, Q(x.OrderedQuantity), Q(x.DeliveredQuantity), Q(x.InvoicedQuantity), Q(x.PendingDelivery), Q(x.DeliveredNotInvoiced), x.PendingDeliveryValue,
                 x.PendingInvoiceValue })
              .Append(["", null, null, "", "TOTAL", "", "", "", "", "", "", "", "", r.TotalPendingDeliveryValue, r.TotalPendingInvoiceValue]));
@@ -344,7 +346,7 @@ public class DunningController(DunningService svc) : PurchasingControllerBase
 
     [HttpGet("customers/{customerId:guid}")]
     public Task<CustomerCollectionView> Customer(Guid companyId, Guid customerId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
-        svc.CustomerAsync(Actor, customerId, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        svc.CustomerAsync(Actor, customerId, asOf ?? CompanyClock.Today, ct);
 
     [HttpPost("customers/{customerId:guid}/notes")]
     public async Task<ActionResult<CollectionNoteView>> AddNote(Guid companyId, Guid customerId, CollectionNoteInput b, CancellationToken ct) =>

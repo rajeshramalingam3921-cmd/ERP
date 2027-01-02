@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { qs } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, money, moneyOrBlank } from "@/lib/format";
+import { date, JOURNAL_SOURCE_LABEL, money, moneyOrBlank, words } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useReportParams } from "@/lib/useReportParams";
 import { ACCOUNT_TYPES, type AccountLedger } from "@/lib/types";
@@ -29,8 +29,8 @@ function Ledger() {
     <>
       <PageHeader title="General ledger" subtitle={data ? tl("{company} · {from} to {to}", { company: `${data.code} · ${data.name}`, from: date(p.from), to: date(p.to) }) : tl("Choose an account")} />
       <ReportToolbar from={p.from} to={p.to} branchId={p.branchId} onChange={p.set} csvPath={`${c.base}/reports/ledger/${account}${query}&format=csv`} csvName="ledger.csv">
-        <Field label="Account">
-          <select value={account} onChange={(e) => setAccount(e.target.value)} style={{ minWidth: 260 }}>
+        <Field label="Account" broad>
+          <select value={account} onChange={(e) => setAccount(e.target.value)}>
             <option value="">{tl("Select account…")}</option>
             {ACCOUNT_TYPES.map((t) => <optgroup key={t} label={tl(t)}>{ledgers.filter((a) => a.type === t).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</optgroup>)}
           </select>
@@ -57,7 +57,7 @@ function Ledger() {
                   <td>{date(e.date)}</td>
                   <td className="mono"><Link href={`${c.path}/journals/${e.journalId}`}>{e.number}</Link></td>
                   <td>{e.narration}{e.description && <div className="muted small">{e.description}</div>}</td>
-                  <td className="muted small">{e.sourceType}</td>
+                  <td className="muted small">{tl(JOURNAL_SOURCE_LABEL[e.sourceType] ?? words(e.sourceType))}</td>
                   <td className="num">{moneyOrBlank(e.debit)}</td><td className="num">{moneyOrBlank(e.credit)}</td><td className="num">{balLabel(e.balance)}</td>
                 </tr>
               ))}

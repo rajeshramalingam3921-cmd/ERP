@@ -38,7 +38,7 @@ public class QualityComplaintService(RajexDbContext db, PurchasingSupport suppor
         actor.Require(Permissions.QualityView);
         var all = db.QualityComplaints.AsNoTracking().Where(x => x.CompanyId == actor.CompanyId);
         if (actor.BranchScope is { } scope) all = all.Where(x => scope.Contains(x.BranchId));
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var start = from ?? today.AddDays(-90);
         var end = to ?? today;
         if (end < start) throw new BusinessRuleException("report.range", "The end date is before the start date.");
@@ -135,7 +135,7 @@ public class QualityComplaintService(RajexDbContext db, PurchasingSupport suppor
         var c = await LockAsync(actor, id, ct);
         if (c.NonConformanceId is not null) { await tx.CommitAsync(ct); return (await ViewsAsync([c], ct))[0]; }
         EnsureActive(c);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var n = new NonConformance
         {
             CompanyId = c.CompanyId, BranchId = c.BranchId, ItemId = c.ItemId, SupplierId = c.Party == ComplaintParty.Supplier ? c.SupplierId : null,
@@ -162,7 +162,7 @@ public class QualityComplaintService(RajexDbContext db, PurchasingSupport suppor
         EnsureActive(c);
         if (c.RootCause is null) throw new BusinessRuleException("complaint.root_cause", "Record the root cause before resolving.");
         if (input.ResolvedDate < c.ReceivedDate) throw new BusinessRuleException("complaint.date", "The resolved date is before the complaint was received.");
-        if (input.ResolvedDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("complaint.date", "The resolved date is in the future.");
+        if (input.ResolvedDate > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("complaint.date", "The resolved date is in the future.");
         c.Resolution = resolution; c.ResolvedDate = input.ResolvedDate; c.Status = ComplaintStatus.Resolved; c.UpdatedAt = DateTimeOffset.UtcNow; c.UpdatedBy = actor.UserId;
         audit.Add(actor.CompanyId, "complaint.resolved", nameof(QualityComplaint), c.Id, new { c.Number, c.ResolvedDate });
         await db.SaveChangesAsync(ct);
@@ -217,7 +217,7 @@ public class QualityComplaintService(RajexDbContext db, PurchasingSupport suppor
         c.ItemId = input.ItemId;
         if (input.QuantityAffected is { } q && (q <= 0 || decimal.Round(q, 3) != q)) throw new BusinessRuleException("complaint.quantity", "The quantity affected must be more than zero.");
         c.QuantityAffected = input.QuantityAffected;
-        if (input.ReceivedDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("complaint.date", "The received date is in the future.");
+        if (input.ReceivedDate > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("complaint.date", "The received date is in the future.");
         c.ReceivedDate = input.ReceivedDate;
         c.Reference = PurchasingSupport.Clean(input.Reference, 100);
         c.Title = PurchasingSupport.Clean(input.Title, 200) ?? throw new BusinessRuleException("complaint.title", "Give the complaint a title.");
@@ -243,7 +243,7 @@ public class QualityComplaintService(RajexDbContext db, PurchasingSupport suppor
         var items = await db.Items.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => new { i.Code, i.Name }, ct);
         var ncrIds = rows.Where(r => r.NonConformanceId is not null).Select(r => r.NonConformanceId!.Value).ToList();
         var ncrs = await db.NonConformances.AsNoTracking().Where(n => ncrIds.Contains(n.Id)).ToDictionaryAsync(n => n.Id, n => new { n.Number, n.Status }, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         return rows.Select(r =>
         {
             var party = r.Party == ComplaintParty.Customer

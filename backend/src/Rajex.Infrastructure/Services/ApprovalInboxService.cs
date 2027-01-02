@@ -294,7 +294,7 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
                 var orderId = await AmendedOrderAsync(actor, id, ct);
                 var po = await purchaseOrders.GetAsync(actor, orderId, ct);
                 var v = (await amendments.ListAsync(actor, orderId, ct)).First(a => a.Id == id);
-                item = await ItemAsync(actor, kind, v.Id, po.Number, DateOnly.FromDateTime(v.CreatedAt.UtcDateTime), po.SupplierName, v.Reason, v.NewTotal, v.Status, po.BranchId, v.CreatedBy, v.CreatedAt, null, ct)
+                item = await ItemAsync(actor, kind, v.Id, po.Number, CompanyClock.DateOf(v.CreatedAt), po.SupplierName, v.Reason, v.NewTotal, v.Status, po.BranchId, v.CreatedBy, v.CreatedAt, null, ct)
                     with { PageId = orderId };
                 Add(f, "Supplier", po.SupplierName); Add(f, "Reason", v.Reason); Add(f, "Old total", M(v.OldTotal)); Add(f, "New total", M(v.NewTotal));
                 if (v.NewExpectedDate != v.OldExpectedDate)
@@ -368,11 +368,15 @@ public class ApprovalInboxService(RajexDbContext db, JournalService journals, Re
             case "stock-adjustments":
             {
                 var v = await stockAdjustments.GetAsync(actor, id, ct);
-                item = await ItemAsync(actor, kind, v.Id, v.Number, v.AdjustmentDate, ServerText.Say("{0:word} at {1}", v.Kind, v.WarehouseCode), v.Reason, v.TotalValue, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "StockAdjustment", ct);
-                Add(f, "Kind", ServerText.Word(v.Kind)); Add(f, "Warehouse", v.WarehouseCode); Add(f, "Reason", v.Reason); Add(f, "Value", M(v.TotalValue)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
+                var posted = v.Status == StockAdjustmentStatus.Posted;
+                var worth = posted ? v.Lines.ToDictionary(l => l.Id, l => l.PostedValue)
+                    : await StockAdjustmentWorth.Lines(db, actor.CompanyId).Where(l => l.AdjustmentId == id).ToDictionaryAsync(l => l.LineId, l => l.Value, ct);
+                var value = posted ? v.TotalValue : worth.Values.Sum();
+                item = await ItemAsync(actor, kind, v.Id, v.Number, v.AdjustmentDate, ServerText.Say("{0:word} at {1}", v.Kind, v.WarehouseCode), v.Reason, value, v.Status, v.BranchId, v.CreatedBy, v.CreatedAt, "StockAdjustment", ct);
+                Add(f, "Kind", ServerText.Word(v.Kind)); Add(f, "Warehouse", v.WarehouseCode); Add(f, "Reason", v.Reason); Add(f, posted ? "Value" : "Estimated value", M(value)); Add(f, "Notes", v.Notes); Add(f, "Rejection reason", v.RejectionReason);
                 lines.AddRange(v.Lines.Select(l => new ApprovalLine($"{l.ItemCode} · {l.ItemName}",
                     $"{Q(l.Quantity)} {l.Unit}" + (l.BookQuantity is { } b ? $" ({ServerText.Say("book {0}", Q(b))})" : "") + (l.UnitCost is { } uc ? $" × {M(uc)}" : "") + (l.BatchNo is null ? "" : " · " + ServerText.Say("batch {0}", l.BatchNo)),
-                    l.UnitCost is { } c2 ? Math.Round(l.Quantity * c2, 2) : null)));
+                    worth[l.Id])));
                 break;
             }
             case "production-orders":

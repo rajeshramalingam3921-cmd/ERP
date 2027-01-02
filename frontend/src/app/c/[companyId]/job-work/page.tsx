@@ -2,15 +2,13 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCompany } from "@/lib/company";
-import { date, fyRange, money, words } from "@/lib/format";
+import { date, fyRange, money, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Itc04Report, JobWorkMaterialKind, JobWorkOrder } from "@/lib/phase12Types";
 import type { Item, Paged, Supplier, Warehouse } from "@/lib/types";
 import { Alert, Button, Field, Loading, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
 import { useT } from "@/lib/i18n";
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function JobWorkPage() {
   const tl = useT();
@@ -37,12 +35,12 @@ export default function JobWorkPage() {
   const [rawItemId, setRawItemId] = useState("");
   const [rawQty, setRawQty] = useState("10");
   const [plannedOutputQty, setPlannedOutputQty] = useState("10");
-  const [dispatchDate, setDispatchDate] = useState(today());
+  const [dispatchDate, setDispatchDate] = useState(todayIso());
   const [materialKind, setMaterialKind] = useState<JobWorkMaterialKind>("Input");
   const [notes, setNotes] = useState("");
 
   const [recvTarget, setRecvTarget] = useState<JobWorkOrder | null>(null);
-  const [recvDate, setRecvDate] = useState(today());
+  const [recvDate, setRecvDate] = useState(todayIso());
   const [recvQty, setRecvQty] = useState("");
   const [scrapQty, setScrapQty] = useState("0");
   const [procCharges, setProcCharges] = useState("0");

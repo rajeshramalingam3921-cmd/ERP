@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { today } from "./days";
 
 // Phase 5 tax flows through the UI. Requires the same stack and admin as accounting.spec.ts.
 // The rates, sections and GSTINs here are test data entered by the test, not statutory values.
@@ -9,7 +10,7 @@ const code = `TAX${Date.now().toString(36).toUpperCase()}`;
 
 const nav = (page: Page, name: string) => page.getByRole("complementary").getByRole("link", { name, exact: true });
 const badge = (page: Page) => page.locator(".page-header .badge").first();
-const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const thisMonth = () => today().slice(0, 7);
 
 async function login(page: Page) {
   await page.goto("/login");

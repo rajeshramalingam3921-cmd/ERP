@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
 using Rajex.Infrastructure.Services;
 
 namespace Rajex.Api.Controllers;
@@ -44,7 +45,7 @@ public class ReportsController(ReportService reports, MisService mis, SalesMargi
         var l = await reports.LedgerForExportAsync(Actor, accountId, from, to, branchId, max, ct);
         return await ReportExport.FileAsync(this, format, $"ledger_{l.Code}_{from:yyyyMMdd}_{to:yyyyMMdd}", $"Ledger {l.Code} {l.Name}", $"{from:dd MMM yyyy} to {to:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId), ["Date", "Number", "Narration", "Description", "Source", "Debit", "Credit", "Balance"],
             new[] { new object?[] { from, "", "Opening balance", "", "", null, null, l.OpeningBalance } }
-                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", e.SourceType, e.Debit, e.Credit, e.Balance }))
+                .Concat(l.Entries.Select(e => new object?[] { e.Date, e.Number ?? "", e.Narration, e.Description ?? "", Wording.Words(e.SourceType), e.Debit, e.Credit, e.Balance }))
                 .Append([to, "", "Closing balance", "", "", l.TotalDebit, l.TotalCredit, l.ClosingBalance]));
     }
 

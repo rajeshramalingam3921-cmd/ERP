@@ -22,7 +22,7 @@ public class ProductionOverviewService(RajexDbContext db)
     public async Task<ProductionOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.InventoryView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
         var c = actor.CompanyId;
         var br = actor.BranchScope;

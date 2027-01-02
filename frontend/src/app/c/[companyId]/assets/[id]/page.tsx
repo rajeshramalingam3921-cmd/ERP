@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, newIdempotencyKey, qs } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCompany } from "@/lib/company";
-import { date, dateTime, money, monthLabel, parseAmount, todayIso } from "@/lib/format";
+import { date, dateTime, money, monthLabel, parseAmount, todayIso, words } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { METHOD_LABEL, type AssetBookEntry, type AssetTransaction, type AssetTxType, type DepreciationMethod, type FixedAsset, type ScheduleMonth } from "@/lib/hrTypes";
 import type { Customer, Paged, Supplier } from "@/lib/types";
@@ -144,7 +144,7 @@ function History({ a }: { a: FixedAsset }) {
       {!data ? <Loading /> : data.length === 0 ? <Empty title="Nothing posted yet." /> : (
         <div className="table-wrap"><table>
           <thead><tr><th>{tl("Date")}</th><th>{tl("Entry")}</th><th className="num">{tl("Cost")}</th><th className="num">{tl("Depreciation")}</th><th className="num">{tl("Impairment")}</th></tr></thead>
-          <tbody>{data.map((e, i) => <tr key={i}><td>{date(e.date)}</td><td>{tl(e.kind)}</td><td className="num">{money(e.costChange)}</td><td className="num">{money(e.depreciationChange)}</td><td className="num">{money(e.impairmentChange)}</td></tr>)}</tbody>
+          <tbody>{data.map((e, i) => <tr key={i}><td>{date(e.date)}</td><td>{tl(words(e.kind))}</td><td className="num">{money(e.costChange)}</td><td className="num">{money(e.depreciationChange)}</td><td className="num">{money(e.impairmentChange)}</td></tr>)}</tbody>
         </table></div>
       )}
     </div>

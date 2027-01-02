@@ -189,7 +189,7 @@ public class SupplierPaymentService(RajexDbContext db, PurchasingSupport support
         await CheckAllocationsAsync(p, lockInvoices: true, ct);
         var lines = new List<JournalLineInput>
         {
-            new(supplier.PayableAccountId, p.Amount, 0, $"Payment {p.Mode}{(p.Reference is null ? "" : " " + p.Reference)}", null, PartyType.Supplier, supplier.Id),
+            new(supplier.PayableAccountId, p.Amount, 0, $"Payment {Wording.Words(p.Mode)}{(p.Reference is null ? "" : " " + p.Reference)}", null, PartyType.Supplier, supplier.Id),
             new(p.PaidFromAccountId, 0, p.Amount, $"Paid to {supplier.Name}"),
         };
         var j = await journals.PostSystemJournalAsync(actor, p.BranchId, p.PaymentDate, $"Payment to {supplier.Name}", p.Number, Source, p.Id, lines, ct);

@@ -140,8 +140,8 @@ public class ServerLanguageTests(ApiFixture fx)
         var j = await co.CreateAsync(maker, "2026-06-01", [new("1110", 750, 0), new("3100", 0, 750)]);
         j.EnsureStatus(HttpStatusCode.Created);
         (await maker.PostAsync($"{co.Base}/journals/{Id(j.Body!)}/submit")).EnsureOk();
+        await fx.NotifyAsync(withMail.Services);
         using var scope = withMail.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<NotificationProcessor>().RunOnceAsync();
 
         async Task<(string Title, string Body)> ShownAsync(string? language)
         {

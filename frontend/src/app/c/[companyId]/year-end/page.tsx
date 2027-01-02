@@ -51,8 +51,8 @@ export default function YearEndPage() {
       <PageHeader title="Year-end closing" subtitle="Transfers the year's income and expense balances to retained earnings through journals dated on the last day of the year." />
       <div className="filters">
         <YearSelect value={fy} onChange={(v) => { setFy(v); setNotice(null); }} years={years} />
-        <Field label="Retained earnings ledger">
-          <select value={reAccount} onChange={(e) => setReAccount(e.target.value)} style={{ minWidth: 260 }}>
+        <Field label="Retained earnings ledger" broad>
+          <select value={reAccount} onChange={(e) => setReAccount(e.target.value)}>
             <option value="">{tl("Default (retained earnings)")}</option>
             {equity.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
           </select>

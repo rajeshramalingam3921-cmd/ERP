@@ -173,7 +173,7 @@ public class DunningService(RajexDbContext db, SalesSupport support, SalesInvoic
         var c = await support.CustomerAsync(actor.CompanyId, customerId, requireActive: false, ct);
         if (!Enum.IsDefined(input.Kind)) throw new BusinessRuleException("collection.kind", "Unknown note type.");
         if (string.IsNullOrWhiteSpace(input.Note)) throw new BusinessRuleException("collection.note", "Write what happened.");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         if (input.NoteDate > today.AddDays(1)) throw new BusinessRuleException("collection.date", "A follow-up note cannot be dated in the future.");
         if (input.Kind == CollectionNoteKind.Promise)
         {

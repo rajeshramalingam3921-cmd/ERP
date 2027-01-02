@@ -1,7 +1,9 @@
+using Rajex.Infrastructure.Documents;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Infrastructure;
+using Rajex.Domain.Common;
 using Rajex.Domain.Hr;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Hr;
@@ -14,7 +16,7 @@ namespace Rajex.Api.Controllers;
 public class ProvisionsController(ProvisionService svc) : PurchasingControllerBase
 {
     private static string Label(ProvisionKind k) => k == ProvisionKind.Gratuity ? "Gratuity" : "Leave encashment";
-    private static string Q(decimal v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+    private static PlainNumber Q(decimal v) => new(v);
     private static readonly string[] Header = ["Code", "Employee", "Wage", "Service years", "Leave days", "Eligible", "Required", "Held before", "Change", "Basis"];
     private static IEnumerable<object?[]> Rows(IEnumerable<ProvisionLineView> lines, decimal required, decimal previous, decimal change) =>
         lines.Select(l => new object?[] { l.EmployeeCode, l.EmployeeName, l.Wage, Q(l.ServiceYears), Q(l.Days), l.Eligible ? "Yes" : "No", l.Required, l.Previous, l.Change, l.Basis ?? "" })
@@ -42,7 +44,7 @@ public class ProvisionsController(ProvisionService svc) : PurchasingControllerBa
     {
         var r = await svc.RunAsync(Actor, id, ct);
         if (!ReportExport.IsExport(format)) return Ok(r);
-        return await ReportExport.FileAsync(this, format, $"provision-run_{r.AsOf:yyyyMMdd}", $"{Label(r.Kind)} provision run ({r.Status}, needs professional review)",
+        return await ReportExport.FileAsync(this, format, $"provision-run_{r.AsOf:yyyyMMdd}", $"{Label(r.Kind)} provision run ({Wording.Words(r.Status).ToLowerInvariant()}, needs professional review)",
             $"As of {r.AsOf:dd MMM yyyy} · {r.RuleSummary}", Header, Rows(r.Lines, r.Required, r.Previous, r.Change));
     }
 

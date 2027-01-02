@@ -315,7 +315,7 @@ public partial class HrEnterpriseService(RajexDbContext db, AuditWriter audit)
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailRx();
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => CompanyClock.Today;
     private static string? Clean(string? s, int max) => PurchasingSupport.Clean(s, max);
     private static bool Money(decimal v) => v > 0 && decimal.Round(v, 2) == v && v <= JournalRules.MaxLineAmount;
     private static DateOnly MonthStart(DateOnly d) => new(d.Year, d.Month, 1);
@@ -399,10 +399,10 @@ public partial class HrEnterpriseService(RajexDbContext db, AuditWriter audit)
         if (string.IsNullOrEmpty(code))
         {
             var count = await db.JobRequisitions.CountAsync(r => r.CompanyId == actor.CompanyId, ct);
-            code = $"REQ-{DateTime.UtcNow:yyyy}-{count + 1:D4}";
+            code = $"REQ-{CompanyClock.Today:yyyy}-{count + 1:D4}";
             while (await db.JobRequisitions.AnyAsync(r => r.CompanyId == actor.CompanyId && r.Code == code, ct))
             {
-                code = $"REQ-{DateTime.UtcNow:yyyy}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+                code = $"REQ-{CompanyClock.Today:yyyy}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
             }
         }
         else if (await db.JobRequisitions.AnyAsync(r => r.CompanyId == actor.CompanyId && r.Code == code, ct))

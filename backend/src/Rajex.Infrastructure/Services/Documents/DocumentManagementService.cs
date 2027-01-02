@@ -247,7 +247,7 @@ public class DocumentManagementService(RajexDbContext db, AuditWriter audit, IFi
     {
         actor.Require(Permissions.DocumentsView);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var q = db.ControlledDocuments
             .AsNoTracking()
             .Include(d => d.Versions)
@@ -850,7 +850,7 @@ public class DocumentManagementService(RajexDbContext db, AuditWriter audit, IFi
             ? new Dictionary<Guid, string>()
             : await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var alert = ComputeExpiryAlert(doc.ExpiryDate, today);
         int? daysLeft = doc.ExpiryDate is { } exp ? exp.DayNumber - today.DayNumber : null;
 

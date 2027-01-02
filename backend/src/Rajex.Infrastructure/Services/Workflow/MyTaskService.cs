@@ -40,7 +40,7 @@ public partial class MyTaskService(RajexDbContext db, AuditWriter audit)
     {
         actor.Require(Permissions.CompanyView);
         var me = actor.UserId;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var mine = db.UserTasks.AsNoTracking().Where(t => t.CompanyId == actor.CompanyId);
         var q = view switch
         {
@@ -148,7 +148,7 @@ public partial class MyTaskService(RajexDbContext db, AuditWriter audit)
     {
         var t = await LoadAsync(actor, id, ct, tracking: false);
         var names = await NamesAsync([t.AssignedToUserId, t.CreatedBy ?? Guid.Empty], ct);
-        return View(actor, t, names, DateOnly.FromDateTime(DateTime.UtcNow));
+        return View(actor, t, names, CompanyClock.Today);
     }
 
     /// <summary>A task of the company that the caller raised or is assigned; anything else reads as not found.</summary>

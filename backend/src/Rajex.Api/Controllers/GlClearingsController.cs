@@ -17,7 +17,7 @@ public class GlClearingsController(GlClearingService svc) : PurchasingController
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"open-items_{r.AccountCode}_{asOf:yyyyMMdd}", $"Open items · {r.AccountCode} {r.AccountName}", $"As of {asOf:dd MMM yyyy}",
             ["Date", "Journal", "Narration", "Reference", "Debit", "Credit", "Age (days)"],
-            r.Items.Select(i => new object?[] { i.Date.ToString("yyyy-MM-dd"), i.JournalNumber, i.Narration, i.Reference, i.Debit, i.Credit, i.AgeDays })
+            r.Items.Select(i => new object?[] { i.Date, i.JournalNumber, i.Narration, i.Reference, i.Debit, i.Credit, i.AgeDays })
                 .Append(["", "", "Open items", "", r.OpenDebit, r.OpenCredit, null])
                 .Append(["", "", "Account balance (Dr − Cr)", "", r.Balance, null, null]));
     }

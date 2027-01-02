@@ -70,7 +70,7 @@ public class KpiDashboardService(RajexDbContext db, FinanceOverviewService finan
 
     public async Task<KpiBoardView> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
-        var period = OverviewSupport.Period(month, DateOnly.FromDateTime(DateTime.UtcNow));
+        var period = OverviewSupport.Period(month, CompanyClock.Today);
         var visible = await VisibleAsync(actor, ct);
         var saved = await db.KpiBoards.AsNoTracking().Where(b => b.CompanyId == actor.CompanyId && b.UserId == actor.UserId).Select(b => b.Keys).FirstOrDefaultAsync(ct);
         var tiles = new List<KpiTile>();

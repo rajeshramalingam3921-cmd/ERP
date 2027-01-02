@@ -75,8 +75,8 @@ public class JobWorkController(JobWorkService svc) : PurchasingControllerBase
         return await ReportExport.FileAsync(this, format, $"gst-itc04_{from:yyyyMMdd}_{to:yyyyMMdd}", "GST ITC-04 Job Work Register",
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy} · {r.TotalChallans} challans ({r.OverdueChallans} overdue)",
             ["Challan #", "Dispatch date", "Job worker", "GSTIN", "Kind", "Return by", "Finished item", "Dispatched value", "Planned", "Received", "Pending", "Received value", "Status"],
-            r.Rows.Select(x => new object?[] { x.ChallanNumber, x.DispatchDate, x.JobWorkerName, x.JobWorkerGstin, x.MaterialKind.ToString(),
-                x.StatutoryReturnBy, x.FinishedItem, x.DispatchedValue, x.PlannedOutputQty, x.ReceivedOutputQty, x.PendingOutputQty, x.ReceivedValue, x.Status.ToString() })
+            r.Rows.Select(x => new object?[] { x.ChallanNumber, x.DispatchDate, x.JobWorkerName, x.JobWorkerGstin, x.MaterialKind,
+                x.StatutoryReturnBy, x.FinishedItem, x.DispatchedValue, x.PlannedOutputQty, x.ReceivedOutputQty, x.PendingOutputQty, x.ReceivedValue, x.Status })
              .Append(["TOTAL", "", "", "", "", "", "", r.TotalDispatchedValue, "", "", "", r.TotalReceivedValue, ""]));
     }
 }
@@ -116,7 +116,7 @@ public class ProjectController(ProjectService svc) : PurchasingControllerBase
         return await ReportExport.FileAsync(this, format, $"project-profitability_{from:yyyyMMdd}_{to:yyyyMMdd}", "Project / Job Costing Profitability",
             $"{from:dd MMM yyyy} to {to:dd MMM yyyy}",
             ["Code", "Project", "Customer", "Cost centre", "Status", "Contract", "Budget", "Actual revenue", "Actual cost", "Gross margin", "Margin %", "Budget var"],
-            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.CustomerName, x.CostCentreCode, x.Status.ToString(),
+            r.Rows.Select(x => new object?[] { x.Code, x.Name, x.CustomerName, x.CostCentreCode, x.Status,
                 x.ContractValue, x.BudgetCost, x.ActualRevenue, x.ActualCost, x.GrossMargin, x.MarginPercent, x.BudgetVariance })
              .Append(["TOTAL", "", "", "", "", r.TotalContractValue, r.TotalBudgetCost, r.TotalActualRevenue, r.TotalActualCost, r.TotalGrossMargin, "", ""]));
     }

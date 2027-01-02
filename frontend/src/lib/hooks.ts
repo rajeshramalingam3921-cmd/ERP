@@ -57,10 +57,20 @@ export function useReloadOnReturn(reload: () => unknown, ...events: string[]) {
   }, [reload, names]);
 }
 
+type Tell = (error: string | null) => void;
+/** The dialogs that are open, the one on top last. */
+const dialogs: Tell[] = [];
+/** An open dialog covers the page behind it: while it is open, `tell` gets what goes wrong as well. Returns the way out. */
+export function listenOnTop(tell: Tell) {
+  dialogs.push(tell);
+  return () => { dialogs.splice(dialogs.indexOf(tell), 1); };
+}
+
 /** Runs a mutation, tracking busy/error state. Prevents double submission while busy. The success message can depend on the answer. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setPageError] = useState<string | null>(null);
+  const setError = useCallback((e: string | null) => { setPageError(e); dialogs.at(-1)?.(e); }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const running = useRef(false);
   const run = useCallback(async <T,>(fn: () => Promise<T>, successMessage?: string | ((result: T) => string)): Promise<T | undefined> => {
@@ -73,6 +83,6 @@ export function useAction() {
     }
     catch (e) { setError(e instanceof ApiError ? e.message : "Could not reach the server."); return undefined; }
     finally { running.current = false; setBusy(false); }
-  }, []);
+  }, [setError]);
   return { busy, error, setError, notice, setNotice, run };
 }

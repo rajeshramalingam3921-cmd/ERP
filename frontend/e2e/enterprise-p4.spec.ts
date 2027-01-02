@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { addDays, today as dayOf } from "./days";
 
 // Phase 4 enterprise upgrade: work centres, routings, shop-floor confirmations, variance and the shop-floor dashboard.
 // Masters and the production order are set up through the API; everything this phase adds is driven through the UI.
@@ -47,12 +48,12 @@ test("shop floor: routing, confirmations with downtime, variance and OEE", async
   const wh = (await call("GET", "/warehouses")).find((w: { code: string }) => w.code === "MAIN").id;
   const rm = await call("POST", "/items", { code: "RM", name: "Sheet", unitId: nos, type: "Stock", hsnCode: "7208", gstRate: 18 });
   const fg = await call("POST", "/items", { code: "FG", name: "Box", unitId: nos, type: "Stock", hsnCode: "8538", gstRate: 18 });
-  const adj = await call("POST", "/stock-adjustments", { warehouseId: wh, kind: "Opening", adjustmentDate: new Date().toISOString().slice(0, 10), reason: "opening",
+  const adj = await call("POST", "/stock-adjustments", { warehouseId: wh, kind: "Opening", adjustmentDate: dayOf(), reason: "opening",
     lines: [{ itemId: rm.id, quantity: 100, unitCost: 10 }] });
   await call("POST", `/stock-adjustments/${adj.id}/submit`);
   const bom = await call("POST", "/manufacturing/boms", { code: "BOM-FG", name: "Box BOM", finishedItemId: fg.id, outputQuantity: 1, isActive: true,
     lines: [{ componentItemId: rm.id, quantity: 2, scrapPercent: 0 }] });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayOf();
   const mo = await call("POST", "/manufacturing/orders", { branchId: (await call("GET", "/branches"))[0].id, bomId: bom.id, sourceWarehouseId: wh, targetWarehouseId: wh,
     orderDate: today, plannedQuantity: 10 });
   await call("POST", `/manufacturing/orders/${mo.id}/release`);
@@ -195,8 +196,7 @@ test("quality: inspection plan, in-process lot, decision with deviation, NCR wit
 test("maintenance: equipment, preventive plan to work order, breakdown, MTTR", async ({ page }) => {
   const code = `PM${Date.now().toString(36).toUpperCase()}`;
   const companyId = await newCompany(page, code, "E2E Maintenance");
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const daysAgo = (n: number) => iso(new Date(Date.now() - n * 86400000));
+  const daysAgo = (n: number) => addDays(dayOf(), -n);
 
   // Equipment.
   await page.goto(`/c/${companyId}/equipment`);

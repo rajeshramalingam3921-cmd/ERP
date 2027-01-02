@@ -9,6 +9,7 @@ using Rajex.Domain.Purchasing;
 using Rajex.Domain.Sales;
 using Rajex.Domain.Workflows;
 using Rajex.Infrastructure.Persistence;
+using Rajex.Infrastructure.Services.Inventory;
 using Rajex.Infrastructure.Services.Manufacturing;
 using WorkflowDecision = Rajex.Domain.Workflows.ApprovalDecision;
 
@@ -243,13 +244,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
             Id = x.Id, BranchId = x.BranchId, Amount = x.TotalAmount, Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
             Draft = x.Status == SalesOrderStatus.Draft, Waiting = x.Status == SalesOrderStatus.PendingApproval,
         }),
-        nameof(StockAdjustment) => db.StockAdjustments.Where(x => x.CompanyId == company).Select(x => new ChainDocument
-        {
-            Id = x.Id, BranchId = x.BranchId,
-            Amount = x.TotalValue != 0m ? (x.TotalValue < 0m ? -x.TotalValue : x.TotalValue) : x.Lines.Sum(l => l.Quantity * (l.UnitCost ?? 0m)),
-            Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
-            Draft = x.Status == StockAdjustmentStatus.Draft, Waiting = x.Status == StockAdjustmentStatus.PendingApproval,
-        }),
+        nameof(StockAdjustment) => Adjustments(company, StockAdjustmentWorth.Lines(db, company)),
         nameof(ProductionOrder) => db.ProductionOrders.Where(x => x.CompanyId == company).Select(x => new ChainDocument
         {
             Id = x.Id, BranchId = x.BranchId, Amount = x.PlannedCost ?? 0, Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
@@ -257,6 +252,14 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
         }),
         _ => throw new NotFoundException("Document not found."),
     };
+
+    private IQueryable<ChainDocument> Adjustments(Guid company, IQueryable<StockAdjustmentWorth.Line> worth) => db.StockAdjustments.Where(x => x.CompanyId == company).Select(x => new ChainDocument
+    {
+        Id = x.Id, BranchId = x.BranchId,
+        Amount = x.TotalValue != 0m ? (x.TotalValue < 0m ? -x.TotalValue : x.TotalValue) : worth.Where(l => l.AdjustmentId == x.Id).Sum(l => l.Value),
+        Since = x.SubmittedAt ?? x.CreatedAt, CreatedBy = x.CreatedBy, SubmittedBy = x.SubmittedBy, CreatedAt = x.CreatedAt,
+        Draft = x.Status == StockAdjustmentStatus.Draft, Waiting = x.Status == StockAdjustmentStatus.PendingApproval,
+    });
 
     /// <summary>A document, the chain that covers it (with its steps in order) and the approvals that count, one for each step from the first on.</summary>
     private sealed record ChainState(ChainDocument Doc, ApprovalWorkflow? Chain, List<DocumentApprovalRecord> Done)
@@ -314,7 +317,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
     private async Task<List<UserCompanyRole>> GrantsAsync(Actor actor, string entityType, CancellationToken ct)
     {
         var docType = Rules[entityType].DocumentType;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var delegatorIds = await db.ApprovalDelegations.AsNoTracking()
             .Where(d => d.CompanyId == actor.CompanyId && d.DelegateUserId == actor.UserId && d.IsActive
                         && d.ValidFrom <= today && today <= d.ValidTo
@@ -342,7 +345,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
         var (type, view, approve) = Rules[entityType];
         if (actor.Has(approve)) return true;
         if (!actor.Has(view)) return false;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var delegators = await db.ApprovalDelegations.AsNoTracking()
             .Where(d => d.CompanyId == actor.CompanyId && d.DelegateUserId == actor.UserId && d.IsActive
                         && d.ValidFrom <= today && today <= d.ValidTo
@@ -565,7 +568,7 @@ public class WorkflowService(RajexDbContext db, AuditWriter audit, PlannedCostSe
         if (!Rules.TryGetValue(entityType, out var rule) || await StateAsync(company, entityType, id, ct) is not { Doc.Waiting: true, Next: { } next } s) return null;
         var people = await db.UserCompanyRoles.AsNoTracking()
             .Where(g => g.CompanyId == company && g.RoleId == next.RoleId && (g.BranchId == null || g.BranchId == s.Doc.BranchId)).Select(g => g.UserId).ToListAsync(ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         if (people.Count > 0)
         {
             var delegates = await db.ApprovalDelegations.AsNoTracking()

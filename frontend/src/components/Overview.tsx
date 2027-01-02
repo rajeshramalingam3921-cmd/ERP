@@ -1,13 +1,13 @@
 "use client";
 import Link from "@/components/Link";
 import { useState } from "react";
-import { money, monthShort, qtyFmt, rupees } from "@/lib/format";
+import { money, monthShort, qtyFmt, rupees, todayIso } from "@/lib/format";
 import type { Kpi, OverviewPeriod } from "@/lib/overviewTypes";
 import { Field } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 /** The current month as yyyy-MM. */
-export const thisMonth = () => new Date().toISOString().slice(0, 7);
+export const thisMonth = () => todayIso().slice(0, 7);
 
 export function fmtKpi(unit: Kpi["unit"], v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";

@@ -63,7 +63,7 @@ public class PosService(
         var stockMap = await db.StockBalances.AsNoTracking().Where(b => b.CompanyId == actor.CompanyId && b.WarehouseId == warehouseId && itemIds.Contains(b.ItemId))
             .ToDictionaryAsync(b => b.ItemId, b => b.Quantity - b.QualityQuantity - b.BlockedQuantity, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var result = new List<PosItemLookup>(items.Count);
         foreach (var i in items)
         {
@@ -216,7 +216,7 @@ public class PosService(
         receipt.Number = await salesSupport.NumberAsync(actor.CompanyId, receipt.BranchId, receipt.ReceiptDate, CustomerReceiptService.DocType, CustomerReceiptService.Prefix, ct);
         var recJLines = new List<JournalLineInput>
         {
-            new(depositAccount.Id, receipt.Amount, 0, $"POS receipt {receipt.Number} ({receipt.Mode})"),
+            new(depositAccount.Id, receipt.Amount, 0, $"POS receipt {receipt.Number} ({Wording.Words(receipt.Mode)})"),
             new(customer.ReceivableAccountId, 0, receipt.Amount, $"POS settlement {inv.Number}", null, PartyType.Customer, customer.Id),
         };
         var recJournal = await journals.PostSystemJournalAsync(actor, receipt.BranchId, receipt.ReceiptDate, $"POS receipt {receipt.Number} from {customer.Name}", receipt.Number, CustomerReceiptService.Source, receipt.Id, recJLines, ct);
@@ -269,19 +269,8 @@ public class PosService(
         sec.AddParagraph($"Customer: {customer.Name}");
         Center("--------------------------------", 7);
 
-        var t = sec.AddTable();
-        t.AddColumn(PdfUnit.FromMillimeter(34)); t.AddColumn(PdfUnit.FromMillimeter(12)); t.AddColumn(PdfUnit.FromMillimeter(12)); t.AddColumn(PdfUnit.FromMillimeter(14));
-        var hdr = t.AddRow(); hdr.Format.Font.Bold = true;
-        hdr.Cells[0].AddParagraph("Item"); hdr.Cells[1].AddParagraph("Qty").Format.Alignment = ParagraphAlignment.Right;
-        hdr.Cells[2].AddParagraph("Rate").Format.Alignment = ParagraphAlignment.Right; hdr.Cells[3].AddParagraph("Amt").Format.Alignment = ParagraphAlignment.Right;
-        foreach (var l in inv.Lines.OrderBy(x => x.LineNo))
-        {
-            var r = t.AddRow();
-            r.Cells[0].AddParagraph(l.Description);
-            r.Cells[1].AddParagraph($"{l.Quantity:0.###}").Format.Alignment = ParagraphAlignment.Right;
-            r.Cells[2].AddParagraph(PdfSupport.Money(l.Rate)).Format.Alignment = ParagraphAlignment.Right;
-            r.Cells[3].AddParagraph(PdfSupport.Money(l.TaxableAmount + l.Cgst + l.Sgst + l.Igst)).Format.Alignment = ParagraphAlignment.Right;
-        }
+        PrintedTable.Lines(sec, [("Item", 34), ("Qty", 12), ("Rate", 12), ("Amt", 14)], 7.2, c => c >= 1, inv.Lines.OrderBy(x => x.LineNo).Select(l => (string[])[
+            l.Description, $"{l.Quantity:0.###}", PdfSupport.Money(l.Rate), PdfSupport.Money(l.TaxableAmount + l.Cgst + l.Sgst + l.Igst)]));
         Center("--------------------------------", 7);
         sec.AddParagraph($"Taxable: ₹ {PdfSupport.Money(inv.TaxableAmount)}").Format.Alignment = ParagraphAlignment.Right;
         if (inv.Cgst > 0) sec.AddParagraph($"CGST: ₹ {PdfSupport.Money(inv.Cgst)}").Format.Alignment = ParagraphAlignment.Right;

@@ -16,6 +16,7 @@ type Schedule = {
 };
 type RunView = { id: string; scheduleId: string; runAt: string; status: string; rowCount: number; error: string | null };
 type RunResult = { run: RunView; csvContent: string; fileName: string };
+const RUN_LABEL: Record<string, string> = { Sent: "Sent", GeneratedOnly: "Generated, not sent", Failed: "Failed" };
 
 export default function ScheduledReportsPage() {
   const tl = useT();
@@ -97,7 +98,7 @@ export default function ScheduledReportsPage() {
                 <td className="small">{s.recipients.join(", ")}</td>
                 <td className="small">{dateTime(s.nextRunAt)}</td>
                 <td className="small">
-                  {s.lastStatus ? <Badge tone={s.lastStatus === "Sent" ? "good" : s.lastStatus === "GeneratedOnly" ? "info" : "bad"}>{s.lastStatus}</Badge> : "—"}
+                  {s.lastStatus ? <Badge tone={s.lastStatus === "Sent" ? "good" : s.lastStatus === "GeneratedOnly" ? "info" : "bad"}>{RUN_LABEL[s.lastStatus] ?? s.lastStatus}</Badge> : "—"}
                   {s.lastError && <div className="muted small">{s.lastError}</div>}
                 </td>
                 <td><Badge tone={s.isActive ? "good" : "neutral"}>{s.isActive ? tl("Active") : tl("Paused")}</Badge></td>
@@ -149,7 +150,7 @@ export default function ScheduledReportsPage() {
             <tbody>{runs.data.map((r) => (
               <tr key={r.id}>
                 <td className="small">{dateTime(r.runAt)}</td>
-                <td><Badge tone={r.status === "Sent" ? "good" : r.status === "GeneratedOnly" ? "info" : "bad"}>{r.status}</Badge></td>
+                <td><Badge tone={r.status === "Sent" ? "good" : r.status === "GeneratedOnly" ? "info" : "bad"}>{RUN_LABEL[r.status] ?? r.status}</Badge></td>
                 <td className="num">{r.rowCount}</td>
                 <td className="small muted">{r.error ?? "—"}</td>
               </tr>

@@ -36,7 +36,7 @@ public class RfqService(RajexDbContext db, PurchasingSupport support, SupplierQu
 {
     public const string DocType = "RFQ";
     public const string Prefix = "RFQ";
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => CompanyClock.Today;
 
     public async Task<IReadOnlyList<RfqView>> ListAsync(Actor actor, RfqStatus? status, CancellationToken ct = default)
     {
@@ -146,7 +146,7 @@ public class RfqService(RajexDbContext db, PurchasingSupport support, SupplierQu
         var quotes = (await db.SupplierQuotations.AsNoTracking().Include(q => q.Lines)
                 .Where(q => q.RequisitionId == r.RequisitionId && sids.Contains(q.SupplierId) && q.Status != SupplierQuotationStatus.Cancelled).ToListAsync(ct))
             .GroupBy(q => q.SupplierId).ToDictionary(g => g.Key, g => g.OrderByDescending(q => q.CreatedAt).First());
-        var asOf = r.Status == RfqStatus.Awarded && r.AwardedAt is { } at ? DateOnly.FromDateTime(at.UtcDateTime) : Today;
+        var asOf = r.Status == RfqStatus.Awarded && r.AwardedAt is { } at ? CompanyClock.DateOf(at) : Today;
         bool Complete(SupplierQuotation q) => reqLineIds.All(l => q.Lines.Any(x => x.RequisitionLineId == l));
         bool Valid(SupplierQuotation q) => q.ValidUntil >= asOf || q.Status == SupplierQuotationStatus.Selected;
         // Price is compared among technically qualified bidders only.

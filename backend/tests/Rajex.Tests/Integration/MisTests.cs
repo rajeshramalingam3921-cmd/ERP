@@ -117,6 +117,42 @@ public class MisTests(ApiFixture fx)
     }
 
     [PgFact]
+    public async Task What_is_overdue_is_counted_today_also_when_the_period_is_still_running()
+    {
+        var today = CompanyClock.Today;
+        var start = new DateOnly(today.Year, today.Month, 1).AddMonths(-2);
+        var co = await fx.NewCompanyAsync(requireApproval: false, fyStart: $"{start:yyyy-MM-dd}");
+        var customer = await co.CustomerAsync();
+        var supplier = await co.SupplierAsync();
+        async Task InvoiceAsync(DateOnly date, decimal rate) => await PostedInvoiceAsync(co, co.HeadOffice, customer, $"{date:yyyy-MM-dd}", Direct(co, 1, rate, 0));
+        async Task BillAsync(DateOnly date, decimal rate)
+        {
+            var r = await co.Admin.PostAsync($"{co.Base}/supplier-invoices", new
+            {
+                branchId = co.HeadOffice, supplierId = supplier, supplierInvoiceNumber = $"B-{rate:0}", invoiceDate = $"{date:yyyy-MM-dd}", postingDate = $"{date:yyyy-MM-dd}",
+                lines = new[] { new { accountId = co.Accounts["5400"], description = "Rent", quantity = 1m, uom = "nos", rate, gstRate = 0m } },
+            });
+            r.EnsureStatus(HttpStatusCode.Created);
+            (await co.Admin.PostAsync($"{co.Base}/supplier-invoices/{Id(r.Body!)}/post")).EnsureOk();
+        }
+        // Both are due after 30 days.
+        await InvoiceAsync(today, 700); await InvoiceAsync(start, 300);
+        await BillAsync(today, 70); await BillAsync(start, 30);
+
+        // The whole financial year, as the page opens. Everything would be overdue on its last day.
+        var end = start.AddYears(1).AddDays(-1);
+        var x = (await co.Admin.GetAsync($"{co.Base}/reports/executive?from={start:yyyy-MM-dd}&to={end:yyyy-MM-dd}")).Body!;
+        foreach (var (section, side, report, notDue, overdue) in new[] { ("sales", "receivables", "sales/customer-aging", 700m, 300m), ("purchases", "payables", "purchasing/supplier-aging", 70m, 30m) })
+        {
+            var a = x[section]![side]!;
+            Assert.Equal($"{today:yyyy-MM-dd}", a["asOf"]!.GetValue<string>());
+            var r = (await co.Admin.GetAsync($"{co.Base}/reports/{report}?asOf={today:yyyy-MM-dd}")).Body!;
+            Assert.Equal((D(r, "totalNotDue"), D(r, "totalOpenInvoices")), (D(a, "notDue"), D(a, "openDocuments")));
+            Assert.Equal((notDue, overdue), (D(a, "notDue"), D(a, "overdue")));
+        }
+    }
+
+    [PgFact]
     public async Task Sections_follow_the_users_permissions()
     {
         var co = await fx.NewCompanyAsync(requireApproval: false);

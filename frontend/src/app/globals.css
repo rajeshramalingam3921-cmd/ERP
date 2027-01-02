@@ -225,7 +225,8 @@ details:not([open]) > summary.card-head { border-bottom: 0; }
 .toolbar > :is(input:not([type="checkbox"], [type="radio"]), select, .field) { flex: 1 1 220px; width: auto; max-width: 440px; }
 .toolbar > h3 { margin: 0; }
 /* Such a row, and a button written straight into a box, keep a distance from what stands before them. */
-.card-body > :is(* + .toolbar, .toolbar + *, .form-grid + .table-wrap) { margin-top: 10px; }
+.card-body > :is(* + .toolbar, .toolbar + *, .form-grid + .table-wrap, .table-wrap + .form-grid),
+:not(.stack) > .toolbar + .alert { margin-top: 10px; }
 .card-body:not(.row, .stack) > .btn { margin-inline-end: 8px; }
 .card-body:not(.row, .stack) > * + .btn { margin-top: 10px; }
 @media screen {
@@ -274,6 +275,7 @@ input:is([type="checkbox"], [type="radio"]) { width: 16px; height: 16px; min-hei
 .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
 .filters .field { min-width: 150px; flex: 0 1 180px; }
 .filters .field.grow { flex: 1 1 220px; }
+.filters .field.broad { flex-basis: 280px; }
 
 /* ---------- Buttons ---------- */
 /* A button keeps its label on one line; only a label wider than the place for the button (a phone, a narrow column) takes a second one. */
@@ -333,6 +335,8 @@ tr.group-row td { font-weight: 600; background: var(--surface-2); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { margin: 0; }
 .modal-body { padding: 18px; max-height: 70vh; overflow-y: auto; }
+/* Why the last button did not work, just above the buttons. */
+.modal-refusal { padding: 12px 18px 0; }
 .modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
 
 /* ---------- Auth pages ---------- */

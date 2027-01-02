@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { addDays, today } from "./days";
 
 // Ph3-B through the menu: CRM contacts and follow-ups, HIRA controls rule, safety-training gaps, dispatch board and freight cost.
 // Allocation limits, second-person approvals and the freight arithmetic are checked against the API in Phase3BTests.
@@ -54,8 +55,7 @@ test("CRM accounts, HIRA, safety training, dispatch board and freight cost", asy
   await page.getByRole("button", { name: "Log activity" }).click();
   await page.getByLabel("Activity contact").selectOption({ label: "Priya Raman" });
   await page.getByLabel("Subject").fill("Quote follow-up call");
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  await page.getByLabel("Follow up on").fill(tomorrow);
+  await page.getByLabel("Follow up on").fill(addDays(today(), 1));
   await page.getByRole("button", { name: "Save activity" }).click();
   const actRow = page.getByTestId("crm-activities").getByRole("row", { name: /Quote follow-up call/ });
   await expect(actRow).toContainText("Priya Raman");

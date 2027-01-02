@@ -219,7 +219,7 @@ public class ManufacturingReportService(RajexDbContext db)
                 1, r.PlannedQuantity, r.CompletedQuantity, r.ScrapQuantity, r.ActualMaterialCost, r.TotalProductionCost));
         var list = grouped.OrderBy(r => r.Code).ToList();
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var wipRows = wip.Select(w => new WipRow(w.Id, w.Number, items[w.FinishedItemId].Code, items[w.FinishedItemId].Name, w.OrderDate, w.PlannedDate, w.PlannedQuantity,
             w.ActualMaterialCost, Math.Max(0, today.DayNumber - w.OrderDate.DayNumber), w.OnHold)).ToList();
 

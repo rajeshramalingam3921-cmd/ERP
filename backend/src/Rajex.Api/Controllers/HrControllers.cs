@@ -200,7 +200,7 @@ public class PayrollController(PayrollService svc, Rajex.Infrastructure.Document
         if (!ReportExport.IsExport(format)) return Ok(r);
         return await ReportExport.FileAsync(this, format, $"payroll-summary_{from:yyyyMM}_{to:yyyyMM}", "Payroll summary", $"{from:MMM yyyy} to {to:MMM yyyy} · {r.Runs} posted run(s)",
             ["Month", "Kind", "Code", "Component", "Amount"],
-            r.Rows.Select(x => new object?[] { x.Month.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), x.Kind.ToString(), x.Code, x.Name, x.Amount })
+            r.Rows.Select(x => new object?[] { x.Month.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), x.Kind, x.Code, x.Name, x.Amount })
              .Append(["", "", "", "Gross", r.Gross]).Append(["", "", "", "Deductions", r.Deductions]).Append(["", "", "", "Advance recovery", r.AdvanceRecovery])
              .Append(["", "", "", "Reimbursements", r.Reimbursements]).Append(["", "", "", "Net pay", r.Net]).Append(["", "", "", "Employer contributions", r.EmployerContributions]));
     }

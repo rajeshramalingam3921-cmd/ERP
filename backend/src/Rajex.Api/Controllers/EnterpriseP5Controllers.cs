@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Rajex.Api.Contracts;
 using Rajex.Api.Infrastructure;
 using Rajex.Domain.Hr;
+using Rajex.Infrastructure.Localization;
 using Rajex.Infrastructure.Services;
 using Rajex.Infrastructure.Services.Hr;
 
@@ -58,7 +59,7 @@ public class SupplyChainController(Rajex.Infrastructure.Services.Inventory.Suppl
     [HttpGet("demand")]
     public Task<Rajex.Infrastructure.Services.Inventory.DemandReport> Demand(Guid companyId, [FromQuery] DateOnly? asOf, [FromQuery] int historyMonths = 12, [FromQuery] int horizonMonths = 3,
         [FromQuery] Rajex.Infrastructure.Services.Inventory.ForecastMethod method = Rajex.Infrastructure.Services.Inventory.ForecastMethod.MovingAverage3, [FromQuery] Guid? itemId = null,
-        CancellationToken ct = default) => svc.DemandAsync(Actor, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), historyMonths, horizonMonths, method, itemId, ct);
+        CancellationToken ct = default) => svc.DemandAsync(Actor, asOf ?? CompanyClock.Today, historyMonths, horizonMonths, method, itemId, ct);
     [HttpGet("lead-times")]
     public Task<Rajex.Infrastructure.Services.Inventory.LeadTimeReport> LeadTimes(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
         svc.LeadTimesAsync(Actor, from, to, ct);
@@ -70,7 +71,7 @@ public class SupplyChainController(Rajex.Infrastructure.Services.Inventory.Suppl
         svc.SaveProfileAsync(Actor, itemId, b, ct);
     [HttpPost("items/{itemId:guid}/apply-reorder-point")]
     public Task<Rajex.Infrastructure.Services.Inventory.DemandRow> Apply(Guid companyId, Guid itemId, [FromQuery] DateOnly? asOf, [FromQuery] int historyMonths = 12, CancellationToken ct = default) =>
-        svc.ApplyReorderPointAsync(Actor, itemId, asOf ?? DateOnly.FromDateTime(DateTime.UtcNow), historyMonths, ct);
+        svc.ApplyReorderPointAsync(Actor, itemId, asOf ?? CompanyClock.Today, historyMonths, ct);
 }
 
 [ApiController, Authorize, CompanyAccess]
@@ -160,7 +161,7 @@ public class ServiceContractsController(Rajex.Infrastructure.Services.Crm.Servic
     [HttpGet("coverage")]
     public Task<List<Rajex.Infrastructure.Services.Crm.ServiceContractView>> Coverage(Guid companyId, [FromQuery] Guid customerId, [FromQuery] Guid? itemId,
         [FromQuery] string? serial, [FromQuery] DateOnly? on, CancellationToken ct) =>
-        svc.CoverageAsync(Actor, customerId, itemId, serial, on ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        svc.CoverageAsync(Actor, customerId, itemId, serial, on ?? CompanyClock.Today, ct);
     [HttpGet("{id:guid}")]
     public Task<Rajex.Infrastructure.Services.Crm.ServiceContractView> Get(Guid companyId, Guid id, CancellationToken ct) => svc.GetAsync(Actor, id, ct);
     [HttpPost]

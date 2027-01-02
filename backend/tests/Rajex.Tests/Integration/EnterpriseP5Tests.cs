@@ -126,7 +126,7 @@ public class EnterpriseP5Tests(ApiFixture fx)
         var hr = (await co.UserAsync("HR")).Api;
         var w = $"{co.Base}/workforce";
         var e1 = await EmployeeAsync(co, "E1", "2024-01-01");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         string Iso(DateOnly x) => x.ToString("yyyy-MM-dd");
 
         Assert.Equal("course.validity", (await hr.PostAsync($"{w}/courses", new { code = "FORK", name = "Forklift", validityMonths = 0 })).Code);

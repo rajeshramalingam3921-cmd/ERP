@@ -102,7 +102,7 @@ public class EhsRiskService(RajexDbContext db, EhsSupport support, AuditWriter a
                 if (l.ResidualRating >= l.Rating)
                     throw new BusinessRuleException("hira.residual_not_lower", $"Line {l.LineNo} ({l.Hazard}): the controls must bring the rating below {l.Rating}.");
             }
-            r.Number ??= await support.NumberAsync(actor.CompanyId, r.BranchId, DateOnly.FromDateTime(DateTime.UtcNow), DocType, "HIRA", ct);
+            r.Number ??= await support.NumberAsync(actor.CompanyId, r.BranchId, CompanyClock.Today, DocType, "HIRA", ct);
             r.Status = RiskAssessmentStatus.Submitted; r.SubmittedBy = actor.UserId; r.SubmittedAt = DateTimeOffset.UtcNow; r.ReturnReason = null;
             audit.Add(actor.CompanyId, "hira.submitted", nameof(RiskAssessment), r.Id, new { r.Number });
             await db.SaveChangesAsync(ct);

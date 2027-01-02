@@ -72,12 +72,14 @@ public class Phase10TallySapTests(ApiFixture fx)
         // Subtotal 10000 + 1800 GST = 11800; 1% TCS = 118; Total = 11918.
         Assert.Equal(118m, D(siPosted, "tcsAmount"));
         Assert.Equal(11918m, D(siPosted, "totalAmount"));
+        Assert.Equal("33-Tamil Nadu", S(siPosted, "placeOfSupplyState"));
         Assert.Equal(-118m, await BalanceAsync(co, "2135")); // TCS Payable credit
 
         var pdfRes = await co.Admin.GetAsync($"{co.Base}/sales-invoices/{Id(siPosted)}/pdf");
         pdfRes.EnsureOk();
         Assert.Equal("application/pdf", pdfRes.Raw.Content.Headers.ContentType!.MediaType);
-        Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(await pdfRes.Raw.Content.ReadAsByteArrayAsync(), 0, 5));
+        var printed = PrintedPage.Text(await pdfRes.Raw.Content.ReadAsByteArrayAsync());
+        foreach (var text in new[] { "Tax invoice", S(siPosted, "number"), "Place of supply: 33-Tamil Nadu", "10,000.00", "900.00", "11,918.00" }) Assert.Contains(text, printed);
 
         // 4. GSTR-1 JSON & GSTR-3B working summary.
         var gstr1 = OkBody(await co.Admin.GetAsync($"{co.Base}/reports/tax/gstr1-json?from=2026-05-01&to=2026-05-31"));
@@ -151,7 +153,7 @@ public class Phase10TallySapTests(ApiFixture fx)
         }));
         var qPdf = await co.Admin.GetAsync($"{co.Base}/quotations/{Id(quote)}/pdf");
         qPdf.EnsureOk();
-        Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(await qPdf.Raw.Content.ReadAsByteArrayAsync(), 0, 5));
+        Assert.Contains("Place of supply: 33-Tamil Nadu", PrintedPage.Text(await qPdf.Raw.Content.ReadAsByteArrayAsync()));
 
         var sup = await co.SupplierAsync("33");
         var po = CreatedBody(await co.Admin.PostAsync($"{co.Base}/purchase-orders", new

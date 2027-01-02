@@ -402,7 +402,7 @@ public class StockTransferService(RajexDbContext db, PurchasingSupport support, 
         var itemIds = list.SelectMany(t => t.Lines).Select(l => l.ItemId).Distinct().ToList();
         var items = await (from i in db.Items.AsNoTracking() join u in db.Units.AsNoTracking() on i.UnitId equals u.Id
                            where itemIds.Contains(i.Id) select new { i.Id, i.Code, i.Name, Unit = u.Code }).ToDictionaryAsync(x => x.Id, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var rows = list.SelectMany(t => t.Lines.OrderBy(l => l.LineNo).Where(l => l.Quantity - l.ReceivedQuantity - l.ShortageQuantity > 0).Select(l =>
             new InTransitRow(t.Id, t.Number, t.TransferDate, t.FromWarehouseId, whs[t.FromWarehouseId], t.ToWarehouseId, whs[t.ToWarehouseId], l.ItemId,
                 items[l.ItemId].Code, items[l.ItemId].Name, items[l.ItemId].Unit, l.Quantity, l.ReceivedQuantity, l.ShortageQuantity,

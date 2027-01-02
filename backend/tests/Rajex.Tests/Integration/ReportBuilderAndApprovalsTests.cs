@@ -100,6 +100,13 @@ public class ReportBuilderAndApprovalsTests(ApiFixture fx)
         var pdfBytes = await pdf.Raw.Content.ReadAsByteArrayAsync();
         Assert.True(pdfBytes.Length > 100);
         Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+
+        // A file tells the states in words, as the page does; the filter still takes the program's name.
+        var waiting = await co.CreateAsync(co.Admin, "2026-05-20", [new Line("1121", 100m, 0m), new Line("3100", 0m, 100m)]);
+        (await co.Admin.PostAsync($"{co.Base}/journals/{Id(waiting.Body!)}/submit")).EnsureOk();
+        var state = await (await co.Admin.GetAsync($"{co.Base}/report-builder/run?source=journals&columns=status,totalDebit&status=PendingApproval&format=csv")).Raw.Content.ReadAsStringAsync();
+        Assert.Contains("Pending approval,100.00", state);
+        Assert.DoesNotContain("PendingApproval", state);
     }
 
     [PgFact]

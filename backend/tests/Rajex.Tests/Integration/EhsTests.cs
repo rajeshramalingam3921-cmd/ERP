@@ -17,7 +17,7 @@ public class EhsTests(ApiFixture fx)
     private static JsonNode OkBody(ApiResult r) { r.EnsureOk(); return r.Body!; }
     private static JsonNode CreatedBody(ApiResult r) { r.EnsureStatus(HttpStatusCode.Created); return r.Body!; }
     private static string Ts(DateTimeOffset t) => t.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ");
-    private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd");
+    private static string Today => CompanyClock.Today.ToString("yyyy-MM-dd");
 
     private static async Task GuardAsync(ApiFixture fx, string sql, Guid id)
     {
@@ -207,7 +207,7 @@ public class EhsTests(ApiFixture fx)
         Assert.Equal("reading.within_limits", (await officer.PostAsync($"{p}/readings/{Id(ok)}/action", new { description = "x" })).Code);
         var high = CreatedBody(await officer.PostAsync($"{p}/readings", new { parameterId = Id(ph), readingDate = Today, value = 9.1m, reference = "Lab 102" }));
         Assert.True(high["exceeded"]!.GetValue<bool>());
-        Assert.Equal("reading.date", (await officer.PostAsync($"{p}/readings", new { parameterId = Id(ph), readingDate = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd"), value = 7m })).Code);
+        Assert.Equal("reading.date", (await officer.PostAsync($"{p}/readings", new { parameterId = Id(ph), readingDate = CompanyClock.Today.AddDays(2).ToString("yyyy-MM-dd"), value = 7m })).Code);
         var raised = OkBody(await officer.PostAsync($"{p}/readings/{Id(high)}/action", new { description = "Check dosing pump", dueDate = Today }));
         Assert.NotNull(raised["actionId"]);
         Assert.Equal("reading.action_exists", (await officer.PostAsync($"{p}/readings/{Id(high)}/action", new { description = "x" })).Code);

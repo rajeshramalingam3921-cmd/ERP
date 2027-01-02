@@ -70,7 +70,7 @@ export default function SalesInvoiceDetail() {
         <div className="card">
           <TaxDocument title={inv.status === "Posted" || inv.status === "Cancelled" ? tl("Tax invoice") : tl("Draft — not a tax invoice")} number={inv.number} docDate={inv.invoiceDate}
             branchId={inv.branchId} customer={customer} customerName={inv.customerName} billing={inv.billingAddress} shipping={inv.shippingAddress}
-            placeOfSupply={inv.placeOfSupply} doc={inv} amountInWords={inv.amountInWords}
+            placeOfSupply={inv.placeOfSupplyState} doc={inv} amountInWords={inv.amountInWords}
             extra={<>{tl("Due {date}", { date: date(inv.dueDate) })}{inv.customerPoNumber && <>{" "}{tl("· your PO {number}", { number: inv.customerPoNumber })}</>}</>}
             lines={inv.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, description: l.description, hsnCode: l.hsnCode, quantity: l.quantity, uom: l.uom, rate: l.rate,
               discountPercent: l.discountPercent, taxableAmount: l.taxableAmount, gstRate: l.gstRate, cgst: l.cgst, sgst: l.sgst, igst: l.igst }))}

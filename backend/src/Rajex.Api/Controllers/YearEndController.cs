@@ -50,7 +50,7 @@ public class YearEndController(YearEndService yearEnd, CashFlowService cashFlow)
             .Append(["", "", "Net change in cash and bank", r.NetChange])
             .Append(["", "", "Opening cash and bank", r.OpeningCash])
             .Append(["", "", "Closing cash and bank", r.ClosingCash])
-            .Concat(r.Direct.Select(d => new object[] { "Direct", d.SourceType, d.Label, d.Receipts - d.Payments }))
+            .Concat(r.Direct.Select(d => new object[] { "Direct", "", d.Label, d.Receipts - d.Payments }))
             .Append(["", "", r.Reconciles ? "Reconciles to cash and bank ledgers" : "DOES NOT RECONCILE to cash and bank ledgers", ""]);
         return await ReportExport.FileAsync(this, format, $"cash-flow_{r.From:yyyyMMdd}_{r.To:yyyyMMdd}", "Cash flow statement", $"{r.From:dd MMM yyyy} to {r.To:dd MMM yyyy}" + await ReportExport.BranchSuffixAsync(this, branchId), ["Section", "Code", "Item", "Amount"], rows);
     }

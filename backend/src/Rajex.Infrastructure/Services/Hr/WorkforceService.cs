@@ -369,7 +369,7 @@ public class WorkforceService(RajexDbContext db, AuditWriter audit)
         var course = await db.TrainingCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == input.CourseId && c.CompanyId == actor.CompanyId, ct)
             ?? throw new BusinessRuleException("course.not_found", "Course not found.");
         if (!course.IsActive) throw new BusinessRuleException("course.inactive", $"Course {course.Code} is inactive.");
-        if (input.CompletedOn > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) throw new BusinessRuleException("training.date", "The completion date is in the future.");
+        if (input.CompletedOn > CompanyClock.Today.AddDays(1)) throw new BusinessRuleException("training.date", "The completion date is in the future.");
         var r = new TrainingRecord
         {
             CompanyId = actor.CompanyId, EmployeeId = emp.Id, CourseId = course.Id, CompletedOn = input.CompletedOn, Passed = input.Passed,
@@ -398,7 +398,7 @@ public class WorkforceService(RajexDbContext db, AuditWriter audit)
 
     private async Task<List<TrainingRecordView>> RecordViewsAsync(Actor actor, IQueryable<TrainingRecord> q, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var rows = await (from r in q
                           join e in db.Employees.AsNoTracking() on r.EmployeeId equals e.Id
                           join c in db.TrainingCourses.AsNoTracking() on r.CourseId equals c.Id

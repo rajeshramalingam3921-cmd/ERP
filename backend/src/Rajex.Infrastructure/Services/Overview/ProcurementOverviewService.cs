@@ -27,7 +27,7 @@ public class ProcurementOverviewService(RajexDbContext db, PurchaseReportService
     public async Task<ProcurementOverview> GetAsync(Actor actor, string? month, CancellationToken ct = default)
     {
         actor.Require(Permissions.PurchaseView);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = CompanyClock.Today;
         var p = OverviewSupport.Period(month, today);
         var c = actor.CompanyId;
         var br = actor.BranchScope;

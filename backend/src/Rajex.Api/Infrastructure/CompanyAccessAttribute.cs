@@ -35,6 +35,7 @@ public class CompanyAccessAttribute : Attribute, IAsyncActionFilter, IOrderedFil
             return;
         }
         http.Items[HttpContextExtensions.ActorKey] = actor;
+        CompanyClock.Use(await http.RequestServices.GetRequiredService<CompanyTimeZones>().GetAsync(companyId, http.RequestAborted));
         if (ReplyLanguage.Current.CompanyDecides)
             ReplyLanguage.Current.UseCompanyDefault(await http.RequestServices.GetRequiredService<CompanyLanguages>().GetAsync(companyId, http.RequestAborted));
 
