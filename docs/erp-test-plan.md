@@ -65,7 +65,7 @@ Found while correcting them, and corrected too:
 **All 193 steps walked through on 2026-12-31, by the developer; not the user's own test.** The set-up and the 15 flows, step by step as the instructions of the
 test say, in a browser with three sign-ins (entry, approval, read only), in a new company on a throwaway copy of the VPS stack. A script pressed the buttons and
 filled in the fields; a step counted only when every value of the instructions had been used and every message and amount of the instructions had been on the
-screen. First on the version that is on the VPS (commit `0268efe`), then again from an empty database with the corrections below. Both times every step went
+screen. First on the version that was on the VPS at that time (commit `0268efe`), then again from an empty database with the corrections below. Both times every step went
 through. The copy has no mail server, no e-invoice provider and no real data, and the live site itself was not touched. The columns of the table below stay as
 they are until the user has done the test.
 
@@ -90,8 +90,8 @@ they are until the user has done the test.
 
 In the copy's database afterwards: 44 journals posted, debit = credit = 12,77,905.60, none out of balance, no number used twice, no document approved by the person who wrote or submitted it.
 
-**Fourteen mistakes were found on the way.** None is in an amount of the steps above. All are corrected (built 2026-12-30; see `docs/ENTERPRISE_UPGRADE.md`,
-"Corrections from the walk through all steps"):
+**Fourteen mistakes were found on the way.** None is in an amount of the steps above. All are corrected (built 2026-12-30, **on the VPS since 2027-01-02**; see
+`docs/ENTERPRISE_UPGRADE.md`, "Corrections from the walk through all steps"):
 
 1. From midnight to 05:30 in India "today" was still the day before, because the server counted in UTC: job work was posted on 30 December instead of the 31st, an order
    amendment carried that date, goods in transit showed "−1 days" (`CompanyClockTests`, `CompanyDayTests`, `everyday-use.spec.ts`).

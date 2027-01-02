@@ -1314,8 +1314,8 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   no migration. The API was healthy 12 seconds after it was replaced, the web server answered 6 seconds after its turn. Seen from outside: the page files of
   the live site hold the corrections of My approvals, RFQ, production order, inspection lot, journals and report builder, and its style sheet the new rules.
 
-### Corrections from the walk through all steps (built 2026-12-30)
-- **Why**: all 193 steps of the 15 business flows and their set-up (`docs/erp-test-plan.md`, section 2) were walked through on a copy of the version that is on the
+### Corrections from the walk through all steps (built 2026-12-30, on the VPS since 2027-01-02)
+- **Why**: all 193 steps of the 15 business flows and their set-up (`docs/erp-test-plan.md`, section 2) were walked through on a copy of the version that was on the
   VPS, with three sign-ins, shortly after midnight in India. Every flow went through and every amount was right. Fourteen mistakes were found around them; section 2
   of that document lists each with its test.
 - **What is different for the users**:
@@ -1363,6 +1363,14 @@ Ph3-C (built 2026-12-21) — Administration 17.8–17.11:
   with files made at the same moment, fail on the version before.
 - **Rollback**: deploy the previous version; nothing is stored differently, except that the text of postings made meanwhile says "Bank transfer" instead of
   "BankTransfer".
+- **On the VPS since 2027-01-02** (pull request #47, merge commit `a748f00` on main, 07:43 UTC; all checks passed before and after the merge). The site went on
+  during the 15 minutes of building; no migration. The API was healthy 12 seconds after it was replaced, the web server answered 8 seconds after its turn. Seen
+  from outside: the page files of the live site hold the text that is shown while the server does not answer; nobody signed in to the live site for this.
+- **Room on the server**: 34 GB of 48 GB were free after this deployment, against 9.4 GB on 29 December. The room was made on the server, not by a deployment. The
+  database and the backup service had been started again about three hours before it, as after a restart of the server or of Docker; the site was up by itself.
+- **A test that could fail by chance**: the test of the copies outside the server writes one letter into an encrypted copy and expects that it does not open any
+  more. In one run of 256 that letter was there already and nothing had changed, which stopped the checks of this pull request once. The byte is turned over
+  now, which always changes it. The scripts for the copies were right.
 
 ### EHS — Environment, health and safety (Implemented; optional module, approved 2026-12-20)
 - Optional module **EHS** (module switch, on by default, refused by the API with `module.disabled` when switched off). Routes under `/companies/{id}/ehs/...`.
